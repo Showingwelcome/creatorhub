@@ -13,29 +13,29 @@ import {
 } from "./constants";
 
 const SOURCE_TABS = [
-  { key: "all", label: "全部内容" },
-  { key: "monitor", label: "主页作品监控" },
-  { key: "collection", label: "关键词采集" },
-  { key: "own", label: "自有已发" },
-  { key: "share", label: "链接下载" },
-  { key: "local", label: "本地提取" },
+  { key: "all", label: "All content" },
+  { key: "monitor", label: "Profile post monitoring" },
+  { key: "collection", label: "Keyword Collection" },
+  { key: "own", label: "Own published" },
+  { key: "share", label: "Link download" },
+  { key: "local", label: "Local extraction" },
 ];
 
 const FALLBACK_PRESETS = [
-  { id: "clean_copy", name: "口播精校纯文案" },
-  { id: "viral_breakdown", name: "爆款结构拆解" },
-  { id: "storyboard_script", name: "分镜逐字脚本表" },
-  { id: "cross_platform_rewrite", name: "跨平台二创改写" },
+  { id: "clean_copy", name: "Proofread voiceover script (text only)" },
+  { id: "viral_breakdown", name: "Viral structure breakdown" },
+  { id: "storyboard_script", name: "Storyboard word-for-word script table" },
+  { id: "cross_platform_rewrite", name: "Cross-platform derivative rewrite" },
 ];
 
 const ACTIVE_TR_STATES = new Set(["queued", "preparing", "transcribing", "analyzing"]);
 
 const EXTRACT_SOURCE_LABELS = {
-  subtitle_native: "原生字幕 · 0成本",
-  asr_api: "ASR 语音转写",
-  multimodal_llm: "多模态音频直出",
-  ocr_vlm: "视觉画面提取",
-  metadata_only: "原作品文案",
+  subtitle_native: "Native subtitles · Zero cost",
+  asr_api: "ASR Speech Transcription",
+  multimodal_llm: "Multimodal direct audio output",
+  ocr_vlm: "Visual frame extraction",
+  metadata_only: "Original post caption",
 };
 
 function fmtClock(sec) {
@@ -103,7 +103,7 @@ export function MediaHubGallery({ ctx }) {
   const [uploadBusy, setUploadBusy] = useState(false);
   const [exportingXlsx, setExportingXlsx] = useState(false);
 
-  // Quick Inline Setup Modal state (免跳走极速配置向导)
+  // Quick Inline Setup Modal state (no-redirect quick setup wizard)
   const [trMeta, setTrMeta] = useState(null);
   const [quickSetupOpen, setQuickSetupOpen] = useState(false);
   const [qsScene, setQsScene] = useState("no_asr"); // no_asr | siliconflow | local | groq
@@ -120,7 +120,7 @@ export function MediaHubGallery({ ctx }) {
   const videoRef = useRef(null);
   const autoExtractRef = useRef(null);
 
-  const pfName = PF_MAP[ctx.platform]?.name || ctx.platform || "当前平台";
+  const pfName = PF_MAP[ctx.platform]?.name || ctx.platform || "Current platform";
   const effectivePf = ctx.globalMode ? (pfFilter === "auto" ? "all" : pfFilter) : ctx.platform;
   const scopeKeyRef = useRef(`${ctx.globalMode ? "all" : ctx.platform}`);
 
@@ -178,7 +178,7 @@ export function MediaHubGallery({ ctx }) {
       const res = await matrixApi(`/api/matrix/media-hub?${params.toString()}`);
       setData(res);
     } catch (e) {
-      if (!silent) matrixToast("加载汇总预览库失败：" + e.message, "err");
+      if (!silent) matrixToast("Failed to load summary preview library:" + e.message, "err");
     } finally {
       if (!silent) setLoading(false);
     }
@@ -398,13 +398,13 @@ export function MediaHubGallery({ ctx }) {
       }
       matrixToast(
         res.already_running
-          ? "该作品正在提取文案中，请稍候"
-          : (res.reused_transcript ? "已复用本地转写缓存，正在执行 AI 拆解…" : "已开始提取文案与 AI 拆解"),
+          ? "Extracting copy for this post, please wait"
+          : (res.reused_transcript ? "Reused local transcription cache; running AI breakdown…" : "Started copy extraction and AI breakdown"),
         "info",
         3000
       );
     } catch (e) {
-      matrixToast("发起文案提取失败：" + e.message, "err", 6500);
+      matrixToast("Failed to start caption extraction:" + e.message, "err", 6500);
     } finally {
       setExtractBusy(false);
     }
@@ -425,9 +425,9 @@ export function MediaHubGallery({ ctx }) {
         }),
       });
       if (res.transcript) syncTranscriptState(res.transcript);
-      matrixToast("已复用转写文本，正在按所选预设重新 AI 拆解（0 语音成本）", "info", 3200);
+      matrixToast("Reused transcription text; re-running AI breakdown with the selected preset (0 voice cost)", "info", 3200);
     } catch (e) {
-      matrixToast("重新解析失败：" + e.message, "err", 6000);
+      matrixToast("Re-parse failed: " + e.message, "err", 6000);
     } finally {
       setExtractBusy(false);
     }
@@ -439,9 +439,9 @@ export function MediaHubGallery({ ctx }) {
       const res = await matrixApi(`/api/transcripts/${transcript.id}/cancel`, { method: "POST" });
       if (res.transcript) syncTranscriptState(res.transcript);
       setLiveProgress(null);
-      matrixToast("已取消本次文案提取", "info");
+      matrixToast("Canceled this copy extraction", "info");
     } catch (e) {
-      matrixToast("取消失败：" + e.message, "err");
+      matrixToast("Failed to cancel:" + e.message, "err");
     }
   };
 
@@ -455,9 +455,9 @@ export function MediaHubGallery({ ctx }) {
         body: JSON.stringify({ polished_text: editedPolished }),
       });
       syncTranscriptState(updated);
-      matrixToast("精校文案已保存（已同步更新本地 .transcript.md）", "ok");
+      matrixToast("Proofread copy saved (local .transcript.md updated in sync)", "ok");
     } catch (e) {
-      matrixToast("保存失败：" + e.message, "err");
+      matrixToast("Save failed: " + e.message, "err");
     } finally {
       setSavingPolished(false);
     }
@@ -466,7 +466,7 @@ export function MediaHubGallery({ ctx }) {
   const seekVideoTo = sec => {
     const v = videoRef.current;
     if (!v || !Number.isFinite(Number(sec))) {
-      matrixToast("当前预览不是可跳转的时间轴音视频", "info", 2200);
+      matrixToast("The current preview is not a seekable timeline audio/video", "info", 2200);
       return;
     }
     try {
@@ -475,7 +475,7 @@ export function MediaHubGallery({ ctx }) {
     } catch (_) {}
   };
 
-  const copyText = (text, okLabel = "已复制到剪贴板") => {
+  const copyText = (text, okLabel = "Copied to clipboard") => {
     if (!text) return;
     if (typeof window.copyTextValue === "function") {
       window.copyTextValue(text, okLabel);
@@ -503,9 +503,9 @@ export function MediaHubGallery({ ctx }) {
         headers: { "Content-Type": "application/json", "X-CreatorHub-Local-Action": "reveal" },
         body: JSON.stringify({ source_kind: detail.source_kind, id: detail.id }),
       });
-      matrixToast("已在系统文件夹中定位该文件", "ok");
+      matrixToast("Located the file in the system folder", "ok");
     } catch (e) {
-      matrixToast("打开本地目录失败：" + e.message, "err");
+      matrixToast("Failed to open local directory:" + e.message, "err");
     }
   };
 
@@ -528,7 +528,7 @@ export function MediaHubGallery({ ctx }) {
         : (Array.isArray(transcript?.structured?.keywords) ? transcript.structured.keywords.slice(0, 5).join(", ") : "");
     } else {
       if (!detail?.local_file_paths?.length) {
-        matrixToast("请先下载该素材到本地，或先提取文案后再转入矩阵群发", "info");
+        matrixToast("Download this asset locally first, or extract its copy before adding it to matrix broadcast", "info");
         return;
       }
       pubTitle = (detail.desc || "").split(/\r?\n/)[0].slice(0, 30);
@@ -551,8 +551,8 @@ export function MediaHubGallery({ ctx }) {
     setTimeout(() => window.CreatorHubWorkbench?.showSection?.("publish", "matrix"), 0);
     matrixToast(
       ctx.globalMode
-        ? "已将文案与素材带入「矩阵多号群发」编辑器"
-        : `已将文案与素材带入「${pfName} 同平台多号群发」编辑器`,
+        ? "Loaded copy and assets into the \"Matrix Multi-Account Mass Send\" editor"
+        : `Loaded copy and assets into "$"{pfName} Same-platform multi-account mass send" editor`,
       "ok"
     );
   };
@@ -601,10 +601,10 @@ export function MediaHubGallery({ ctx }) {
           preset_id: presetId || "clean_copy",
         }),
       });
-      matrixToast(`已创建批量文案提取队列（共 ${res.batch?.total_count || items.length} 条），可在顶栏「活动中心」查看实时进度`, "ok", 5000);
+      matrixToast(`Created batch copy extraction queue (total ${res.batch?.total_count || items.length} items). You can view real-time progress in the top bar's 'Activity Center'`, "ok", 5000);
       setCheckedMap(new Map());
     } catch (e) {
-      matrixToast("创建批量提取失败：" + e.message, "err");
+      matrixToast("Failed to create batch extraction:" + e.message, "err");
     }
   };
 
@@ -615,7 +615,7 @@ export function MediaHubGallery({ ctx }) {
         ? [...checkedMap.values()].map(x => x.transcript_id).filter(Boolean)
         : [];
       if (selectedOnly && !ids.length) {
-        matrixToast("所选记录中尚无已完成提取的文案，请先执行提取", "info");
+        matrixToast("No copy has been extracted yet in the selected records; please run extraction first", "info");
         return;
       }
       const resp = await fetch("/api/transcripts/export.xlsx", {
@@ -631,7 +631,7 @@ export function MediaHubGallery({ ctx }) {
       });
       if (!resp.ok) {
         const errBody = await resp.json().catch(() => ({}));
-        throw new Error(errBody.detail || `导出失败 (${resp.status})`);
+        throw new Error(errBody.detail || `Export failed (${resp.status})`);
       }
       const blob = await resp.blob();
       const url = URL.createObjectURL(blob);
@@ -642,9 +642,9 @@ export function MediaHubGallery({ ctx }) {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1500);
-      matrixToast("文案提取总表 Excel 已导出", "ok");
+      matrixToast("Copy extraction master Excel exported", "ok");
     } catch (e) {
-      matrixToast("导出 Excel 失败：" + e.message, "err");
+      matrixToast("Excel export failed: " + e.message, "err");
     } finally {
       setExportingXlsx(false);
     }
@@ -653,7 +653,7 @@ export function MediaHubGallery({ ctx }) {
   const submitLocalUploadExtract = async e => {
     e.preventDefault();
     if (!uploadFiles.length) {
-      matrixToast("请先选择本地视频、音频或图片文件", "err");
+      matrixToast("Select a local video, audio, or image file first", "err");
       return;
     }
     setUploadBusy(true);
@@ -677,9 +677,9 @@ export function MediaHubGallery({ ctx }) {
         setSelected({ uid: `local:${tr.id}`, source_kind: "local", id: tr.id, keepSelection: true });
       }
       loadList({ silent: true });
-      matrixToast("本地文件已上传并开始提取文案", "ok");
+      matrixToast("Local file uploaded; caption extraction started", "ok");
     } catch (err) {
-      matrixToast("上传提取失败：" + err.message, "err");
+      matrixToast("Upload/extraction failed: " + err.message, "err");
     } finally {
       setUploadBusy(false);
     }
@@ -797,7 +797,7 @@ export function MediaHubGallery({ ctx }) {
         if (/Method Not Allowed|Not Found|404|405/i.test(String(firstErr?.message || ""))) {
           needRestart = true;
           if (payload.asr_mode === "subtitle_only" || !payload.asr_base_url) {
-            res = { ok: true, detail: "免语音接口模式就绪（请重启 CreatorHub 后端进程加载最新接口）" };
+            res = { ok: true, detail: "Voice-free API mode ready (restart the CreatorHub backend process to load the latest API)" };
           } else {
             res = await matrixApi("/api/transcripts/test-asr", {
               method: "POST",
@@ -809,11 +809,11 @@ export function MediaHubGallery({ ctx }) {
           throw firstErr;
         }
       }
-      const suffix = needRestart ? "（建议重启后端进程以生效全部新优化）" : "";
+      const suffix = needRestart ? "(restart the backend process to fully apply all new optimizations)" : "";
       if (res.ok) {
-        setQsTestMsg({ ok: true, text: "✓ " + (res.detail || "检测通过") + suffix });
+        setQsTestMsg({ ok: true, text: "✓ " + (res.detail || "Check passed") + suffix });
       } else {
-        setQsTestMsg({ ok: false, text: "✗ " + (res.error || "检测未通过") + suffix });
+        setQsTestMsg({ ok: false, text: "✗ " + (res.error || "Check failed") + suffix });
       }
     } catch (e) {
       setQsTestMsg({ ok: false, text: "✗ " + e.message });
@@ -834,9 +834,9 @@ export function MediaHubGallery({ ctx }) {
       setTrMeta(saved);
       setQuickSetupOpen(false);
       window.dispatchEvent(new CustomEvent("creatorhub:transcript-settings:updated", { detail: { from: "quick" } }));
-      matrixToast("文案提取配置已保存，现在可直接点击「提取文案」", "ok", 3500);
+      matrixToast("Copy extraction config saved. You can now click \"Extract Copy\" directly.", "ok", 3500);
     } catch (err) {
-      matrixToast("保存失败：" + err.message, "err", 5500);
+      matrixToast("Save failed: " + err.message, "err", 5500);
     } finally {
       setQsSaving(false);
     }
@@ -889,7 +889,7 @@ export function MediaHubGallery({ ctx }) {
     detail && selected && `${detail.source_kind}:${detail.id}` === selected.uid
   );
   const headPlatform = detail?.platform || selectedListItem?.platform || "";
-  const headPf = PF_MAP[headPlatform] || { name: headPlatform === "generic" ? "本地素材" : headPlatform, color: "#64748b" };
+  const headPf = PF_MAP[headPlatform] || { name: headPlatform === "generic" ? "Local assets" : headPlatform, color: "#64748b" };
   const headSourceLabel = selectedListItem?.source_label || SOURCE_TABS.find(t => t.key === (detail?.source_kind || selected?.source_kind))?.label || "";
   const headAuthor = selectedListItem?.author_name || "";
   const headTime = selectedListItem?.create_time || selectedListItem?.captured_at || 0;
@@ -903,7 +903,7 @@ export function MediaHubGallery({ ctx }) {
   return (
     <div className="mx-media-hub">
       {/* Source Tabs */}
-      <div className="mx-source-tabs" role="tablist" aria-label="内容来源切换">
+      <div className="mx-source-tabs" role="tablist" aria-label="Switch content source">
         {SOURCE_TABS.map(tab => (
           <button
             key={tab.key}
@@ -917,7 +917,7 @@ export function MediaHubGallery({ ctx }) {
             <b>{fmtCount(counts[tab.key] || 0)}</b>
           </button>
         ))}
-        <span className="mx-kbd-hint">点击作品进入拆解工作台 · 弹窗内 <kbd>←</kbd> / <kbd>→</kbd> 连续翻页 · <kbd>Esc</kbd> 返回</span>
+        <span className="mx-kbd-hint">Click a post to open the breakdown workspace · in popup <kbd>←</kbd> / <kbd>→</kbd> Continuous paging · <kbd>Esc</kbd> Back</span>
       </div>
 
       {/* Filter & View Bar */}
@@ -928,8 +928,8 @@ export function MediaHubGallery({ ctx }) {
             type="search"
             value={query}
             onChange={e => { setQuery(e.target.value); setPage(1); }}
-            placeholder="搜文案关键词 / 作者 / 监控备注 / 作品 ID…"
-            aria-label="搜索汇总素材"
+            placeholder="Search caption keywords / author / monitor note / post ID…"
+            aria-label="Search aggregated materials"
           />
         </label>
 
@@ -937,9 +937,9 @@ export function MediaHubGallery({ ctx }) {
           <SelectBox
             value={effectivePf}
             onChange={val => { setPfFilter(val); setPage(1); }}
-            ariaLabel="按平台筛选"
+            ariaLabel="Filter by platform"
             options={[
-              { value: "all", label: "全部平台", icon: "globe" },
+              { value: "all", label: "All Platforms", icon: "globe" },
               ...PLATFORMS.map(p => ({ value: p.id, label: p.name, dot: p.color })),
             ]}
           />
@@ -948,11 +948,11 @@ export function MediaHubGallery({ ctx }) {
         <SelectBox
           value={mediaType}
           onChange={val => { setMediaType(val); setPage(1); }}
-          ariaLabel="按媒体类型筛选"
+          ariaLabel="Filter by media type"
           options={[
-            { value: "", label: "全部载体" },
-            { value: "video", label: "视频", icon: "film" },
-            { value: "images", label: "图文 / 图集", icon: "image" },
+            { value: "", label: "All Carriers" },
+            { value: "video", label: "Video", icon: "film" },
+            { value: "images", label: "Image & text / Gallery", icon: "image" },
           ]}
         />
 
@@ -962,8 +962,8 @@ export function MediaHubGallery({ ctx }) {
           className="mx-num-input"
           value={minLikes}
           onChange={e => { setMinLikes(e.target.value); setPage(1); }}
-          placeholder="最低赞数"
-          aria-label="最低点赞数"
+          placeholder="Minimum like count"
+          aria-label="Minimum likes"
         />
 
         <label className="mx-inline-check">
@@ -972,7 +972,7 @@ export function MediaHubGallery({ ctx }) {
             checked={localOnly}
             onChange={e => { setLocalOnly(e.target.checked); setPage(1); }}
           />
-          <span>仅已下载</span>
+          <span>Downloaded only</span>
         </label>
 
         <label className="mx-inline-check">
@@ -981,61 +981,61 @@ export function MediaHubGallery({ ctx }) {
             checked={transcriptOnly}
             onChange={e => { setTranscriptOnly(e.target.checked); setPage(1); }}
           />
-          <span>仅已提文案</span>
+          <span>Extracted copy only</span>
         </label>
 
         <SelectBox
           value={sort}
           onChange={val => { setSort(val); setPage(1); }}
-          ariaLabel="排序方式"
+          ariaLabel="Sort by"
           options={[
-            { value: "latest", label: "最新抓取入库" },
-            { value: "publish_desc", label: "最新发布时间" },
-            { value: "likes_desc", label: "点赞从高到低" },
-            { value: "comments_desc", label: "评论从高到低" },
+            { value: "latest", label: "Last scraped into library" },
+            { value: "publish_desc", label: "Latest publish time" },
+            { value: "likes_desc", label: "Likes: high to low" },
+            { value: "comments_desc", label: "Comments: high to low" },
           ]}
         />
 
         <button type="button" className="ghost sm" onClick={toggleCheckPage} disabled={!data.items.length}>
-          {pageAllChecked ? "取消本页" : "全选本页"}
+          {pageAllChecked ? "Deselect this page" : "Select all on this page"}
         </button>
 
         <button type="button" className="ghost sm" onClick={() => setUploadModalOpen(true)}>
-          <Icon name="plus" /><span>本地文件提文案</span>
+          <Icon name="plus" /><span>Extract captions from local file</span>
         </button>
 
         <button type="button" className="ghost sm" disabled={exportingXlsx} onClick={() => exportTranscriptsExcel({ selectedOnly: false })}>
-          <Icon name="download" /><span>{exportingXlsx ? "导出中…" : "导出文案表"}</span>
+          <Icon name="download" /><span>{exportingXlsx ? "Exporting…" : "Export captions sheet"}</span>
         </button>
 
-        <div className="mx-view-seg" role="group" aria-label="布局切换">
+        <div className="mx-view-seg" role="group" aria-label="Switch layout">
           <button type="button" className={layout === "grid" ? "active" : ""} onClick={() => setLayout("grid")}>
-            <Icon name="grid" /><span>画廊</span>
+            <Icon name="grid" /><span>Gallery</span>
           </button>
           <button type="button" className={layout === "table" ? "active" : ""} onClick={() => setLayout("table")}>
-            <Icon name="list" /><span>表格</span>
+            <Icon name="list" /><span>Table</span>
           </button>
         </div>
       </div>
 
       {/* Batch Transcript Action Bar */}
       {checkedMap.size > 0 && (
-        <div className="mx-batch-strip" role="region" aria-label="批量文案提取操作栏">
-          <span className="mx-batch-cnt">已选 <b>{checkedMap.size}</b> 条素材</span>
+        <div className="mx-batch-strip" role="region" aria-label="Batch copy extraction toolbar">
+          <span className="mx-batch-cnt">Selected <b>{checkedMap.size}</b> assets</span>
           <SelectBox
             value={presetId}
             onChange={setPresetId}
-            ariaLabel="批量分析预设模板"
+            ariaLabel="Batch analysis preset templates"
             options={presetOptions}
           />
           <button type="button" className="sm" onClick={submitBatchExtract}>
-            <Icon name="captions" />批量提取文案与拆解
+            <Icon name="captions" />Batch extract copy & breakdown
           </button>
           <button type="button" className="ghost sm" disabled={exportingXlsx} onClick={() => exportTranscriptsExcel({ selectedOnly: true })}>
-            <Icon name="download" />导出所选文案 (.xlsx)
+            <Icon name="download" />Export selected captions (.xlsx)
           </button>
           <button type="button" className="ghost sm" onClick={() => setCheckedMap(new Map())}>
-            清空选择
+            Clear selection
           </button>
         </div>
       )}
@@ -1043,17 +1043,17 @@ export function MediaHubGallery({ ctx }) {
       {/* Full-Width Gallery / Table Body */}
       <div className="mx-hub-body">
         {loading && !data.items.length ? (
-          <div className="mx-empty-box"><span>{ctx.globalMode ? "正在汇聚多平台作品库…" : `正在加载 ${pfName} 作品库…`}</span></div>
+          <div className="mx-empty-box"><span>{ctx.globalMode ? "Aggregating multi-platform content library…" : `Loading ${pfName} Works library…`}</span></div>
         ) : data.items.length === 0 ? (
           <div className="mx-empty-box">
             <Icon name="image" />
-            <b>没有匹配的内容记录</b>
-            <span>调整筛选条件，点击上方「本地文件提文案」，或前往「主页作品监控 / 关键词采集 / 链接下载」捕获新内容。</span>
+            <b>No matching content records</b>
+            <span>Adjust the filters, click "Extract Copy from Local Files" above, or go to "Profile Post Monitoring / Keyword Collection / Link Download" to capture new content.</span>
           </div>
         ) : layout === "grid" ? (
           <div className="mx-gallery-grid">
             {data.items.map(item => {
-              const pf = PF_MAP[item.platform] || { short: item.platform === "generic" ? "本地" : item.platform, color: "#64748b" };
+              const pf = PF_MAP[item.platform] || { short: item.platform === "generic" ? "Local" : item.platform, color: "#64748b" };
               const active = selected?.uid === item.uid || lastViewedUid === item.uid;
               const isChecked = checkedMap.has(item.uid);
               const trSt = item.transcript_status;
@@ -1067,12 +1067,12 @@ export function MediaHubGallery({ ctx }) {
                   onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openItem(item); } }}
                 >
                   <div className="mx-gcard-cover">
-                    <label className="mx-gcard-check" onClick={e => e.stopPropagation()} title="勾选用于批量提取文案">
+                    <label className="mx-gcard-check" onClick={e => e.stopPropagation()} title="Select for batch caption extraction">
                       <input
                         type="checkbox"
                         checked={isChecked}
                         onChange={e => toggleCheckItem(item, e)}
-                        aria-label={`选择作品 ${item.desc}`}
+                        aria-label={`Select work ${item.desc}`}
                       />
                     </label>
                     {item.cover_url ? (
@@ -1099,13 +1099,13 @@ export function MediaHubGallery({ ctx }) {
                       <div className="mx-mini-ph"><Icon name={item.media_type === "images" ? "image" : "film"} /></div>
                     )}
                     <span className="mx-mini-pf" style={{ "--pf-c": pf.color }}>{pf.short}</span>
-                    <span className="mx-mini-kind">{(item.platform === "twitter" || item.platform === "facebook") && !item.cover_url && !item.local_ready && item.media_type !== "video" ? "纯文本" : (item.media_type === "images" ? "图集" : "视频")}</span>
+                    <span className="mx-mini-kind">{(item.platform === "twitter" || item.platform === "facebook") && !item.cover_url && !item.local_ready && item.media_type !== "video" ? "Plain text" : (item.media_type === "images" ? "Gallery" : "Video")}</span>
                     {trSt === "done" ? (
-                      <span className="mx-mini-tr done"><Icon name="captions" />已提文案</span>
+                      <span className="mx-mini-tr done"><Icon name="captions" />Copy extracted</span>
                     ) : ACTIVE_TR_STATES.has(trSt) ? (
-                      <span className="mx-mini-tr running">提取中…</span>
+                      <span className="mx-mini-tr running">Extracting…</span>
                     ) : item.local_ready ? (
-                      <span className="mx-mini-local">已存本地</span>
+                      <span className="mx-mini-local">Saved locally</span>
                     ) : null}
                   </div>
                   <div className="mx-gcard-body">
@@ -1132,13 +1132,13 @@ export function MediaHubGallery({ ctx }) {
               <thead>
                 <tr>
                   <th style={{ width: "34px" }}>
-                    <input type="checkbox" checked={pageAllChecked} onChange={toggleCheckPage} aria-label="全选本页" />
+                    <input type="checkbox" checked={pageAllChecked} onChange={toggleCheckPage} aria-label="Select all on this page" />
                   </th>
-                  <th>平台 / 来源</th>
-                  <th>作品内容</th>
-                  <th>作者 / 任务</th>
-                  <th>互动指标</th>
-                  <th>媒体与文案状态</th>
+                  <th>Platform / Source</th>
+                  <th>Work content</th>
+                  <th>Author / Task</th>
+                  <th>Engagement metrics</th>
+                  <th>Media & caption status</th>
                 </tr>
               </thead>
               <tbody>
@@ -1154,7 +1154,7 @@ export function MediaHubGallery({ ctx }) {
                       onClick={() => openItem(item)}
                     >
                       <td onClick={e => e.stopPropagation()}>
-                        <input type="checkbox" checked={isChecked} onChange={e => toggleCheckItem(item, e)} aria-label="选择此行" />
+                        <input type="checkbox" checked={isChecked} onChange={e => toggleCheckItem(item, e)} aria-label="Select this row" />
                       </td>
                       <td>
                         <span className="mx-mini-pf inline" style={{ "--pf-c": pf.color }}>{pf.short}</span>
@@ -1173,13 +1173,13 @@ export function MediaHubGallery({ ctx }) {
                       <td>
                         <div style={{ display: "flex", gap: "5px", flexWrap: "wrap" }}>
                           <span className={`mx-st-pill ${item.local_ready ? "ok" : "muted"}`}>
-                            {item.local_ready ? "已存本地" : (item.download_status === "own" ? "自有作品" : "仅元数据")}
+                            {item.local_ready ? "Saved locally" : (item.download_status === "own" ? "Own works" : "Metadata only")}
                           </span>
                           {item.transcript_status === "done" && (
-                            <span className="mx-st-pill tr-ok">已提文案</span>
+                            <span className="mx-st-pill tr-ok">Copy extracted</span>
                           )}
                           {ACTIVE_TR_STATES.has(item.transcript_status) && (
-                            <span className="mx-st-pill tr-run">提取中</span>
+                            <span className="mx-st-pill tr-run">Extracting</span>
                           )}
                         </div>
                       </td>
@@ -1195,11 +1195,11 @@ export function MediaHubGallery({ ctx }) {
         {data.pages > 1 && (
           <div className="mx-pager">
             <button type="button" className="ghost sm" disabled={page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}>
-              <Icon name="prev" />上一页
+              <Icon name="prev" />Previous page
             </button>
-            <span className="mut">第 {data.page} / {data.pages} 页 · 共 {fmtCount(data.total)} 条</span>
+            <span className="mut">No. {data.page} / {data.pages} Page · of {fmtCount(data.total)} items</span>
             <button type="button" className="ghost sm" disabled={page >= data.pages} onClick={() => setPage(p => Math.min(data.pages, p + 1))}>
-              下一页<Icon name="next" />
+              Next page<Icon name="next" />
             </button>
           </div>
         )}
@@ -1211,7 +1211,7 @@ export function MediaHubGallery({ ctx }) {
           className="mx-studio-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="作品详情与 AI 拆解工作台"
+          aria-label="Work details & AI breakdown workbench"
           onClick={e => { if (e.target === e.currentTarget) closeStudio(); }}
         >
           <div className="mx-studio-dialog">
@@ -1231,24 +1231,24 @@ export function MediaHubGallery({ ctx }) {
                   <span><Icon name="msg" />{fmtCount(headComments)}</span>
                 </span>
                 {detail?.local_file_paths?.length > 0 && (
-                  <span className="mx-st-pill ok">本地文件 ({detail.local_file_paths.length})</span>
+                  <span className="mx-st-pill ok">Local file ({detail.local_file_paths.length})</span>
                 )}
                 {detailLoading && (
-                  <span className="mx-st-pill tr-run">载入中…</span>
+                  <span className="mx-st-pill tr-run">Loading…</span>
                 )}
               </div>
 
               <div className="mx-studio-head-ctrl">
                 {selectedIndex >= 0 && (
-                  <div className="mx-studio-nav" role="group" aria-label="作品上下条切换">
+                  <div className="mx-studio-nav" role="group" aria-label="Switch between previous/next works">
                     <button
                       type="button"
                       className="ghost sm"
                       disabled={!hasPrevItem}
                       onClick={() => hasPrevItem && openItem(listItems[selectedIndex - 1])}
-                      title="上一条作品 (← 或 K)"
+                      title="Previous post (← or K)"
                     >
-                      <Icon name="prev" /><span>上一条</span>
+                      <Icon name="prev" /><span>Previous</span>
                     </button>
                     <span className="mx-studio-counter">{selectedIndex + 1} / {listItems.length}</span>
                     <button
@@ -1256,9 +1256,9 @@ export function MediaHubGallery({ ctx }) {
                       className="ghost sm"
                       disabled={!hasNextItem}
                       onClick={() => hasNextItem && openItem(listItems[selectedIndex + 1])}
-                      title="下一条作品 (→ 或 J)"
+                      title="Next post (→ or J)"
                     >
-                      <span>下一条</span><Icon name="next" />
+                      <span>Next item</span><Icon name="next" />
                     </button>
                   </div>
                 )}
@@ -1266,8 +1266,8 @@ export function MediaHubGallery({ ctx }) {
                   type="button"
                   className="ghost sm mx-studio-close"
                   onClick={closeStudio}
-                  aria-label="关闭工作台"
-                  title="关闭工作台 (Esc)"
+                  aria-label="Close Workbench"
+                  title="Close Workbench (Esc)"
                 >
                   <Icon name="x" />
                 </button>
@@ -1277,12 +1277,12 @@ export function MediaHubGallery({ ctx }) {
             {/* Studio Main Body */}
             {detailLoading && !detail ? (
               <div className="mx-studio-loading">
-                <span>正在载入媒体与文案详情…</span>
+                <span>Loading media and copy details…</span>
               </div>
             ) : detail ? (
               <div className={`mx-studio-body ${detailLoading && !detailMatchesSelected ? "is-switching" : ""}`}>
                 {/* Left Fixed Media & Origin Column */}
-                <section className="mx-studio-left" aria-label="媒体播放与原作品信息">
+                <section className="mx-studio-left" aria-label="Media playback & original work info">
                   <div className="mx-studio-stage">
                     {activeSlide ? (
                       activeSlide.kind === "video" ? (
@@ -1305,7 +1305,7 @@ export function MediaHubGallery({ ctx }) {
                         />
                       )
                     ) : (
-                      <div className="mx-detail-empty"><Icon name="image" /><span>暂无可播放媒体流</span></div>
+                      <div className="mx-detail-empty"><Icon name="image" /><span>No playable media stream</span></div>
                     )}
 
                     {mediaSlides.length > 1 && (
@@ -1333,29 +1333,29 @@ export function MediaHubGallery({ ctx }) {
                             className="mx-studio-cap-toggle"
                             onClick={() => setCaptionExpanded(v => !v)}
                           >
-                            {captionExpanded ? "收起描述" : "展开全部描述"}
+                            {captionExpanded ? "Collapse description" : "Expand all descriptions"}
                           </button>
                         )}
                       </div>
                     )}
 
                     <div className="mx-detail-actions-grid">
-                      <button type="button" className="ghost sm" onClick={() => copyText(detail.desc, "原作品描述已复制")} disabled={!detail.desc}>
-                        <Icon name="copy" /><span>复制描述</span>
+                      <button type="button" className="ghost sm" onClick={() => copyText(detail.desc, "Original post description copied")} disabled={!detail.desc}>
+                        <Icon name="copy" /><span>Copy description</span>
                       </button>
                       {detail.local_file_paths?.length > 0 && (
                         <button type="button" className="ghost sm" onClick={revealLocal}>
-                          <Icon name="folder" /><span>定位文件</span>
+                          <Icon name="folder" /><span>Locate file</span>
                         </button>
                       )}
                       {extUrl && (
                         <a className="mx-btn-link ghost sm" href={extUrl} target="_blank" rel="noopener noreferrer">
-                          <Icon name="external" /><span>原网页</span>
+                          <Icon name="external" /><span>Original page</span>
                         </a>
                       )}
                       {detail.can_repost && (
                         <button type="button" className="ghost sm" onClick={() => sendToMatrixPublish("original")}>
-                          <Icon name="send" /><span>原样群发</span>
+                          <Icon name="send" /><span>Mass send as-is</span>
                         </button>
                       )}
                     </div>
@@ -1363,13 +1363,13 @@ export function MediaHubGallery({ ctx }) {
                 </section>
 
                 {/* Right Spacious AI Copywriting, Breakdown & Comments Workbench */}
-                <section className="mx-studio-right" aria-label="AI 文案与拆解工作区">
+                <section className="mx-studio-right" aria-label="AI Copywriting & Breakdown Workspace">
                   {/* Pinned Top Controls & Tabs */}
                   <div className="mx-studio-toolbar">
                     <div className="mx-studio-ai-bar">
                       <div className="mx-tr-head-title">
                         <Icon name="captions" />
-                        <h4>AI 文案与拆解</h4>
+                        <h4>AI Copywriting & Breakdown</h4>
                         {transcript?.extract_source && (
                           <span className="mx-tr-src-badge">
                             {EXTRACT_SOURCE_LABELS[transcript.extract_source] || transcript.extract_source}
@@ -1381,7 +1381,7 @@ export function MediaHubGallery({ ctx }) {
                         <SelectBox
                           value={presetId}
                           onChange={setPresetId}
-                          ariaLabel="选择文案分析预设模板"
+                          ariaLabel="Select copy analysis preset template"
                           options={presetOptions}
                         />
                         <button
@@ -1389,10 +1389,10 @@ export function MediaHubGallery({ ctx }) {
                           className="sm"
                           disabled={extractBusy || isTrRunning}
                           onClick={() => (hasTrContent ? triggerReanalyze() : triggerExtract(detail.source_kind, detail.id))}
-                          title={hasTrContent ? "复用已提取文本，按所选预设重新 AI 拆解（0语音成本）" : "开始提取文案并执行 AI 拆解"}
+                          title={hasTrContent ? "Reuse extracted text and re-run AI breakdown with the selected preset (0 voice cost)" : "Start extracting copy and run AI breakdown"}
                         >
                           <Icon name={hasTrContent ? "sparkles" : "captions"} />
-                          <span>{isTrRunning ? "提取中…" : (hasTrContent ? "换模板解析" : "一键提取")}</span>
+                          <span>{isTrRunning ? "Extracting…" : (hasTrContent ? "Re-parse with a different template" : "One-click extract")}</span>
                         </button>
                         {hasTrContent && (
                           <button
@@ -1400,8 +1400,8 @@ export function MediaHubGallery({ ctx }) {
                             className="ghost sm mx-icon-sq-btn"
                             disabled={extractBusy || isTrRunning}
                             onClick={() => triggerExtract(detail.source_kind, detail.id, { forceAsr: true })}
-                            title="重新提取媒体字幕/语音与画面"
-                            aria-label="重新提取媒体"
+                            title="Re-extract media subtitles/audio and visuals"
+                            aria-label="Re-extract media"
                           >
                             <Icon name="refresh" />
                           </button>
@@ -1410,16 +1410,16 @@ export function MediaHubGallery({ ctx }) {
                           type="button"
                           className="ghost sm mx-tr-cfg-btn"
                           onClick={openQuickSetupModal}
-                          title="极速配置语音与 AI 拆解模型"
+                          title="Lightning-fast setup of voice and AI breakdown models"
                         >
                           <Icon name="settings" />
-                          <span>接口配置</span>
+                          <span>API configuration</span>
                         </button>
                       </div>
                     </div>
 
                     {/* 4-Tab Primary Navigation */}
-                    <div className="mx-studio-tabs" role="tablist" aria-label="工作区视图切换">
+                    <div className="mx-studio-tabs" role="tablist" aria-label="Workspace view toggle">
                       <button
                         type="button"
                         role="tab"
@@ -1427,8 +1427,8 @@ export function MediaHubGallery({ ctx }) {
                         className={trTab === "polished" ? "active" : ""}
                         onClick={() => setTrTab("polished")}
                       >
-                        <span>精校文案</span>
-                        {polishedDirty && <em className="mx-studio-dirty-dot" title="有未保存修改" />}
+                        <span>Proofread copy</span>
+                        {polishedDirty && <em className="mx-studio-dirty-dot" title="Unsaved changes" />}
                       </button>
                       <button
                         type="button"
@@ -1437,7 +1437,7 @@ export function MediaHubGallery({ ctx }) {
                         className={trTab === "segments" ? "active" : ""}
                         onClick={() => setTrTab("segments")}
                       >
-                        <span>{segments.length > 0 ? "逐字稿" : (transcript?.visual_ocr_text ? "画面文字" : "原稿")}</span>
+                        <span>{segments.length > 0 ? "Transcript" : (transcript?.visual_ocr_text ? "On-screen text" : "Original draft")}</span>
                         {segments.length > 0 && <b className="mx-studio-tab-cnt">{segments.length}</b>}
                       </button>
                       <button
@@ -1447,7 +1447,7 @@ export function MediaHubGallery({ ctx }) {
                         className={trTab === "breakdown" ? "active" : ""}
                         onClick={() => setTrTab("breakdown")}
                       >
-                        <span>AI 拆解</span>
+                        <span>AI Breakdown</span>
                         {hasStructuredBreakdown && <span className="mx-studio-tab-dot" aria-hidden="true" />}
                       </button>
                       <button
@@ -1457,7 +1457,7 @@ export function MediaHubGallery({ ctx }) {
                         className={trTab === "comments" ? "active" : ""}
                         onClick={() => setTrTab("comments")}
                       >
-                        <span>高赞评论</span>
+                        <span>Top-liked comments</span>
                         {commentList.length > 0 && <b className="mx-studio-tab-cnt">{commentList.length}</b>}
                       </button>
                     </div>
@@ -1469,8 +1469,8 @@ export function MediaHubGallery({ ctx }) {
                       {isTrRunning && (
                         <div className="mx-tr-prog-box" role="status" aria-live="polite">
                           <div className="mx-tr-prog-top">
-                            <b>{liveProgress?.phase_label || (transcript?.status === "analyzing" ? "正在执行 AI 深度拆解…" : "正在快速采样媒体与识别内容…")}</b>
-                            <button type="button" className="ghost sm danger" onClick={cancelRunningTranscript}>取消</button>
+                            <b>{liveProgress?.phase_label || (transcript?.status === "analyzing" ? "Running AI deep breakdown…" : "Quickly sampling media and recognizing content…")}</b>
+                            <button type="button" className="ghost sm danger" onClick={cancelRunningTranscript}>Cancel</button>
                           </div>
                           <div className={`progress-track is-compact ${liveProgress?.percent != null ? "" : "is-indeterminate"}`}>
                             <div className="progress-fill" style={liveProgress?.percent != null ? { width: `${Math.min(100, Math.max(3, liveProgress.percent))}%` } : undefined} />
@@ -1482,14 +1482,14 @@ export function MediaHubGallery({ ctx }) {
                         <div className="mx-tr-err-box" role="alert">
                           <div className="mx-tr-err-msg">
                             <Icon name="alert" />
-                            <span>{transcript.error || "提取未完成，请检查媒体文件或模型接口设置"}</span>
+                            <span>{transcript.error || "Extraction incomplete. Check the media file or model API settings."}</span>
                           </div>
                           <div className="mx-tr-err-actions">
                             <button type="button" className="sm" onClick={() => triggerExtract(detail.source_kind, detail.id, { forceAsr: true })}>
-                              <Icon name="refresh" /><span>立即重试</span>
+                              <Icon name="refresh" /><span>Retry now</span>
                             </button>
                             <button type="button" className="ghost sm" onClick={openQuickSetupModal}>
-                              <Icon name="settings" /><span>检查配置</span>
+                              <Icon name="settings" /><span>Check configuration</span>
                             </button>
                           </div>
                         </div>
@@ -1503,18 +1503,18 @@ export function MediaHubGallery({ ctx }) {
                       commentList.length > 0 ? (
                         <div className="mx-studio-pane">
                           <div className="mx-tr-hint-row">
-                            <span className="mut">已聚合本地高赞评论 {commentList.length} 条（AI 爆款拆解会自动对照观众痛点）</span>
+                            <span className="mut">Aggregated local top-liked comments {commentList.length} items (the AI viral breakdown automatically matches audience pain points)</span>
                             <button
                               type="button"
                               className="ghost sm"
                               onClick={() => {
                                 const text = commentList
-                                  .map(c => `${c.user_nickname}${c.ip_label ? `(${c.ip_label})` : ""} [${fmtCount(c.like_count)}赞]: ${c.text}`)
+                                  .map(c => `${c.user_nickname}${c.ip_label ? `(${c.ip_label})` : ""} [${fmtCount(c.like_count)}Likes]: ${c.text}`)
                                   .join("\n");
-                                copyText(text, `已复制全部 ${commentList.length} 条评论`);
+                                copyText(text, `Copied all ${commentList.length} comments`);
                               }}
                             >
-                              <Icon name="copy" /><span>复制全部评论</span>
+                              <Icon name="copy" /><span>Copy all comments</span>
                             </button>
                           </div>
                           <div className="mx-studio-cmt-list">
@@ -1533,18 +1533,18 @@ export function MediaHubGallery({ ctx }) {
                       ) : (
                         <div className="mx-studio-empty-cta">
                           <Icon name="msg" />
-                          <b>暂无本地评论明细</b>
-                          <p>抓取该作品评论后将自动汇聚至此，并在执行 AI 爆款拆解时自动融入评论区受众关注点分析。</p>
+                          <b>No local comment details yet</b>
+                          <p>Comments scraped from this post will be aggregated here automatically and factored into the audience-interest analysis when running the AI viral post breakdown.</p>
                         </div>
                       )
                     ) : !hasTrContent ? (
                       <div className="mx-studio-empty-cta">
                         <Icon name="captions" />
-                        <b>{isTrRunning ? "正在提取文案与 AI 拆解…" : "尚未提取该作品文案"}</b>
+                        <b>{isTrRunning ? "Extracting copy and AI breakdown…" : "Captions for this post have not been extracted yet"}</b>
                         <p>
                           {isTrRunning
-                            ? "完成后将自动呈现精校纯文案、可跳转时间轴逐字稿与结构化拆解报告，也可先切换到「高赞评论」浏览互动。"
-                            : "支持直读原生字幕（0 成本）、ASR 高速语音转写与画面视觉文字识别；提取后可随时切换不同模板反复拆解。"}
+                            ? "When done, the refined clean caption, a seekable timestamped verbatim transcript, and a structured breakdown report will appear automatically; you can also switch to “Top Comments” first to browse engagement."
+                            : "Supports direct native subtitle reading (zero cost), high-speed ASR speech transcription, and on-screen text recognition; after extraction, switch templates anytime to re-analyze repeatedly."}
                         </p>
                         {!isTrRunning && (
                           <div className="mx-studio-empty-actions">
@@ -1553,10 +1553,10 @@ export function MediaHubGallery({ ctx }) {
                               disabled={extractBusy}
                               onClick={() => triggerExtract(detail.source_kind, detail.id)}
                             >
-                              <Icon name="captions" /><span>一键提取文案</span>
+                              <Icon name="captions" /><span>One-click extract copy</span>
                             </button>
                             <button type="button" className="ghost" onClick={openQuickSetupModal}>
-                              <Icon name="settings" /><span>语音与模型配置</span>
+                              <Icon name="settings" /><span>Voice & Model Configuration</span>
                             </button>
                           </div>
                         )}
@@ -1566,18 +1566,18 @@ export function MediaHubGallery({ ctx }) {
                       <div className="mx-studio-editor-wrap">
                         <div className="mx-tr-pane-actions">
                           <span className="mut" style={{ fontSize: "12px" }}>
-                            共 {editedPolished.length} 字
-                            {transcript.sidecar_md_path ? " · 已自动同步本地 .md" : ""}
-                            {polishedDirty ? " · 有未保存修改" : ""}
+                            Total {editedPolished.length} characters
+                            {transcript.sidecar_md_path ? " · Local .md auto-synced" : ""}
+                            {polishedDirty ? " · Unsaved changes" : ""}
                           </span>
                           <div style={{ display: "flex", gap: "8px", marginLeft: "auto" }}>
                             {polishedDirty && (
                               <button type="button" className="sm" disabled={savingPolished} onClick={saveEditedPolished}>
-                                <Icon name="save" /><span>{savingPolished ? "保存中…" : "保存修改"}</span>
+                                <Icon name="save" /><span>{savingPolished ? "Saving…" : "Save changes"}</span>
                               </button>
                             )}
-                            <button type="button" className="ghost sm" onClick={() => copyText(editedPolished, "精校文案已复制")}>
-                              <Icon name="copy" /><span>复制文案</span>
+                            <button type="button" className="ghost sm" onClick={() => copyText(editedPolished, "Proofread copy copied")}>
+                              <Icon name="copy" /><span>Copy caption</span>
                             </button>
                           </div>
                         </div>
@@ -1585,8 +1585,8 @@ export function MediaHubGallery({ ctx }) {
                           className="mx-studio-editor"
                           value={editedPolished}
                           onChange={e => { setEditedPolished(e.target.value); setPolishedDirty(true); }}
-                          placeholder="精校后的口播/图文纯文案，可直接在线微调并保存…"
-                          aria-label="精校文案编辑框"
+                          placeholder="Proofread voiceover/image-text plain copy — fine-tune and save online…"
+                          aria-label="Proofread copy editor"
                         />
                       </div>
                     ) : trTab === "segments" ? (() => {
@@ -1602,10 +1602,10 @@ export function MediaHubGallery({ ctx }) {
                             <>
                               <div className="mx-tr-hint-row">
                                 <span className="mut">
-                                  点击任意时间戳立即联动左侧视频跳转播放{/sensevoice|mini-transcribe/i.test(transcript.asr_model || "") ? "（语速智能对轨）" : ""}
+                                  Click any timestamp to instantly jump the video on the left to that point{/sensevoice|mini-transcribe/i.test(transcript.asr_model || "") ? "(speech rate auto-synced to track)" : ""}
                                 </span>
-                                <button type="button" className="ghost sm" onClick={() => copyText(transcript.raw_transcript, "逐字稿已复制")}>
-                                  <Icon name="copy" /><span>复制全文</span>
+                                <button type="button" className="ghost sm" onClick={() => copyText(transcript.raw_transcript, "Transcript copied")}>
+                                  <Icon name="copy" /><span>Copy full text</span>
                                 </button>
                               </div>
                               <div className="mx-studio-seg-list">
@@ -1630,7 +1630,7 @@ export function MediaHubGallery({ ctx }) {
                               </div>
                               {cleanOcr && (
                                 <details className="mx-tr-ocr-details">
-                                  <summary>补充画面识别文字</summary>
+                                  <summary>Add recognized on-screen text</summary>
                                   <div className="mx-tr-ocr-body">
                                     <pre>{cleanOcr}</pre>
                                   </div>
@@ -1640,9 +1640,9 @@ export function MediaHubGallery({ ctx }) {
                           ) : cleanOcr ? (
                             <div className="mx-tr-ocr-clean-card">
                               <div className="mx-tr-hint-row">
-                                <span className="mut">关键帧画面文字与视觉要点</span>
-                                <button type="button" className="ghost sm" onClick={() => copyText(cleanOcr, "画面文字已复制")}>
-                                  <Icon name="copy" /><span>复制内容</span>
+                                <span className="mut">Keyframe on-screen text and visual key points</span>
+                                <button type="button" className="ghost sm" onClick={() => copyText(cleanOcr, "On-screen text copied")}>
+                                  <Icon name="copy" /><span>Copy content</span>
                                 </button>
                               </div>
                               <div className="mx-studio-raw-box">
@@ -1656,8 +1656,8 @@ export function MediaHubGallery({ ctx }) {
                           ) : (
                             <div className="mx-studio-empty-cta">
                               <Icon name="captions" />
-                              <b>暂无分段逐字稿</b>
-                              <p>该素材未生成时间轴分段，请直接查看「精校文案」或「AI 拆解」。</p>
+                              <b>No segmented transcript yet</b>
+                              <p>No timeline segments generated for this asset; see "Refined Copy" or "AI Breakdown" directly.</p>
                             </div>
                           )}
                         </div>
@@ -1667,7 +1667,7 @@ export function MediaHubGallery({ ctx }) {
                       <div className="mx-studio-breakdown">
                         {structured.summary && (
                           <div className="mx-tr-card mx-studio-card">
-                            <b>核心摘要</b>
+                            <b>Core summary</b>
                             <p>{structured.summary}</p>
                             {Array.isArray(structured.keywords) && structured.keywords.length > 0 && (
                               <div className="mx-tr-kws">
@@ -1679,14 +1679,14 @@ export function MediaHubGallery({ ctx }) {
 
                         {structured.hook && (
                           <div className="mx-tr-card mx-studio-card accent">
-                            <b>黄金前 3 秒钩子 (Hook)</b>
+                            <b>Golden first-3-second hook (Hook)</b>
                             <p>{structured.hook}</p>
                           </div>
                         )}
 
                         {Array.isArray(structured.pain_points) && structured.pain_points.length > 0 && (
                           <div className="mx-tr-card mx-studio-card">
-                            <b>核心痛点与高光价值点</b>
+                            <b>Key pain points and standout value points</b>
                             <ul>
                               {structured.pain_points.map((pt, i) => <li key={i}>{pt}</li>)}
                             </ul>
@@ -1702,22 +1702,22 @@ export function MediaHubGallery({ ctx }) {
 
                         {structured.comment_insights && (
                           <div className="mx-tr-card mx-studio-card">
-                            <b>评论区观众关注点对照</b>
+                            <b>Comment-section audience focus comparison</b>
                             <p style={{ whiteSpace: "pre-wrap" }}>{structured.comment_insights}</p>
                           </div>
                         )}
 
                         {Array.isArray(structured.storyboard) && structured.storyboard.length > 0 && (
                           <div className="mx-tr-card mx-studio-card">
-                            <b>分镜逐字脚本表（点击时间联动左侧播放器）</b>
+                            <b>Storyboard word-for-word script table (click a timestamp to sync the player on the left)</b>
                             <div className="mx-tr-sb-wrap">
                               <table className="mx-tr-sb-table mx-studio-sb-table">
                                 <thead>
                                   <tr>
-                                    <th style={{ width: "92px" }}>时间</th>
-                                    <th style={{ width: "24%" }}>画面 / 花字</th>
-                                    <th style={{ width: "44%" }}>口播台词</th>
-                                    <th>剪辑建议</th>
+                                    <th style={{ width: "92px" }}>Time</th>
+                                    <th style={{ width: "24%" }}>Visuals / Stylized text</th>
+                                    <th style={{ width: "44%" }}>Voiceover script</th>
+                                    <th>Editing suggestions</th>
                                   </tr>
                                 </thead>
                                 <tbody>
@@ -1749,7 +1749,7 @@ export function MediaHubGallery({ ctx }) {
                         {(rewriteObj.title || rewriteObj.body) && (
                           <div className="mx-tr-card mx-studio-card mx-tr-rw-box">
                             <div className="mx-tr-rw-head">
-                              <b>跨平台二创改写成品</b>
+                              <b>Cross-platform derivative rewrite output</b>
                               <div style={{ display: "flex", gap: "6px" }}>
                                 <button
                                   type="button"
@@ -1762,17 +1762,17 @@ export function MediaHubGallery({ ctx }) {
                                         ? rewriteObj.topics.map(t => `#${t}`).join(" ")
                                         : "",
                                     ].filter(Boolean).join("\n\n");
-                                    copyText(full, "二创标题+正文+话题已复制");
+                                    copyText(full, "Remix title + body + hashtags copied");
                                   }}
                                 >
-                                  <Icon name="copy" />复制全套
+                                  <Icon name="copy" />Copy full set
                                 </button>
                                 <button type="button" className="sm" onClick={() => sendToMatrixPublish("rewrite")}>
-                                  <Icon name="send" />用此改写群发
+                                  <Icon name="send" />Use this rewrite for mass sending
                                 </button>
                               </div>
                             </div>
-                            {rewriteObj.title && <div className="mx-tr-rw-title">标题：{rewriteObj.title}</div>}
+                            {rewriteObj.title && <div className="mx-tr-rw-title">Title:{rewriteObj.title}</div>}
                             {rewriteObj.body && <p style={{ whiteSpace: "pre-wrap" }}>{rewriteObj.body}</p>}
                             {Array.isArray(rewriteObj.topics) && rewriteObj.topics.length > 0 && (
                               <div className="mx-tr-kws">
@@ -1785,8 +1785,8 @@ export function MediaHubGallery({ ctx }) {
                         {!hasStructuredBreakdown && (
                           <div className="mx-studio-empty-cta">
                             <Icon name="sparkles" />
-                            <b>当前尚未生成结构化 AI 拆解</b>
-                            <p>已复用本条语音转写缓存（0 语音成本），点选下方任意模板即可立即生成深度拆解报告：</p>
+                            <b>No structured AI breakdown generated yet</b>
+                            <p>Reused this voice transcription cache (0 voice cost); select any template below to instantly generate an in-depth breakdown report:</p>
                             <div className="mx-studio-empty-actions">
                               {breakdownPresets.map(p => (
                                 <button
@@ -1820,22 +1820,22 @@ export function MediaHubGallery({ ctx }) {
                               triggerReanalyze();
                             }
                           }}
-                          placeholder="输入附加要求（如“改成小红书种草语气，200字内”），按回车或点上方「换模板解析」…"
+                          placeholder="Enter additional requirements (e.g. 'Rewrite in Xiaohongshu seeding tone, under 200 characters'), press Enter or click 'Switch Template & Parse' above…"
                         />
                       </div>
                     )}
 
                     <div className="mx-tr-footer-bar">
                       {hasTrContent ? (
-                        <div className="mx-tr-export-pills" role="group" aria-label="导出格式">
-                          <span className="mut">导出</span>
+                        <div className="mx-tr-export-pills" role="group" aria-label="Export format">
+                          <span className="mut">Export</span>
                           <button type="button" className="ghost sm" onClick={() => exportSingleFormat("txt")}>TXT</button>
                           <button type="button" className="ghost sm" onClick={() => exportSingleFormat("srt")}>SRT</button>
                           <button type="button" className="ghost sm" onClick={() => exportSingleFormat("md")}>MD</button>
                           <button type="button" className="ghost sm" onClick={() => exportSingleFormat("json")}>JSON</button>
                         </div>
                       ) : (
-                        <span className="mut" style={{ fontSize: "12px" }}>提取完成后可导出 TXT / SRT / MD / JSON</span>
+                        <span className="mut" style={{ fontSize: "12px" }}>Once extraction completes, export as TXT / SRT / MD / JSON</span>
                       )}
 
                       <div className="mx-tr-footer-cta">
@@ -1843,17 +1843,17 @@ export function MediaHubGallery({ ctx }) {
                           type="button"
                           className="ghost sm"
                           onClick={() => setShowPromptBox(v => !v)}
-                          title="添加自定义补充拆解指令"
+                          title="Add custom supplementary breakdown instructions"
                         >
-                          {showPromptBox ? "收起指令" : "+指令"}
+                          {showPromptBox ? "Collapse prompt" : "+Command"}
                         </button>
                         {hasTrContent ? (
                           <button type="button" className="sm" onClick={() => sendToMatrixPublish("transcript")}>
-                            <Icon name="send" /><span>带入群发</span>
+                            <Icon name="send" /><span>Add to bulk send</span>
                           </button>
                         ) : detail.can_repost ? (
                           <button type="button" className="sm" onClick={() => sendToMatrixPublish("original")}>
-                            <Icon name="send" /><span>原样群发</span>
+                            <Icon name="send" /><span>Mass send as-is</span>
                           </button>
                         ) : null}
                       </div>
@@ -1863,7 +1863,7 @@ export function MediaHubGallery({ ctx }) {
               </div>
             ) : (
               <div className="mx-studio-loading">
-                <span>未找到该作品详情，请切换其他作品重试。</span>
+                <span>Details for this post not found. Switch to another post and try again.</span>
               </div>
             )}
           </div>
@@ -1873,17 +1873,17 @@ export function MediaHubGallery({ ctx }) {
 
       {/* Local Media Upload for Transcript Modal */}
       {uploadModalOpen && createPortal(
-        <div className="mx-modal-backdrop" role="dialog" aria-modal="true" aria-label="上传本地文件提取文案" onClick={e => { if (e.target === e.currentTarget && !uploadBusy) setUploadModalOpen(false); }}>
+        <div className="mx-modal-backdrop" role="dialog" aria-modal="true" aria-label="Upload local file to extract copy" onClick={e => { if (e.target === e.currentTarget && !uploadBusy) setUploadModalOpen(false); }}>
           <form className="mx-modal-card" onSubmit={submitLocalUploadExtract}>
             <div className="mx-modal-head">
-              <h3>本地音视频 / 图集文案提取</h3>
-              <button type="button" className="ghost sm" disabled={uploadBusy} onClick={() => setUploadModalOpen(false)} aria-label="关闭">
+              <h3>Local audio/video / gallery caption extraction</h3>
+              <button type="button" className="ghost sm" disabled={uploadBusy} onClick={() => setUploadModalOpen(false)} aria-label="Close">
                 <Icon name="x" />
               </button>
             </div>
             <div className="stack">
               <div className="form-field">
-                <label>选择本地视频、音频或多张图文图片</label>
+                <label>Select local video, audio, or multiple images for an image-text post</label>
                 <label className="mx-file-drop">
                   <input
                     type="file"
@@ -1892,35 +1892,35 @@ export function MediaHubGallery({ ctx }) {
                     onChange={e => setUploadFiles(Array.from(e.target.files || []))}
                   />
                   <Icon name="download" />
-                  <span>{uploadFiles.length ? `已选择 ${uploadFiles.length} 个文件（${uploadFiles.map(f => f.name).join("、").slice(0, 46)}）` : "点击选择本地 MP4 / MOV / MP3 / M4A / JPG / PNG 等文件"}</span>
+                  <span>{uploadFiles.length ? `Selected ${uploadFiles.length} files (${uploadFiles.map(f => f.name).join("、").slice(0, 46)}）` : "Click to select local files such as MP4 / MOV / MP3 / M4A / JPG / PNG"}</span>
                 </label>
               </div>
               <div className="form-grid">
                 <div className="form-field">
-                  <label>备注标题（可选）</label>
+                  <label>Note title (optional)</label>
                   <input
                     type="text"
                     value={uploadTitle}
                     onChange={e => setUploadTitle(e.target.value)}
-                    placeholder="留空默认使用文件名"
+                    placeholder="Leave blank to use the file name by default"
                   />
                 </div>
                 <div className="form-field">
-                  <label>AI 拆解预设</label>
+                  <label>AI Breakdown Presets</label>
                   <SelectBox
                     full
                     value={uploadPreset}
                     onChange={setUploadPreset}
-                    ariaLabel="选择拆解预设"
+                    ariaLabel="Select breakdown preset"
                     options={presetOptions}
                   />
                 </div>
               </div>
             </div>
             <div className="mx-modal-foot">
-              <button type="button" className="ghost" disabled={uploadBusy} onClick={() => setUploadModalOpen(false)}>取消</button>
+              <button type="button" className="ghost" disabled={uploadBusy} onClick={() => setUploadModalOpen(false)}>Cancel</button>
               <button type="submit" disabled={uploadBusy || !uploadFiles.length}>
-                <Icon name="captions" /><span>{uploadBusy ? "正在上传并提交…" : "上传并开始提取"}</span>
+                <Icon name="captions" /><span>{uploadBusy ? "Uploading and submitting…" : "Upload and start extraction"}</span>
               </button>
             </div>
           </form>
@@ -1928,7 +1928,7 @@ export function MediaHubGallery({ ctx }) {
         document.body
       )}
 
-      {/* 免跳走极速配置向导弹窗 */}
+      {/* Quick setup wizard modal without redirect */}
       {quickSetupOpen && (() => {
         const chList = trMeta?.ai_channels?.channels || [];
         const activeChId = trMeta?.ai_channels?.active_channel_id || "default";
@@ -1940,52 +1940,52 @@ export function MediaHubGallery({ ctx }) {
         const groqKeySaved = Boolean(trMeta?.asr_api_key_set && String(trMeta?.asr_base_url || "").includes("groq.com"));
 
         return createPortal(
-          <div className="mx-modal-backdrop" role="dialog" aria-modal="true" aria-label="文案提取极速配置" onClick={e => { if (e.target === e.currentTarget && !qsSaving) setQuickSetupOpen(false); }}>
+          <div className="mx-modal-backdrop" role="dialog" aria-modal="true" aria-label="Copy extraction quick setup" onClick={e => { if (e.target === e.currentTarget && !qsSaving) setQuickSetupOpen(false); }}>
             <form className="mx-modal-card mx-quick-setup-modal" onSubmit={handleQuickSetupSave}>
               <div className="mx-modal-head">
-                <h3><Icon name="captions" /> 文案提取极速配置（选完即用）</h3>
-                <button type="button" className="ghost sm" disabled={qsSaving} onClick={() => setQuickSetupOpen(false)} aria-label="关闭">
+                <h3><Icon name="captions" /> Copy extraction quick setup (ready to use after selection)</h3>
+                <button type="button" className="ghost sm" disabled={qsSaving} onClick={() => setQuickSetupOpen(false)} aria-label="Close">
                   <Icon name="x" />
                 </button>
               </div>
               <div className="stack" style={{ gap: "12px" }}>
                 <div className="form-field" style={{ margin: 0 }}>
-                  <label>1. 选择语音提取方式</label>
+                  <label>1. Select voice extraction method</label>
                   <div className="tr-scene-grid is-compact">
                     <button type="button" className={`tr-scene-card ${qsScene === "no_asr" ? "active" : ""}`} onClick={() => setQsScene("no_asr")}>
-                      <div className="tr-scene-top"><b>✨ 仅用现有 AI 渠道</b><span className="tr-scene-badge ok">免配 Key</span></div>
-                      <p>直读原生字幕 + 画面硬字幕/图文视觉提取，0 额外密钥立即可用</p>
+                      <div className="tr-scene-top"><b>✨ Use existing AI channels only</b><span className="tr-scene-badge ok">No key setup required</span></div>
+                      <p>Reads native subtitles directly + visual extraction of on-screen hard subtitles/image-text; 0 extra keys, ready to use immediately</p>
                     </button>
                     <button type="button" className={`tr-scene-card ${qsScene === "siliconflow" ? "active" : ""}`} onClick={() => setQsScene("siliconflow")}>
-                      <div className="tr-scene-top"><b>🎙️ 硅基流动语音</b><span className="tr-scene-badge accent">国内口播</span></div>
-                      <p>内置 SenseVoice 高速中文转写，只需粘贴 1 个硅基流动 Key</p>
+                      <div className="tr-scene-top"><b>🎙️ SiliconFlow voice</b><span className="tr-scene-badge accent">Domestic voiceover</span></div>
+                      <p>Built-in SenseVoice high-speed Chinese transcription; just paste 1 SiliconFlow Key</p>
                     </button>
                     <button type="button" className={`tr-scene-card ${qsScene === "local" ? "active" : ""}`} onClick={() => setQsScene("local")}>
-                      <div className="tr-scene-top"><b>💻 本地离线服务</b><span className="tr-scene-badge">免费免 Key</span></div>
-                      <p>连接本机 faster-whisper / whisper.cpp 本地端口</p>
+                      <div className="tr-scene-top"><b>💻 Local offline service</b><span className="tr-scene-badge">Free, no key required</span></div>
+                      <p>Connect to a local faster-whisper / whisper.cpp port on this machine</p>
                     </button>
                     <button type="button" className={`tr-scene-card ${qsScene === "groq" ? "active" : ""}`} onClick={() => setQsScene("groq")}>
-                      <div className="tr-scene-top"><b>🌐 Groq Whisper</b><span className="tr-scene-badge">海外极速</span></div>
-                      <p>使用 Groq Whisper-Large-V3-Turbo 高速语音转写</p>
+                      <div className="tr-scene-top"><b>🌐 Groq Whisper</b><span className="tr-scene-badge">Overseas Express</span></div>
+                      <p>Use Groq Whisper-Large-V3-Turbo for high-speed speech transcription</p>
                     </button>
                   </div>
                 </div>
 
                 {qsScene === "siliconflow" && (
                   <div className="form-field" style={{ margin: 0 }}>
-                    <label>粘贴硅基流动 API Key</label>
+                    <label>Paste SiliconFlow API Key</label>
                     <input
                       type="password"
                       value={qsSfKey}
                       onChange={e => setQsSfKey(e.target.value)}
-                      placeholder={sfKeySaved ? "✓ 已保存密钥（留空保持不变）" : "粘贴 sk-... 密钥"}
+                      placeholder={sfKeySaved ? "✓ Key saved (leave blank to keep unchanged)" : "Paste sk-... key"}
                     />
                   </div>
                 )}
 
                 {qsScene === "local" && (
                   <div className="form-field" style={{ margin: 0 }}>
-                    <label>本机语音服务地址（免 API Key）</label>
+                    <label>Local speech service address (no API Key required)</label>
                     <input
                       type="url"
                       value={qsLocalBase}
@@ -1997,42 +1997,42 @@ export function MediaHubGallery({ ctx }) {
 
                 {qsScene === "groq" && (
                   <div className="form-field" style={{ margin: 0 }}>
-                    <label>粘贴 Groq API Key</label>
+                    <label>Paste Groq API Key</label>
                     <input
                       type="password"
                       value={qsGroqKey}
                       onChange={e => setQsGroqKey(e.target.value)}
-                      placeholder={groqKeySaved ? "✓ 已保存密钥（留空保持不变）" : "粘贴 gsk_... 密钥"}
+                      placeholder={groqKeySaved ? "✓ Key saved (leave blank to keep unchanged)" : "Paste gsk_... key"}
                     />
                   </div>
                 )}
 
                 <div className="form-grid" style={{ margin: 0 }}>
                   <div className="form-field" style={{ margin: 0 }}>
-                    <label>2. AI 拆解共享渠道</label>
+                    <label>2. AI breakdown shared channels</label>
                     <SelectBox
                       full
                       value={qsChannelId}
                       onChange={val => { setQsChannelId(val); setQsModelOverride(""); }}
-                      ariaLabel="选择共享模型渠道"
+                      ariaLabel="Select shared model channel"
                       options={[
-                        { value: "", label: `跟随当前激活渠道${curCh ? `（${curCh.display_name}）` : ""}` },
-                        ...chList.map(c => ({ value: c.id, label: `${c.display_name} · ${c.recommended_llm_model || c.model || "未选模型"}` })),
+                        { value: "", label: `Follow current active channel ${curCh ? `（${curCh.display_name}）` : ""}` },
+                        ...chList.map(c => ({ value: c.id, label: `${c.display_name} · ${c.recommended_llm_model || c.model || "No model selected"}` })),
                       ]}
                     />
                   </div>
                   <div className="form-field" style={{ margin: 0 }}>
-                    <label>点选拆解模型{exCount > 0 ? `（已过滤 ${exCount} 个画图/专用模型）` : ""}</label>
+                    <label>Select breakdown model{exCount > 0 ? `(filtered out ${exCount} image/dedicated models)` : ""}</label>
                     <SelectBox
                       full
                       value={qsModelOverride}
                       onChange={setQsModelOverride}
-                      ariaLabel="选择拆解模型"
+                      ariaLabel="Select breakdown model"
                       options={[
-                        { value: "", label: `自动推荐（${recModel || "渠道默认"}）` },
+                        { value: "", label: `Auto-recommended (${recModel || "Channel default"}）` },
                         ...llmModels.map(m => ({
                           value: m.id,
-                          label: `${m.id}${m.vision_likely ? " · 视觉" : ""}`,
+                          label: `${m.id}${m.vision_likely ? " · Vision" : ""}`,
                         })),
                       ]}
                     />
@@ -2040,20 +2040,20 @@ export function MediaHubGallery({ ctx }) {
                 </div>
 
                 <div className="form-field" style={{ margin: 0 }}>
-                  <label>3. 网络访问方式</label>
+                  <label>3. Network access method</label>
                   <SelectBox
                     full
                     value={qsProxyMode}
                     onChange={setQsProxyMode}
-                    ariaLabel="选择网络访问方式"
+                    ariaLabel="Select network access method"
                     options={[
                       {
                         value: "system",
                         label: trMeta?.system_proxy_detected
-                          ? `跟随本机系统代理（已检测 ${trMeta.system_proxy_detected}，推荐）`
-                          : "跟随本机系统代理（开启 Clash/v2ray 时必选）",
+                          ? `Follow local system proxy (detected ${trMeta.system_proxy_detected}, recommended)`
+                          : "Follow local system proxy (required when Clash/v2ray is enabled)",
                       },
-                      { value: "direct", label: "直连（未开代理软件时选用）" },
+                      { value: "direct", label: "Direct connection (select when no proxy software is running)" },
                     ]}
                   />
                 </div>
@@ -2066,14 +2066,14 @@ export function MediaHubGallery({ ctx }) {
               </div>
               <div className="mx-modal-foot" style={{ justifyContent: "space-between" }}>
                 <button type="button" className="ghost sm" onClick={jumpToFullTranscriptSettings}>
-                  打开完整高级设置 →
+                  Open full advanced settings →
                 </button>
                 <div style={{ display: "flex", gap: "8px" }}>
                   <button type="button" className="ghost" disabled={qsTesting || qsSaving} onClick={handleQuickSetupTest}>
-                    <Icon name="bolt" /><span>{qsTesting ? "检测中…" : "一键检测"}</span>
+                    <Icon name="bolt" /><span>{qsTesting ? "Detecting…" : "One-click check"}</span>
                   </button>
                   <button type="submit" disabled={qsSaving}>
-                    <Icon name="check" /><span>{qsSaving ? "保存中…" : "保存并应用"}</span>
+                    <Icon name="check" /><span>{qsSaving ? "Saving…" : "Save & apply"}</span>
                   </button>
                 </div>
               </div>

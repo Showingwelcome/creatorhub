@@ -30,16 +30,16 @@ document.querySelectorAll("main > [data-panel]").forEach(panel => {
 });
 
 const composerSpecs = {
-  monitors: ["t-url", "新建主页作品监控", "粘贴创作者主页链接或 ID，选择账号与下载策略（单条作品请前往「链接下载」）。"],
-  collections: ["col-keywords", "新建关键词采集", "输入关键词并设置采集上限与筛选条件，提交后在列表查看进度。"],
-  comments: ["w-url", "新建评论监控", "粘贴单条作品或创作者主页链接，将自动识别对象类型并持续收集评论。"],
-  danmaku: ["d-w-url", "新建弹幕监控", "粘贴视频或账号主页链接，自动识别对象类型并保留视频时间点弹幕。"],
-  autocomment: ["ac-templates", "新建评论规则", "规则默认关闭，先试跑、检查文案，再手动启用。"],
-  notifications: ["n-name", "添加通知渠道", "配置推送渠道，添加后可发送测试通知。"],
+  monitors: ["t-url", "New Profile Post Monitor", "Paste a creator profile link or ID, then select an account and download strategy (for a single post, go to \"Link Download\")."],
+  collections: ["col-keywords", "New Keyword Collection", "Enter keywords and set collection limits and filter criteria; after submitting, check progress in the list."],
+  comments: ["w-url", "New Comment Monitor", "Paste a single post or creator profile link; the target type will be detected automatically and comments collected continuously."],
+  danmaku: ["d-w-url", "New Danmaku Monitor", "Paste a video or account profile link; the target type is detected automatically and video timeline danmaku is preserved."],
+  autocomment: ["ac-templates", "New Comment Rule", "Rules are off by default; do a trial run, check the copy, then enable manually."],
+  notifications: ["n-name", "Add notification channel", "Configure push channels. After adding one, you can send a test notification."],
 };
 const composerTitle = (key, platform) => key === "collections"
-  ? `新建${({ douyin: "抖音", xhs: "小红书", rednote: "海外小红书", kuaishou: "快手", shipinhao: "视频号", tiktok: "TikTok", bilibili: "哔哩哔哩", instagram: "Instagram", twitter: "Twitter", facebook: "Facebook", youtube: "YouTube" })[platform] || "平台"}关键词采集`
-  : composerSpecs[key]?.[1] || "新建任务";
+  ? `New ${({ douyin: "Douyin", xhs: "Xiaohongshu", rednote: "Overseas Xiaohongshu", kuaishou: "Kuaishou", shipinhao: "WeChat Channels", tiktok: "TikTok", bilibili: "Bilibili", instagram: "Instagram", twitter: "Twitter", facebook: "Facebook", youtube: "YouTube" })[platform] || "Platform"}Keyword Collection`
+  : composerSpecs[key]?.[1] || "New Task";
 // Notifications previously mixed configuration and saved objects in one card.
 const notificationCard = $("n-name").closest(".card");
 const notificationForm = document.createElement("div");
@@ -62,7 +62,7 @@ for (const key of ["monitors", "comments", "danmaku"]) {
   if (key === "monitors") optional.unshift($("t-dir").closest(".form-field") || $("t-dir").parentElement);
   if (!stack || !optional.length) continue;
   const details = document.createElement("details"); details.className = "collection-advanced wb-optional";
-  const summary = document.createElement("summary"); summary.textContent = key === "monitors" ? "备注、分组与存储位置（可选）" : "备注、分组与标签（可选）";
+  const summary = document.createElement("summary"); summary.textContent = key === "monitors" ? "Notes, group & storage location (optional)" : "Notes, group & tags (optional)";
   const body = document.createElement("div"); body.className = "collection-advanced-body stack";
   body.append(...optional); details.append(summary, body);
   const before = [...stack.children].find(el => el.matches("details,.form-actions"));
@@ -71,16 +71,16 @@ for (const key of ["monitors", "comments", "danmaku"]) {
 
 // Configuration is progressively disclosed; the search/record tools stay first.
 const groupSpecs = {
-  accounts: [["accounts", "账号矩阵"], ["runtime", "浏览器内核"], ["proxies", "代理池"]],
-  settings: [["appearance", "外观与体验"], ["downloads", "下载设置"], ["ai", "AI 文案"], ["transcript", "文案提取"], ["engine", "采集与运行"], ["channels", "视频号微信通道"], ["diagnostics", "日志与诊断"]],
-  monitors: [["targets", "监控目标"], ["records", "作品记录"]],
-  comments: [["targets", "监控目标"], ["records", "评论记录"]],
-  danmaku: [["targets", "监控目标"], ["records", "弹幕记录"]],
-  autocomment: [["rules", "评论规则"], ["tasks", "任务与审核"]],
-  publish: [["editor", "单号精细发布", null, true], ["matrix", "矩阵多号群发", null, false, "同平台多号群发"], ["records", "发布记录"], ["published", "已发布作品", ["xhs", "rednote"], true]],
-  notifications: [["channels", "通知渠道"], ["webhooks", "Webhook 订阅"]],
-  "risk-control": [["status", "账号状态"], ["rules", "风控规则"]],
-  "youtube-tools": [["yt-interact", "互动操作"], ["yt-watch", "真实观看"], ["yt-warmup", "关键词养号"], ["yt-discover", "发现与多频道"]],
+  accounts: [["accounts", "Account Matrix"], ["runtime", "Browser engine"], ["proxies", "Proxy pool"]],
+  settings: [["appearance", "Look & feel"], ["downloads", "Download settings"], ["ai", "AI Copywriting"], ["transcript", "Copy extraction"], ["engine", "Collection & Running"], ["channels", "WeChat Channels WeChat pipeline"], ["diagnostics", "Logs & Diagnostics"]],
+  monitors: [["targets", "Monitored target"], ["records", "Works records"]],
+  comments: [["targets", "Monitored target"], ["records", "Comment history"]],
+  danmaku: [["targets", "Monitored target"], ["records", "Danmaku log"]],
+  autocomment: [["rules", "Comment rules"], ["tasks", "Tasks & Review"]],
+  publish: [["editor", "Per-account fine-grained publishing", null, true], ["matrix", "Matrix multi-account broadcast", null, false, "Same-platform multi-account mass send"], ["records", "Publish history"], ["published", "Published post", ["xhs", "rednote"], true]],
+  notifications: [["channels", "Notification channel"], ["webhooks", "Webhook Subscription"]],
+  "risk-control": [["status", "Account Status"], ["rules", "Risk-control rules"]],
+  "youtube-tools": [["yt-interact", "Engagement actions"], ["yt-watch", "Real views"], ["yt-warmup", "Keyword Account Farming"], ["yt-discover", "Discovery & multi-channel"]],
 };
 const groups = Object.entries(groupSpecs).map(([key, spec]) => {
   const panel = panels.get(key);
@@ -127,19 +127,19 @@ const matrixPublishTarget = $("wb-matrix-publish-root");
 // Existing account actions stay authoritative, including platform conditions.
 const accountToolbar = document.createElement("div");
 accountToolbar.className = "wb-list-tools";
-accountToolbar.innerHTML = `<label class="wb-search-field"><svg aria-hidden="true"><use href="#i-logo"/></svg><input type="search" id="wb-account-search" placeholder="搜索账号、平台号或登录状态" aria-label="搜索账号"></label><span id="wb-account-count" class="mut" role="status"></span>`;
+accountToolbar.innerHTML = `<label class="wb-search-field"><svg aria-hidden="true"><use href="#i-logo"/></svg><input type="search" id="wb-account-search" placeholder="Search accounts, platform IDs, or login status" aria-label="Search accounts"></label><span id="wb-account-count" class="mut" role="status"></span>`;
 $("acc-table").closest(".table-wrap").before(accountToolbar);
 const accountEmpty = document.createElement("div");
 accountEmpty.className = "empty";
 accountEmpty.hidden = true;
-accountEmpty.innerHTML = `<b>没有匹配的账号</b><span>换个昵称、平台号或清除搜索条件。</span><button type="button" class="ghost sm">清除搜索</button>`;
+accountEmpty.innerHTML = `<b>No matching accounts</b><span>Try a different nickname or platform ID, or clear the search filters.</span><button type="button" class="ghost sm">Clear search</button>`;
 $("acc-table").after(accountEmpty);
 function filterAccounts() {
   const query = $("wb-account-search").value.trim().toLocaleLowerCase();
   const rows = [...document.querySelectorAll("#acc-table tr[data-account-id]")];
   rows.forEach(row => { row.hidden = !!query && !row.textContent.toLocaleLowerCase().includes(query); });
   const visible = rows.filter(row => !row.hidden).length;
-  $("wb-account-count").textContent = query ? `${visible} / ${rows.length} 个账号` : `${rows.length} 个账号`;
+  $("wb-account-count").textContent = query ? `${visible} / ${rows.length} accounts` : `${rows.length} accounts`;
   accountEmpty.hidden = !rows.length || visible > 0;
 }
 $("wb-account-search").addEventListener("input", filterAccounts);
@@ -147,18 +147,18 @@ accountEmpty.querySelector("button").onclick = () => { $("wb-account-search").va
 
 // Local lookup explicitly searches loaded records, not an implied API-wide search.
 for (const [id, key, label, selector] of [
-  ["collection-job-table", "collection", "关键词、任务状态", ".collection-task"],
-  ["ac-rule-table", "rule", "评论规则、目标", "tr:not(:has([colspan]))"],
-  ["n-table", "channel", "通知渠道、类型", "tbody tr:not(:has([colspan]))"],
-  ["proxy-table", "proxy", "代理备注、地址或归属地", "tbody tr:not(:has([colspan]))"],
+  ["collection-job-table", "collection", "Keywords, task status", ".collection-task"],
+  ["ac-rule-table", "rule", "Comment rules, targets", "tr:not(:has([colspan]))"],
+  ["n-table", "channel", "Notification channel, type", "tbody tr:not(:has([colspan]))"],
+  ["proxy-table", "proxy", "Proxy note, address, or location", "tbody tr:not(:has([colspan]))"],
 ]) {
   const container = $(id);
   const target = container.closest(".table-wrap") || container;
   const anchor = id === "collection-job-table" ? ($("collection-bulk-bar") || target) : target;
   const toolbar = document.createElement("div"); toolbar.className = "wb-list-tools";
-  toolbar.innerHTML = `<label class="wb-search-field"><svg aria-hidden="true"><use href="#i-logo"/></svg><input type="search" id="wb-${key}-search" aria-label="搜索已加载的${label}" placeholder="搜索${label}"></label><span class="mut" role="status"></span>`;
+  toolbar.innerHTML = `<label class="wb-search-field"><svg aria-hidden="true"><use href="#i-logo"/></svg><input type="search" id="wb-${key}-search" aria-label="Search loaded ${label}" placeholder="Search ${label}"></label><span class="mut" role="status"></span>`;
   const notice = document.createElement("div"); notice.className = "empty"; notice.hidden = true;
-  notice.innerHTML = `<b>没有匹配的记录</b><span>试试其他关键词，或清除搜索条件。</span><button type="button" class="ghost sm">清除搜索</button>`;
+  notice.innerHTML = `<b>No matching records</b><span>Try other keywords, or clear the search filters.</span><button type="button" class="ghost sm">Clear search</button>`;
   anchor.before(toolbar); target.after(notice);
   const input = toolbar.querySelector("input"), count = toolbar.querySelector("[role=status]");
   const filter = () => {
@@ -166,7 +166,7 @@ for (const [id, key, label, selector] of [
     const items = [...container.querySelectorAll(selector)].filter(el => !el.querySelector(".sk"));
     items.forEach(item => { item.hidden = !!query && !item.textContent.toLocaleLowerCase().includes(query); });
     const visible = items.filter(item => !item.hidden).length;
-    count.textContent = query ? `${visible} / ${items.length} 条已加载记录` : "";
+    count.textContent = query ? `${visible} / ${items.length} records loaded` : "";
     notice.hidden = !items.length || visible > 0;
     if (key === "collection") globalThis.updateCollectionSelBar?.();
   };
@@ -240,12 +240,12 @@ function Attention({ summary, platform }) {
   const openQueue = state => bridge.openQueue(state);
   const amount = key => summary ? Number(summary[key] || 0).toLocaleString() : "—";
   return <section className="wb-attention" aria-labelledby="wb-attention-title">
-    <div className="wb-attention-intro"><span className="wb-eyebrow">现在，先处理这些</span><h2 id="wb-attention-title">工作在这里继续。</h2>
-      <p>{summary ? Number(summary.failed || 0) > 0 ? "有任务需要检查，打开明细查看原因与下一步。" : "查看运行中的任务，或开始一次新的内容采集。" : "正在读取当前平台任务状态…"}</p>
-      <button className="ghost" onClick={() => bridge.navigate("queue", true)}>打开任务队列<Icon name="next" /></button>
+    <div className="wb-attention-intro"><span className="wb-eyebrow">For now, handle these first</span><h2 id="wb-attention-title">Work continues here.</h2>
+      <p>{summary ? Number(summary.failed || 0) > 0 ? "Tasks need review. Open the details to see the reason and next steps." : "View running tasks, or start a new content collection." : "Reading current platform task status…"}</p>
+      <button className="ghost" onClick={() => bridge.navigate("queue", true)}>Open task queue<Icon name="next" /></button>
     </div>
-    <div className="wb-attention-list" aria-label="当前平台任务状态">
-      {[["failed", "需要处理", "检查失败原因，不自动重试", "alert", "danger"], ["blocked", "等待恢复", "查看受阻原因与恢复条件", "shield", "warn"], ["active", "正在推进", "运行中与等待执行的任务", "clock", "info"]].map(([key, label, hint, icon, tone]) =>
+    <div className="wb-attention-list" aria-label="Current platform task status">
+      {[["failed", "Pending", "Check failure reason; no auto-retry", "alert", "danger"], ["blocked", "Waiting for recovery", "View block reason and recovery conditions", "shield", "warn"], ["active", "Advancing", "Running and queued tasks", "clock", "info"]].map(([key, label, hint, icon, tone]) =>
         <button key={key} type="button" className="wb-attention-row" data-tone={tone} onClick={() => openQueue(key)}>
           <span className="wb-status-icon"><Icon name={icon} /></span><span className="wb-attention-copy"><b>{label}</b><small>{hint}</small></span>
           <strong data-overview-state={key}>{amount(key)}</strong><Icon name="next" />
@@ -284,7 +284,7 @@ function PublishPreview({ revision, contextVersion }) {
         titleBadge.textContent = `${title.length} / ${titleLimit}`;
         titleBadge.dataset.nearLimit = title.length >= Math.max(1, titleLimit - 2) ? "true" : "false";
       }
-      if (descBadge) descBadge.textContent = `${desc.length} 字`;
+      if (descBadge) descBadge.textContent = `${desc.length} characters`;
       setCopy({ title, desc, topics: $("pub-topics").value,
         account: $("pub-acc").selectedOptions[0]?.textContent, when: $("pub-when").value });
     };
@@ -298,17 +298,17 @@ function PublishPreview({ revision, contextVersion }) {
     return () => items.forEach(item => URL.revokeObjectURL(item.src));
   }, [revision]);
   const item = media[index];
-  return <><div className="wb-preview-heading"><b>内容预览</b><span className="wb-preview-badge">仅本地预览 · 未发布</span></div>
+  return <><div className="wb-preview-heading"><b>Content preview</b><span className="wb-preview-badge">Local preview only · Unpublished</span></div>
     <div className="wb-preview-media" ref={preview}>{item ? item.type.startsWith("video/")
       ? <video key={item.src} src={item.src} controls preload="metadata" aria-label={item.name} />
       : <img key={item.src} src={item.src} alt={item.name} />
-      : <div className="wb-preview-placeholder"><Icon name="image" /><span>选择素材后在这里预览</span></div>}</div>
-    {media.length > 1 && <div className="wb-preview-pagination"><button className="ghost sm" disabled={index === 0} onClick={() => setIndex(index - 1)} aria-label="上一张素材"><Icon name="prev" /></button>
-      <span>{index + 1} / {media.length}</span><button className="ghost sm" disabled={index >= media.length - 1} onClick={() => setIndex(index + 1)} aria-label="下一张素材"><Icon name="next" /></button></div>}
-    <div className="wb-preview-copy"><b>{copy.title || "作品标题"}</b><p>{copy.desc || "正文会随输入同步显示。"}</p>
+      : <div className="wb-preview-placeholder"><Icon name="image" /><span>Preview appears here after selecting assets</span></div>}</div>
+    {media.length > 1 && <div className="wb-preview-pagination"><button className="ghost sm" disabled={index === 0} onClick={() => setIndex(index - 1)} aria-label="Previous media"><Icon name="prev" /></button>
+      <span>{index + 1} / {media.length}</span><button className="ghost sm" disabled={index >= media.length - 1} onClick={() => setIndex(index + 1)} aria-label="Next material"><Icon name="next" /></button></div>}
+    <div className="wb-preview-copy"><b>{copy.title || "Work title"}</b><p>{copy.desc || "The body text updates live as you type."}</p>
       {copy.topics && <span className="wb-topics">{copy.topics.split(/[,，]/).filter(Boolean).map(t => `#${t.trim()}`).join(" ")}</span>}</div>
-    <div className="wb-preview-foot"><span>{copy.account}</span><span>{copy.when ? copy.when.replace("T", " ") : "提交后尽快发布"}</span></div>
-    <p className="field-help">素材和文案预览；实际排版及发布状态以平台为准。</p>
+    <div className="wb-preview-foot"><span>{copy.account}</span><span>{copy.when ? copy.when.replace("T", " ") : "Publish ASAP after submission"}</span></div>
+    <p className="field-help">Media and caption preview; actual layout and publish status depend on the platform.</p>
   </>;
 }
 
@@ -449,9 +449,9 @@ function App() {
   const showConnection = !online || failed;
   useEffect(() => {
     const engine = $("engine-status");
-    engine.querySelector(".engine-label").textContent = !online ? "当前离线" : failed ? "连接待恢复" : "服务已连接";
+    engine.querySelector(".engine-label").textContent = !online ? "Currently offline" : failed ? "Waiting to reconnect" : "Service connected";
     engine.dataset.connection = !online || failed ? "error" : "ready";
-    engine.title = !online ? "网络离线，已保留本页输入" : failed ? "读取失败，显示已加载的结果" : "页面与本地服务连接正常";
+    engine.title = !online ? "Network offline — input on this page has been saved" : failed ? "Load failed; showing loaded results" : "Page is connected to the local service";
   }, [online, failed]);
   const retry = async () => {
     if (refreshing.current) return;
@@ -462,7 +462,7 @@ function App() {
       const current = context();
       if (requested.tab === current.tab && requested.platform === current.platform) {
         const failedNow = !navigator.onLine || [...readFailures.keys()].some(path => (prefixes[current.tab] || []).some(prefix => path.startsWith(prefix)));
-        setRefreshFeedback(failedNow ? "刷新未完成" : "已刷新");
+        setRefreshFeedback(failedNow ? "Refresh incomplete" : "Refreshed");
         feedbackTimer.current = setTimeout(() => setRefreshFeedback(""), 2600);
       }
     } finally { refreshing.current = false; setRetrying(false); }
@@ -483,14 +483,14 @@ function App() {
     {createPortal(<div className="wb-page-actions">
       <Onboarding platform={ctx.platform} />
       <span className="wb-refresh-control">
-        <button type="button" className="ghost wb-icon-button" aria-label="刷新当前页面" title="刷新当前页面" aria-busy={retrying} data-feedback={refreshFeedback === "已刷新" ? "success" : undefined} onClick={retry} disabled={retrying || !online}><Icon name={refreshFeedback === "已刷新" ? "check" : "refresh"} /></button>
-        <span className="wb-refresh-feedback" role="status">{retrying ? "正在刷新…" : refreshFeedback}</span>
+        <button type="button" className="ghost wb-icon-button" aria-label="Refresh current page" title="Refresh current page" aria-busy={retrying} data-feedback={refreshFeedback === "Refreshed" ? "success" : undefined} onClick={retry} disabled={retrying || !online}><Icon name={refreshFeedback === "Refreshed" ? "check" : "refresh"} /></button>
+        <span className="wb-refresh-feedback" role="status">{retrying ? "Refreshing…" : refreshFeedback}</span>
       </span>
       {composers[ctx.tab] && !ctx.globalMode && <button type="button" id="wb-create" onClick={() => openComposer(ctx.tab)}><Icon name="plus" />{composerTitle(ctx.tab, ctx.platform)}</button>}
-      {ctx.tab === "overview" && <button type="button" onClick={() => bridge.navigate("publish", true)}><Icon name="plus" />{ctx.globalMode ? "矩阵群发" : "创作内容"}</button>}
+      {ctx.tab === "overview" && <button type="button" onClick={() => bridge.navigate("publish", true)}><Icon name="plus" />{ctx.globalMode ? "Matrix broadcast" : "Create content"}</button>}
     </div>, actionTarget)}
-    {createPortal(showConnection && <div className="wb-connection" role="status"><Icon name={!online ? "offline" : "alert"} /><span><b>{!online ? "当前离线" : "部分数据刷新失败"}</b> · 已保留输入与已加载的记录；提交前请确认连接恢复。</span>
-      <button className="ghost sm" onClick={retry} disabled={!online || retrying}>{retrying ? "正在重试…" : "重新加载"}</button></div>, connectionTarget)}
+    {createPortal(showConnection && <div className="wb-connection" role="status"><Icon name={!online ? "offline" : "alert"} /><span><b>{!online ? "Currently offline" : "Some data failed to refresh"}</b> · Input and loaded records preserved; please confirm the connection is restored before submitting.</span>
+      <button className="ghost sm" onClick={retry} disabled={!online || retrying}>{retrying ? "Retrying…" : "Reload"}</button></div>, connectionTarget)}
     {createPortal(<MatrixOverviewCommand ctx={ctx} />, overviewTarget)}
     {accountMatrixTarget && createPortal(<AccountMatrixCenter ctx={ctx} />, accountMatrixTarget)}
     {mediaHubTarget && createPortal(<MediaHubGallery ctx={ctx} />, mediaHubTarget)}
@@ -499,23 +499,23 @@ function App() {
     {createPortal(<AgentAssistant page={ctx} />, $("agent-root"))}
     {createPortal(<PublishPreview revision={previewVersion} contextVersion={`${ctx.platform}/${accountsVersion}`} />, previewTarget)}
     {rows.map(row => { const slot = row.querySelector("[data-account-menu]");
-      return slot && createPortal(<ActionMenu label={`${row.querySelector('[data-account-detail]')?.textContent.trim()}的更多操作`}
+      return slot && createPortal(<ActionMenu label={`${row.querySelector('[data-account-detail]')?.textContent.trim()}'s more actions`}
         buttons={[...row.querySelectorAll("[data-account-actions] button")]} onOpenChange={open => { menuOpen = open; }} />, slot, row.dataset.accountId);
     })}
     <Sheet open={!!currentComposer} title={composerTitle(composer, ctx.platform)}
       description={currentComposer?.description || ""} onOpenChange={() => setComposer(null)} onReturnFocus={returnFocus} busy={busy}>
       {currentComposer && <><div className="wb-sheet-scroll"><NodeHost node={currentComposer.node} /></div>
-        <div className="wb-sheet-footer wb-composer-footer"><span className="wb-sheet-status" data-tone={feedback?.type} role={feedback ? "alert" : undefined} tabIndex={feedback ? 0 : undefined}>{feedback?.message || "关闭后保留本次未提交内容"}</span><button className="ghost" disabled={busy} onClick={() => setComposer(null)}>返回列表</button></div></>}
+        <div className="wb-sheet-footer wb-composer-footer"><span className="wb-sheet-status" data-tone={feedback?.type} role={feedback ? "alert" : undefined} tabIndex={feedback ? 0 : undefined}>{feedback?.message || "Keep unsaved changes after closing"}</span><button className="ghost" disabled={busy} onClick={() => setComposer(null)}>Back to list</button></div></>}
     </Sheet>
-    <Sheet open={!!account} title={selected?.querySelector('[data-account-detail]')?.textContent || "账号详情"}
-      description="登录、网络与浏览器环境" onOpenChange={() => setAccount(null)} onReturnFocus={returnFocus}>
+    <Sheet open={!!account} title={selected?.querySelector('[data-account-detail]')?.textContent || "Account Details"}
+      description="Login, network, and browser environment" onOpenChange={() => setAccount(null)} onReturnFocus={returnFocus}>
       <div className="wb-sheet-scroll wb-account-inspector" ref={inspector}>
-        {selected ? <div dangerouslySetInnerHTML={{ __html: selected.querySelector("[data-account-info]")?.innerHTML || "" }} /> : <p>这个账号已被移除，请返回列表。</p>}
-        {selected && <button className="ghost" onClick={() => { setAccount(null); bridge.openAccount(Number(account)); }}>查看作品与私信<Icon name="next" /></button>}
+        {selected ? <div dangerouslySetInnerHTML={{ __html: selected.querySelector("[data-account-info]")?.innerHTML || "" }} /> : <p>This account has been removed. Please return to the list.</p>}
+        {selected && <button className="ghost" onClick={() => { setAccount(null); bridge.openAccount(Number(account)); }}>View posts and DMs<Icon name="next" /></button>}
       </div>
-      <div className="wb-sheet-footer"><button className="ghost" onClick={() => setAccount(null)}>返回账号列表</button>
-        <div className="wb-detail-nav"><button className="ghost wb-icon-button" disabled={index <= 0} onClick={() => setAccount(accountRows[index - 1].dataset.accountId)} aria-label="上一个账号"><Icon name="prev" /></button>
-          <span>{index + 1} / {accountRows.length}</span><button className="ghost wb-icon-button" disabled={index < 0 || index >= accountRows.length - 1} onClick={() => setAccount(accountRows[index + 1].dataset.accountId)} aria-label="下一个账号"><Icon name="next" /></button></div>
+      <div className="wb-sheet-footer"><button className="ghost" onClick={() => setAccount(null)}>Back to account list</button>
+        <div className="wb-detail-nav"><button className="ghost wb-icon-button" disabled={index <= 0} onClick={() => setAccount(accountRows[index - 1].dataset.accountId)} aria-label="Previous account"><Icon name="prev" /></button>
+          <span>{index + 1} / {accountRows.length}</span><button className="ghost wb-icon-button" disabled={index < 0 || index >= accountRows.length - 1} onClick={() => setAccount(accountRows[index + 1].dataset.accountId)} aria-label="Next account"><Icon name="next" /></button></div>
       </div>
     </Sheet>
   </>;
@@ -531,11 +531,11 @@ document.querySelectorAll(".manage-toolbar").forEach((toolbar, i) => {
   const controls = [...toolbar.children].filter(el => !el.matches('input[type="search"],.filter-count'));
   if (!controls.length) return;
   const details = document.createElement("details"); details.className = "wb-filter-details";
-  const summary = document.createElement("summary"); summary.innerHTML = `<svg aria-hidden="true"><use href="#i-filter"/></svg><span>筛选与导出</span><span class="wb-filter-total"></span>`;
+  const summary = document.createElement("summary"); summary.innerHTML = `<svg aria-hidden="true"><use href="#i-filter"/></svg><span>Filter & Export</span><span class="wb-filter-total"></span>`;
   const body = document.createElement("div"); body.className = "wb-filter-body"; body.id = `wb-filters-${i}`;
-  const clear = document.createElement("button"); clear.type = "button"; clear.className = "ghost sm"; clear.textContent = "重置筛选";
+  const clear = document.createElement("button"); clear.type = "button"; clear.className = "ghost sm"; clear.textContent = "Reset filters";
   const defaults = [...toolbar.querySelectorAll("select,input:not([type=search])")].map(el => [el, el.value]);
-  const update = () => { const count = defaults.filter(([el, value]) => el.value !== value).length; summary.querySelector(".wb-filter-total").textContent = count ? `${count} 项` : ""; };
+  const update = () => { const count = defaults.filter(([el, value]) => el.value !== value).length; summary.querySelector(".wb-filter-total").textContent = count ? `${count} items` : ""; };
   clear.onclick = () => {
     defaults.forEach(([el, value]) => {
       if (el.value === value) return;

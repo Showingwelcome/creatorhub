@@ -29,7 +29,7 @@ export function ModelPicker({ open, available, configured, onOpenChange, onApply
   const select = (ids, checked) => {
     const next = new Set(selected);
     ids.forEach(id => checked ? next.add(id) : next.delete(id));
-    if (next.size > MAX_MODELS) { setError("最多配置 1000 个模型，请减少勾选数量。"); return; }
+    if (next.size > MAX_MODELS) { setError("You can configure up to 1000 models. Please reduce the number selected."); return; }
     setSelected(next); setError("");
   };
   const apply = () => {
@@ -43,26 +43,26 @@ export function ModelPicker({ open, available, configured, onOpenChange, onApply
         onOpenAutoFocus={event => { event.preventDefault(); search.current?.focus(); }}
         onCloseAutoFocus={event => { event.preventDefault(); returnFocus.current?.focus(); }}
         onEscapeKeyDown={event => event.stopPropagation()}>
-        <div className="agent-picker-heading"><Dialog.Title>选择模型</Dialog.Title>
-          <Dialog.Close className="ghost agent-icon-button" aria-label="关闭模型选择"><Icon name="x" /></Dialog.Close></div>
-        <Dialog.Description className="field-help agent-picker-description">勾选需要加入目录的模型，再点击「更新目录」。已有的显示名称会保留；此操作尚未保存配置。</Dialog.Description>
-        <div className="agent-picker-toolbar"><label htmlFor="agent-model-search">搜索模型<input id="agent-model-search" ref={search} type="search" maxLength={200} value={query}
-          placeholder="搜索模型 ID 或显示名称" onChange={event => { setQuery(event.target.value); setPage(0); }} /></label>
-          <div className="agent-catalog-actions"><button type="button" className="ghost" onClick={() => select(filtered.map(item => item.id), true)} disabled={!filtered.length}>{query ? "全选搜索结果" : "全选"}</button>
-            <button type="button" className="ghost" onClick={() => { setSelected(new Set()); setError(""); }} disabled={!selected.size}>取消全选</button></div>
+        <div className="agent-picker-heading"><Dialog.Title>Select model</Dialog.Title>
+          <Dialog.Close className="ghost agent-icon-button" aria-label="Close Model Selection"><Icon name="x" /></Dialog.Close></div>
+        <Dialog.Description className="field-help agent-picker-description">Select the models to add to the directory, then click \"Update Directory\". Existing display names will be kept; this action does not save the configuration yet.</Dialog.Description>
+        <div className="agent-picker-toolbar"><label htmlFor="agent-model-search">Search models<input id="agent-model-search" ref={search} type="search" maxLength={200} value={query}
+          placeholder="Search model ID or display name" onChange={event => { setQuery(event.target.value); setPage(0); }} /></label>
+          <div className="agent-catalog-actions"><button type="button" className="ghost" onClick={() => select(filtered.map(item => item.id), true)} disabled={!filtered.length}>{query ? "Select all search results" : "Select all"}</button>
+            <button type="button" className="ghost" onClick={() => { setSelected(new Set()); setError(""); }} disabled={!selected.size}>Deselect all</button></div>
         </div>
-        <p className="field-help agent-picker-count" role="status">找到 {filtered.length} 个模型 · 已选 {selected.size} 个</p>
+        <p className="field-help agent-picker-count" role="status">Found {filtered.length} models · selected {selected.size} items</p>
         {error && <p className="agent-error agent-picker-error" role="alert">{error}</p>}
-        <div className="agent-picker-results" role="group" aria-label="可选择模型">
-          {!filtered.length ? <p className="agent-catalog-empty">未找到匹配模型，请尝试其他关键词或清空搜索。</p>
+        <div className="agent-picker-results" role="group" aria-label="Model selectable">
+          {!filtered.length ? <p className="agent-catalog-empty">No matching models found. Try other keywords or clear the search.</p>
             : filtered.slice(page * 100, (page + 1) * 100).map(item => <label key={item.id} className="agent-picker-option">
-              <input type="checkbox" checked={selected.has(item.id)} onChange={event => select([item.id], event.target.checked)} aria-label={`选择模型 ${item.id}`} />
-              <span><strong>{item.id}</strong>{item.name && item.name !== item.id && <small>{item.name}</small>}{item.local && <small>已在目录 · 本次上游未返回</small>}</span>
+              <input type="checkbox" checked={selected.has(item.id)} onChange={event => select([item.id], event.target.checked)} aria-label={`Select model ${item.id}`} />
+              <span><strong>{item.id}</strong>{item.name && item.name !== item.id && <small>{item.name}</small>}{item.local && <small>Already in directory · not returned by upstream this time</small>}</span>
             </label>)}
         </div>
-        {pages > 1 && <div className="agent-model-pagination"><button type="button" className="ghost" disabled={!page} onClick={() => setPage(value => value - 1)} aria-label="上一页可选模型">上一页</button>
-          <span>{page + 1} / {pages} 页</span><button type="button" className="ghost" disabled={page + 1 >= pages} onClick={() => setPage(value => value + 1)} aria-label="下一页可选模型">下一页</button></div>}
-        <div className="agent-picker-footer"><Dialog.Close className="ghost">取消</Dialog.Close><button type="button" onClick={apply}>更新目录</button></div>
+        {pages > 1 && <div className="agent-model-pagination"><button type="button" className="ghost" disabled={!page} onClick={() => setPage(value => value - 1)} aria-label="Previous page of available models">Previous page</button>
+          <span>{page + 1} / {pages} Page</span><button type="button" className="ghost" disabled={page + 1 >= pages} onClick={() => setPage(value => value + 1)} aria-label="Next page of selectable models">Next page</button></div>}
+        <div className="agent-picker-footer"><Dialog.Close className="ghost">Cancel</Dialog.Close><button type="button" onClick={apply}>Update directory</button></div>
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>;
@@ -73,13 +73,13 @@ export function ModelDirectory({ models, currentModel, busy, onRename, onEdit, o
   const pages = Math.max(1, Math.ceil(models.length / 20));
   useEffect(() => setPage(value => Math.min(value, pages - 1)), [pages]);
   return <div className="agent-directory">
-    <ul className="agent-directory-list" aria-label="已配置模型">{models.slice(page * 20, (page + 1) * 20).map(item => <li key={item.id} data-model-id={item.id} data-current={currentModel === item.id}>
-      <div className="agent-directory-fields"><label><span className="agent-directory-label-row"><span>模型 ID</span>{currentModel === item.id && <span className="agent-current-model">当前使用</span>}</span><input value={item.id} title={item.id} readOnly aria-label={`模型 ${item.id} 的 ID`} /></label>
-        <label><span className="agent-directory-label-row"><span>显示名称</span></span><input value={item.name} title={item.name || item.id} maxLength={200} placeholder={item.id} disabled={busy} aria-label={`模型 ${item.id} 的显示名称`} onChange={event => onRename(item.id, event.target.value)} /></label></div>
-      <div className="agent-directory-actions"><button type="button" className="ghost agent-icon-button" disabled={busy} aria-label={`配置模型 ${item.id}`} title="编辑模型 ID 与显示名称" onClick={() => onEdit(item)}><Icon name="edit" /></button>
-        <button type="button" className="ghost agent-icon-button agent-directory-remove" disabled={busy} aria-label={`移除模型 ${item.id}`} title="从目录移除" onClick={() => onRemove(item.id)}><Icon name="trash" /></button></div>
+    <ul className="agent-directory-list" aria-label="Model configured">{models.slice(page * 20, (page + 1) * 20).map(item => <li key={item.id} data-model-id={item.id} data-current={currentModel === item.id}>
+      <div className="agent-directory-fields"><label><span className="agent-directory-label-row"><span>Model ID</span>{currentModel === item.id && <span className="agent-current-model">Currently using</span>}</span><input value={item.id} title={item.id} readOnly aria-label={`Model ${item.id} 's ID`} /></label>
+        <label><span className="agent-directory-label-row"><span>Display Name</span></span><input value={item.name} title={item.name || item.id} maxLength={200} placeholder={item.id} disabled={busy} aria-label={`Model ${item.id} 's display name`} onChange={event => onRename(item.id, event.target.value)} /></label></div>
+      <div className="agent-directory-actions"><button type="button" className="ghost agent-icon-button" disabled={busy} aria-label={`Configure model ${item.id}`} title="Edit model ID and display name" onClick={() => onEdit(item)}><Icon name="edit" /></button>
+        <button type="button" className="ghost agent-icon-button agent-directory-remove" disabled={busy} aria-label={`Remove model ${item.id}`} title="Remove from directory" onClick={() => onRemove(item.id)}><Icon name="trash" /></button></div>
     </li>)}</ul>
-    {pages > 1 && <div className="agent-model-pagination"><button type="button" className="ghost" disabled={!page} onClick={() => setPage(value => value - 1)} aria-label="上一页已配置模型">上一页</button>
-      <span>{page + 1} / {pages} 页</span><button type="button" className="ghost" disabled={page + 1 >= pages} onClick={() => setPage(value => value + 1)} aria-label="下一页已配置模型">下一页</button></div>}
+    {pages > 1 && <div className="agent-model-pagination"><button type="button" className="ghost" disabled={!page} onClick={() => setPage(value => value - 1)} aria-label="Previous page of configured models">Previous page</button>
+      <span>{page + 1} / {pages} Page</span><button type="button" className="ghost" disabled={page + 1 >= pages} onClick={() => setPage(value => value + 1)} aria-label="Next page of configured models">Next page</button></div>}
   </div>;
 }

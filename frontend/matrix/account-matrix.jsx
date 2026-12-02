@@ -14,23 +14,23 @@ import {
 } from "./constants";
 
 const HEALTH_FILTERS = [
-  { key: "all", label: "全部账号", tone: "neutral" },
-  { key: "invalid", label: "登录失效", tone: "danger" },
-  { key: "proxy_issue", label: "代理故障", tone: "danger" },
-  { key: "shared_proxy", label: "共用代理提醒", tone: "warn" },
-  { key: "no_proxy", label: "直连风险提醒", tone: "warn" },
-  { key: "risk", label: "风控冷却", tone: "warn" },
-  { key: "unread_dm", label: "有未读私信", tone: "accent" },
-  { key: "healthy", label: "健康可用", tone: "ok" },
+  { key: "all", label: "All Accounts", tone: "neutral" },
+  { key: "invalid", label: "Login expired", tone: "danger" },
+  { key: "proxy_issue", label: "Proxy failure", tone: "danger" },
+  { key: "shared_proxy", label: "Shared Proxy Reminder", tone: "warn" },
+  { key: "no_proxy", label: "Direct connection risk notice", tone: "warn" },
+  { key: "risk", label: "Risk-control cooldown", tone: "warn" },
+  { key: "unread_dm", label: "Unread DMs", tone: "accent" },
+  { key: "healthy", label: "Healthy & available", tone: "ok" },
 ];
 
 const HEALTH_BADGE = {
-  healthy: { text: "健康正常", cls: "ok" },
-  invalid: { text: "登录失效", cls: "danger" },
-  proxy_issue: { text: "代理故障", cls: "danger" },
-  shared_proxy: { text: "共用代理提醒", cls: "warn" },
-  risk: { text: "风控/冷却", cls: "warn" },
-  no_proxy: { text: "本机直连提醒", cls: "warn" },
+  healthy: { text: "Health normal", cls: "ok" },
+  invalid: { text: "Login expired", cls: "danger" },
+  proxy_issue: { text: "Proxy failure", cls: "danger" },
+  shared_proxy: { text: "Shared Proxy Reminder", cls: "warn" },
+  risk: { text: "Risk control / cooldown", cls: "warn" },
+  no_proxy: { text: "Local direct connection alert", cls: "warn" },
 };
 
 function AccountContextMenu({ menu, items, onClose }) {
@@ -144,7 +144,7 @@ function AccountContextMenu({ menu, items, onClose }) {
       ref={menuRef}
       role="menu"
       tabIndex={-1}
-      aria-label={`${menu.acc.display_name} 账号操作菜单`}
+      aria-label={`${menu.acc.display_name} Account Actions Menu`}
       className="wb-menu mx-context-menu"
       data-state="open"
       style={{
@@ -224,7 +224,7 @@ export function AccountMatrixCenter({ ctx }) {
   const [contextMenu, setContextMenu] = useState(null); // { acc, x, y, anchorRect, fromButton }
   const contextMenuRef = useRef(null);
   contextMenuRef.current = contextMenu;
-  const [batchTask, setBatchTask] = useState(null); // 同步自全局 SSE 的后端并发批处理任务
+  const [batchTask, setBatchTask] = useState(null); // Backend concurrent batch task synced from global SSE
   const [dismissedBatchKey, setDismissedBatchKey] = useState("");
   const sseRefreshTimerRef = useRef(null);
   const completedBatchToastRef = useRef(new Set());
@@ -304,9 +304,9 @@ export function AccountMatrixCenter({ ctx }) {
         completedBatchToastRef.current.add(picked.task_key);
         const m = picked.metrics || {};
         if (picked.status === "completed") {
-          matrixToast(`${picked.title}完成：成功 ${m.ok || 0} 个${m.failed ? `，未通过/跳过 ${m.failed} 个` : ""}`, m.failed ? "info" : "ok", 5500);
+          matrixToast(`${picked.title}Done: success ${m.ok || 0} items${m.failed ? `, failed/skipped ${m.failed} items` : ""}`, m.failed ? "info" : "ok", 5500);
         } else if (picked.status === "canceled") {
-          matrixToast(`${picked.title}已停止（已完成 ${m.done || 0}/${m.total || 0}）`, "info", 4500);
+          matrixToast(`${picked.title}Stopped (completed ${m.done || 0}/${m.total || 0}）`, "info", 4500);
         }
         const deletedIds = picked.extra?.deleted_ids || [];
         if (deletedIds.length) {
@@ -444,11 +444,11 @@ export function AccountMatrixCenter({ ctx }) {
       out.push({
         meta: {
           name: "",
-          label: "未分组账号",
+          label: "Ungrouped accounts",
           color: "slate",
           description: ctx.globalMode
-            ? "建议按跨平台 IP 人设或业务团队归入矩阵组，便于一键群发与批量运维"
-            : "可按业务线或人设归入分组，便于批量管理与同平台多号群发",
+            ? "Recommended: group by cross-platform persona or business team for easy one-click bulk sending and batch management"
+            : "Can be grouped by business line or persona for easier batch management and same-platform multi-account mass sends",
         },
         accounts: ungrouped,
         isUngrouped: true,
@@ -504,7 +504,7 @@ export function AccountMatrixCenter({ ctx }) {
       });
       load();
     } catch (e) {
-      matrixToast("置顶更新失败：" + e.message, "err");
+      matrixToast("Failed to update pin:" + e.message, "err");
     }
   };
 
@@ -524,19 +524,19 @@ export function AccountMatrixCenter({ ctx }) {
       }
       await refreshEverything();
     } catch (e) {
-      matrixToast("批量操作失败：" + e.message, "err");
+      matrixToast("Batch operation failed:" + e.message, "err");
     }
   };
 
   const handleBatchGroup = async () => {
     const options = [
       ...payload.groups.map(g => ({ value: g.name, label: g.name })),
-      { value: "__new__", label: "输入新建矩阵分组…" },
-      { value: "", label: "移出分组（设为未分组）" },
+      { value: "__new__", label: "Enter new matrix group name…" },
+      { value: "", label: "Remove from group (set as ungrouped)" },
     ];
     const picked = await window.uiSelect?.({
-      title: `批量分配矩阵分组（已选 ${selectedIds.size} 个账号）`,
-      hint: "跨平台账号可归入同一个 IP 人设组或业务组，方便聚合对比与一键群发。",
+      title: `Batch assign matrix groups (selected ${selectedIds.size} accounts)`,
+      hint: "Cross-platform accounts can be grouped into the same IP persona group or business group for easy aggregated comparison and one-click bulk posting.",
       options,
       value: payload.groups[0]?.name || "__new__",
     });
@@ -544,9 +544,9 @@ export function AccountMatrixCenter({ ctx }) {
     let groupName = picked;
     if (picked === "__new__") {
       const custom = await window.uiPrompt?.({
-        title: "新建矩阵分组并移入所选账号",
-        hint: "例如：户外露营-主IP、美妆矩阵A组、纯采集工具号池",
-        placeholder: "输入矩阵分组名称",
+        title: "New Matrix Group and Move Selected Accounts In",
+        hint: "e.g., Outdoor camping – main IP, Beauty matrix group A, scraping-only tool account pool",
+        placeholder: "Enter matrix group name",
       });
       if (!custom || !custom.trim()) return;
       groupName = custom.trim();
@@ -556,35 +556,35 @@ export function AccountMatrixCenter({ ctx }) {
         body: JSON.stringify({ name: groupName, color: "blue" }),
       }).catch(() => {});
     }
-    await runBatchApi({ action: "set_group", group_name: groupName }, groupName ? `已移入「${groupName}」` : "已移出分组");
+    await runBatchApi({ action: "set_group", group_name: groupName }, groupName ? `Moved into "${groupName}」` : "Removed from group");
   };
 
   const handleBatchRole = async () => {
     const picked = await window.uiSelect?.({
-      title: `批量设置账号职能角色（已选 ${selectedIds.size} 个账号）`,
-      hint: "将核心大号标为「创作主号」可避免误用于高频爬虫；工具小号标为「采集小号」。",
+      title: `Batch set account roles (selected ${selectedIds.size} accounts)`,
+      hint: "Mark your core main account as \"Creator Main\" to avoid accidentally using it for high-frequency crawling; mark tool alt accounts as \"Collection Alts\".",
       options: [
-        { value: "publish", label: "创作主号（专注发布 / 私信，避免高频抓取）" },
-        { value: "crawler", label: "采集小号（专供监控 / 关键词与评论采集）" },
-        { value: "hybrid", label: "综合通用（发布与采集通用）" },
+        { value: "publish", label: "Main creator account (focused on posting / DMs, avoiding high-frequency scraping)" },
+        { value: "crawler", label: "Alt accounts for collection (dedicated to monitoring / keyword & comment collection)" },
+        { value: "hybrid", label: "General-purpose (for both publishing and collection)" },
       ],
       value: "publish",
     });
     if (!picked) return;
-    await runBatchApi({ action: "set_role", account_role: picked }, `已批量设为「${ROLE_META[picked]?.label || picked}」`);
+    await runBatchApi({ action: "set_role", account_role: picked }, `Bulk set to "$"{ROLE_META[picked]?.label || picked}」`);
   };
 
   const handleBatchTags = async () => {
     const raw = await window.uiPrompt?.({
-      title: `批量追加标签（已选 ${selectedIds.size} 个账号）`,
-      hint: "多个标签用逗号分隔；输入 CLEAR 可清空所选账号标签。",
-      placeholder: "例如：主力变现, 日更, 美区",
+      title: `Batch add tags (selected ${selectedIds.size} accounts)`,
+      hint: "Separate multiple tags with commas; type CLEAR to clear the selected account's tags.",
+      placeholder: "e.g., main monetization, daily updates, US region",
     });
     if (raw === null || raw === undefined || !raw.trim()) return;
     if (raw.trim().toUpperCase() === "CLEAR") {
-      await runBatchApi({ action: "clear_tags" }, "已清空所选账号标签");
+      await runBatchApi({ action: "clear_tags" }, "Cleared tags for selected accounts");
     } else {
-      await runBatchApi({ action: "add_tags", tags: raw }, "已批量追加标签");
+      await runBatchApi({ action: "add_tags", tags: raw }, "Bulk-added tags");
     }
   };
 
@@ -593,15 +593,15 @@ export function AccountMatrixCenter({ ctx }) {
     try {
       catalog = await matrixApi("/api/browser-backends");
     } catch (e) {
-      matrixToast("读取内核列表失败：" + e.message, "err");
+      matrixToast("Failed to load kernel list:" + e.message, "err");
       return;
     }
     const opts = typeof window.browserChoiceOptions === "function"
       ? window.browserChoiceOptions(catalog, { localOnly: false })
-      : [{ value: "default", label: "跟随全局默认" }, { value: "local", label: "系统 Chrome / Patchright" }];
+      : [{ value: "default", label: "Follow global default" }, { value: "local", label: "System Chrome / Patchright" }];
     const selected = await window.uiSelect?.({
-      title: `批量切换浏览器内核（已选 ${selectedIds.size} 个账号）`,
-      hint: "小红书账号若包含在内会自动保持系统 Chrome 原生环境，其余平台切换至所选内核。",
+      title: `Batch switch browser kernel (selected ${selectedIds.size} accounts)`,
+      hint: "If Xiaohongshu accounts are included, they will automatically keep the system's native Chrome environment, while other platforms switch to the selected kernel.",
       options: opts,
       value: "default",
     });
@@ -609,7 +609,7 @@ export function AccountMatrixCenter({ ctx }) {
     const [backend, runtimeId = ""] = String(selected).split("::", 2);
     await runBatchApi(
       { action: "set_browser_backend", browser_backend: backend || "default", browser_runtime_id: runtimeId },
-      res => `已切换 ${res.updated} 个账号内核${res.skipped_xhs ? `（已自动跳过 ${res.skipped_xhs} 个小红书原生账号）` : ""}`
+      res => `Switched to ${res.updated} account kernels ${res.skipped_xhs ? `(auto-skipped ${res.skipped_xhs} native Xiaohongshu accounts)` : ""}`
     );
   };
 
@@ -623,9 +623,9 @@ export function AccountMatrixCenter({ ctx }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, account_ids: ids }),
       });
-      matrixToast(`已启动「${job.label}」（${job.total} 个账号 · 并发 ${job.concurrency}），切换页面也会在后台继续`, "info", 4200);
+      matrixToast(`Started "$"{job.label}」（${job.total} accounts · concurrency ${job.concurrency}), continues in the background even when switching pages`, "info", 4200);
     } catch (e) {
-      matrixToast("启动批量任务失败：" + e.message, "err");
+      matrixToast("Failed to start batch task:" + e.message, "err");
     }
   };
 
@@ -638,11 +638,11 @@ export function AccountMatrixCenter({ ctx }) {
     if (!ids.length || batchRunning) return;
     const targets = ids.map(id => payload.items.find(a => a.id === id)).filter(Boolean);
     const preview = targets.slice(0, 5).map(a => a.display_name).join("、");
-    const suffix = targets.length > 5 ? ` 等共 ${targets.length} 个账号` : `（共 ${ids.length} 个账号）`;
+    const suffix = targets.length > 5 ? ` etc., $ in total{targets.length} accounts` : `(Total ${ids.length} accounts)`;
     const ok = await window.uiConfirm?.({
-      title: `批量删除 ${ids.length} 个账号`,
-      message: `即将删除：${preview || `所选账号`}${suffix}。\n删除后将取消未执行任务、停用关联规则与监控并清理独占登录环境，历史内容保留；有任务正在执行中的账号将自动跳过。`,
-      okText: `确认删除 (${ids.length})`,
+      title: `Batch delete ${ids.length} accounts`,
+      message: `About to delete: ${preview || `Selected accounts`}${suffix}。\nDelete后将Cancel未执行任务、停用关联规则与Monitor并清理独占登录环境，历史内容保留；有任务正在执行中的Account将自动跳过。`,
+      okText: `Confirm delete (${ids.length})`,
       danger: true,
     });
     if (!ok) return;
@@ -669,10 +669,10 @@ export function AccountMatrixCenter({ ctx }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ account_ids: [acc.id], action: "close_browsers" }),
       });
-      matrixToast("已关闭该账号浏览器窗口", "ok");
+      matrixToast("Closed the browser window for this account", "ok");
       load();
     } catch (e) {
-      matrixToast("关闭浏览器失败：" + e.message, "err");
+      matrixToast("Failed to close browser:" + e.message, "err");
     }
   }, [load]);
 
@@ -700,39 +700,39 @@ export function AccountMatrixCenter({ ctx }) {
     const checked = selectedIds.has(acc.id);
     const items = [];
     if (acc.health_state === "invalid") {
-      items.push({ key: "relogin", icon: "qr", label: "重新扫码补登", onSelect: () => actions?.relogin?.(acc.id) });
+      items.push({ key: "relogin", icon: "qr", label: "Rescan QR code to complete login", onSelect: () => actions?.relogin?.(acc.id) });
     } else {
       items.push({
         key: "browser",
         icon: "external",
-        label: acc.browser_open ? "前置 / 重开浏览器" : "唤起独立浏览器",
+        label: acc.browser_open ? "Bring to front / Restart browser" : "Launch standalone browser",
         onSelect: () => actions?.openBrowser?.(acc.id),
       });
     }
     if (acc.browser_open) {
-      items.push({ key: "close-browser", icon: "x", label: "关闭浏览器窗口", onSelect: () => closeSingleBrowser(acc) });
+      items.push({ key: "close-browser", icon: "x", label: "Close Browser Window", onSelect: () => closeSingleBrowser(acc) });
     }
-    items.push({ key: "hub", icon: "library", label: "查看数据 / 私信", onSelect: () => bridge?.openAccount?.(acc.id) });
-    items.push({ key: "refresh", icon: "refresh", label: "刷新资料与登录态", onSelect: () => actions?.refreshProfile?.(acc.id) });
+    items.push({ key: "hub", icon: "library", label: "View data / DMs", onSelect: () => bridge?.openAccount?.(acc.id) });
+    items.push({ key: "refresh", icon: "refresh", label: "Refresh profile and login state", onSelect: () => actions?.refreshProfile?.(acc.id) });
     if (acc.health_state !== "invalid") {
-      items.push({ key: "relogin-alt", icon: "qr", label: "重新扫码登录", onSelect: () => actions?.relogin?.(acc.id) });
+      items.push({ key: "relogin-alt", icon: "qr", label: "Rescan QR code to log in", onSelect: () => actions?.relogin?.(acc.id) });
     }
     items.push({ type: "separator" });
-    items.push({ key: "meta", icon: "edit", label: "编辑归类 / 备注 / 标签", onSelect: () => openEditMeta(acc) });
-    items.push({ key: "pin", icon: "star", label: acc.pinned ? "取消置顶" : "置顶核心账号", onSelect: () => togglePin(acc) });
-    items.push({ key: "select", icon: "check", label: checked ? "取消勾选" : "勾选此账号", onSelect: () => toggleOne(acc.id) });
+    items.push({ key: "meta", icon: "edit", label: "Edit category / notes / tags", onSelect: () => openEditMeta(acc) });
+    items.push({ key: "pin", icon: "star", label: acc.pinned ? "Unpin" : "Pin core account", onSelect: () => togglePin(acc) });
+    items.push({ key: "select", icon: "check", label: checked ? "Uncheck" : "Select this account", onSelect: () => toggleOne(acc.id) });
     items.push({ type: "separator" });
-    items.push({ key: "proxy", icon: "globe", label: "配置独立代理", onSelect: () => actions?.setProxy?.(acc.id) });
+    items.push({ key: "proxy", icon: "globe", label: "Configure dedicated proxy", onSelect: () => actions?.setProxy?.(acc.id) });
     if (acc.has_proxy) {
-      items.push({ key: "test-proxy", icon: "network", label: "测试代理连通性", onSelect: () => actions?.testProxy?.(acc.id) });
+      items.push({ key: "test-proxy", icon: "network", label: "Test proxy connectivity", onSelect: () => actions?.testProxy?.(acc.id) });
     }
-    items.push({ key: "fp", icon: "fingerprint", label: "设备指纹配置", onSelect: () => actions?.manageFingerprint?.(acc.id) });
-    items.push({ key: "backend", icon: "settings", label: "切换浏览器内核", onSelect: () => actions?.setBrowserBackend?.(acc.id) });
+    items.push({ key: "fp", icon: "fingerprint", label: "Device fingerprint configuration", onSelect: () => actions?.manageFingerprint?.(acc.id) });
+    items.push({ key: "backend", icon: "settings", label: "Switch browser kernel", onSelect: () => actions?.setBrowserBackend?.(acc.id) });
     if (acc.browser_backend === "fingerprint_chromium") {
-      items.push({ key: "env-check", icon: "shield", label: "打开环境检测页", onSelect: () => actions?.checkEnvironment?.(acc.id) });
+      items.push({ key: "env-check", icon: "shield", label: "Open environment check page", onSelect: () => actions?.checkEnvironment?.(acc.id) });
     }
     items.push({ type: "separator" });
-    items.push({ key: "delete", icon: "trash", label: "删除账号", danger: true, onSelect: () => actions?.delAccount?.(acc.id) });
+    items.push({ key: "delete", icon: "trash", label: "Delete account", danger: true, onSelect: () => actions?.delAccount?.(acc.id) });
     return items;
   }, [contextMenu, selectedIds, actions, bridge, closeSingleBrowser, openEditMeta]);
 
@@ -740,10 +740,10 @@ export function AccountMatrixCenter({ ctx }) {
   const startSequentialRelogin = list => {
     const invalidList = list.filter(a => a.health_state === "invalid" || a.status === "invalid");
     if (!invalidList.length) {
-      matrixToast("当前没有需要重新登录的失效账号", "info");
+      matrixToast("No expired accounts need re-login", "info");
       return;
     }
-    const queueObj = { list: invalidList, index: 0, statusText: "准备唤起第 1 个账号登录窗口…", running: true };
+    const queueObj = { list: invalidList, index: 0, statusText: "Preparing to launch the login window for account 1…", running: true };
     setReloginQueue(queueObj);
     triggerReloginStep(invalidList, 0);
   };
@@ -752,36 +752,36 @@ export function AccountMatrixCenter({ ctx }) {
     clearTimeout(reloginPollRef.current);
     if (idx >= list.length) {
       setReloginQueue(null);
-      matrixToast("连续扫码补登队列已全部完成 ✓", "ok", 5000);
+      matrixToast("All items in the continuous QR-scan re-registration queue are complete ✓", "ok", 5000);
       refreshEverything();
       return;
     }
     const acc = list[idx];
-    setReloginQueue({ list, index: idx, statusText: `正在打开「${acc.display_name}」(${PF_MAP[acc.platform]?.name}) 登录窗口…`, running: true });
+    setReloginQueue({ list, index: idx, statusText: `Opening "${acc.display_name}」(${PF_MAP[acc.platform]?.name}) login window…`, running: true });
     try {
       const res = await matrixApi(`/api/accounts/${acc.id}/relogin/start?scope=auto`, { method: "POST" });
-      setReloginQueue({ list, index: idx, statusText: "请在弹出的独立浏览器窗口扫码登录，成功后将自动切换下一个账号…", running: true });
+      setReloginQueue({ list, index: idx, statusText: "Scan the QR code to log in from the pop-up browser window; the next account will load automatically after success…", running: true });
       const poll = async () => {
         try {
           const st = await matrixApi(`/api/login/browser/poll?task_id=${encodeURIComponent(res.task_id)}`);
           if (st.status === "confirmed") {
-            matrixToast(`「${acc.display_name}」补登成功`, "ok");
+            matrixToast(`「${acc.display_name}' backfilled successfully`, "ok");
             refreshEverything();
             triggerReloginStep(list, idx + 1);
             return;
           }
           if (st.status === "expired" || st.status === "error") {
-            setReloginQueue({ list, index: idx, statusText: `本次扫码未完成 (${st.error || st.status})，可点重试或跳到下一个`, running: false });
+            setReloginQueue({ list, index: idx, statusText: `QR scan not completed (${st.error || st.status}), you can retry or skip to the next`, running: false });
             return;
           }
           reloginPollRef.current = setTimeout(poll, 800);
         } catch (_) {
-          setReloginQueue({ list, index: idx, statusText: "状态轮询中断，可手动重试或进入下一个", running: false });
+          setReloginQueue({ list, index: idx, statusText: "Status polling interrupted; retry manually or move on to the next", running: false });
         }
       };
       poll();
     } catch (e) {
-      setReloginQueue({ list, index: idx, statusText: `启动失败：${e.message}`, running: false });
+      setReloginQueue({ list, index: idx, statusText: `Failed to start: ${e.message}`, running: false });
     }
   };
 
@@ -800,11 +800,11 @@ export function AccountMatrixCenter({ ctx }) {
           pinned: editingMeta.pinned,
         }),
       });
-      matrixToast("账号矩阵归类信息已保存", "ok");
+      matrixToast("Account matrix grouping saved", "ok");
       setEditingMeta(null);
       refreshEverything();
     } catch (err) {
-      matrixToast("保存失败：" + err.message, "err");
+      matrixToast("Save failed: " + err.message, "err");
     }
   };
 
@@ -823,30 +823,30 @@ export function AccountMatrixCenter({ ctx }) {
           preferred_country: groupModal.preferred_country,
         }),
       });
-      matrixToast("矩阵分组已保存", "ok");
+      matrixToast("Matrix groups saved", "ok");
       setGroupModal(null);
       load();
     } catch (err) {
-      matrixToast("分组保存失败：" + err.message, "err");
+      matrixToast("Failed to save group:" + err.message, "err");
     }
   };
 
   const deleteGroup = async name => {
     const ok = await window.uiConfirm?.({
-      title: `解散矩阵组「${name}」`,
-      message: "仅移除该分组归类（组内账号将变为未分组，不会删除任何账号或登录态）。确认继续？",
-      okText: "移除分组",
+      title: `Disband matrix group "${name}」`,
+      message: "This only removes the group classification (accounts in the group will become ungrouped; no accounts or login sessions will be deleted). Continue?",
+      okText: "Remove group",
       danger: true,
     });
     if (!ok) return;
     try {
       await matrixApi(`/api/matrix/groups/${encodeURIComponent(name)}`, { method: "DELETE" });
-      matrixToast(`已移除分组「${name}」`, "ok");
+      matrixToast(`Removed group "${name}」`, "ok");
       setGroupModal(null);
       if (groupFilter === name) setGroupFilter("");
       load();
     } catch (err) {
-      matrixToast("删除分组失败：" + err.message, "err");
+      matrixToast("Failed to delete group:" + err.message, "err");
     }
   };
 
@@ -873,26 +873,26 @@ export function AccountMatrixCenter({ ctx }) {
       {/* Add Account & Fast Actions Ribbon */}
       <div className="mx-add-acc-bar">
         <div className="mx-add-acc-left">
-          <span className="mx-bar-kicker"><Icon name="plus" />{ctx.globalMode ? "快速接入新账号" : `接入${loginPfMeta.name}账号`}</span>
+          <span className="mx-bar-kicker"><Icon name="plus" />{ctx.globalMode ? "Quickly onboard new accounts" : `Connect ${loginPfMeta.name}Account`}</span>
           {ctx.globalMode && (
             <SelectBox
               value={loginPf}
               onChange={setLoginPf}
-              ariaLabel="选择要添加账号的目标平台"
+              ariaLabel="Select the target platform for adding an account"
               options={PLATFORMS.map(p => ({ value: p.id, label: p.name, dot: p.color }))}
             />
           )}
           <button type="button" className="sm" onClick={() => bridge?.launchPlatformLogin?.(activeLoginPf, "main")}>
-            <Icon name="qr" /><span>{loginPfMeta.name}扫码 / 网页登录</span>
+            <Icon name="qr" /><span>{loginPfMeta.name}Scan QR / web login</span>
           </button>
           {loginPfMeta.hasCreatorLogin && (
             <button type="button" className="ghost sm" onClick={() => bridge?.launchPlatformLogin?.(activeLoginPf, "creator")}>
-              <Icon name="send" /><span>创作者中心登录</span>
+              <Icon name="send" /><span>Creator Center login</span>
             </button>
           )}
           {loginPfMeta.hasCookie && (
             <button type="button" className="ghost sm" onClick={() => bridge?.launchPlatformLogin?.(activeLoginPf, "cookie")}>
-              <Icon name="cookie" /><span>Cookie / Token 导入</span>
+              <Icon name="cookie" /><span>Cookie / Token Import</span>
             </button>
           )}
         </div>
@@ -903,7 +903,7 @@ export function AccountMatrixCenter({ ctx }) {
               className="sm warning-action"
               onClick={() => startSequentialRelogin(invalidInScope)}
             >
-              <Icon name="scan" /><span>连续补登 {invalidInScope.length} 个失效号</span>
+              <Icon name="scan" /><span>Continuous re-registration {invalidInScope.length} invalid accounts</span>
             </button>
           )}
           <button
@@ -911,29 +911,29 @@ export function AccountMatrixCenter({ ctx }) {
             className="ghost sm"
             onClick={() => setGroupModal({ mode: "create", name: "", originalName: "", color: "blue", description: "", preferred_country: "" })}
           >
-            <Icon name="folder" /><span>新建矩阵组</span>
+            <Icon name="folder" /><span>New Matrix Group</span>
           </button>
         </div>
       </div>
 
       {/* Sequential Relogin Active Banner */}
       {reloginQueue && (
-        <div className="mx-wizard-bar" role="region" aria-label="连续扫码补登向导">
+        <div className="mx-wizard-bar" role="region" aria-label="Continuous QR-scan re-registration wizard">
           <div className="mx-wizard-info">
-            <span className="mx-st-pill warn">补登进度 {reloginQueue.index + 1} / {reloginQueue.list.length}</span>
+            <span className="mx-st-pill warn">Backfill progress {reloginQueue.index + 1} / {reloginQueue.list.length}</span>
             <b>{reloginQueue.list[reloginQueue.index]?.display_name}</b>
             <span className="mut">({PF_MAP[reloginQueue.list[reloginQueue.index]?.platform]?.name})</span>
             <span className="mx-wizard-status">{reloginQueue.statusText}</span>
           </div>
           <div className="mx-wizard-actions">
             <button type="button" className="ghost sm" onClick={() => triggerReloginStep(reloginQueue.list, reloginQueue.index)}>
-              重试当前号
+              Retry current account
             </button>
             <button type="button" className="ghost sm" onClick={() => triggerReloginStep(reloginQueue.list, reloginQueue.index + 1)}>
-              跳过，下一个
+              Skip, next
             </button>
             <button type="button" className="ghost sm danger" onClick={() => { clearTimeout(reloginPollRef.current); setReloginQueue(null); }}>
-              结束向导
+              Finish wizard
             </button>
           </div>
         </div>
@@ -954,7 +954,7 @@ export function AccountMatrixCenter({ ctx }) {
             <div className="mx-batch-progress-head">
               <div className="mx-wizard-info">
                 <b>{batchTask.title}</b>
-                <span className="pill bare">并发 {m.concurrency || 1}</span>
+                <span className="pill bare">Concurrency {m.concurrency || 1}</span>
                 <span>{batchTask.phase_label}</span>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
@@ -965,7 +965,7 @@ export function AccountMatrixCenter({ ctx }) {
                     className="ghost sm danger"
                     onClick={() => window.CreatorHubProgress?.cancelTask?.(batchTask.task_key)}
                   >
-                    停止批量任务
+                    Stop batch task
                   </button>
                 ) : (
                   <>
@@ -975,7 +975,7 @@ export function AccountMatrixCenter({ ctx }) {
                         className="ghost sm"
                         onClick={() => startBackendBatchJob(batchTask.extra.action, failedIds)}
                       >
-                        重试失败项 ({failedIds.length})
+                        Retry failed items ({failedIds.length})
                       </button>
                     )}
                     {failedIds.length > 0 && (
@@ -984,7 +984,7 @@ export function AccountMatrixCenter({ ctx }) {
                         className="ghost sm"
                         onClick={() => setSelectedIds(new Set(failedIds))}
                       >
-                        仅勾选失败项
+                        Check failed items only
                       </button>
                     )}
                     <button
@@ -992,7 +992,7 @@ export function AccountMatrixCenter({ ctx }) {
                       className="ghost sm"
                       onClick={() => setDismissedBatchKey(batchTask.task_key)}
                     >
-                      关闭
+                      Close
                     </button>
                   </>
                 )}
@@ -1002,13 +1002,13 @@ export function AccountMatrixCenter({ ctx }) {
               <div className={`progress-fill ${tone !== "info" ? `tone-${tone}` : ""}`} style={{ width: `${pct}%` }} />
             </div>
             <div className="mx-batch-progress-stats progress-num">
-              <span>进度 <b>{m.done || 0} / {m.total || 0}</b></span>
-              <span>成功 <b style={{ color: "var(--success)" }}>{m.ok || 0}</b></span>
-              <span>失败/跳过 <b style={{ color: (m.failed || 0) ? "var(--danger)" : "inherit" }}>{m.failed || 0}</b></span>
+              <span>Progress <b>{m.done || 0} / {m.total || 0}</b></span>
+              <span>Success <b style={{ color: "var(--success)" }}>{m.ok || 0}</b></span>
+              <span>Failed/Skipped <b style={{ color: (m.failed || 0) ? "var(--danger)" : "inherit" }}>{m.failed || 0}</b></span>
               {etaTxt && <span>{etaTxt}</span>}
               {failedSamples.length > 0 && !isActive && (
                 <span style={{ color: "var(--danger)" }} title={failedSamples.join("\n")}>
-                  示例：{failedSamples[0]}
+                  Example:{failedSamples[0]}
                 </span>
               )}
             </div>
@@ -1017,7 +1017,7 @@ export function AccountMatrixCenter({ ctx }) {
       })()}
 
       {/* Health Status Quick-Filter Pills */}
-      <div className="mx-health-pills" role="tablist" aria-label="按账号健康状态快速筛选">
+      <div className="mx-health-pills" role="tablist" aria-label="Quick filter by account health status">
         {HEALTH_FILTERS.map(f => {
           const cnt = healthCounts[f.key] || 0;
           const active = healthFilter === f.key;
@@ -1045,8 +1045,8 @@ export function AccountMatrixCenter({ ctx }) {
             type="search"
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="搜备注名 / 昵称 / 平台号 / 分组 / 标签 / 出口 IP…"
-            aria-label="搜索矩阵账号"
+            placeholder="Search remark / nickname / platform ID / group / tag / egress IP…"
+            aria-label="Search matrix accounts"
           />
         </label>
 
@@ -1054,9 +1054,9 @@ export function AccountMatrixCenter({ ctx }) {
           <SelectBox
             value={effectivePf}
             onChange={setPfFilter}
-            ariaLabel="平台筛选"
+            ariaLabel="Platform filter"
             options={[
-              { value: "all", label: "全部平台", icon: "globe", count: payload.items.length },
+              { value: "all", label: "All Platforms", icon: "globe", count: payload.items.length },
               ...PLATFORMS.map(p => ({
                 value: p.id,
                 label: p.name,
@@ -1070,108 +1070,108 @@ export function AccountMatrixCenter({ ctx }) {
         <SelectBox
           value={groupFilter}
           onChange={setGroupFilter}
-          ariaLabel="矩阵分组筛选"
+          ariaLabel="Matrix group filter"
           options={[
-            { value: "", label: "全部矩阵组", icon: "layers" },
+            { value: "", label: "All Matrix Groups", icon: "layers" },
             ...visibleFilterGroups.map(g => ({
               value: g.name,
               label: g.name,
               dot: GROUP_COLOR_META[g.color]?.dot || "#3b82f6",
             })),
-            { value: "__ungrouped__", label: "未分组账号" },
+            { value: "__ungrouped__", label: "Ungrouped accounts" },
           ]}
         />
 
         <SelectBox
           value={roleFilter}
           onChange={setRoleFilter}
-          ariaLabel="职能角色筛选"
+          ariaLabel="Filter by role"
           options={[
-            { value: "", label: "全部角色" },
-            { value: "publish", label: "创作主号", icon: "film" },
-            { value: "crawler", label: "采集小号", icon: "target" },
-            { value: "hybrid", label: "综合通用", icon: "refresh" },
+            { value: "", label: "All Roles" },
+            { value: "publish", label: "Main creator account", icon: "film" },
+            { value: "crawler", label: "Collect alt accounts", icon: "target" },
+            { value: "hybrid", label: "General-purpose", icon: "refresh" },
           ]}
         />
 
         <SelectBox
           value={sortBy}
           onChange={setSortBy}
-          ariaLabel="账号排序"
+          ariaLabel="Account Sorting"
           options={[
-            { value: "default", label: "排序：置顶优先" },
-            { value: "followers", label: "排序：粉丝从高到低" },
-            { value: "delta", label: "排序：近期涨粉最快" },
-            { value: "unread", label: "排序：未读私信优先" },
-            { value: "tasks", label: "排序：任务负载优先" },
+            { value: "default", label: "Sort: pinned first" },
+            { value: "followers", label: "Sort: followers, high to low" },
+            { value: "delta", label: "Sort: Fastest recent follower growth" },
+            { value: "unread", label: "Sort: unread DMs first" },
+            { value: "tasks", label: "Sort: task load first" },
           ]}
         />
 
-        <div className="mx-view-seg" role="group" aria-label="账号视图切换">
-          <button type="button" className={viewMode === "groups" ? "active" : ""} onClick={() => switchView("groups")} title="按跨平台人设或业务分组折叠展示">
-            <Icon name="layers" /><span>矩阵分组</span>
+        <div className="mx-view-seg" role="group" aria-label="Switch Account View">
+          <button type="button" className={viewMode === "groups" ? "active" : ""} onClick={() => switchView("groups")} title="Group and collapse by cross-platform persona or business">
+            <Icon name="layers" /><span>Matrix group</span>
           </button>
-          <button type="button" className={viewMode === "table" ? "active" : ""} onClick={() => switchView("table")} title="高密度百号巡检表格">
-            <Icon name="list" /><span>高密表格</span>
+          <button type="button" className={viewMode === "table" ? "active" : ""} onClick={() => switchView("table")} title="High-density 100-account inspection table">
+            <Icon name="list" /><span>High-density table</span>
           </button>
-          <button type="button" className={viewMode === "browsers" ? "active" : ""} onClick={() => switchView("browsers")} title="实时浏览器窗口与工作会话网格">
-            <Icon name="monitor" /><span>浏览器墙{openCount > 0 ? ` (${openCount})` : ""}</span>
+          <button type="button" className={viewMode === "browsers" ? "active" : ""} onClick={() => switchView("browsers")} title="Real-time browser windows & work session grid">
+            <Icon name="monitor" /><span>Browser wall{openCount > 0 ? ` (${openCount})` : ""}</span>
           </button>
         </div>
       </div>
 
       {/* Floating / Sticky Batch Operations Bar */}
       {selectedIds.size > 0 && (
-        <div className="mx-batch-bar" role="region" aria-label="账号批量运维工具栏">
+        <div className="mx-batch-bar" role="region" aria-label="Batch Account Operations Toolbar">
           <div className="mx-batch-count">
-            <b>已勾选 {selectedIds.size} 个账号</b>
+            <b>Checked {selectedIds.size} accounts</b>
             <button type="button" className="ghost sm" onClick={toggleSelectAllVisible}>
-              {filteredItems.every(a => selectedIds.has(a.id)) ? "取消本页全选" : `全选筛选结果 (${filteredItems.length})`}
+              {filteredItems.every(a => selectedIds.has(a.id)) ? "Deselect all on this page" : `Select all filtered results (${filteredItems.length})`}
             </button>
-            <button type="button" className="ghost sm" onClick={() => setSelectedIds(new Set())}>清空选择</button>
+            <button type="button" className="ghost sm" onClick={() => setSelectedIds(new Set())}>Clear selection</button>
           </div>
           <div className="mx-batch-actions">
-            <button type="button" className="ghost sm" onClick={handleBatchGroup}><Icon name="folder" />设矩阵组</button>
-            <button type="button" className="ghost sm" onClick={handleBatchRole}><Icon name="shield" />设职能角色</button>
-            <button type="button" className="ghost sm" onClick={handleBatchTags}><Icon name="hash" />打标签</button>
+            <button type="button" className="ghost sm" onClick={handleBatchGroup}><Icon name="folder" />Set as matrix group</button>
+            <button type="button" className="ghost sm" onClick={handleBatchRole}><Icon name="shield" />Set functional role</button>
+            <button type="button" className="ghost sm" onClick={handleBatchTags}><Icon name="hash" />Add tags</button>
             <button
               type="button"
               className="ghost sm"
               onClick={() => runBatchApi(
                 { action: "assign_proxies", overwrite_existing_proxy: false },
-                r => `已为 ${r.assigned} 个无代理账号分配池节点${r.shared_assigned ? `（含复用 ${r.shared_assigned} 个）` : ""}${r.unassigned ? `，未分配 ${r.unassigned} 个` : ""}`
+                r => `Done for ${r.assigned} accounts without a proxy assigned pool node ${r.shared_assigned ? `(including reused ${r.shared_assigned} )` : ""}${r.unassigned ? `, unassigned ${r.unassigned} items` : ""}`
               )}
             >
-              <Icon name="globe" />自动配代理
+              <Icon name="globe" />Auto-assign proxy
             </button>
             <button
               type="button"
               className="ghost sm"
               onClick={async () => {
                 const ok = await window.uiConfirm?.({
-                  title: `批量切换为本机直连（已选 ${selectedIds.size} 个账号）`,
-                  message: "清除所选账号代理后将改走本机直连（不拦截任务，但暴露真实 IP，多账号同平台或海外平台存在关联风控风险）。确认清除？",
-                  okText: "清除代理改直连",
+                  title: `Batch switch to local direct connection (selected ${selectedIds.size} accounts)`,
+                  message: "After clearing the proxy, the selected accounts will connect directly from this machine (tasks won't be blocked, but the real IP will be exposed; multiple accounts on the same platform or overseas platforms carry linked risk-control risk). Confirm clearing?",
+                  okText: "Clear proxy and switch to direct connection",
                 });
                 if (!ok) return;
-                await runBatchApi({ action: "clear_proxy" }, r => `已清除 ${r.updated} 个账号代理（当前改走本机直连）`);
+                await runBatchApi({ action: "clear_proxy" }, r => `Cleared ${r.updated} account proxies (currently switched to local direct connection)`);
               }}
             >
-              <Icon name="x" />清除代理(直连)
+              <Icon name="x" />Clear proxy (direct connection)
             </button>
-            <button type="button" className="ghost sm" onClick={handleBatchRuntime}><Icon name="settings" />切内核</button>
+            <button type="button" className="ghost sm" onClick={handleBatchRuntime}><Icon name="settings" />Switch kernel</button>
             <button type="button" className="ghost sm" disabled={batchRunning} onClick={() => handleBatchSequentialCheck("proxy")}>
-              <Icon name="network" />批量测代理
+              <Icon name="network" />Batch test proxies
             </button>
             <button type="button" className="ghost sm" disabled={batchRunning} onClick={() => handleBatchSequentialCheck("profile")}>
-              <Icon name="refresh" />批量刷资料
+              <Icon name="refresh" />Batch update profiles
             </button>
             <button
               type="button"
               className="sm"
               onClick={() => jumpGroupPublish(pfScopedItems.filter(a => selectedIds.has(a.id)))}
             >
-              <Icon name="send" />{ctx.globalMode ? "去多号群发" : "同平台群发"}
+              <Icon name="send" />{ctx.globalMode ? "Go to multi-account mass send" : "Same-platform mass send"}
             </button>
             <button
               type="button"
@@ -1179,7 +1179,7 @@ export function AccountMatrixCenter({ ctx }) {
               disabled={batchRunning}
               onClick={handleBatchDelete}
             >
-              <Icon name="trash" />批量删除
+              <Icon name="trash" />Batch delete
             </button>
           </div>
         </div>
@@ -1189,15 +1189,15 @@ export function AccountMatrixCenter({ ctx }) {
       {viewMode === "groups" && (
         <div className="mx-groups-stack">
           {loading && !payload.items.length ? (
-            <div className="mx-empty-box"><span>{ctx.globalMode ? "正在读取多平台账号矩阵…" : `正在读取 ${loginPfMeta.name} 账号列表…`}</span></div>
+            <div className="mx-empty-box"><span>{ctx.globalMode ? "Reading multi-platform account matrix…" : `Reading ${loginPfMeta.name} Account list…`}</span></div>
           ) : filteredItems.length === 0 && pfScopedItems.length === 0 ? (
             <div className="mx-empty-box">
               <Icon name="card" />
-              <b>{ctx.globalMode ? "尚未接入任何平台账号" : `尚未接入任何 ${loginPfMeta.name} 账号`}</b>
+              <b>{ctx.globalMode ? "No platform accounts connected yet" : `No $ connected yet{loginPfMeta.name} Account`}</b>
               <span>
                 {ctx.globalMode
-                  ? "在上方选择目标平台点击「扫码 / 网页登录」，建议将跨平台同一人设的账号归入同一矩阵组。"
-                  : `点击上方「${loginPfMeta.name}扫码 / 网页登录」${loginPfMeta.hasCookie ? "或「Cookie / Token 导入」" : ""}即可接入账号。`}
+                  ? "Select the target platform above and click \"Scan QR / Web Login\". It is recommended to group accounts with the same persona across platforms into the same matrix group."
+                  : `Click the "$ above{loginPfMeta.name}Scan QR / web login」${loginPfMeta.hasCookie ? "or \"Cookie / Token import\"" : ""}to connect the account.`}
               </span>
             </div>
           ) : (
@@ -1224,9 +1224,9 @@ export function AccountMatrixCenter({ ctx }) {
                     >
                       <span className="mx-group-dot" style={{ background: colorDot }} />
                       <h3>{bucket.meta.label || bucket.meta.name}</h3>
-                      <span className="mx-group-badge">{bucket.accounts.length} 个账号</span>
+                      <span className="mx-group-badge">{bucket.accounts.length} accounts</span>
                       <span className="mut" style={{ fontSize: "12px" }}>
-                        {healthyCount}/{bucket.accounts.length} 健康 · 共 {fmtCount(followersSum)} 粉丝
+                        {healthyCount}/{bucket.accounts.length} Healthy · Total {fmtCount(followersSum)} Followers
                       </span>
                       {bucket.meta.description && <span className="mx-group-desc">· {bucket.meta.description}</span>}
                     </div>
@@ -1234,10 +1234,10 @@ export function AccountMatrixCenter({ ctx }) {
                       {bucket.accounts.length > 0 && (
                         <>
                           <button type="button" className="ghost sm" onClick={() => toggleGroupSelection(bucket.accounts)}>
-                            {allGroupChecked ? "取消本组" : "全选本组"}
+                            {allGroupChecked ? "Deselect this group" : "Select all in this group"}
                           </button>
                           <button type="button" className="ghost sm" onClick={() => jumpGroupPublish(bucket.accounts)}>
-                            <Icon name="send" />本组群发
+                            <Icon name="send" />Mass send for this group
                           </button>
                         </>
                       )}
@@ -1254,7 +1254,7 @@ export function AccountMatrixCenter({ ctx }) {
                             preferred_country: bucket.meta.preferred_country || "",
                           })}
                         >
-                          <Icon name="edit" />设置
+                          <Icon name="edit" />Settings
                         </button>
                       )}
                     </div>
@@ -1280,7 +1280,7 @@ export function AccountMatrixCenter({ ctx }) {
                                   type="checkbox"
                                   checked={checked}
                                   onChange={() => toggleOne(acc.id)}
-                                  aria-label={`勾选 ${acc.display_name}`}
+                                  aria-label={`Select ${acc.display_name}`}
                                 />
                                 <span className="mx-mini-pf inline" style={{ "--pf-c": pf.color }}>{pf.name}</span>
                                 <span className={`mx-role-tag role-${acc.account_role}`} title={role.hint}>{role.label}</span>
@@ -1300,10 +1300,10 @@ export function AccountMatrixCenter({ ctx }) {
                                         if (e.currentTarget.nextElementSibling) e.currentTarget.nextElementSibling.style.display = "";
                                       }}
                                     />
-                                    <span className="wb-avatar-fallback" style={{ display: "none" }}>{(acc.display_name || "号").slice(0, 1)}</span>
+                                    <span className="wb-avatar-fallback" style={{ display: "none" }}>{(acc.display_name || "No.").slice(0, 1)}</span>
                                   </>
                                 ) : (
-                                  <span className="wb-avatar-fallback">{(acc.display_name || "号").slice(0, 1)}</span>
+                                  <span className="wb-avatar-fallback">{(acc.display_name || "No.").slice(0, 1)}</span>
                                 )}
                                 <div className="mx-acc-names">
                                     <div className="mx-acc-title-row">
@@ -1312,14 +1312,14 @@ export function AccountMatrixCenter({ ctx }) {
                                         type="button"
                                         className={`mx-pin-btn ${acc.pinned ? "pinned" : ""}`}
                                         onClick={() => togglePin(acc)}
-                                        title={acc.pinned ? "取消置顶" : "置顶核心账号"}
-                                        aria-label={acc.pinned ? "取消置顶" : "置顶核心账号"}
+                                        title={acc.pinned ? "Unpin" : "Pin core account"}
+                                        aria-label={acc.pinned ? "Unpin" : "Pin core account"}
                                       >
                                         <Icon name="star" />
                                       </button>
                                     </div>
                                     <small>
-                                      {acc.alias && acc.nickname && acc.alias !== acc.nickname ? `原名:${acc.nickname} · ` : ""}
+                                      {acc.alias && acc.nickname && acc.alias !== acc.nickname ? `Original name: ${acc.nickname} · ` : ""}
                                       {acc.douyin_id || `#${acc.id}`}
                                     </small>
                                   </div>
@@ -1328,8 +1328,8 @@ export function AccountMatrixCenter({ ctx }) {
                                     className={`mx-card-more-btn ${menuOpenHere ? "active" : ""}`}
                                     data-mx-ctx-trigger={acc.id}
                                     onClick={e => openAccountMenu(acc, e, true)}
-                                    title="更多操作（也可右键卡片打开菜单）"
-                                    aria-label={`更多操作：${acc.display_name}`}
+                                    title="More actions (you can also right-click the card to open the menu)"
+                                    aria-label={`More actions: ${acc.display_name}`}
                                     aria-haspopup="menu"
                                     aria-expanded={menuOpenHere}
                                   >
@@ -1338,25 +1338,25 @@ export function AccountMatrixCenter({ ctx }) {
                                 </div>
 
                                 <div className="mx-acc-stats-line">
-                                  <span>粉丝 <b>{fmtCount(acc.follower_count)}</b>{acc.fans_delta ? <em className={acc.fans_delta > 0 ? "up" : "down"}>{fmtDelta(acc.fans_delta)}</em> : null}</span>
-                                  <span>作品 <b>{fmtCount(acc.aweme_count)}</b></span>
-                                  {acc.unread_dm > 0 && <span className="mx-dm-chip"><Icon name="msg" />{acc.unread_dm} 未读</span>}
+                                  <span>Followers <b>{fmtCount(acc.follower_count)}</b>{acc.fans_delta ? <em className={acc.fans_delta > 0 ? "up" : "down"}>{fmtDelta(acc.fans_delta)}</em> : null}</span>
+                                  <span>Works <b>{fmtCount(acc.aweme_count)}</b></span>
+                                  {acc.unread_dm > 0 && <span className="mx-dm-chip"><Icon name="msg" />{acc.unread_dm} Unread</span>}
                                 </div>
 
                               <div className="mx-acc-env-line">
-                                <span title={(acc.proxy_warnings && acc.proxy_warnings.length) ? acc.proxy_warnings.join("；") : (acc.proxy || "当前走本机直连")}>
+                                <span title={(acc.proxy_warnings && acc.proxy_warnings.length) ? acc.proxy_warnings.join("；") : (acc.proxy || "Currently using direct local connection")}>
                                   <Icon name="globe" />
-                                  {acc.has_proxy ? (acc.exit_country || acc.fp_city || acc.proxy) : "⚠️ 本机直连"}
+                                  {acc.has_proxy ? (acc.exit_country || acc.fp_city || acc.proxy) : "⚠️ Local direct connection"}
                                 </span>
                                 {acc.shared_proxy && (
-                                  <span className="mx-mini-tag warn" title={(acc.proxy_warnings || []).join("；") || "同平台多账号正共用该代理或出口 IP，建议尽量一号一代理"}>
-                                    ⚠️ 共用({acc.shared_proxy_count || 2}号)
+                                  <span className="mx-mini-tag warn" title={(acc.proxy_warnings || []).join("；") || "Multiple accounts on the same platform are currently sharing this proxy or egress IP; one proxy per account is recommended where possible"}>
+                                    ⚠️ Shared ({acc.shared_proxy_count || 2}No.)
                                   </span>
                                 )}
                                 {!acc.shared_proxy && acc.cross_platform_shared && (
-                                  <span className="mx-mini-tag info" title={(acc.proxy_warnings || []).join("；") || "跨平台复用同一代理"}>跨平台复用</span>
+                                  <span className="mx-mini-tag info" title={(acc.proxy_warnings || []).join("；") || "Reuse the same proxy across platforms"}>Cross-platform reuse</span>
                                 )}
-                                {acc.browser_open && <span className="mx-open-chip">窗口已开</span>}
+                                {acc.browser_open && <span className="mx-open-chip">Window opened</span>}
                                 {(acc.tags || []).slice(0, 2).map(t => (
                                   <span key={t} className="mx-tag-chip">#{t}</span>
                                 ))}
@@ -1364,27 +1364,27 @@ export function AccountMatrixCenter({ ctx }) {
 
                               <div className="mx-acc-card-foot">
                                 {acc.health_state === "invalid" ? (
-                                  <button type="button" className="sm warning-action" onClick={() => actions?.relogin?.(acc.id)}>重新扫码</button>
+                                  <button type="button" className="sm warning-action" onClick={() => actions?.relogin?.(acc.id)}>Rescan QR code</button>
                                 ) : (
-                                  <button type="button" className="ghost sm" onClick={() => actions?.openBrowser?.(acc.id)}>开浏览器</button>
+                                  <button type="button" className="ghost sm" onClick={() => actions?.openBrowser?.(acc.id)}>Open browser</button>
                                 )}
-                                <button type="button" className="ghost sm" onClick={() => bridge?.openAccount?.(acc.id)}>数据/私信</button>
+                                <button type="button" className="ghost sm" onClick={() => bridge?.openAccount?.(acc.id)}>Data / DMs</button>
                                 <button
                                   type="button"
                                   className="ghost sm"
                                   onClick={() => openEditMeta(acc)}
-                                  title="编辑备注别名、所属矩阵组、角色与标签"
+                                  title="Edit notes, alias, matrix group, role, and tags"
                                 >
-                                  归类
+                                  Categorize
                                 </button>
-                                <button type="button" className="ghost sm" onClick={() => actions?.setProxy?.(acc.id)} title="配置独立代理">代理</button>
+                                <button type="button" className="ghost sm" onClick={() => actions?.setProxy?.(acc.id)} title="Configure dedicated proxy">Proxy</button>
                               </div>
                             </div>
                           );
                         })}
                       </div>
                     ) : (
-                      <div className="mx-empty-compact">本分组当前筛选条件下暂无账号，勾选其他账号点「设矩阵组」即可移入。</div>
+                      <div className="mx-empty-compact">No accounts in this group under the current filters. Check other accounts and click \"Set Matrix Group\" to move them here.</div>
                     )
                   )}
                 </section>
@@ -1397,7 +1397,7 @@ export function AccountMatrixCenter({ ctx }) {
       {/* High-Density Operations DataGrid */}
       {viewMode === "table" && (
         <div className="table-wrap mx-dense-table-wrap">
-          <table className="mx-dense-table" aria-label="多平台账号高密度运维表">
+          <table className="mx-dense-table" aria-label="High-density multi-platform account ops table">
             <thead>
               <tr>
                 <th style={{ width: "38px" }}>
@@ -1405,22 +1405,22 @@ export function AccountMatrixCenter({ ctx }) {
                     type="checkbox"
                     checked={filteredItems.length > 0 && filteredItems.every(a => selectedIds.has(a.id))}
                     onChange={toggleSelectAllVisible}
-                    aria-label="全选当前列表账号"
+                    aria-label="Select all accounts in the current list"
                   />
                 </th>
-                <th>平台 / 账号身份</th>
-                <th>矩阵分组 / 角色</th>
-                <th>健康与风控状态</th>
-                <th>代理与网络环境</th>
-                <th>粉丝 / 负载 / 私信</th>
-                <th style={{ textAlign: "right" }}>快捷运维</th>
+                <th>Platform / Account identity</th>
+                <th>Matrix groups / roles</th>
+                <th>Health & risk-control status</th>
+                <th>Proxy & network environment</th>
+                <th>Followers / Load / DMs</th>
+                <th style={{ textAlign: "right" }}>Quick ops</th>
               </tr>
             </thead>
             <tbody>
               {filteredItems.length === 0 ? (
                 <tr>
                   <td colSpan={7}>
-                    <div className="mx-empty-compact">没有符合当前筛选条件的账号，可点击上方「全部账号」重置筛选。</div>
+                    <div className="mx-empty-compact">No accounts match the current filter. Click \"All Accounts\" above to reset the filter.</div>
                   </td>
                 </tr>
               ) : (
@@ -1437,11 +1437,11 @@ export function AccountMatrixCenter({ ctx }) {
                       onContextMenu={e => openAccountMenu(acc, e, false)}
                     >
                       <td>
-                        <input type="checkbox" checked={checked} onChange={() => toggleOne(acc.id)} aria-label={`勾选 ${acc.display_name}`} />
+                        <input type="checkbox" checked={checked} onChange={() => toggleOne(acc.id)} aria-label={`Select ${acc.display_name}`} />
                       </td>
                       <td>
                         <div className="mx-td-acc">
-                          <button type="button" className={`mx-pin-btn ${acc.pinned ? "pinned" : ""}`} onClick={() => togglePin(acc)} title="置顶" aria-label="置顶"><Icon name="star" /></button>
+                          <button type="button" className={`mx-pin-btn ${acc.pinned ? "pinned" : ""}`} onClick={() => togglePin(acc)} title="Pin" aria-label="Pin"><Icon name="star" /></button>
                           <span className="mx-mini-pf inline" style={{ "--pf-c": pf.color }}>{pf.short}</span>
                           {acc.avatar ? (
                             <>
@@ -1455,10 +1455,10 @@ export function AccountMatrixCenter({ ctx }) {
                                   if (e.currentTarget.nextElementSibling) e.currentTarget.nextElementSibling.style.display = "";
                                 }}
                               />
-                              <span className="wb-avatar-fallback sm" style={{ display: "none" }}>{(acc.display_name || "号").slice(0, 1)}</span>
+                              <span className="wb-avatar-fallback sm" style={{ display: "none" }}>{(acc.display_name || "No.").slice(0, 1)}</span>
                             </>
                           ) : (
-                            <span className="wb-avatar-fallback sm">{(acc.display_name || "号").slice(0, 1)}</span>
+                            <span className="wb-avatar-fallback sm">{(acc.display_name || "No.").slice(0, 1)}</span>
                           )}
                           <div>
                             <div className="mx-td-name">
@@ -1471,7 +1471,7 @@ export function AccountMatrixCenter({ ctx }) {
                       </td>
                       <td>
                         <div className="mx-td-meta">
-                          {acc.group_name ? <span className="mx-grp-chip"><Icon name="folder" />{acc.group_name}</span> : <span className="mut">未分组</span>}
+                          {acc.group_name ? <span className="mx-grp-chip"><Icon name="folder" />{acc.group_name}</span> : <span className="mut">Ungrouped</span>}
                           <span className={`mx-role-tag role-${acc.account_role}`}>{role.label}</span>
                           {(acc.tags || []).map(t => <span key={t} className="mx-tag-chip">#{t}</span>)}
                         </div>
@@ -1487,36 +1487,36 @@ export function AccountMatrixCenter({ ctx }) {
                             <code style={{ fontSize: "11.5px" }}>{acc.proxy}</code>
                             <div className="mut" style={{ fontSize: "11px", display: "flex", alignItems: "center", gap: "4px", flexWrap: "wrap" }}>
                               <span>{acc.proxy_status}{acc.exit_ip ? ` · ${acc.exit_ip}` : ""}</span>
-                              {acc.shared_proxy && <span className="mx-mini-tag warn">⚠️ 共用({acc.shared_proxy_count || 2}号)</span>}
-                              {!acc.shared_proxy && acc.cross_platform_shared && <span className="mx-mini-tag info">跨平台复用</span>}
-                              {!acc.ip_matches_exit && <span className="mx-mini-tag warn">出口漂移</span>}
+                              {acc.shared_proxy && <span className="mx-mini-tag warn">⚠️ Shared ({acc.shared_proxy_count || 2}No.)</span>}
+                              {!acc.shared_proxy && acc.cross_platform_shared && <span className="mx-mini-tag info">Cross-platform reuse</span>}
+                              {!acc.ip_matches_exit && <span className="mx-mini-tag warn">Exit drift</span>}
                             </div>
                           </div>
                         ) : (
-                          <div title={(acc.proxy_warnings || []).join("；") || "当前走本机直连（不拦截任务，多号或海外平台建议配置代理）"}>
-                            <span className="mx-mini-tag warn">⚠️ 本机直连</span>
+                          <div title={(acc.proxy_warnings || []).join("；") || "Currently using direct local connection (tasks not intercepted; proxy recommended for multiple accounts or overseas platforms)"}>
+                            <span className="mx-mini-tag warn">⚠️ Local direct connection</span>
                           </div>
                         )}
                       </td>
                       <td>
                         <div style={{ fontSize: "12.5px" }}>
-                          <b>{fmtCount(acc.follower_count)}</b> 粉
+                          <b>{fmtCount(acc.follower_count)}</b> fans
                           {acc.fans_delta ? <em className={`mx-delta ${acc.fans_delta > 0 ? "up" : "down"}`}>{fmtDelta(acc.fans_delta)}</em> : null}
-                          <span className="mut"> · {acc.monitor_count} 监控</span>
+                          <span className="mut"> · {acc.monitor_count} Monitor</span>
                         </div>
                         <div className="mut" style={{ fontSize: "11px", display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
-                          <span>队列 {acc.tasks?.running || 0} 运行 / {acc.tasks?.pending || 0} 排队</span>
+                          <span>Queue {acc.tasks?.running || 0} Run / {acc.tasks?.pending || 0} Queued</span>
                           {acc.unread_dm > 0 && <span className="mx-dm-chip"><Icon name="msg" />{acc.unread_dm}</span>}
                         </div>
                       </td>
                       <td className="acttd">
                         <div className="mx-row-btns">
                           {acc.health_state === "invalid" ? (
-                            <button type="button" className="sm warning-action" onClick={() => actions?.relogin?.(acc.id)}>补登</button>
+                            <button type="button" className="sm warning-action" onClick={() => actions?.relogin?.(acc.id)}>Backfill</button>
                           ) : (
-                            <button type="button" className="ghost sm" onClick={() => actions?.openBrowser?.(acc.id)}>浏览器</button>
+                            <button type="button" className="ghost sm" onClick={() => actions?.openBrowser?.(acc.id)}>Browser</button>
                           )}
-                          <button type="button" className="ghost sm" onClick={() => bridge?.openAccount?.(acc.id)}>数据</button>
+                          <button type="button" className="ghost sm" onClick={() => bridge?.openAccount?.(acc.id)}>Data</button>
                           <button
                             type="button"
                             className="ghost sm"
@@ -1527,12 +1527,12 @@ export function AccountMatrixCenter({ ctx }) {
                               tagsText: (acc.tags || []).join(", "), pinned: !!acc.pinned,
                             })}
                           >
-                            归类
+                            Categorize
                           </button>
-                          <button type="button" className="ghost sm" onClick={() => actions?.setProxy?.(acc.id)}>代理</button>
-                          <button type="button" className="ghost sm" onClick={() => actions?.manageFingerprint?.(acc.id)}>指纹</button>
-                          <button type="button" className="ghost sm" onClick={() => actions?.setBrowserBackend?.(acc.id)}>内核</button>
-                          <button type="button" className="ghost sm danger" onClick={() => actions?.delAccount?.(acc.id)} aria-label="删除"><Icon name="trash" /></button>
+                          <button type="button" className="ghost sm" onClick={() => actions?.setProxy?.(acc.id)}>Proxy</button>
+                          <button type="button" className="ghost sm" onClick={() => actions?.manageFingerprint?.(acc.id)}>Fingerprint</button>
+                          <button type="button" className="ghost sm" onClick={() => actions?.setBrowserBackend?.(acc.id)}>Kernel</button>
+                          <button type="button" className="ghost sm danger" onClick={() => actions?.delAccount?.(acc.id)} aria-label="Delete"><Icon name="trash" /></button>
                         </div>
                       </td>
                     </tr>
@@ -1549,7 +1549,7 @@ export function AccountMatrixCenter({ ctx }) {
         <div>
           <div className="mx-browser-wall-head">
             <span className="mut">
-              实时显示全部独立 Profile 浏览器状态：<b>{openCount}</b> 个手动窗口开启中。手动窗口开启时后台自动采集会自动礼让暂停，关窗自动持久化最新 Cookie。
+              Live view of all standalone Profile browser statuses:<b>{openCount}</b> manual windows open. While a manual window is open, background auto-collection automatically yields and pauses; the latest Cookie is saved automatically when the window closes.
             </span>
             {openCount > 0 && (
               <button
@@ -1563,11 +1563,11 @@ export function AccountMatrixCenter({ ctx }) {
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ account_ids: openIds, action: "close_browsers" }),
                   });
-                  matrixToast(`已安全关闭并保存 ${openIds.length} 个浏览器会话`, "ok");
+                  matrixToast(`Safely closed and saved ${openIds.length} browser sessions`, "ok");
                   load();
                 }}
               >
-                <Icon name="x" />一键回收全部已开窗口 ({openCount})
+                <Icon name="x" />One-click close all opened windows ({openCount})
               </button>
             )}
           </div>
@@ -1586,16 +1586,16 @@ export function AccountMatrixCenter({ ctx }) {
                     <span className="mx-mini-pf inline" style={{ "--pf-c": pf.color }}>{pf.name}</span>
                     <span className={`mx-st-pill ${state === "open" ? "ok" : state === "worker" ? "info" : "muted"}`}>
                       <span className="mx-st-dot" />
-                      {state === "open" ? "窗口已打开" : state === "worker" ? "后台执行中" : "空闲待命"}
+                      {state === "open" ? "Window is open" : state === "worker" ? "Running in background" : "Idle, standing by"}
                     </span>
                   </div>
                   <div className="mx-bcard-main">
                     <b>{acc.display_name}</b>
-                    <small>{acc.group_name ? `${acc.group_name} · ` : ""}{acc.has_proxy ? acc.proxy : "本机网络"}</small>
+                    <small>{acc.group_name ? `${acc.group_name} · ` : ""}{acc.has_proxy ? acc.proxy : "Local network"}</small>
                   </div>
                   <div className="mx-bcard-actions">
                     <button type="button" className="ghost sm" onClick={() => actions?.openBrowser?.(acc.id)}>
-                      <Icon name="external" />{acc.browser_open ? "前置 / 重开窗口" : "唤起独立浏览器"}
+                      <Icon name="external" />{acc.browser_open ? "Bring to front / Reopen window" : "Launch standalone browser"}
                     </button>
                     {acc.browser_open && (
                       <button
@@ -1603,7 +1603,7 @@ export function AccountMatrixCenter({ ctx }) {
                         className="ghost sm"
                         onClick={() => closeSingleBrowser(acc)}
                       >
-                        关闭
+                        Close
                       </button>
                     )}
                   </div>
@@ -1619,31 +1619,31 @@ export function AccountMatrixCenter({ ctx }) {
         <div className="mx-modal-backdrop" onClick={e => { if (e.target === e.currentTarget) setEditingMeta(null); }}>
           <form className="mx-modal-card" onSubmit={saveAccountMetaModal}>
             <div className="mx-modal-head">
-              <h3>账号矩阵归类与角色设置</h3>
-              <button type="button" className="ghost wb-icon-button" onClick={() => setEditingMeta(null)} aria-label="关闭"><Icon name="x" /></button>
+              <h3>Account Matrix Grouping & Role Settings</h3>
+              <button type="button" className="ghost wb-icon-button" onClick={() => setEditingMeta(null)} aria-label="Close"><Icon name="x" /></button>
             </div>
             <p className="mut" style={{ margin: "-4px 0 12px", fontSize: "12.5px" }}>
-              平台：{PF_MAP[editingMeta.platform]?.name} · 原始昵称：{editingMeta.nickname || `#${editingMeta.id}`}
+              Platform:{PF_MAP[editingMeta.platform]?.name} · Original nickname: {editingMeta.nickname || `#${editingMeta.id}`}
             </p>
             <div className="stack">
               <div>
-                <label className="field">内部备注别名（优先展示，便于在几十个号里一眼识别）</label>
+                <label className="field">Internal note/alias (shown first, so you can spot accounts at a glance among dozens)</label>
                 <input
                   value={editingMeta.alias}
                   onChange={e => setEditingMeta({ ...editingMeta, alias: e.target.value })}
-                  placeholder="例如：美妆主号-小雅-抖音01"
+                  placeholder="e.g., Beauty main account – Xiaoya – Douyin 01"
                   maxLength={60}
                   autoFocus
                 />
               </div>
               <div className="form-grid">
                 <div className="form-field">
-                  <label>所属跨平台矩阵组</label>
+                  <label>Cross-platform matrix group</label>
                   <input
                     list="mx-group-datalist"
                     value={editingMeta.group_name}
                     onChange={e => setEditingMeta({ ...editingMeta, group_name: e.target.value })}
-                    placeholder="选择已有或输入新组名"
+                    placeholder="Select an existing group name or enter a new one"
                     maxLength={40}
                   />
                   <datalist id="mx-group-datalist">
@@ -1651,26 +1651,26 @@ export function AccountMatrixCenter({ ctx }) {
                   </datalist>
                 </div>
                 <div className="form-field">
-                  <label>账号职能角色</label>
+                  <label>Account Functional Role</label>
                   <SelectBox
                     full
                     value={editingMeta.account_role}
                     onChange={val => setEditingMeta({ ...editingMeta, account_role: val })}
-                    ariaLabel="账号职能角色"
+                    ariaLabel="Account Functional Role"
                     options={[
-                      { value: "publish", label: "创作主号（核心发布/私信）", icon: "film" },
-                      { value: "crawler", label: "采集小号（监控/批量抓取）", icon: "target" },
-                      { value: "hybrid", label: "综合通用", icon: "refresh" },
+                      { value: "publish", label: "Main creator account (core posting/DMs)", icon: "film" },
+                      { value: "crawler", label: "Alt accounts for collection (monitoring / bulk scraping)", icon: "target" },
+                      { value: "hybrid", label: "General-purpose", icon: "refresh" },
                     ]}
                   />
                 </div>
               </div>
               <div>
-                <label className="field">多维标签（逗号分隔）</label>
+                <label className="field">Multi-dimensional tags (comma-separated)</label>
                 <input
                   value={editingMeta.tagsText}
                   onChange={e => setEditingMeta({ ...editingMeta, tagsText: e.target.value })}
-                  placeholder="例如：主力变现, 日更, 广东IP"
+                  placeholder="e.g., main monetization, daily updates, Guangdong IP"
                 />
               </div>
               <label className="check-row">
@@ -1679,12 +1679,12 @@ export function AccountMatrixCenter({ ctx }) {
                   checked={editingMeta.pinned}
                   onChange={e => setEditingMeta({ ...editingMeta, pinned: e.target.checked })}
                 />
-                <span>置顶此账号（在矩阵列表与数据大盘中优先排在最前）</span>
+                <span>Pin this account (ranks first in the matrix list and data dashboard)</span>
               </label>
             </div>
             <div className="mx-modal-foot">
-              <button type="button" className="ghost" onClick={() => setEditingMeta(null)}>取消</button>
-              <button type="submit"><Icon name="check" />保存设置</button>
+              <button type="button" className="ghost" onClick={() => setEditingMeta(null)}>Cancel</button>
+              <button type="submit"><Icon name="check" />Save settings</button>
             </div>
           </form>
         </div>
@@ -1695,29 +1695,29 @@ export function AccountMatrixCenter({ ctx }) {
         <div className="mx-modal-backdrop" onClick={e => { if (e.target === e.currentTarget) setGroupModal(null); }}>
           <form className="mx-modal-card" onSubmit={saveGroupModal}>
             <div className="mx-modal-head">
-              <h3>{groupModal.mode === "edit" ? `编辑矩阵组「${groupModal.originalName}」` : "新建跨平台矩阵分组"}</h3>
-              <button type="button" className="ghost wb-icon-button" onClick={() => setGroupModal(null)} aria-label="关闭"><Icon name="x" /></button>
+              <h3>{groupModal.mode === "edit" ? `编辑矩阵组「${groupModal.originalName}」` : "New Cross-Platform Matrix Group"}</h3>
+              <button type="button" className="ghost wb-icon-button" onClick={() => setGroupModal(null)} aria-label="Close"><Icon name="x" /></button>
             </div>
             <div className="stack">
               <div>
-                <label className="field">分组名称（如同一 IP 人设、业务线或采集号池）</label>
+                <label className="field">Group name (e.g., same-IP persona, business line, or scraping account pool)</label>
                 <input
                   required
                   value={groupModal.name}
                   onChange={e => setGroupModal({ ...groupModal, name: e.target.value })}
-                  placeholder="例如：户外穿搭-主IP组"
+                  placeholder="e.g., Outdoor outfits – main IP group"
                   maxLength={40}
                   autoFocus
                 />
               </div>
               <div className="form-grid">
                 <div className="form-field">
-                  <label>视觉色标</label>
+                  <label>Visual color swatches</label>
                   <SelectBox
                     full
                     value={groupModal.color}
                     onChange={val => setGroupModal({ ...groupModal, color: val })}
-                    ariaLabel="视觉色标"
+                    ariaLabel="Visual color swatches"
                     options={Object.entries(GROUP_COLOR_META).map(([k, v]) => ({
                       value: k,
                       label: v.label,
@@ -1726,21 +1726,21 @@ export function AccountMatrixCenter({ ctx }) {
                   />
                 </div>
                 <div className="form-field">
-                  <label>期望代理地区代码（可选）</label>
+                  <label>Expected proxy region code (optional)</label>
                   <input
                     value={groupModal.preferred_country}
                     onChange={e => setGroupModal({ ...groupModal, preferred_country: e.target.value })}
-                    placeholder="如 CN / US / JP"
+                    placeholder="e.g. CN / US / JP"
                     maxLength={8}
                   />
                 </div>
               </div>
               <div>
-                <label className="field">运营备注 / 人设说明（可选）</label>
+                <label className="field">Operations notes / persona description (optional)</label>
                 <input
                   value={groupModal.description}
                   onChange={e => setGroupModal({ ...groupModal, description: e.target.value })}
-                  placeholder="例如：负责抖音+小红书+视频号同步日更"
+                  placeholder="e.g., Handles daily synced posting on Douyin + Xiaohongshu + WeChat Channels"
                   maxLength={160}
                 />
               </div>
@@ -1748,11 +1748,11 @@ export function AccountMatrixCenter({ ctx }) {
             <div className="mx-modal-foot">
               {groupModal.mode === "edit" && (
                 <button type="button" className="ghost danger" style={{ marginRight: "auto" }} onClick={() => deleteGroup(groupModal.originalName)}>
-                  解散此分组
+                  Disband this group
                 </button>
               )}
-              <button type="button" className="ghost" onClick={() => setGroupModal(null)}>取消</button>
-              <button type="submit"><Icon name="check" />保存分组</button>
+              <button type="button" className="ghost" onClick={() => setGroupModal(null)}>Cancel</button>
+              <button type="submit"><Icon name="check" />Save group</button>
             </div>
           </form>
         </div>

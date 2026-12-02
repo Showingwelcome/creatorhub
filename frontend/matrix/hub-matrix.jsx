@@ -34,7 +34,7 @@ export function HubMatrixDashboard({ ctx }) {
   const [groups, setGroups] = useState([]);
   const [syncingAll, setSyncingAll] = useState(false);
 
-  const pfName = PF_MAP[ctx.platform]?.name || ctx.platform || "当前平台";
+  const pfName = PF_MAP[ctx.platform]?.name || ctx.platform || "Current platform";
   const effectivePf = ctx.globalMode ? (pfFilter === "auto" ? "all" : pfFilter) : ctx.platform;
 
   useEffect(() => {
@@ -121,7 +121,7 @@ export function HubMatrixDashboard({ ctx }) {
       } catch (_) {}
     }
     setSyncingAll(false);
-    matrixToast(`已完成 ${ok} 个账号作品同步刷新`, "ok");
+    matrixToast(`Completed ${ok} account posts refreshed in sync`, "ok");
     loadData();
   };
 
@@ -139,21 +139,21 @@ export function HubMatrixDashboard({ ctx }) {
   return (
     <div className="mx-hub-wrap">
       {/* Top Mode Switcher */}
-      <div className="mx-source-tabs" role="tablist" aria-label={ctx.globalMode ? "矩阵运营视图切换" : `${pfName} 运营视图切换`}>
+      <div className="mx-source-tabs" role="tablist" aria-label={ctx.globalMode ? "Matrix operations view switch" : `${pfName} Operations view toggle`}>
         <button type="button" role="tab" aria-selected={mode === "analytics"} className={`mx-stab ${mode === "analytics" ? "active" : ""}`} onClick={() => setMode("analytics")}>
-          <Icon name="overview" /><span>{ctx.globalMode ? "全矩阵账号对比" : `${pfName} 账号对比`}</span><b>{kpi.accounts_count || 0}</b>
+          <Icon name="overview" /><span>{ctx.globalMode ? "Full-matrix account comparison" : `${pfName} Account Comparison`}</span><b>{kpi.accounts_count || 0}</b>
         </button>
         <button type="button" role="tab" aria-selected={mode === "works"} className={`mx-stab ${mode === "works" ? "active" : ""}`} onClick={() => setMode("works")}>
-          <Icon name="film" /><span>{ctx.globalMode ? "全矩阵已发作品墙" : `${pfName} 已发作品墙`}</span>
-          {kpi.abnormal_works_total > 0 && <b className="warn">{kpi.abnormal_works_total} 异常</b>}
+          <Icon name="film" /><span>{ctx.globalMode ? "Full-matrix published posts wall" : `${pfName} Posted to works wall`}</span>
+          {kpi.abnormal_works_total > 0 && <b className="warn">{kpi.abnormal_works_total} Abnormal</b>}
         </button>
         <button type="button" role="tab" aria-selected={mode === "inbox"} className={`mx-stab ${mode === "inbox" ? "active" : ""}`} onClick={() => setMode("inbox")}>
-          <Icon name="msg" /><span>{ctx.globalMode ? "全平台聚合私信" : `${pfName} 聚合私信`}</span>
+          <Icon name="msg" /><span>{ctx.globalMode ? "All-platform aggregated DMs" : `${pfName} Aggregated DMs`}</span>
           {(inbox.unread || kpi.unread_dm_total) > 0 && <b className="accent">{inbox.unread || kpi.unread_dm_total}</b>}
         </button>
         {!ctx.globalMode && (
           <button type="button" role="tab" aria-selected={mode === "single"} className={`mx-stab ${mode === "single" ? "active" : ""}`} onClick={() => setMode("single")}>
-            <Icon name="user" /><span>单账号精细管理</span>
+            <Icon name="user" /><span>Fine-grained single-account management</span>
           </button>
         )}
       </div>
@@ -163,31 +163,31 @@ export function HubMatrixDashboard({ ctx }) {
           {/* Shared KPI Strip */}
           <div className="mx-kpi-strip" style={{ marginTop: "12px" }}>
             <div className="mx-kpi-box">
-              <span className="mx-kpi-label">汇总粉丝规模</span>
+              <span className="mx-kpi-label">Summarize follower scale</span>
               <div className="mx-kpi-val">
                 <b>{fmtCount(kpi.followers_total || 0)}</b>
                 {kpi.fans_delta_total ? <em className={kpi.fans_delta_total > 0 ? "up" : "down"}>{fmtDelta(kpi.fans_delta_total)}</em> : null}
               </div>
-              <span className="mx-kpi-sub">覆盖 {kpi.accounts_count || 0} 个自有账号</span>
+              <span className="mx-kpi-sub">Overwrite {kpi.accounts_count || 0} own accounts</span>
             </div>
             <div className="mx-kpi-box">
-              <span className="mx-kpi-label">已同步总播放</span>
+              <span className="mx-kpi-label">Synced total plays</span>
               <div className="mx-kpi-val"><b>{fmtCount(kpi.plays_total || 0)}</b></div>
-              <span className="mx-kpi-sub">累计作品 {fmtCount(kpi.works_total || 0)} 篇</span>
+              <span className="mx-kpi-sub">Total posts {fmtCount(kpi.works_total || 0)} posts</span>
             </div>
             <div className="mx-kpi-box">
-              <span className="mx-kpi-label">累计获赞 / 评论</span>
-              <div className="mx-kpi-val"><b>{fmtCount(kpi.likes_total || 0)}</b><small>评 {fmtCount(kpi.comments_total || 0)}</small></div>
-              <span className="mx-kpi-sub">基于已同步作品汇总</span>
+              <span className="mx-kpi-label">Total likes / comments</span>
+              <div className="mx-kpi-val"><b>{fmtCount(kpi.likes_total || 0)}</b><small>Comment {fmtCount(kpi.comments_total || 0)}</small></div>
+              <span className="mx-kpi-sub">Summarized from synced posts</span>
             </div>
             <div className="mx-kpi-box" onClick={() => { setMode("works"); setWorkFilter("abnormal"); }} role="button" tabIndex={0}>
-              <span className="mx-kpi-label">0播 / 异常预警作品</span>
+              <span className="mx-kpi-label">0-view / abnormal alert posts</span>
               <div className="mx-kpi-val">
                 <b style={{ color: kpi.abnormal_works_total > 0 ? "var(--danger)" : undefined }}>
                   {kpi.abnormal_works_total || 0}
                 </b>
               </div>
-              <span className="mx-kpi-sub">未读私信 {kpi.unread_dm_total || 0} 条</span>
+              <span className="mx-kpi-sub">Unread DMs {kpi.unread_dm_total || 0} items</span>
             </div>
           </div>
 
@@ -199,17 +199,17 @@ export function HubMatrixDashboard({ ctx }) {
                 type="search"
                 value={query}
                 onChange={e => setQuery(e.target.value)}
-                placeholder="搜账号备注 / 昵称 / 分组…"
-                aria-label="搜索矩阵账号与作品"
+                placeholder="Search notes / nicknames / groups…"
+                aria-label="Search matrix accounts & posts"
               />
             </label>
             {ctx.globalMode && (
               <SelectBox
                 value={effectivePf}
                 onChange={setPfFilter}
-                ariaLabel="按平台筛选"
+                ariaLabel="Filter by platform"
                 options={[
-                  { value: "all", label: "全部平台", icon: "globe" },
+                  { value: "all", label: "All Platforms", icon: "globe" },
                   ...PLATFORMS.map(p => ({ value: p.id, label: p.name, dot: p.color })),
                 ]}
               />
@@ -217,15 +217,15 @@ export function HubMatrixDashboard({ ctx }) {
             <SelectBox
               value={groupFilter}
               onChange={setGroupFilter}
-              ariaLabel="按矩阵组筛选"
+              ariaLabel="Filter by matrix group"
               options={[
-                { value: "", label: "全部矩阵组", icon: "layers" },
+                { value: "", label: "All Matrix Groups", icon: "layers" },
                 ...groups.map(g => ({
                   value: g.name,
                   label: g.name,
                   dot: GROUP_COLOR_META[g.color]?.dot || "#3b82f6",
                 })),
-                { value: "__ungrouped__", label: "未分组" },
+                { value: "__ungrouped__", label: "Ungrouped" },
               ]}
             />
 
@@ -234,18 +234,18 @@ export function HubMatrixDashboard({ ctx }) {
                 <SelectBox
                   value={accSort}
                   onChange={setAccSort}
-                  ariaLabel="账号排行排序"
+                  ariaLabel="Sort by Account Ranking"
                   options={[
-                    { value: "followers", label: "按粉丝量排行" },
-                    { value: "delta", label: "按涨粉净增排行" },
-                    { value: "plays", label: "按总播放排行" },
-                    { value: "likes", label: "按总点赞排行" },
-                    { value: "works", label: "按作品数排行" },
-                    { value: "abnormal", label: "异常预警优先" },
+                    { value: "followers", label: "Rank by follower count" },
+                    { value: "delta", label: "Rank by net follower growth" },
+                    { value: "plays", label: "Rank by total views" },
+                    { value: "likes", label: "Rank by total likes" },
+                    { value: "works", label: "Rank by post count" },
+                    { value: "abnormal", label: "Abnormal alerts first" },
                   ]}
                 />
                 <button type="button" className="ghost sm" disabled={syncingAll} onClick={syncAllVisibleWorks}>
-                  <Icon name="refresh" />{syncingAll ? "正在同步作品…" : "一键同步各号作品"}
+                  <Icon name="refresh" />{syncingAll ? "Syncing posts…" : "One-click sync all accounts' posts"}
                 </button>
               </>
             )}
@@ -255,22 +255,22 @@ export function HubMatrixDashboard({ ctx }) {
                 <SelectBox
                   value={workFilter}
                   onChange={setWorkFilter}
-                  ariaLabel="作品健康状态筛选"
+                  ariaLabel="Works health status filter"
                   options={[
-                    { value: "all", label: "全部已发作品" },
-                    { value: "abnormal", label: "仅看 0播 / 状态异常", icon: "alert" },
-                    { value: "zero_play", label: "仅看持续 0 播预警" },
+                    { value: "all", label: "All Published Works" },
+                    { value: "abnormal", label: "Show only 0-play / abnormal status", icon: "alert" },
+                    { value: "zero_play", label: "Show only persistent 0-play alerts" },
                   ]}
                 />
                 <SelectBox
                   value={workSort}
                   onChange={setWorkSort}
-                  ariaLabel="作品排序"
+                  ariaLabel="Works sorting"
                   options={[
-                    { value: "latest", label: "最新发布优先" },
-                    { value: "plays_desc", label: "播放最高优先" },
-                    { value: "likes_desc", label: "点赞最高优先" },
-                    { value: "comments_desc", label: "评论最多优先" },
+                    { value: "latest", label: "Newest posts first" },
+                    { value: "plays_desc", label: "Highest plays first" },
+                    { value: "likes_desc", label: "Highest likes first" },
+                    { value: "comments_desc", label: "Most comments first" },
                   ]}
                 />
               </>
@@ -279,7 +279,7 @@ export function HubMatrixDashboard({ ctx }) {
             {mode === "inbox" && (
               <label className="mx-inline-check">
                 <input type="checkbox" checked={unreadOnly} onChange={e => setUnreadOnly(e.target.checked)} />
-                <span>仅看未读会话</span>
+                <span>Show only unread conversations</span>
               </label>
             )}
           </div>
@@ -290,22 +290,22 @@ export function HubMatrixDashboard({ ctx }) {
       {mode === "analytics" && (
         <div className="mx-ov-card" style={{ marginTop: "12px" }}>
           <div className="table-wrap">
-            <table className="mx-dense-table" aria-label="跨平台账号数据对比排行">
+            <table className="mx-dense-table" aria-label="Cross-platform account data comparison ranking">
               <thead>
                 <tr>
-                  <th>账号 / 矩阵分组</th>
-                  <th>平台 / 角色</th>
-                  <th>粉丝数 (较前次)</th>
-                  <th>累计作品 (近7日)</th>
-                  <th>已同步总播放</th>
-                  <th>已同步总获赞</th>
-                  <th>作品健康度</th>
-                  <th style={{ textAlign: "right" }}>操作</th>
+                  <th>Account / Matrix Group</th>
+                  <th>Platform / Role</th>
+                  <th>Follower count (vs. previous)</th>
+                  <th>Total posts (last 7 days)</th>
+                  <th>Synced total plays</th>
+                  <th>Synced total likes</th>
+                  <th>Works health</th>
+                  <th style={{ textAlign: "right" }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {sortedAccounts.length === 0 ? (
-                  <tr><td colSpan={8}><div className="mx-empty-compact">暂无匹配的已登录账号</div></td></tr>
+                  <tr><td colSpan={8}><div className="mx-empty-compact">No matching logged-in accounts</div></td></tr>
                 ) : (
                   sortedAccounts.map(acc => {
                     const pf = PF_MAP[acc.platform] || { name: acc.platform, short: acc.platform, color: "#64748b" };
@@ -326,14 +326,14 @@ export function HubMatrixDashboard({ ctx }) {
                                     if (e.currentTarget.nextElementSibling) e.currentTarget.nextElementSibling.style.display = "";
                                   }}
                                 />
-                                <span className="wb-avatar-fallback sm" style={{ display: "none" }}>{(acc.display_name || "号").slice(0, 1)}</span>
+                                <span className="wb-avatar-fallback sm" style={{ display: "none" }}>{(acc.display_name || "No.").slice(0, 1)}</span>
                               </>
                             ) : (
-                              <span className="wb-avatar-fallback sm">{(acc.display_name || "号").slice(0, 1)}</span>
+                              <span className="wb-avatar-fallback sm">{(acc.display_name || "No.").slice(0, 1)}</span>
                             )}
                             <div>
                               <b>{acc.display_name}</b>
-                              <div className="mut" style={{ fontSize: "11.5px" }}>{acc.group_name ? acc.group_name : "未分组"}</div>
+                              <div className="mut" style={{ fontSize: "11.5px" }}>{acc.group_name ? acc.group_name : "Ungrouped"}</div>
                             </div>
                           </div>
                         </td>
@@ -347,21 +347,21 @@ export function HubMatrixDashboard({ ctx }) {
                         </td>
                         <td>
                           <b>{fmtCount(acc.aweme_count)}</b>
-                          <span className="mut"> (7日 +{acc.recent_7d_works})</span>
+                          <span className="mut"> (7-day +{acc.recent_7d_works})</span>
                         </td>
                         <td><b>{fmtCount(acc.plays_total)}</b></td>
-                        <td><b>{fmtCount(acc.likes_total)}</b> <span className="mut">· 评 {fmtCount(acc.comments_total)}</span></td>
+                        <td><b>{fmtCount(acc.likes_total)}</b> <span className="mut">· Comment {fmtCount(acc.comments_total)}</span></td>
                         <td>
                           {acc.abnormal_count > 0 ? (
-                            <span className="mx-st-pill danger"><Icon name="alert" />{acc.abnormal_count} 篇异常</span>
+                            <span className="mx-st-pill danger"><Icon name="alert" />{acc.abnormal_count} posts abnormal</span>
                           ) : (
-                            <span className="mx-st-pill ok">正常</span>
+                            <span className="mx-st-pill ok">Normal</span>
                           )}
                           {acc.unread_dm > 0 && <span className="mx-dm-chip" style={{ marginLeft: "6px" }}><Icon name="msg" />{acc.unread_dm}</span>}
                         </td>
                         <td className="acttd">
                           <button type="button" className="ghost sm" onClick={() => bridge?.openAccount?.(acc.id)}>
-                            单号明细 / 作品<Icon name="next" />
+                            Account details / Posts<Icon name="next" />
                           </button>
                         </td>
                       </tr>
@@ -380,11 +380,11 @@ export function HubMatrixDashboard({ ctx }) {
           {(analytics.works?.items || []).length === 0 ? (
             <div className="mx-empty-box">
               <Icon name="film" />
-              <b>暂无匹配的自有已发作品</b>
+              <b>No matching published posts of your own</b>
               <span>
                 {ctx.globalMode
-                  ? "点击「全矩阵账号对比 → 一键同步各号作品」，即可在此跨平台复盘爆款与 0 播作品。"
-                  : `点击「${pfName} 账号对比 → 一键同步各号作品」，即可在此复盘本平台爆款与 0 播作品。`}
+                  ? "Click \"Full-Matrix Account Comparison → One-click sync all accounts' posts', then review hits and zero-view posts across platforms here."
+                  : `Click "${pfName} Account Comparison → One-click sync all accounts' posts', then review this platform's hits and zero-view posts here.`}
               </span>
             </div>
           ) : (
@@ -393,7 +393,7 @@ export function HubMatrixDashboard({ ctx }) {
                 const pf = PF_MAP[w.platform] || { short: w.platform, color: "#64748b" };
                 const ext = platformExternalWorkUrl(w.platform, w.item_id);
                 const isTextPost = (w.platform === "twitter" || w.platform === "facebook") && !w.cover_url && w.media_type !== "video";
-                const kindLabel = isTextPost ? "纯文本" : (w.media_type === "images" ? "图文" : "视频");
+                const kindLabel = isTextPost ? "Plain text" : (w.media_type === "images" ? "Image & text" : "Video");
                 return (
                   <article key={w.id} className="mx-gcard">
                     <div className="mx-gcard-cover" onClick={() => ext && window.open(ext, "_blank", "noopener")}>
@@ -423,7 +423,7 @@ export function HubMatrixDashboard({ ctx }) {
                       <span className="mx-mini-pf" style={{ "--pf-c": pf.color }}>{pf.short}</span>
                       <span className="mx-mini-kind">{kindLabel}</span>
                       {(w.zero_play_alerted || w.status_alerted) && (
-                        <span className="mx-mini-local warn">{w.zero_play_alerted ? "0播预警" : w.status_alerted}</span>
+                        <span className="mx-mini-local warn">{w.zero_play_alerted ? "0-view alert" : w.status_alerted}</span>
                       )}
                     </div>
                     <div className="mx-gcard-body">
@@ -452,21 +452,21 @@ export function HubMatrixDashboard({ ctx }) {
       {mode === "inbox" && (
         <div className="mx-ov-card" style={{ marginTop: "12px" }}>
           <div className="table-wrap">
-            <table className="mx-dense-table" aria-label="全平台聚合私信收件箱">
+            <table className="mx-dense-table" aria-label="All-platform aggregated DM inbox">
               <thead>
                 <tr>
-                  <th>接收账号</th>
-                  <th>对话方</th>
-                  <th>最近一条消息</th>
-                  <th>时间</th>
-                  <th style={{ textAlign: "right" }}>快速处理</th>
+                  <th>Receiving account</th>
+                  <th>Counterparty</th>
+                  <th>Latest message</th>
+                  <th>Time</th>
+                  <th style={{ textAlign: "right" }}>Quick process</th>
                 </tr>
               </thead>
               <tbody>
                 {(inbox.items || []).length === 0 ? (
                   <tr>
                     <td colSpan={5}>
-                      <div className="mx-empty-compact">当前筛选范围内暂无私信会话（在单账号私信页同步后会自动汇聚到此）。</div>
+                      <div className="mx-empty-compact">No DM conversations in the current filter yet (they'll appear here automatically after syncing on the per-account DM page).</div>
                     </td>
                   </tr>
                 ) : (
@@ -476,23 +476,23 @@ export function HubMatrixDashboard({ ctx }) {
                       <tr key={row.id}>
                         <td>
                           <span className="mx-mini-pf inline" style={{ "--pf-c": pf.color }}>{pf.short}</span>
-                          <b style={{ marginLeft: "6px" }}>{row.account_name || `账号 #${row.account_id}`}</b>
+                          <b style={{ marginLeft: "6px" }}>{row.account_name || `Account #${row.account_id}`}</b>
                         </td>
                         <td>
-                          <b>{row.peer_nickname || row.peer_uid || "未知用户"}</b>
-                          {row.unread_count > 0 && <span className="mx-dm-chip" style={{ marginLeft: "6px" }}>{row.unread_count} 未读</span>}
+                          <b>{row.peer_nickname || row.peer_uid || "Unknown user"}</b>
+                          {row.unread_count > 0 && <span className="mx-dm-chip" style={{ marginLeft: "6px" }}>{row.unread_count} Unread</span>}
                         </td>
                         <td style={{ maxWidth: "360px" }}>
-                          <div className="mx-clamp-2">{row.last_text || "（非文本消息）"}</div>
+                          <div className="mx-clamp-2">{row.last_text || "(non-text message)"}</div>
                         </td>
                         <td className="mut">{row.last_time ? fmtShortTime(row.last_time) : "—"}</td>
                         <td className="acttd">
                           <div className="mx-row-btns">
                             <button type="button" className="sm" onClick={() => bridge?.openAggregatedDm?.(row.account_id, row.conv_id)}>
-                              <Icon name="send" />回复
+                              <Icon name="send" />Reply
                             </button>
                             <button type="button" className="ghost sm" onClick={() => bridge?.accountActions?.openBrowser?.(row.account_id)}>
-                              浏览器
+                              Browser
                             </button>
                           </div>
                         </td>

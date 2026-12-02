@@ -125,7 +125,7 @@ export function MatrixBatchPublisher({ ctx }) {
   const selectByGroup = groupName => {
     const matching = scopedAccounts.filter(a => a.group_name === groupName && a.status !== "invalid").map(a => a.id);
     if (!matching.length) {
-      matrixToast("该分组下暂无可用的在线账号", "info");
+      matrixToast("No online accounts available in this group", "info");
       return;
     }
     setSelectedAccIds(prev => {
@@ -165,9 +165,9 @@ export function MatrixBatchPublisher({ ctx }) {
         : await matrixApi("/api/publish/upload", { method: "POST", body: fd });
       const saved = Array.isArray(res.files) ? res.files : [];
       setUploadedFiles(prev => (mediaType === "video" ? saved.slice(0, 1) : [...prev, ...saved].slice(0, 18)));
-      matrixToast(`已上传准备 ${saved.length} 个素材文件`, "ok");
+      matrixToast(`Uploaded, ready: ${saved.length} asset files`, "ok");
     } catch (err) {
-      matrixToast("素材上传失败：" + err.message, "err");
+      matrixToast("Media upload failed:" + err.message, "err");
     } finally {
       uploadAbortRef.current = null;
       setUploading(false);
@@ -185,16 +185,16 @@ export function MatrixBatchPublisher({ ctx }) {
       fd.append("files", file);
       const res = await matrixApi("/api/publish/upload", { method: "POST", body: fd });
       const saved = Array.isArray(res.files) ? res.files[0] : null;
-      if (!saved?.path) throw new Error("封面上传返回为空");
+      if (!saved?.path) throw new Error("Cover upload returned empty");
       setCoverFile(prev => {
         if (prev?.previewUrl) {
           try { URL.revokeObjectURL(prev.previewUrl); } catch (_) {}
         }
         return { path: saved.path, name: saved.name || file.name, previewUrl: URL.createObjectURL(file) };
       });
-      matrixToast(`已上传自定义封面：${file.name}`, "ok");
+      matrixToast(`Uploaded custom cover: ${file.name}`, "ok");
     } catch (err) {
-      matrixToast("自定义封面上传失败：" + err.message, "err");
+      matrixToast("Custom cover upload failed:" + err.message, "err");
     } finally {
       setUploadingCover(false);
       e.target.value = "";
@@ -225,16 +225,16 @@ export function MatrixBatchPublisher({ ctx }) {
   const submitBatch = async (e, { saveAsDraft = false } = {}) => {
     if (e?.preventDefault) e.preventDefault();
     if (!selectedAccounts.length) {
-      matrixToast("请至少勾选 1 个目标发布账号", "err");
+      matrixToast("Select at least 1 target publishing account", "err");
       return;
     }
     const requiresMedia = selectedAccounts.some(a => a.platform !== "twitter" && a.platform !== "facebook");
     if (!saveAsDraft && requiresMedia && uploadedFiles.length === 0) {
-      matrixToast("所选平台需要上传至少 1 个视频或图片素材", "err");
+      matrixToast("The selected platform requires at least 1 video or image asset to be uploaded", "err");
       return;
     }
     if (uploadedFiles.length === 0 && !(title.trim() || desc.trim() || coverFile?.path)) {
-      matrixToast(saveAsDraft ? "暂存本地草稿请填写标题/正文，或上传媒体/封面" : "纯文本发布请填写标题或正文内容，或上传图片/视频素材", "err");
+      matrixToast(saveAsDraft ? "To save a local draft, enter a title/body or upload media/cover" : "To publish plain text, enter a title or body text, or upload image/video media", "err");
       return;
     }
     setSubmitting(true);
@@ -242,7 +242,7 @@ export function MatrixBatchPublisher({ ctx }) {
       let isoWhen = null;
       if (scheduledAt) {
         const dt = new Date(scheduledAt);
-        if (Number.isNaN(dt.getTime())) throw new Error("预约时间格式无效");
+        if (Number.isNaN(dt.getTime())) throw new Error("Invalid scheduled time format");
         isoWhen = dt.toISOString();
       }
       const res = await matrixApi("/api/matrix/publish-batch", {
@@ -266,10 +266,10 @@ export function MatrixBatchPublisher({ ctx }) {
         }),
       });
       const kindLabel = saveAsDraft
-        ? "本地草稿"
-        : (publishAction === "draft" ? "平台草稿推送任务" : "跨账号发布任务");
+        ? "Local drafts"
+        : (publishAction === "draft" ? "Platform draft push task" : "Cross-account publishing task");
       matrixToast(
-        `已成功创建 ${res.created_count} 条${kindLabel}${res.skipped_count ? `（跳过 ${res.skipped_count} 个不满足条件的账号）` : ""}`,
+        `Successfully created ${res.created_count} items${kindLabel}${res.skipped_count ? `(skipped ${res.skipped_count} accounts that don't meet the criteria)` : ""}`,
         "ok",
         6000
       );
@@ -282,7 +282,7 @@ export function MatrixBatchPublisher({ ctx }) {
       if (typeof window.refreshPublish === "function") window.refreshPublish();
       window.CreatorHubWorkbench?.showSection?.("publish", "records");
     } catch (err) {
-      matrixToast("矩阵群发提交失败：" + err.message, "err");
+      matrixToast("Matrix broadcast submission failed: " + err.message, "err");
     } finally {
       setSubmitting(false);
     }
@@ -292,11 +292,11 @@ export function MatrixBatchPublisher({ ctx }) {
     <form className="mx-pub-wrap" onSubmit={submitBatch}>
       <div className="mx-sec-head">
         <div>
-          <h3><Icon name="send" />{ctx.globalMode ? "跨平台 / 多账号矩阵错峰群发" : `${pfName} · 同平台多账号错峰群发`}</h3>
+          <h3><Icon name="send" />{ctx.globalMode ? "Cross-platform / multi-account matrix staggered bulk posting" : `${pfName} · Staggered multi-account posting on the same platform`}</h3>
           <p className="mut" style={{ margin: "4px 0 0", fontSize: "12.5px" }}>
             {ctx.globalMode
-              ? "一次上传素材与主文案，按「跨平台矩阵组」一键勾选多号，自动适配各平台标题上限并按设定间隔错峰入队。"
-              : `一次上传素材与主文案，勾选多个 ${pfName} 账号按设定间隔错峰入队。`}
+              ? "Upload media and main copy once, select multiple accounts with one click via cross-platform matrix groups, auto-fit each platform's title limit, and stagger queueing by set intervals."
+              : `Upload media and main copy once, then select multiple ${pfName} Accounts join the queue at staggered intervals as configured.`}
           </p>
         </div>
       </div>
@@ -306,18 +306,18 @@ export function MatrixBatchPublisher({ ctx }) {
         <div className="mx-pub-step-head">
           <b>
             {ctx.globalMode
-              ? `1. 选择分发目标账号（已选 ${selectedAccounts.length} 个账号，跨 ${selectedPlatforms.length} 个平台）`
-              : `1. 选择 ${pfName} 发布账号（已选 ${selectedAccounts.length} 个账号）`}
+              ? `1. Select distribution target accounts ($ selected{selectedAccounts.length} accounts, across ${selectedPlatforms.length} platforms)`
+              : `1. Select ${pfName} Publish accounts (selected ${selectedAccounts.length} accounts)`}
           </b>
           <div className="mx-pub-quick-picks">
-            <button type="button" className="ghost sm" onClick={selectAllPublishRoles}>一键勾选创作主号</button>
+            <button type="button" className="ghost sm" onClick={selectAllPublishRoles}>One-click select main creation account</button>
             {scopedGroups.map(g => (
               <button key={g.name} type="button" className="ghost sm" onClick={() => selectByGroup(g.name)}>
                 <Icon name="folder" /><span>{g.name}</span>
               </button>
             ))}
             {selectedAccounts.length > 0 && (
-              <button type="button" className="ghost sm" onClick={() => setSelectedAccIds(new Set())}>清空</button>
+              <button type="button" className="ghost sm" onClick={() => setSelectedAccIds(new Set())}>Clear</button>
             )}
           </div>
         </div>
@@ -325,7 +325,7 @@ export function MatrixBatchPublisher({ ctx }) {
         {crawlerSelectedCount > 0 && (
           <div className="mx-inline-warn">
             <Icon name="alert" />
-            <span>注意：当前勾选了 {crawlerSelectedCount} 个标记为「采集小号」的账号，确认是否也要用于公开发布。</span>
+            <span>Note: currently checked {crawlerSelectedCount} accounts marked as "collection alts" — confirm whether they should also be used for public posting.</span>
           </div>
         )}
 
@@ -333,8 +333,8 @@ export function MatrixBatchPublisher({ ctx }) {
           {scopedAccounts.length === 0 ? (
             <div className="mx-empty-compact">
               {ctx.globalMode
-                ? "暂无已接入账号，请先前往「账号矩阵」扫码添加账号。"
-                : `暂无已接入的 ${pfName} 账号，请先前往「账号矩阵」添加账号。`}
+                ? "No connected accounts yet. Go to \"Account Matrix\" to scan the QR code and add an account first."
+                : `No connected $ yet{pfName}  accounts. Please go to 'Account Matrix' to add accounts first.`}
             </div>
           ) : (
             scopedAccounts.map(acc => {
@@ -347,7 +347,7 @@ export function MatrixBatchPublisher({ ctx }) {
                 <label
                   key={acc.id}
                   className={`mx-pub-acc-item ${checked ? "checked" : ""} ${disabled ? "disabled" : ""}`}
-                  title={disabled ? "登录失效、缺创作者授权或该平台仅支持视频" : acc.display_name}
+                  title={disabled ? "Login expired, missing creator authorization, or the platform only supports video" : acc.display_name}
                 >
                   <input
                     type="checkbox"
@@ -371,22 +371,22 @@ export function MatrixBatchPublisher({ ctx }) {
         <div className="stack">
           <div className="form-grid">
             <div className="form-field">
-              <label>素材载体类型</label>
+              <label>Media type</label>
               <SelectBox
                 full
                 value={mediaType}
                 onChange={val => { setMediaType(val); setUploadedFiles([]); }}
-                ariaLabel="素材载体类型"
+                ariaLabel="Media type"
                 options={videoOnlyPlatform ? [
-                  { value: "video", label: `视频（${pfName} 仅支持视频）`, icon: "film" },
+                  { value: "video", label: `Video (${pfName} videos only)`, icon: "film" },
                 ] : [
-                  { value: "video", label: ctx.globalMode ? "短视频（单视频全平台通用）" : "视频", icon: "film" },
-                  { value: "images", label: ctx.globalMode ? "图文 / 图集（多图轮播，TikTok / YouTube 除外）" : "图文 / 图集（多图轮播）", icon: "image" },
+                  { value: "video", label: ctx.globalMode ? "Short video (one video works across all platforms)" : "Video", icon: "film" },
+                  { value: "images", label: ctx.globalMode ? "Image & text / Gallery (multi-image carousel, except TikTok / YouTube)" : "Image & text / Gallery (multi-image carousel)", icon: "image" },
                 ]}
               />
             </div>
             <div className="form-field">
-              <label>上传本地文件 {uploading ? "（上传中…）" : ""}</label>
+              <label>Upload local file {uploading ? "(Uploading…)" : ""}</label>
               <label className="mx-file-drop">
                 <input
                   type="file"
@@ -395,7 +395,7 @@ export function MatrixBatchPublisher({ ctx }) {
                   onChange={handleFileChange}
                 />
                 <Icon name="download" />
-                <span>{uploading ? `正在上传素材${uploadProgress?.percent != null ? ` ${uploadProgress.percent}%` : ""}…` : (mediaType === "video" ? "点击选择本地视频文件" : "点击选择图片（支持多选）")}</span>
+                <span>{uploading ? `Uploading asset ${uploadProgress?.percent != null ? ` ${uploadProgress.percent}%` : ""}…` : (mediaType === "video" ? "Click to select a local video file" : "Click to select images (multiple selection supported)")}</span>
               </label>
               {uploading && uploadProgress && (() => {
                 const P = window.CreatorHubProgress;
@@ -408,10 +408,10 @@ export function MatrixBatchPublisher({ ctx }) {
                 return (
                   <div className="pub-upload-progress">
                     <div className="pub-upload-progress-head">
-                      <span className="mut progress-num">{meta || "正在写入本地素材…"}</span>
+                      <span className="mut progress-num">{meta || "Writing local assets…"}</span>
                       <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
-                        <b className="progress-num">{pct != null ? `${pct}%` : "上传中"}</b>
-                        <button type="button" className="ghost sm danger" style={{ minHeight: "22px", padding: "1px 7px" }} onClick={() => uploadAbortRef.current?.abort()}>取消</button>
+                        <b className="progress-num">{pct != null ? `${pct}%` : "Uploading"}</b>
+                        <button type="button" className="ghost sm danger" style={{ minHeight: "22px", padding: "1px 7px" }} onClick={() => uploadAbortRef.current?.abort()}>Cancel</button>
                       </span>
                     </div>
                     <div className={`progress-track is-compact ${pct == null ? "is-indeterminate" : ""}`}>
@@ -429,7 +429,7 @@ export function MatrixBatchPublisher({ ctx }) {
                 <span key={`${f.path}-${i}`} className="mx-file-pill">
                   <Icon name={mediaType === "video" ? "film" : "image"} />
                   <span>{f.name}</span>
-                  <button type="button" onClick={() => setUploadedFiles(prev => prev.filter((_, idx) => idx !== i))} aria-label="移除"><Icon name="x" /></button>
+                  <button type="button" onClick={() => setUploadedFiles(prev => prev.filter((_, idx) => idx !== i))} aria-label="Remove"><Icon name="x" /></button>
                 </span>
               ))}
             </div>
@@ -437,7 +437,7 @@ export function MatrixBatchPublisher({ ctx }) {
 
           <div className="form-grid">
             <div className="form-field">
-              <label>自定义封面（可选，JPG / PNG / WEBP）{uploadingCover ? "（上传中…）" : ""}</label>
+              <label>Custom cover (optional, JPG / PNG / WEBP){uploadingCover ? "(Uploading…)" : ""}</label>
               <label className="mx-file-drop">
                 <input
                   type="file"
@@ -445,71 +445,71 @@ export function MatrixBatchPublisher({ ctx }) {
                   onChange={handleCoverChange}
                 />
                 <Icon name="image" />
-                <span>{uploadingCover ? "正在上传封面图…" : (coverFile ? `更换封面（已选：${coverFile.name}）` : "点击选择自定义封面图（留空用默认/首帧）")}</span>
+                <span>{uploadingCover ? "Uploading cover image…" : (coverFile ? `Change cover (selected: ${coverFile.name}）` : "Click to select a custom cover image (leave blank to use default/first frame)")}</span>
               </label>
               {coverFile && (
                 <div className="mx-uploaded-pills" style={{ marginTop: "6px" }}>
                   <span className="mx-file-pill mx-cover-pill">
                     {coverFile.previewUrl && <img src={coverFile.previewUrl} alt="" />}
                     <span>{coverFile.name}</span>
-                    <button type="button" onClick={clearCover} aria-label="移除封面"><Icon name="x" /></button>
+                    <button type="button" onClick={clearCover} aria-label="Remove cover"><Icon name="x" /></button>
                   </span>
                 </div>
               )}
             </div>
             <div className="form-field">
-              <label>各平台执行动作</label>
+              <label>Actions per platform</label>
               <SelectBox
                 full
                 value={publishAction}
                 onChange={setPublishAction}
-                ariaLabel="各平台执行动作"
+                ariaLabel="Actions per platform"
                 options={[
-                  { value: "publish", label: "直接发布作品", icon: "send" },
-                  { value: "draft", label: "暂存到各平台草稿箱（不直接公开）", icon: "edit" },
+                  { value: "publish", label: "Publish posts directly", icon: "send" },
+                  { value: "draft", label: "Save to each platform's drafts (not published directly)", icon: "edit" },
                 ]}
               />
             </div>
           </div>
 
           <div>
-            <label className="field">通用主标题（各平台超出上限将自动安全截断，也可在右侧单独定制）</label>
+            <label className="field">General main title (auto-truncated safely if over platform limits; can also be customized per platform on the right)</label>
             <input
               value={title}
               onChange={e => setTitle(e.target.value)}
-              placeholder="输入作品主标题…"
+              placeholder="Enter the main title of the work…"
               maxLength={120}
             />
           </div>
 
           <div>
-            <label className="field">通用正文描述</label>
+            <label className="field">General body description</label>
             <textarea
               rows={4}
               value={desc}
               onChange={e => setDesc(e.target.value)}
-              placeholder="输入各平台共用的正文描述…"
+              placeholder="Enter the body description shared across platforms…"
             />
           </div>
 
           <div className="form-grid">
             <div className="form-field">
-              <label>话题标签（逗号分隔，免带 #）</label>
-              <input value={topics} onChange={e => setTopics(e.target.value)} placeholder="例如：好物推荐, 户外露营" />
+              <label>Hashtags (comma-separated, no # needed)</label>
+              <input value={topics} onChange={e => setTopics(e.target.value)} placeholder="e.g., product recommendations, outdoor camping" />
             </div>
             <div className="form-field">
-              <label>矩阵自动错峰间隔（防同时间批量风控）</label>
+              <label>Matrix auto-stagger interval (prevents simultaneous-batch risk control)</label>
               <SelectBox
                 full
                 value={staggerMinutes}
                 onChange={setStaggerMinutes}
-                ariaLabel="矩阵自动错峰间隔"
+                ariaLabel="Matrix auto-stagger interval"
                 options={[
-                  { value: "0", label: "不错峰（同时进入队列）" },
-                  { value: "5", label: "每账号顺延错开 5 分钟" },
-                  { value: "10", label: "每账号顺延错开 10 分钟（推荐）" },
-                  { value: "20", label: "每账号顺延错开 20 分钟" },
-                  { value: "30", label: "每账号顺延错开 30 分钟" },
+                  { value: "0", label: "No off-peak staggering (enter the queue simultaneously)" },
+                  { value: "5", label: "Stagger 5 minutes per account" },
+                  { value: "10", label: "Stagger 10 minutes per account (recommended)" },
+                  { value: "20", label: "Stagger 20 minutes per account" },
+                  { value: "30", label: "Stagger 30 minutes per account" },
                 ]}
               />
             </div>
@@ -517,9 +517,9 @@ export function MatrixBatchPublisher({ ctx }) {
 
           <div className="form-field">
             <div className="mx-label-row">
-              <label htmlFor="mx-pub-when">基准起始发布时间（留空则第 1 个号立即发，后续号按错峰顺延）</label>
+              <label htmlFor="mx-pub-when">Base start publish time (leave empty to have account 1 post immediately, with subsequent accounts staggered)</label>
               {scheduledAt && (
-                <button type="button" className="ghost sm" onClick={() => setScheduledAt("")}>设为立即发布</button>
+                <button type="button" className="ghost sm" onClick={() => setScheduledAt("")}>Set to publish immediately</button>
               )}
             </div>
             <input id="mx-pub-when" type="datetime-local" value={scheduledAt} onChange={e => setScheduledAt(e.target.value)} />
@@ -528,12 +528,12 @@ export function MatrixBatchPublisher({ ctx }) {
 
         {/* Right Preview & Per-Platform Title Cap / Override Inspector */}
         <aside className="mx-pub-side">
-          <h4>{ctx.globalMode ? "各平台适配检查与微调" : `${pfName} 标题字数校验与微调`}</h4>
+          <h4>{ctx.globalMode ? "Per-platform compatibility checks and fine-tuning" : `${pfName} Title length check and fine-tuning`}</h4>
           {selectedPlatforms.length === 0 ? (
             <p className="mut" style={{ fontSize: "12.5px" }}>
               {ctx.globalMode
-                ? "先在上方勾选账号，这里会实时显示各目标平台的字数校验与单独改写框。"
-                : `先在上方勾选 ${pfName} 账号，这里会实时显示标题字数上限校验。`}
+                ? "Select accounts above first; this area shows real-time character-count validation and individual rewrite boxes for each target platform."
+                : `First select $ above{pfName}  accounts. Title character limit validation is shown here in real time.`}
             </p>
           ) : (
             <div className="mx-pf-overrides">
@@ -547,7 +547,7 @@ export function MatrixBatchPublisher({ ctx }) {
                     <div className="mx-pf-ov-head">
                       <span className="mx-mini-pf inline" style={{ "--pf-c": meta.color }}>{meta.name}</span>
                       <span className={`mx-cap-cnt ${overCap ? "warn" : ""}`}>
-                        标题 {effTitle.length} / {meta.titleCap}
+                        Title {effTitle.length} / {meta.titleCap}
                       </span>
                     </div>
                     <input
@@ -556,7 +556,7 @@ export function MatrixBatchPublisher({ ctx }) {
                         ...prev,
                         [pfId]: { ...prev[pfId], title: e.target.value || undefined },
                       }))}
-                      placeholder={`可选：单独覆盖${meta.name}标题（留空沿用主标题）`}
+                      placeholder={`Optional: override individually ${meta.name}Title (leave blank to use main title)`}
                     />
                   </div>
                 );
@@ -569,10 +569,10 @@ export function MatrixBatchPublisher({ ctx }) {
               <Icon name="send" />
               <span>
                 {submitting
-                  ? "正在拆分入队…"
+                  ? "Splitting and enqueueing…"
                   : (publishAction === "draft"
-                    ? `一键推送平台草稿 (${selectedAccounts.length} 个账号)`
-                    : `一键入队分发 (${selectedAccounts.length} 个账号)`)}
+                    ? `One-click push platform drafts (${selectedAccounts.length} accounts)`
+                    : `One-click queue & distribute (${selectedAccounts.length} accounts)`)}
               </span>
             </button>
             <button
@@ -582,7 +582,7 @@ export function MatrixBatchPublisher({ ctx }) {
               onClick={ev => submitBatch(ev, { saveAsDraft: true })}
             >
               <Icon name="edit" />
-              <span>存为本地草稿 ({selectedAccounts.length} 个账号)</span>
+              <span>Save as local draft ({selectedAccounts.length} accounts)</span>
             </button>
           </div>
         </aside>

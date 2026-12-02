@@ -1,31 +1,31 @@
-// 01b-progress-center.js — 全局统一 SSE 实时进度总线与顶栏「活动任务中心」浮层。
+// 01b-progress-center.js — Global unified SSE real-time progress bus and top-bar "Active Task Center" overlay.
 (() => {
   const ACTIVE_STATES = new Set(["queued", "running", "waiting_user", "blocked"]);
   const TERMINAL_STATES = new Set(["completed", "failed", "canceled"]);
   const CATEGORY_META = {
-    collection: { label: "关键词采集", tab: "collections" },
-    share_download: { label: "链接下载", tab: "share-download" },
-    publish: { label: "内容发布", tab: "publish" },
-    monitor_download: { label: "监控下载", tab: "monitors" },
-    collection_download: { label: "采集下载", tab: "collections" },
-    monitor_scan: { label: "主页作品监控", tab: "monitors" },
-    follow_sync: { label: "关注/粉丝", tab: "hub" },
-    matrix_batch: { label: "矩阵批处理", tab: "accounts" },
-    works_sync: { label: "作品同步", tab: "hub" },
-    comment_rule: { label: "自动评论", tab: "autocomment" },
-    transcript: { label: "文案提取", tab: "media-hub" },
-    transcript_batch: { label: "批量提文案", tab: "media-hub" },
-    runtime: { label: "系统组件", tab: "accounts" },
-    task: { label: "后台任务", tab: "queue" },
+    collection: { label: "Keyword collection", tab: "collections" },
+    share_download: { label: "Link Download", tab: "share-download" },
+    publish: { label: "Content publishing", tab: "publish" },
+    monitor_download: { label: "Monitor Downloads", tab: "monitors" },
+    collection_download: { label: "Collect & download", tab: "collections" },
+    monitor_scan: { label: "Profile post monitoring", tab: "monitors" },
+    follow_sync: { label: "Following/Followers", tab: "hub" },
+    matrix_batch: { label: "Matrix batch processing", tab: "accounts" },
+    works_sync: { label: "Post sync", tab: "hub" },
+    comment_rule: { label: "Auto-comment", tab: "autocomment" },
+    transcript: { label: "Copy extraction", tab: "media-hub" },
+    transcript_batch: { label: "Bulk extract copy", tab: "media-hub" },
+    runtime: { label: "System components", tab: "accounts" },
+    task: { label: "Background tasks", tab: "queue" },
   };
   const STATUS_META = {
-    queued: { label: "排队中", tone: "neutral" },
-    running: { label: "执行中", tone: "info" },
-    waiting_user: { label: "需人工处理", tone: "warn" },
-    blocked: { label: "风控延后", tone: "warn" },
-    completed: { label: "已完成", tone: "ok" },
-    failed: { label: "失败", tone: "danger" },
-    canceled: { label: "已取消", tone: "neutral" },
+    queued: { label: "Queued", tone: "neutral" },
+    running: { label: "Running", tone: "info" },
+    waiting_user: { label: "Requires manual handling", tone: "warn" },
+    blocked: { label: "Risk-control delay", tone: "warn" },
+    completed: { label: "Completed", tone: "ok" },
+    failed: { label: "Failed", tone: "danger" },
+    canceled: { label: "Canceled", tone: "neutral" },
   };
 
   const tasks = new Map();
@@ -60,15 +60,15 @@
     if (s < 60) return `${s}s`;
     const m = Math.floor(s / 60);
     const rem = s % 60;
-    if (m < 60) return rem ? `${m}分${String(rem).padStart(2, "0")}秒` : `${m}分`;
+    if (m < 60) return rem ? `${m}min${String(rem).padStart(2, "0")}sec` : `${m}min`;
     const h = Math.floor(m / 60);
-    return `${h}小时${m % 60}分`;
+    return `${h}hours${m % 60}min`;
   }
 
   function fmtEta(sec) {
     const n = Number(sec);
     if (!Number.isFinite(n) || n <= 0) return "";
-    return `剩余约 ${fmtDuration(n)}`;
+    return `About $ left{fmtDuration(n)}`;
   }
 
   function fmtCountdown(iso) {
@@ -76,11 +76,11 @@
     const ts = Date.parse(iso.endsWith("Z") ? iso : iso + "Z");
     if (!Number.isFinite(ts)) return "";
     const diff = Math.ceil((ts - Date.now()) / 1000);
-    if (diff <= 0) return "即将恢复";
+    if (diff <= 0) return "Restoring soon";
     const m = Math.floor(diff / 60);
     const s = diff % 60;
-    if (m >= 60) return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}:${String(s).padStart(2, "0")} 后恢复`;
-    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")} 后恢复`;
+    if (m >= 60) return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}:${String(s).padStart(2, "0")} Resume after`;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")} Resume after`;
   }
 
   function elapsedSeconds(task) {
@@ -90,7 +90,7 @@
     return Math.max(0, Number(task.elapsed_seconds || 0));
   }
 
-  function renderProgressBar({ determinate = false, percent = null, tone = "info", label = "任务进度", compact = false } = {}) {
+  function renderProgressBar({ determinate = false, percent = null, tone = "info", label = "Task Progress", compact = false } = {}) {
     const hasPct = determinate && percent !== null && percent !== undefined && Number.isFinite(Number(percent));
     const pct = hasPct ? Math.max(0, Math.min(100, Number(percent))) : 0;
     const cls = [
@@ -183,7 +183,7 @@
   }
 
   function onTaskFinished(task) {
-    // 重要后台任务完成时刷新相关视图角标；避免与用户当前操作冲突。
+    // Refresh related view badges when key background tasks complete; avoid conflicting with the user's current actions.
     if (typeof refreshTaskQueueBadge === "function") refreshTaskQueueBadge();
     if (typeof CURRENT_TAB !== "undefined" && CURRENT_TAB === "queue" && typeof refreshTaskQueue === "function") {
       refreshTaskQueue();
@@ -238,8 +238,8 @@
     btn.classList.toggle("is-warn", waiting.length > 0);
     btn.classList.toggle("is-error", waiting.length === 0 && active.length === 0 && failedRecent.length > 0);
     btn.title = active.length > 0
-      ? `活动任务中心 · ${active.length} 项进行中`
-      : (failedRecent.length > 0 ? `活动任务中心 · ${failedRecent.length} 项失败` : "活动任务中心 · 查看后台实时进度");
+      ? `Activity Task Center · ${active.length}  items in progress`
+      : (failedRecent.length > 0 ? `Activity Task Center · ${failedRecent.length} items failed` : "Activity Task Center · View real-time backend progress");
 
     const detTasks = running.filter(t => t.determinate && Number.isFinite(Number(t.percent)));
     const avgPct = detTasks.length
@@ -247,15 +247,15 @@
       : null;
 
     if (waiting.length > 0) {
-      if (labelEl) labelEl.textContent = `需处理 ${waiting.length}`;
+      if (labelEl) labelEl.textContent = `$ to process{waiting.length}`;
     } else if (running.length > 0) {
-      if (labelEl) labelEl.textContent = avgPct !== null ? `进行中 · ${avgPct}%` : `进行中`;
+      if (labelEl) labelEl.textContent = avgPct !== null ? `In progress · ${avgPct}%` : `In progress`;
     } else if (active.length > 0) {
-      if (labelEl) labelEl.textContent = `等待恢复 ${active.length}`;
+      if (labelEl) labelEl.textContent = `Waiting to resume ${active.length}`;
     } else if (failedRecent.length > 0) {
-      if (labelEl) labelEl.textContent = `失败 ${failedRecent.length}`;
+      if (labelEl) labelEl.textContent = `Failed ${failedRecent.length}`;
     } else {
-      if (labelEl) labelEl.textContent = "活动中心";
+      if (labelEl) labelEl.textContent = "Activity Center";
     }
 
     if (countEl) {
@@ -282,7 +282,7 @@
     if (task.unit === "bytes" && Number(task.total) > 0) {
       bits.push(`${fmtBytes(task.current)} / ${fmtBytes(task.total)}`);
     } else if (task.unit === "bytes" && Number(task.current) > 0) {
-      bits.push(`已下载 ${fmtBytes(task.current)}`);
+      bits.push(`Downloaded ${fmtBytes(task.current)}`);
     } else if (Number(task.total) > 0 && task.unit === "items") {
       bits.push(`${fmtNum(task.current)} / ${fmtNum(task.total)}`);
     }
@@ -295,7 +295,7 @@
       if (cd) bits.push(cd);
     }
     const sec = elapsedSeconds(task);
-    if (sec > 0 && ACTIVE_STATES.has(task.status)) bits.push(`已用 ${fmtDuration(sec)}`);
+    if (sec > 0 && ACTIVE_STATES.has(task.status)) bits.push(`Used ${fmtDuration(sec)}`);
     return bits.join(" · ");
   }
 
@@ -305,11 +305,11 @@
     const pfName = task.platform && typeof PF_NAME !== "undefined" ? (PF_NAME[task.platform] || task.platform) : "";
     const barTone = st.tone === "danger" ? "danger" : st.tone === "warn" ? "warn" : st.tone === "ok" ? "ok" : "info";
     const hasPct = task.determinate && task.percent !== null && task.percent !== undefined && Number.isFinite(Number(task.percent));
-    const pctText = hasPct ? `${Math.round(Number(task.percent))}%` : (ACTIVE_STATES.has(task.status) ? "进行中" : st.label);
+    const pctText = hasPct ? `${Math.round(Number(task.percent))}%` : (ACTIVE_STATES.has(task.status) ? "In progress" : st.label);
     const meta = taskMetaLine(task);
     const showBar = ACTIVE_STATES.has(task.status) || task.status === "completed";
     const actionBtn = task.action_required
-      ? `<button type="button" class="sm" onclick="window.CreatorHubProgress.handleTaskAction(${jsArg(task.task_key)})">${esc(task.action_required.label || "去处理")}</button>`
+      ? `<button type="button" class="sm" onclick="window.CreatorHubProgress.handleTaskAction(${jsArg(task.task_key)})">${esc(task.action_required.label || "Go handle it")}</button>`
       : "";
     return `<article class="act-item tone-${st.tone}" data-task-key="${esc(task.task_key)}">
       <div class="act-item-head">
@@ -330,8 +330,8 @@
       ${task.error ? `<div class="act-item-err" title="${esc(task.error)}">${esc(task.error)}</div>` : ""}
       <div class="act-item-actions">
         ${actionBtn}
-        ${task.cancelable ? `<button type="button" class="ghost sm danger" onclick="window.CreatorHubProgress.cancelTask(${jsArg(task.task_key)}, this)">取消</button>` : ""}
-        <button type="button" class="ghost sm" onclick="window.CreatorHubProgress.jumpToTask(${jsArg(task.task_key)})">定位</button>
+        ${task.cancelable ? `<button type="button" class="ghost sm danger" onclick="window.CreatorHubProgress.cancelTask(${jsArg(task.task_key)}, this)">Cancel</button>` : ""}
+        <button type="button" class="ghost sm" onclick="window.CreatorHubProgress.jumpToTask(${jsArg(task.task_key)})">Location</button>
       </div>
     </article>`;
   }
@@ -346,19 +346,19 @@
     const finished = all.filter(t => TERMINAL_STATES.has(t.status));
     if (clearBtn) clearBtn.hidden = finished.length === 0;
     if (sub) {
-      const connHint = connected ? "实时推送已连接" : "自动重连中";
+      const connHint = connected ? "Real-time push connected" : "Auto-reconnecting";
       sub.textContent = active.length
-        ? `${active.length} 项进行中 · ${connHint}`
-        : (finished.length ? `近期 ${finished.length} 项已结束 · ${connHint}` : `当前无后台活动任务 · ${connHint}`);
+        ? `${active.length}  items in progress · ${connHint}`
+        : (finished.length ? `Recent ${finished.length} items ended · ${connHint}` : `No active background tasks · ${connHint}`);
     }
     if (!all.length) {
-      setHtmlIfChanged(body, `<div class="act-empty"><div class="empty-ic">${ic("i-check")}</div><b>一切空闲</b><span>发起采集、链接下载、发布或批量检测后，可在这里跨页查看实时进度。</span></div>`);
+      setHtmlIfChanged(body, `<div class="act-empty"><div class="empty-ic">${ic("i-check")}</div><b>All idle</b><span>After starting scraping, link download, publishing, or bulk checking, you can view real-time progress here across pages.</span></div>`);
       return;
     }
     const groups = [
-      ["需要处理", all.filter(t => t.status === "waiting_user" || t.status === "blocked")],
-      ["正在执行", all.filter(t => t.status === "running" || t.status === "queued")],
-      ["最近结束", finished],
+      ["Needs attention", all.filter(t => t.status === "waiting_user" || t.status === "blocked")],
+      ["Executing", all.filter(t => t.status === "running" || t.status === "queued")],
+      ["Recently ended", finished],
     ].filter(([, list]) => list.length > 0);
     const html = groups.map(([title, list]) =>
       `<section class="act-group"><h4 class="act-group-title">${esc(title)} <span>${list.length}</span></h4><div class="act-list">${list.map(renderDrawerItem).join("")}</div></section>`
@@ -398,12 +398,12 @@
     const run = async () => {
       try {
         const res = await api(`/api/progress/tasks/${encodeURIComponent(taskKey)}/cancel`, { method: "POST" });
-        if (res && res.ok) toast("已发送取消请求", "info", 3000);
+        if (res && res.ok) toast("Cancellation request sent", "info", 3000);
       } catch (e) {
-        toast("取消失败：" + e.message, "err");
+        toast("Cancel failed:" + e.message, "err");
       }
     };
-    if (btn) await withBusy(btn, "取消中", run);
+    if (btn) await withBusy(btn, "Canceling", run);
     else await run();
   }
 
@@ -415,7 +415,7 @@
       }
       notify(null, "clear_finished");
     } catch (e) {
-      toast("清理失败：" + e.message, "err");
+      toast("Cleanup failed:" + e.message, "err");
     }
   }
 
@@ -544,7 +544,7 @@
     const spinner = $("busy-spinner");
     if (spinner) {
       spinner.style.cursor = "pointer";
-      spinner.title = "点击打开活动任务中心";
+      spinner.title = "Click to open the Campaign Task Center";
       spinner.addEventListener("click", () => {
         if (tasks.size > 0) toggleDrawer(true);
       });

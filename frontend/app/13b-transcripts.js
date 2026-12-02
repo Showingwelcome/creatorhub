@@ -1,4 +1,4 @@
-// 13b-transcripts.js — 全平台视频/图文内容文案提取极简配置向导与跨页面一键提取联动。
+// 13b-transcripts.js — Minimal config wizard for all-platform video/image-text transcript extraction and cross-page one-click extraction.
 let TR_SETTINGS_STATE = null;
 let TR_ALL_PRESETS = [];
 let TR_CUSTOM_PRESETS = [];
@@ -9,22 +9,22 @@ const TR_ASR_QUICK_PRESETS = {
   siliconflow: {
     base_url: "https://api.siliconflow.cn/v1",
     model: "FunAudioLLM/SenseVoiceSmall",
-    hint: "已选「硅基流动 SenseVoice」，粘贴硅基流动 API Key 保存即可",
+    hint: "Selected \"SiliconFlow SenseVoice\" — just paste your SiliconFlow API key and save",
   },
   groq: {
     base_url: "https://api.groq.com/openai/v1",
     model: "whisper-large-v3-turbo",
-    hint: "已填入 Groq Whisper（如在国内网络环境，已在高级选项自动切为跟随系统代理）",
+    hint: "Groq Whisper filled in (if on a mainland China network, the advanced option has been auto-switched to follow the system proxy)",
   },
   openai: {
     base_url: "https://api.openai.com/v1",
     model: "gpt-4o-mini-transcribe",
-    hint: "已填入 OpenAI 官方语音转写接口，请填写 OpenAI API Key",
+    hint: "OpenAI official speech-to-text API filled in. Please enter your OpenAI API Key",
   },
   local: {
     base_url: "http://127.0.0.1:8000/v1",
     model: "Systran/faster-whisper-small",
-    hint: "已切为本地离线服务模式（无需填写 API Key）",
+    hint: "Switched to local offline service mode (no API Key required)",
   },
 };
 
@@ -56,7 +56,7 @@ window.openMediaInHubForTranscript = openMediaInHubForTranscript;
 async function batchExtractFromModule(sourceKind, idsIterable) {
   const ids = [...(idsIterable || [])].map(Number).filter(n => n > 0);
   if (!ids.length) {
-    toast("请先勾选至少 1 条记录", "info");
+    toast("Select at least 1 record first", "info");
     return;
   }
   if (!TR_ALL_PRESETS.length) {
@@ -65,21 +65,21 @@ async function batchExtractFromModule(sourceKind, idsIterable) {
   const presets = TR_ALL_PRESETS.length
     ? TR_ALL_PRESETS
     : [
-        { id: "clean_copy", name: "口播精校纯文案" },
-        { id: "viral_breakdown", name: "爆款结构拆解" },
-        { id: "storyboard_script", name: "分镜逐字脚本表" },
-        { id: "cross_platform_rewrite", name: "跨平台二创改写" },
+        { id: "clean_copy", name: "Voiceover-polished pure copy" },
+        { id: "viral_breakdown", name: "Viral structure breakdown" },
+        { id: "storyboard_script", name: "Shot-by-shot verbatim script table" },
+        { id: "cross_platform_rewrite", name: "Cross-platform derivative rewrite" },
       ];
   const chosenPreset = await uiSelect({
-    title: `批量提取文案与 AI 拆解（共 ${ids.length} 条）`,
-    hint: "系统优先直读原生字幕（0成本），相同视频自动复用缓存；提交后可在右上角「活动中心」查看实时进度。",
+    title: `Bulk extract copy and AI breakdown (total ${ids.length} )`,
+    hint: "The system reads native subtitles directly first (zero cost) and automatically reuses the cache for the same video; after submission, check real-time progress in “Activity Center” at the top right.",
     value: TR_SETTINGS_STATE?.default_preset_id || "clean_copy",
     options: presets.map(p => ({ value: p.id, label: p.name })),
   });
   if (!chosenPreset) return;
 
   const btn = evtBtn();
-  await withBusy(btn, "入队中", async () => {
+  await withBusy(btn, "Queuing", async () => {
     try {
       const res = await api("/api/transcripts/batch", {
         method: "POST",
@@ -90,18 +90,18 @@ async function batchExtractFromModule(sourceKind, idsIterable) {
         }),
       });
       toast(
-        `已加入批量文案提取队列（共 ${res.batch?.total_count || ids.length} 条），可在顶栏「活动中心」查看进度或前往「汇总预览库」审阅`,
+        `Added to batch caption extraction queue (total ${res.batch?.total_count || ids.length} ), check progress in "Activity Center" in the top bar or go to "Summary Preview Library" to review`,
         "ok",
         5500
       );
     } catch (e) {
-      toast("批量提取提交失败：" + e.message, "err", 6500);
+      toast("Bulk extraction submission failed:" + e.message, "err", 6500);
     }
   });
 }
 window.batchExtractFromModule = batchExtractFromModule;
 
-// ─────────────────── 场景卡片判定与极简联动 ───────────────────
+// ─────────────────── Scenario card detection with minimal linkage ───────────────────
 
 function inferTrSceneFromSettings(s) {
   if (!s) return "no_asr";
@@ -212,7 +212,7 @@ function applyTrAutoAsrChannel() {
   renderTrSceneCards();
   onTrAsrModeChange();
   csSyncAll();
-  toast(`已复用共享渠道「${cand.channel_name}」的语音模型 ${cand.model}，点底部「保存设置」即可`, "ok", 4500);
+  toast(`Reused shared channel "$"{cand.channel_name}」's voice model ${cand.model}, just tap "Save Settings" at the bottom`, "ok", 4500);
 }
 window.applyTrAutoAsrChannel = applyTrAutoAsrChannel;
 
@@ -225,7 +225,7 @@ function applyTrAsrQuickPreset(key) {
     renderTrSceneCards();
     onTrAsrModeChange();
     csSyncAll();
-    toast("已切为复用共享模型渠道，请确认该渠道服务商支持 /audio/transcriptions", "info", 4200);
+    toast("Switched to reusing shared model channel; ensure the channel provider supports /audio/transcriptions", "info", 4200);
     return;
   }
   const spec = TR_ASR_QUICK_PRESETS[key];
@@ -246,7 +246,7 @@ function applyTrAsrQuickPreset(key) {
   toast(spec.hint, "info", 4500);
 }
 
-// ─────────────────── 共享渠道与智能过滤模型选择器 ───────────────────
+// ─────────────────── Shared channel and smart filter model selector ───────────────────
 
 function getSelectedTrLlmChannel() {
   const channels = TR_CHANNELS_STATE.channels || [];
@@ -260,22 +260,22 @@ function populateTrChannelSelectors(asrChId = "", llmChId = "") {
   const activeRecModel = active?.recommended_llm_model || active?.model || "";
   const activeHint = active
     ? `${active.display_name}${activeRecModel ? `（${activeRecModel}）` : ""}`
-    : "默认渠道";
+    : "Default channel";
 
   const llmOptsHtml =
-    `<option value="">跟随当前激活渠道 · ${esc(activeHint)}</option>` +
+    `<option value="">Follow currently active channel · ${esc(activeHint)}</option>` +
     channels
       .map(c => {
-        const mLabel = c.recommended_llm_model || c.model || "未选模型";
+        const mLabel = c.recommended_llm_model || c.model || "No model selected";
         return `<option value="${esc(c.id)}">${esc(c.display_name)} · ${esc(mLabel)}</option>`;
       })
       .join("");
 
   const asrOptsHtml =
-    `<option value="">跟随当前激活渠道 · ${esc(active?.display_name || "默认渠道")}</option>` +
+    `<option value="">Follow currently active channel · ${esc(active?.display_name || "Default channel")}</option>` +
     channels
       .map(c => {
-        const asrTag = c.asr_models?.length ? `（含语音模型 ${c.asr_models[0].id}）` : "";
+        const asrTag = c.asr_models?.length ? `(Incl. voice model ${c.asr_models[0].id}）` : "";
         return `<option value="${esc(c.id)}">${esc(c.display_name)}${esc(asrTag)}</option>`;
       })
       .join("");
@@ -304,12 +304,12 @@ function populateTrLlmModelPicker(preferredModelOverride = "") {
   const excludedModels = Array.isArray(ch?.excluded_models) ? ch.excluded_models : [];
   const recModel = ch?.recommended_llm_model || ch?.model || "";
 
-  let html = `<option value="">自动使用渠道推荐模型${recModel ? `（${esc(recModel)}）` : ""}</option>`;
+  let html = `<option value="">Auto-use channel-recommended model${recModel ? `（${esc(recModel)}）` : ""}</option>`;
   for (const m of llmModels) {
-    const vBadge = m.vision_likely ? " · 支持图文/画面字幕识别" : "";
+    const vBadge = m.vision_likely ? " · Supports image-text/on-screen subtitle recognition" : "";
     html += `<option value="${esc(m.id)}">${esc(m.id)}${esc(vBadge)}</option>`;
   }
-  html += `<option value="__custom__">手动输入其他模型 ID…</option>`;
+  html += `<option value="__custom__">Manually enter another model ID…</option>`;
   picker.innerHTML = html;
 
   const overrideVal = String(preferredModelOverride || "").trim();
@@ -329,17 +329,17 @@ function populateTrLlmModelPicker(preferredModelOverride = "") {
 
   if (hintEl) {
     if (!ch || !ch.base_url) {
-      hintEl.textContent = "提示：所选共享渠道尚未配置接口地址，可点击右上角「管理共享模型渠道」添加。";
+      hintEl.textContent = "Note: The selected shared channel has no API endpoint configured. Click \"Manage shared model channels\" in the top right to add one.";
     } else if (llmModels.length > 0) {
       const exNames = excludedModels.slice(0, 3).map(x => x.id).join("、");
       const exNote = excludedModels.length > 0
-        ? `（已自动隐藏 ${excludedModels.length} 个画图/专用模型：${exNames}${excludedModels.length > 3 ? " 等" : ""}）`
+        ? `(Auto-hidden ${excludedModels.length}  image-generation/dedicated models: ${exNames}${excludedModels.length > 3 ? " etc." : ""}）`
         : "";
-      hintEl.textContent = `✓ 已从「${ch.display_name}」识别出 ${llmModels.length} 个可用拆解模型${exNote}，点选即可使用。`;
+      hintEl.textContent = `✓ Removed from "${ch.display_name}」 detected ${llmModels.length}  available breakdown models${exNote}, just select it to use.`;
     } else if (recModel) {
-      hintEl.textContent = `当前将使用渠道模型「${recModel}」；如需从列表点选，可在「管理共享模型渠道」中拉取模型目录。`;
+      hintEl.textContent = `Currently will use channel model "${recModel}」; to pick from a list, you can pull the model catalog in 「Manage Shared Model Channels」.`;
     } else {
-      hintEl.textContent = "该渠道暂未拉取模型列表，可选择「手动输入其他模型 ID」填写模型名称。";
+      hintEl.textContent = "The model list hasn't been fetched for this channel yet. You can select 'Manually enter another model ID' to enter the model name.";
     }
   }
   csSyncAll();
@@ -380,7 +380,7 @@ window.onTrAsrChannelChange = onTrAsrChannelChange;
 
 async function refreshTrSharedChannels() {
   await loadTranscriptSettings();
-  toast("已刷新共享渠道与可用模型列表", "ok", 2200);
+  toast("Refreshed shared channels and available models list", "ok", 2200);
 }
 window.refreshTrSharedChannels = refreshTrSharedChannels;
 
@@ -388,7 +388,7 @@ function populateTrPresetSelector(selectedId = "") {
   const sel = $("tr-default-preset");
   if (!sel) return;
   sel.innerHTML = (TR_ALL_PRESETS || [])
-    .map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.builtin ? "" : "（自定义）"}</option>`)
+    .map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.builtin ? "" : "(Custom)"}</option>`)
     .join("");
   if (selectedId && [...sel.options].some(o => o.value === selectedId)) sel.value = selectedId;
   onTrPresetSelectChange();
@@ -452,7 +452,7 @@ function syncTrStatusBanner() {
   if (reuseBtn && reuseLbl) {
     if (autoCand && TR_ACTIVE_SCENE === "no_asr") {
       reuseBtn.hidden = false;
-      reuseLbl.textContent = `一键复用「${autoCand.channel_name}」语音能力`;
+      reuseLbl.textContent = `One-click reuse of 「${autoCand.channel_name}」 voice capability`;
     } else {
       reuseBtn.hidden = true;
     }
@@ -464,45 +464,45 @@ function syncTrStatusBanner() {
 
   if (TR_ACTIVE_SCENE === "no_asr" || $("tr-asr-mode")?.value === "subtitle_only") {
     asrReady = true;
-    asrLabel = autoCand ? `自动复用 ${autoCand.channel_name}` : "原生字幕 + 画面字幕视觉兜底（免语音 Key）";
+    asrLabel = autoCand ? `Auto-reuse ${autoCand.channel_name}` : "Native subtitles + burned-in caption visual fallback (no speech key required)";
   } else if (TR_ACTIVE_SCENE === "siliconflow") {
     const hasKey = Boolean(($("tr-sf-key")?.value || $("tr-asr-key")?.value || "").trim()) ||
       (TR_SETTINGS_STATE?.asr_api_key_set && String(TR_SETTINGS_STATE?.asr_base_url || "").includes("siliconflow.cn"));
     asrReady = hasKey;
-    asrLabel = hasKey ? "硅基流动 SenseVoice" : "请粘贴硅基流动 API Key";
+    asrLabel = hasKey ? "SiliconFlow SenseVoice" : "Paste your SiliconFlow API Key";
   } else if (TR_ACTIVE_SCENE === "local") {
     const lb = ($("tr-local-base")?.value || $("tr-asr-base")?.value || "").trim();
     asrReady = Boolean(lb);
-    asrLabel = asrReady ? "本机离线语音服务" : "请填写本机服务地址";
+    asrLabel = asrReady ? "Local offline voice service" : "Please enter the local service address";
   } else {
     const asrMode = $("tr-asr-mode")?.value || "openai_whisper";
     const asrSrc = $("tr-asr-source")?.value || "custom";
     if (asrMode === "multimodal_audio") {
       asrReady = true;
-      asrLabel = "多模态原生音频直出";
+      asrLabel = "Multimodal native audio direct output";
     } else if (asrSrc === "channel") {
       const cid = $("tr-asr-channel-id")?.value || TR_CHANNELS_STATE.active_channel_id || "default";
       const ch = channels.find(c => c.id === cid);
       const m = ($("tr-asr-model-ch")?.value || $("tr-asr-model")?.value || "").trim();
       asrReady = Boolean(ch?.base_url && m);
-      asrLabel = asrReady ? `${ch.display_name} · ${m}` : "请选择渠道并填写语音模型";
+      asrLabel = asrReady ? `${ch.display_name} · ${m}` : "Select a channel and enter the voice model";
     } else {
       const b = ($("tr-asr-base")?.value || "").trim();
       const m = ($("tr-asr-model")?.value || "").trim();
       asrReady = Boolean(b && m);
-      asrLabel = asrReady ? `ASR · ${m}` : "请补全语音接口地址与模型";
+      asrLabel = asrReady ? `ASR · ${m}` : "Complete the voice API endpoint and model";
     }
   }
 
   const llmOn = $("tr-llm-enabled") ? Boolean($("tr-llm-enabled").checked) : true;
   let llmReady = !llmOn;
-  let llmLabel = "AI 拆解已关闭";
+  let llmLabel = "AI breakdown is off";
   if (llmOn) {
     if (($("tr-llm-source")?.value || "channel") === "custom") {
       const lb = ($("tr-llm-base")?.value || "").trim();
       const lm = ($("tr-llm-model")?.value || "").trim();
       llmReady = Boolean(lb && lm);
-      llmLabel = llmReady ? `独立解析 · ${lm}` : "独立解析接口未填完";
+      llmLabel = llmReady ? `Standalone parsing · ${lm}` : "Standalone parsing endpoint incomplete";
     } else {
       const lch = getSelectedTrLlmChannel();
       const pickerVal = $("tr-llm-model-select")?.value || "";
@@ -510,20 +510,20 @@ function syncTrStatusBanner() {
         ? ($("tr-llm-model-override")?.value || "").trim()
         : (pickerVal || lch?.recommended_llm_model || lch?.model || "").trim();
       llmReady = Boolean(lch?.base_url && chosenModel);
-      llmLabel = llmReady ? `AI 拆解 · ${lch.display_name} (${chosenModel})` : "请先在共享渠道配好对话模型";
+      llmLabel = llmReady ? `AI breakdown · ${lch.display_name} (${chosenModel})` : "Please configure a chat model in the shared channel first";
     }
   }
 
   if (asrReady && llmReady) {
     strip.dataset.state = "ready";
-    title.textContent = `已就绪 · ${asrLabel} ＋ ${llmLabel}`;
-    desc.textContent = "保存设置后，即可在「汇总预览库 / 链接下载 / 作品监控 / 关键词采集」中一键提文案与爆款拆解。";
+    title.textContent = `Ready · ${asrLabel} ＋ ${llmLabel}`;
+    desc.textContent = "After saving settings, you can extract copy and viral-post breakdowns with one click in \"Summary Preview Library / Link Download / Post Monitoring / Keyword Collection\".";
   } else {
     strip.dataset.state = "warn";
-    title.textContent = `待完成最后一步 · ${asrLabel} / ${llmLabel}`;
+    title.textContent = `Last step pending · ${asrLabel} / ${llmLabel}`;
     desc.textContent = !llmReady
-      ? "请先点击右上角「管理共享模型渠道」配置一个对话大模型，或在第二步点选可用模型。"
-      : "补全上方提示的密钥，或直接点击第一张卡片「✨ 仅用现有 AI 渠道（免语音 Key）」立即可用。";
+      ? "First click 'Manage Shared Model Channels' in the top right to configure a chat LLM, or select an available model in step 2."
+      : "Complete the key indicated above, or click the first card \"✨ 「Use existing AI channels only (no voice key required)」 is available immediately.";
   }
 }
 
@@ -643,16 +643,16 @@ function applyTranscriptSettingsData(s, { force = false } = {}) {
   if ($("tr-sf-key")) {
     $("tr-sf-key").value = "";
     $("tr-sf-key").placeholder = sfSaved
-      ? "✓ 已保存硅基流动密钥（留空不修改，直接可用）"
-      : "粘贴硅基流动 sk-... API Key";
+      ? "✓ SiliconFlow key saved (leave blank to keep unchanged, ready to use)"
+      : "Paste SiliconFlow sk-... API Key";
   }
 
   if ($("tr-asr-key")) {
     $("tr-asr-key").value = "";
     $("tr-asr-key").disabled = false;
     $("tr-asr-key").placeholder = s.asr_api_key_set
-      ? "已保存（留空保留原密钥）"
-      : "输入 ASR API Key；本地离线服务可留空";
+      ? "Saved (leave blank to keep the original key)"
+      : "Enter the ASR API Key; leave empty for local offline services";
   }
   if ($("tr-clear-asr-key")) $("tr-clear-asr-key").checked = false;
   if ($("tr-clear-asr-key-wrap")) $("tr-clear-asr-key-wrap").style.display = s.asr_api_key_set ? "flex" : "none";
@@ -668,7 +668,7 @@ function applyTranscriptSettingsData(s, { force = false } = {}) {
   if ($("tr-llm-key")) {
     $("tr-llm-key").value = "";
     $("tr-llm-key").disabled = false;
-    $("tr-llm-key").placeholder = s.llm_api_key_set ? "已保存（留空保留原密钥）" : "输入解析接口 API Key";
+    $("tr-llm-key").placeholder = s.llm_api_key_set ? "Saved (leave blank to keep the original key)" : "Enter the parsing API Key";
   }
   if ($("tr-clear-llm-key")) $("tr-clear-llm-key").checked = false;
   if ($("tr-clear-llm-key-wrap")) $("tr-clear-llm-key-wrap").style.display = s.llm_api_key_set ? "flex" : "none";
@@ -681,8 +681,8 @@ function applyTranscriptSettingsData(s, { force = false } = {}) {
   assign("tr-sidecar-srt", "checked", s.auto_sidecar_srt !== false);
   if ($("tr-proxy-sys-opt")) {
     $("tr-proxy-sys-opt").textContent = s.system_proxy_detected
-      ? `跟随本机系统代理（已检测到 ${s.system_proxy_detected}，推荐）`
-      : "跟随本机系统代理（开启代理软件时必选）";
+      ? `Follow local system proxy (detected ${s.system_proxy_detected}, recommended)`
+      : "Follow local system proxy (required when proxy software is running)";
   }
   assign("tr-proxy-mode", "value", s.proxy_mode || "direct");
   assign("tr-proxy-url", "value", s.proxy_url || "");
@@ -709,8 +709,8 @@ window.loadTranscriptSettings = loadTranscriptSettings;
 
 async function saveTranscriptSettings() {
   const draft = buildTranscriptSettingsDraft();
-  if ($("tr-msg")) $("tr-msg").textContent = "保存中…";
-  await withBusy(evtBtn(), "保存中", async () => {
+  if ($("tr-msg")) $("tr-msg").textContent = "Saving…";
+  await withBusy(evtBtn(), "Saving", async () => {
     try {
       const saved = await api("/api/transcripts/settings", {
         method: "PUT",
@@ -718,12 +718,12 @@ async function saveTranscriptSettings() {
         body: JSON.stringify(draft),
       });
       applyTranscriptSettingsData(saved, { force: true });
-      if ($("tr-msg")) $("tr-msg").textContent = "已保存 ✓ 新提取任务立即生效";
-      toast("文案提取设置已保存 ✓", "ok");
+      if ($("tr-msg")) $("tr-msg").textContent = "Saved ✓ New extraction tasks take effect immediately";
+      toast("Caption extraction settings saved ✓", "ok");
       window.dispatchEvent(new Event("creatorhub:transcript-settings:updated"));
     } catch (e) {
-      if ($("tr-msg")) $("tr-msg").textContent = "保存失败：" + e.message;
-      toast("保存失败：" + e.message, "err", 6500);
+      if ($("tr-msg")) $("tr-msg").textContent = "Save failed:" + e.message;
+      toast("Save failed:" + e.message, "err", 6500);
     }
   });
 }
@@ -734,9 +734,9 @@ async function testTranscriptSetup() {
   if (out) {
     out.hidden = false;
     out.removeAttribute("data-tone");
-    out.textContent = "正在同时检测语音提取模式与 AI 拆解模型连通性…";
+    out.textContent = "Checking voice extraction mode and AI breakdown model connectivity…";
   }
-  await withBusy(btn, "检测中", async () => {
+  await withBusy(btn, "Checking", async () => {
     const draft = buildTranscriptSettingsDraft();
     try {
       let res;
@@ -753,7 +753,7 @@ async function testTranscriptSetup() {
           if (draft.asr_mode === "subtitle_only" || !draft.asr_base_url) {
             res = {
               ok: true,
-              detail: "免语音接口模式无需测 ASR（提示：检测到 Python 后端尚未重启，请重启 CreatorHub 进程以加载最新双链路自检与长视频极速采样）",
+              detail: "Voice-interface-free mode requires no ASR test (Tip: Python backend restart detected as pending; restart the CreatorHub process to load the latest dual-path self-check and long-video fast sampling)",
             };
           } else {
             res = await api("/api/transcripts/test-asr", {
@@ -766,26 +766,26 @@ async function testTranscriptSetup() {
           throw firstErr;
         }
       }
-      const restartHint = needBackendRestart ? "（请顺便重启一次 CreatorHub 后端进程以加载最新长视频优化与模型列表）" : "";
+      const restartHint = needBackendRestart ? "(Please also restart the CreatorHub backend process to load the latest long-video optimizations and model list)" : "";
       if (res.ok) {
         if (out) {
           out.dataset.tone = "ok";
-          out.textContent = "✓ " + (res.detail || "配置检测通过") + restartHint;
+          out.textContent = "✓ " + (res.detail || "Configuration check passed") + restartHint;
         }
-        toast("配置连通检测通过 ✓" + restartHint, "ok", 5500);
+        toast("Config connectivity check passed ✓" + restartHint, "ok", 5500);
       } else {
         if (out) {
           out.dataset.tone = "err";
-          out.textContent = "✗ " + (res.error || res.detail || "配置检测未通过") + restartHint;
+          out.textContent = "✗ " + (res.error || res.detail || "Configuration check failed") + restartHint;
         }
-        toast("检测未通过：" + (res.error || ""), "err", 7000);
+        toast("Check failed: " + (res.error || ""), "err", 7000);
       }
     } catch (e) {
       if (out) {
         out.dataset.tone = "err";
         out.textContent = "✗ " + e.message;
       }
-      toast("检测失败：" + e.message, "err", 7000);
+      toast("Detection failed: " + e.message, "err", 7000);
     }
   });
 }
@@ -803,27 +803,27 @@ async function manageTranscriptPresets() {
     body.innerHTML = `
       <div class="stack" style="gap:12px">
         <div class="ac-section-box">
-          <div class="ac-section-title"><span>${editingIndex >= 0 ? "编辑自定义拆解预设" : "新建自定义拆解预设"}</span></div>
+          <div class="ac-section-title"><span>${editingIndex >= 0 ? "Edit custom breakdown preset" : "New custom breakdown preset"}</span></div>
           <div class="form-grid">
-            <div class="form-field"><label for="tp-name">预设名称</label><input id="tp-name" maxlength="60" placeholder="例如：知识口播思维导图 / 带货话术提炼"></div>
-            <div class="form-field"><label for="tp-desc">简短说明</label><input id="tp-desc" maxlength="200" placeholder="说明该预设输出侧重点（可选）"></div>
+            <div class="form-field"><label for="tp-name">Preset name</label><input id="tp-name" maxlength="60" placeholder="e.g. mind maps for knowledge voiceovers / sales script extraction"></div>
+            <div class="form-field"><label for="tp-desc">Brief description</label><input id="tp-desc" maxlength="200" placeholder="Describe this preset's output focus (optional)"></div>
           </div>
-          <div class="form-field"><label for="tp-prompt">系统分析指令</label><textarea id="tp-prompt" rows="4" maxlength="3500" placeholder="详细描述需要大模型如何精校文案、拆解哪些维度或如何改写…"></textarea></div>
+          <div class="form-field"><label for="tp-prompt">System analysis instruction</label><textarea id="tp-prompt" rows="4" maxlength="3500" placeholder="Describe in detail how the LLM should polish the copy, which dimensions to break down, or how to rewrite it…"></textarea></div>
           <div style="display:flex;gap:8px;justify-content:flex-end">
-            ${editingIndex >= 0 ? `<button type="button" class="ghost sm" id="tp-cancel">取消编辑</button>` : ""}
-            <button type="button" class="sm" id="tp-add">${editingIndex >= 0 ? "更新此预设" : "添加到自定义预设"}</button>
+            ${editingIndex >= 0 ? `<button type="button" class="ghost sm" id="tp-cancel">Cancel editing</button>` : ""}
+            <button type="button" class="sm" id="tp-add">${editingIndex >= 0 ? "Update this preset" : "Add to custom preset"}</button>
           </div>
         </div>
         <div class="ac-section-box">
-          <div class="ac-section-title"><span>已保存的自定义预设（${working.length} / 20）</span></div>
+          <div class="ac-section-title"><span>Saved custom preset (${working.length} / 20）</span></div>
           ${working.length ? `<ul class="ai-preset-list">${working.map((p, idx) => `
             <li class="ai-preset-item">
               <div style="min-width:0;flex:1"><b>${esc(p.name)}</b><p>${esc(p.description || p.system_prompt || "")}</p></div>
               <div style="display:flex;gap:6px;flex:0 0 auto">
-                <button type="button" class="ghost sm" data-tp-edit="${idx}">编辑</button>
-                <button type="button" class="ghost sm danger" data-tp-del="${idx}">删除</button>
+                <button type="button" class="ghost sm" data-tp-edit="${idx}">Edit</button>
+                <button type="button" class="ghost sm danger" data-tp-del="${idx}">Delete</button>
               </div>
-            </li>`).join("")}</ul>` : `<div class="mut" style="font-size:12px">还没有自定义预设；内置的 ${builtins.length} 套预设（精校文案 / 爆款拆解 / 分镜脚本 / 二创改写）可直接选用。</div>`}
+            </li>`).join("")}</ul>` : `<div class="mut" style="font-size:12px">No custom presets yet; built-in ${builtins.length} sets of presets (polished copy / viral hit breakdown / storyboard script / remix rewrite) ready to use.</div>`}
         </div>
       </div>`;
     if (editingIndex >= 0 && working[editingIndex]) {
@@ -836,8 +836,8 @@ async function manageTranscriptPresets() {
     $("tp-add").onclick = () => {
       const name = ($("tp-name").value || "").trim();
       const prompt = ($("tp-prompt").value || "").trim();
-      if (!name) { toast("请填写预设名称", "err"); $("tp-name").focus(); return; }
-      if (!prompt) { toast("请填写系统分析指令", "err"); $("tp-prompt").focus(); return; }
+      if (!name) { toast("Please enter a preset name", "err"); $("tp-name").focus(); return; }
+      if (!prompt) { toast("Please enter the system analysis prompt", "err"); $("tp-prompt").focus(); return; }
       const item = {
         id: editingIndex >= 0 ? working[editingIndex].id : `tr_${Date.now().toString(36)}`,
         name: name.slice(0, 60),
@@ -848,7 +848,7 @@ async function manageTranscriptPresets() {
       };
       if (editingIndex >= 0) { working[editingIndex] = item; editingIndex = -1; }
       else {
-        if (working.length >= 20) { toast("最多创建 20 个自定义预设", "err"); return; }
+        if (working.length >= 20) { toast("You can create up to 20 custom presets", "err"); return; }
         working.push(item);
       }
       renderModalBody();
@@ -870,8 +870,8 @@ async function manageTranscriptPresets() {
     _uiResolve = resolve; _uiCancelVal = null;
     _uiGetVal = () => working;
     renderModalBody();
-    _uiOpen("管理自定义拆解预设", "保存后会立即同步到「设置 → 文案提取」与「汇总预览库」的模板选择器中。", {
-      okText: "保存预设列表",
+    _uiOpen("Manage custom breakdown presets", "After saving, it syncs immediately to \"Settings\" → in the template selectors of \"Copy Extraction\" and \"Summary Preview Library\".", {
+      okText: "Save preset list",
       wide: true,
       icon: "i-captions",
       submit: async list => {
@@ -888,7 +888,7 @@ async function manageTranscriptPresets() {
     });
   });
   if (saved) {
-    toast("自定义拆解预设已保存 ✓", "ok");
+    toast("Custom breakdown preset saved ✓", "ok");
     window.dispatchEvent(new Event("creatorhub:transcript-settings:updated"));
   }
 }

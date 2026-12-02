@@ -1,11 +1,11 @@
-// 01-core-modals.js — 核心网络请求封装、全局忙碌指示器、表单辅助与通用对话框模态。
+// 01-core-modals.js — Core network request wrapper, global busy indicator, form helpers, and generic dialog modals.
 const $ = (id) => document.getElementById(id);
-// 有用户发起的慢操作(开浏览器抓评论/发评论/解析链接等)在进行时,暂停 8 秒轮询刷新,
-// 否则定时重渲染会把按钮的「…中」加载态冲掉。
+// While a user-initiated slow operation (opening a browser to scrape/post comments, parsing links, etc.) is running, pause the 8s polling refresh,
+// Otherwise the periodic re-render will wipe the button's "…" loading state.
 let INFLIGHT = 0;
-// 全局忙碌徽章:>350ms 才显示(快速轮询不闪),圆环转圈 + 已等待秒数 + 并发数。
-// 拿不到真实进度百分比(浏览器自动化/接口都是不透明操作),用计时给"在进行"的清晰感知。
-// 判忙 = 有未完成请求(_apiActive)或有用户慢操作(INFLIGHT);并发数用 INFLIGHT(用户点的操作数)。
+// Global busy badge:>Only shows after 350ms (no flicker during fast polling); spinning ring + seconds waited + concurrency.
+// Real progress percentage isn't available (browser automation / API calls are opaque), so fake it with a timer"In progress"clear visibility.
+// Busy = pending requests (_apiActive) or user slow operations (INFLIGHT); concurrency count uses INFLIGHT (number of user-triggered operations).
 let _apiActive = 0, _apiFailures = 0, _barTimer = null, _busyStart = 0, _busyTick = null, _busyHint = "";
 function _isBusy() { return _apiActive > 0 || INFLIGHT > 0; }
 function _busyShow() {
@@ -15,21 +15,21 @@ function _busyShow() {
 function _busyLabel() {
   const l = $("bs-label"); if (!l) return;
   const sec = Math.floor((Date.now() - _busyStart) / 1000);
-  l.textContent = "处理中 " + (INFLIGHT > 1 ? "×" + INFLIGHT + " · " : "") + sec + " 秒" + (_busyHint ? " · " + _busyHint : "");
+  l.textContent = "Processing " + (INFLIGHT > 1 ? "×" + INFLIGHT + " · " : "") + sec + " sec" + (_busyHint ? " · " + _busyHint : "");
 }
 function _barSync() {
   if (_isBusy()) {
-    if (!_barTimer) {                 // 空闲 -> 忙:启动计时,350ms 后才真正显示
+    if (!_barTimer) {                 // Idle -> Busy: start timer; only actually shown after 350ms
       _busyStart = Date.now();
       _barTimer = setTimeout(_busyShow, 350);
       _busyTick = setInterval(_busyLabel, 250);
     }
-  } else {                            // 全部结束:清理并隐藏
+  } else {                            // All finished: clean up and hide
     clearTimeout(_barTimer); _barTimer = null;
     clearInterval(_busyTick); _busyTick = null;
     _busyHint = "";
     const sp = $("busy-spinner"); if (sp) { sp.classList.remove("on"); sp.setAttribute("aria-hidden", "true"); }
-    const l = $("bs-label"); if (l) l.textContent = "处理中";
+    const l = $("bs-label"); if (l) l.textContent = "Processing";
   }
 }
 // A late response must never repaint another platform/account or an older query.
@@ -43,15 +43,15 @@ function beginViewRequest(key, scope = () => "") {
 function apiErrorMessage(detail, status) {
   if (Array.isArray(detail)) return detail.map(item => {
     const field = (item.loc || []).filter(x => x !== "body").join(".");
-    return `${field ? field + ": " : ""}${item.msg || "输入格式有误"}`;
+    return `${field ? field + ": " : ""}${item.msg || "Invalid input format"}`;
   }).join("；");
-  return typeof detail === "string" ? detail : `请求失败（${status}）`;
+  return typeof detail === "string" ? detail : `Request failed (${status}）`;
 }
 function scheduleToApi(value) {
   if (!value) return null;
   const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) throw new Error("预约时间格式无效");
-  if (localDateTimeValue(date.toISOString()) !== value.slice(0, 16)) throw new Error("该本地时间不存在，请重新选择");
+  if (!Number.isFinite(date.getTime())) throw new Error("Invalid reservation time format");
+  if (localDateTimeValue(date.toISOString()) !== value.slice(0, 16)) throw new Error("This local time doesn't exist; please select again");
   return date.toISOString();
 }
 function localDateTimeValue(value) {
@@ -109,7 +109,7 @@ function apiFetch(path, options) {
   return fetch(path, { ...options, credentials: "same-origin" });
 }
 
-// 支持真实上传字节进度、速率与取消的 FormData 上传封装（替代无进度的 fetch 上传）。
+// FormData upload wrapper with real byte progress, speed, and cancel (replaces the progress-less fetch upload).
 function apiUploadWithProgress(path, formData, { onProgress = null, signal = null } = {}) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -134,7 +134,7 @@ function apiUploadWithProgress(path, formData, { onProgress = null, signal = nul
     }
     const onAbort = () => { try { xhr.abort(); } catch (_) {} };
     if (signal) {
-      if (signal.aborted) { onAbort(); reject(new Error("上传已取消")); return; }
+      if (signal.aborted) { onAbort(); reject(new Error("Upload canceled")); return; }
       signal.addEventListener("abort", onAbort, { once: true });
     }
     const cleanup = () => { if (signal) signal.removeEventListener("abort", onAbort); };
@@ -154,8 +154,8 @@ function apiUploadWithProgress(path, formData, { onProgress = null, signal = nul
       err.detail = body.detail;
       reject(err);
     };
-    xhr.onerror = () => { cleanup(); reject(new Error("上传网络异常，请重试")); };
-    xhr.onabort = () => { cleanup(); reject(new Error("上传已取消")); };
+    xhr.onerror = () => { cleanup(); reject(new Error("Network error while uploading, please retry")); };
+    xhr.onabort = () => { cleanup(); reject(new Error("Upload canceled")); };
     xhr.send(formData);
   });
 }
@@ -168,7 +168,7 @@ const api = async (path, opts) => {
   try {
     opts = { ...(opts || {}) };
     if (typeof navigator !== "undefined" && !navigator.onLine && opts.method && opts.method.toUpperCase() !== "GET") {
-      throw new Error("当前离线，内容已保留；连接恢复后请手动提交");
+      throw new Error("Currently offline, content saved; please submit manually once the connection is restored");
     }
     // Bound read-only refreshes; never abort a write and imply it was not sent.
     if ((!opts.method || opts.method.toUpperCase() === "GET") && !opts.signal) {
@@ -200,14 +200,14 @@ const api = async (path, opts) => {
   } catch (e) {
     _apiFailures++;
     globalThis.CreatorHubWorkbench?.requestResult?.({ path, request: workbenchRequest, ok: false, method: (opts?.method || "GET").toUpperCase() });
-    if (timedOut) throw new Error("读取超时，请稍后重试");
+    if (timedOut) throw new Error("Read timed out, please try again later");
     throw e;
   } finally { clearTimeout(timeout); _apiActive--; _barSync(); }
 };
 
 // ─── UI helpers ───
 const ic = (id) => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
-// 按钮加载态:换成 spinner+label,返回 restore()。配合 INFLIGHT 暂停轮询,加载态不会被重渲染冲掉。
+// Button loading state: swap to spinner+label and return restore(). With INFLIGHT pausing polling, the loading state survives re-renders.
 function btnLoading(btn, label) {
   if (!btn) return () => {};
   const html = btn.innerHTML, dis = btn.disabled;
@@ -224,15 +224,15 @@ function btnLoading(btn, label) {
     if (busy === null) btn.removeAttribute("aria-busy"); else btn.setAttribute("aria-busy", busy);
   } catch (e) {} };
 }
-// 包裹一个用户发起的慢操作:按钮转圈 + 暂停轮询(避免 8 秒重渲染冲掉加载态)。
-// btn 可为 null(无按钮场景);fn 为实际 async 逻辑。
+// Wrap a user-initiated slow operation: button spinner + pause polling (so the 8s re-render doesn't wipe the loading state).
+// btn can be null (no-button case); fn is the actual async logic.
 async function withBusy(btn, label, fn) {
   const restore = btnLoading(btn, label);
   INFLIGHT++; _barSync();
   try { return await fn(); }
   finally { INFLIGHT--; restore(); _barSync(); }
 }
-// 从内联 onclick 处理器里拿到被点的按钮(event 在同步阶段有效)
+// Get the clicked button from the inline onclick handler (the event is valid only during the synchronous phase)
 function evtBtn() { try { return event.target.closest("button"); } catch (e) { return null; } }
 function toast(msg, type = "info", ms = 3600) {
   // Composer errors belong beside its return action, not over the retry button.
@@ -243,7 +243,7 @@ function toast(msg, type = "info", ms = 3600) {
   el.setAttribute("role", type === "err" ? "alert" : "status");
   const sym = type === "ok" ? "i-check" : type === "err" ? "i-x" : "i-info";
   el.innerHTML = `${ic(sym)}<span>${esc(msg)}</span>` +
-    `<button class="toast-close" type="button" aria-label="关闭提示">${ic("i-x")}</button>`;
+    `<button class="toast-close" type="button" aria-label="Disable notifications">${ic("i-x")}</button>`;
   box.appendChild(el);
   let timer = null;
   const dismiss = () => {
@@ -266,7 +266,7 @@ function toast(msg, type = "info", ms = 3600) {
 const empty = (cols, text, icon = "i-inbox", sub = "", composer = "") =>
   `<tr><td colspan="${cols}"><div class="empty">` +
   `<div class="empty-ic">${ic(icon)}</div><div class="empty-t">${esc(text)}</div>` +
-  `${sub ? `<div class="empty-sub">${esc(sub)}</div>` : ""}${composer ? `<button type="button" class="ghost sm" data-open-composer="${esc(composer)}">${ic("i-plus")}新建</button>` : ""}</div></td></tr>`;
+  `${sub ? `<div class="empty-sub">${esc(sub)}</div>` : ""}${composer ? `<button type="button" class="ghost sm" data-open-composer="${esc(composer)}">${ic("i-plus")}New</button>` : ""}</div></td></tr>`;
 const skeleton = (cols, rows = 3) => {
   let out = "";
   for (let i = 0; i < rows; i++) {
@@ -317,7 +317,7 @@ function toggleSecretInput(id, btn) {
   input.type = show ? "text" : "password";
   if (btn) {
     btn.setAttribute("aria-pressed", show ? "true" : "false");
-    btn.setAttribute("aria-label", show ? "隐藏 API Key" : "显示 API Key");
+    btn.setAttribute("aria-label", show ? "Hide API Key" : "Show API Key");
     btn.innerHTML = ic(show ? "i-eye-off" : "i-eye");
   }
   input.focus({ preventScroll: true });
@@ -342,23 +342,23 @@ function isAiCustomRequired() {
 function validateAiField(el, required = false) {
   if (!el) return true;
   const value = el.value.trim();
-  if (required && !value) return setFieldError(el, el.id === "ai-model" ? "请输入模型名称" : "请输入接口地址");
+  if (required && !value) return setFieldError(el, el.id === "ai-model" ? "Enter the model name" : "Enter the API endpoint");
   if (el.id === "ai-base" && value) {
     try {
       const url = new URL(value);
       if (!/^https?:$/.test(url.protocol)) throw new Error("protocol");
-    } catch (e) { return setFieldError(el, "请输入以 http:// 或 https:// 开头的有效地址"); }
+    } catch (e) { return setFieldError(el, "Enter a valid address starting with http:// or https://"); }
   }
   if (el.id === "ai-proxy-url" && $("ai-proxy-mode")?.value === "custom") {
-    if (!value) return setFieldError(el, "选择自定义代理时请填写代理地址");
+    if (!value) return setFieldError(el, "Please enter the proxy address when selecting a custom proxy");
     try {
       const url = new URL(value);
       if (!/^(https?|socks5h?):$/.test(url.protocol)) throw new Error("protocol");
-    } catch (e) { return setFieldError(el, "请输入合法代理地址（http:// 或 socks5://）"); }
+    } catch (e) { return setFieldError(el, "Enter a valid proxy address (http:// or socks5://)"); }
   }
   if (el.id === "ai-temp" && value) {
     const n = Number(value);
-    if (!Number.isFinite(n) || n < 0 || n > 2) return setFieldError(el, "温度需填写 0–2 之间的数字，或留空");
+    if (!Number.isFinite(n) || n < 0 || n > 2) return setFieldError(el, "Temperature must be a number between 0–2, or left blank");
   }
   return setFieldError(el, "");
 }
@@ -377,7 +377,7 @@ function validateAiSettings(requireConfigured = false) {
   if (!valid) {
     const first = fields.find(el => el && el.getAttribute("aria-invalid") === "true");
     if (first) first.focus({ preventScroll: false });
-    if ($("ai-msg")) $("ai-msg").textContent = "请先修正标红的配置项";
+    if ($("ai-msg")) $("ai-msg").textContent = "Fix the configuration items marked in red first";
   }
   return valid;
 }
@@ -388,7 +388,7 @@ function validateNotificationConfig() {
     if (!value || Array.isArray(value) || typeof value !== "object") throw new Error("object");
     return setFieldError(el, "");
   } catch (e) {
-    return setFieldError(el, "请输入合法的 JSON 对象，例如 {\"token\":\"...\"}");
+    return setFieldError(el, "Enter a valid JSON object, e.g. {\"token\":\"...\"}");
   }
 }
 
@@ -421,8 +421,8 @@ function _modalFocusables(el) {
   )].filter(node => node.offsetParent !== null);
 }
 
-// ─── 通用模态(替代原生 prompt / confirm:下拉 / 文本输入 / 确认)───
-let _uiResolve = null, _uiGetVal = null, _uiCancelVal = null, _uiSubmit = null, _uiBusy = false, _uiBusyText = "保存中";
+// ─── Universal modal (replaces native prompt / confirm: dropdown / text input / confirm)───
+let _uiResolve = null, _uiGetVal = null, _uiCancelVal = null, _uiSubmit = null, _uiBusy = false, _uiBusyText = "Saving";
 function _uiClose(val) {
   if (_uiBusy) return;
   if (typeof _openSelectClose === "function") _openSelectClose();
@@ -463,11 +463,11 @@ async function uiModalOk() {
     value = _uiGetVal ? _uiGetVal() : "";
     _uiBusy = true; body.inert = true; modal.setAttribute("aria-busy", "true");
     modal.querySelectorAll(".pv-close,#ui-actions .ghost").forEach(button => { button.disabled = true; });
-    uiEditorNotice(_uiBusyText === "保存中" ? "正在保存，请稍候…" : `${_uiBusyText}，请稍候…`);
+    uiEditorNotice(_uiBusyText === "Saving" ? "Saving, please wait…" : `${_uiBusyText}, please wait…`);
     $("ui-feedback").focus({ preventScroll: true });
     success = await withBusy($("ui-ok"), _uiBusyText, () => _uiSubmit(value)) !== false;
   } catch (error) {
-    uiEditorNotice(error.fieldId ? error.message : (_uiBusyText === "保存中" ? "保存未完成：" : "") + error.message, true);
+    uiEditorNotice(error.fieldId ? error.message : (_uiBusyText === "Saving" ? "Save incomplete:" : "") + error.message, true);
     body.inert = false;
     const field = error.fieldId && $(error.fieldId);
     if (field) {
@@ -486,15 +486,15 @@ async function uiModalOk() {
   }
   if (success) _uiClose(value);
 }
-function _uiOpen(title, hint, { okText = "确定", danger = false, wide = false, submit = null, icon = "i-edit", busyText = "保存中", noticeText = undefined } = {}) {
+function _uiOpen(title, hint, { okText = "OK", danger = false, wide = false, submit = null, icon = "i-edit", busyText = "Saving", noticeText = undefined } = {}) {
   const previousExtraAction = $("ui-extra-action");
   if (previousExtraAction) previousExtraAction.remove();
   $("ui-title").textContent = title || "";
   $("ui-hint").textContent = hint || "";
   $("ui-hint").hidden = !hint;
   $("ui-icon").setAttribute("href", "#" + (danger ? "i-trash" : icon));
-  _uiSubmit = submit; _uiBusy = false; _uiBusyText = busyText || "保存中";
-  uiEditorNotice(noticeText !== undefined ? noticeText : (submit ? "更改仅在保存后生效" : ""));
+  _uiSubmit = submit; _uiBusy = false; _uiBusyText = busyText || "Saving";
+  uiEditorNotice(noticeText !== undefined ? noticeText : (submit ? "Changes take effect only after saving" : ""));
   const ok = $("ui-ok");
   ok.innerHTML = `<svg aria-hidden="true"><use href="#${danger ? "i-trash" : "i-check"}"/></svg>` + esc(okText);
   ok.classList.toggle("danger", !!danger);
@@ -527,15 +527,15 @@ function _uiOpen(title, hint, { okText = "确定", danger = false, wide = false,
     else (danger ? modal.querySelector("#ui-actions .ghost") : ok).focus();
   }, 30);
 }
-// 确认框。返回 true / false。danger=true 时确定按钮红色(危险操作)
-function uiConfirm({ title = "确认", message = "", okText = "确定", danger = false } = {}) {
+// Confirm dialog. Returns true / false. With danger=true the OK button is red (dangerous actions)
+function uiConfirm({ title = "Confirm", message = "", okText = "OK", danger = false } = {}) {
   return new Promise(res => {
     _uiResolve = res; _uiGetVal = () => true; _uiCancelVal = false;
     $("ui-body").innerHTML = "";
     _uiOpen(title, message, { okText, danger, icon: "i-info" });
   });
 }
-// 下拉选择。options:[{value,label,disabled}]。返回选中 value 或 null(取消)
+// Dropdown select. options:[{value,label,disabled}]. Returns the selected value or null (cancel)
 function uiSelect({ title, hint, options, value }) {
   return new Promise(res => {
     _uiResolve = res; _uiCancelVal = null;
@@ -548,7 +548,7 @@ function uiSelect({ title, hint, options, value }) {
     _uiOpen(title, hint, { icon: "i-list" });
   });
 }
-// 文本输入(单行或多行)。返回字符串或 null(取消)
+// Text input (single- or multi-line). Returns a string, or null if canceled
 function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = false, submit = null }) {
   return new Promise(res => {
     _uiResolve = res; _uiCancelVal = null;
@@ -556,6 +556,6 @@ function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = f
     $("ui-body").innerHTML = multiline
       ? `<textarea id="ui-inp" aria-labelledby="ui-title" rows="${rows || 6}" placeholder="${esc(placeholder || "")}">${esc(value || "")}</textarea>`
       : `<input id="ui-inp" aria-labelledby="ui-title" type="${secret ? "password" : "text"}" value="${esc(value || "")}" placeholder="${esc(placeholder || "")}" autocomplete="${secret ? "current-password" : "off"}">`;
-    _uiOpen(title, hint, { submit, wide: !!multiline, okText: submit ? "保存修改" : "确定" });
+    _uiOpen(title, hint, { submit, wide: !!multiline, okText: submit ? "Save changes" : "OK" });
   });
 }

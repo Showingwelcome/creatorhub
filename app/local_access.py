@@ -1,6 +1,7 @@
 """Lightweight boundaries for a single-user, local-only workbench. No login."""
 from __future__ import annotations
 
+import os
 from ipaddress import ip_address
 from urllib.parse import urlsplit
 
@@ -42,9 +43,15 @@ def _same_origin(request: Request, value: str) -> bool:
 
 
 class LocalAccessMiddleware:
-    """Protect local data/actions, without users, passwords, sessions or roles."""
+    """Protect local data/actions, without users, passwords, sessions or roles.
+
+    When CREATORHUB_ALLOW_REMOTE=1, requests from any address are accepted
+    (e.g. when deployed behind a tunnel or platform proxy such as Railway).
+    Same-origin protection for API calls still applies.
+    """
     def __init__(self, app):
         self.app = app
+        self.allow_remote = str(os.environ.get("CREATORHUB_ALLOW_REMOTE", "")).strip() in {"1", "true", "yes"}
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -55,12 +62,18 @@ class LocalAccessMiddleware:
         api = path == "/api" or path.startswith("/api/")
         error = None
         try:
-            valid_local = local_request(request) and len(request.headers.getlist("host")) == 1
-            request.url.port
+            if self.allow_remote:
+                valid_local = len(request.headers.getlist("host")) == 1
+                request.url.port
+            else:
+                valid_local = local_request(request) and len(request.headers.getlist("host")) == 1
+                request.url.port
         except ValueError:
             valid_local = False
         if not valid_local:
-            error = "当前工作台仅供本机使用，请通过 127.0.0.1 或 localhost 访问"
+            error = ("远程访问已启用，但请求头异常；本地部署请通过 127.0.0.1 或 localhost 访问"
+                     if self.allow_remote
+                     else "当前工作台仅供本机使用，请通过 127.0.0.1 或 localhost 访问")
         elif api and (request.headers.get("sec-fetch-site", "") in {"cross-site", "same-site"}
                       or ("origin" in request.headers and not _same_origin(request, request.headers["origin"]))):
             error = "请从 CreatorHub 同源页面发起请求"

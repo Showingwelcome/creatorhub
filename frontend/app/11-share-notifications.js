@@ -1,5 +1,5 @@
-// 11-share-notifications.js — 通用分享链接无水印下载、下载历史管理及通知渠道与 Webhook。
-// ─── 通用分享链接下载 ───
+// 11-share-notifications.js — Universal watermark-free share-link download, download history management, notification channels, and Webhooks.
+// ─── Universal share link download ───
 let SHARE_LINKS = [], SHARE_LINK_INDEX = 0, SHARE_SOURCE = "", SHARE_ACCOUNTS = [];
 let SHARE_HISTORY = [], SHARE_HISTORY_PAGE = 1, SHARE_HISTORY_PAGE_SIZE = 10, SHARE_HISTORY_TOTAL = 0;
 const selShareHistory = new Set();
@@ -20,7 +20,7 @@ function setShareLinkIndex(index) {
 
 function shareAccountPlatform() {
   const platform = (SHARE_LINKS[SHARE_LINK_INDEX] || {}).platform || "";
-  // 链接识别名与账号表平台名的少量映射。
+  // A small mapping between link-recognition names and account-table platform names.
   return platform === "wechat" ? "shipinhao" : platform;
 }
 
@@ -36,20 +36,20 @@ function filterShareAccounts() {
     : [];
   const platformLabel = PF_NAME[platform] || platform || "";
   const emptyLabel = !hasDetectedLink
-    ? "先识别链接，再选择对应平台账号"
+    ? "Detect the link first, then select the account for that platform"
     : knownAccountPlatform
-      ? `不使用${platformLabel}账号登录态`
-      : "该链接无需或暂无可复用账号";
+      ? `Don't use ${platformLabel}Account login state`
+      : "No reusable account is needed for this link, or none is available yet";
   sel.innerHTML =
     `<option value="">${esc(emptyLabel)}</option>` +
     rows.map(a =>
-      `<option value="${a.id}">${esc(PF_NAME[a.platform] || a.platform || "账号")} · ${esc(a.nickname || ("账号 " + a.id))}${a.status === "invalid" ? "（登录态可能失效）" : ""}</option>`
+      `<option value="${a.id}">${esc(PF_NAME[a.platform] || a.platform || "Account")} · ${esc(a.nickname || ("Account " + a.id))}${a.status === "invalid" ? "(Login session may have expired)" : ""}</option>`
     ).join("");
 
   if (rows.some(a => String(a.id) === old)) {
     sel.value = old;
   } else {
-    // 已识别为具体平台且只有一个可用账号时直接选中，图文下载无需用户再手选。
+    // When a specific platform is identified and only one account is available, auto-select it; no manual pick needed for image-text download.
     const active = rows.filter(a => a.status !== "invalid");
     if (knownAccountPlatform && active.length === 1) sel.value = String(active[0].id);
   }
@@ -63,18 +63,18 @@ function renderShareLinks(links) {
   filterShareAccounts();
   if (!SHARE_LINKS.length) {
     box.style.display = "block";
-    box.innerHTML = `<b>未识别到链接。</b> 请检查是否粘贴了完整分享内容。`;
+    box.innerHTML = `<b>No link detected.</b> Please check that the full share content was pasted.`;
     return;
   }
   const labels = SHARE_LINKS.map((link, i) => `
     <label style="display:flex;align-items:flex-start;gap:8px;margin-top:8px;cursor:pointer">
       <input type="radio" name="sd-link" value="${i}" ${i === SHARE_LINK_INDEX ? "checked" : ""}
         onchange="setShareLinkIndex(this.value)" style="width:auto;margin-top:3px">
-      <span><b>${esc(link.platform === "generic" ? "通用站点" : (PF_NAME[link.platform] || link.platform))}</b>
+      <span><b>${esc(link.platform === "generic" ? "General Sites" : (PF_NAME[link.platform] || link.platform))}</b>
       · ${esc(link.host)}<br><code style="word-break:break-all">${esc(link.url)}</code></span>
     </label>`).join("");
   box.style.display = "block";
-  box.innerHTML = `<b>已识别 ${SHARE_LINKS.length} 条候选链接</b>${labels}`;
+  box.innerHTML = `<b>Identified ${SHARE_LINKS.length} candidate links</b>${labels}`;
 }
 
 let _SD_PASTE_TIMER = null;
@@ -91,9 +91,9 @@ function handleShareTextPaste() {
 async function parseShareLinks(button = null, options = {}) {
   const quiet = !!options.quiet;
   const text = $("sd-text").value.trim();
-  if (!text) { if (!quiet) toast("请粘贴分享链接或完整分享文案", "err"); return null; }
+  if (!text) { if (!quiet) toast("Please paste the share link or the full share text", "err"); return null; }
   const btn = button || (quiet ? null : evtBtn());
-  $("sd-msg").textContent = "正在清洗文案并识别链接…";
+  $("sd-msg").textContent = "Cleaning up copy and detecting links…";
   const work = async () => {
     try {
       const result = await api("/api/share-download/links", {
@@ -102,16 +102,16 @@ async function parseShareLinks(button = null, options = {}) {
       });
       SHARE_SOURCE = text;
       renderShareLinks(result.links);
-      $("sd-msg").textContent = result.count ? `已自动识别 ${result.count} 条链接 ✓` : "未识别到链接";
-      if (!result.count && !quiet) toast("没有识别到 http(s) 链接", "err");
+      $("sd-msg").textContent = result.count ? `Auto-recognized ${result.count}  links ✓` : "No link detected";
+      if (!result.count && !quiet) toast("No http(s) links detected", "err");
       return result;
     } catch (e) {
-      $("sd-msg").textContent = "识别失败：" + e.message;
-      if (!quiet) toast("识别失败：" + e.message, "err");
+      $("sd-msg").textContent = "Detection failed:" + e.message;
+      if (!quiet) toast("Detection failed:" + e.message, "err");
       return null;
     }
   };
-  return btn ? await withBusy(btn, "识别中", work) : await work();
+  return btn ? await withBusy(btn, "Detecting", work) : await work();
 }
 
 function shareRequestBody(download) {
@@ -145,8 +145,8 @@ function fmtShareSize(bytes) {
 function copySharePath(button) {
   const value = button.dataset.path || "";
   navigator.clipboard.writeText(value).then(
-    () => toast("本地路径已复制", "ok"),
-    () => toast("复制失败，请手动复制路径", "err")
+    () => toast("Local path copied", "ok"),
+    () => toast("Copy failed, please copy the path manually", "err")
   );
 }
 
@@ -169,12 +169,12 @@ function shareHistoryNumber(row, key) {
 function shareHistoryTitle(row) {
   const metadata = shareHistoryMetadata(row);
   return String((row && (row.desc || row.title)) || metadata.title || metadata.description ||
-    ((row && row.status) === "failed" ? "下载失败" : "未命名作品"));
+    ((row && row.status) === "failed" ? "Download failed" : "Untitled post"));
 }
 function shareHistoryType(row) {
   const value = String((row && (row.media_type || row.type)) || shareHistoryMetadata(row).media_type || "").toLowerCase();
-  if (value === "images" || value === "image" || value === "图文") return "images";
-  if (value === "video" || value === "视频") return "video";
+  if (value === "images" || value === "image" || value === "Image-text") return "images";
+  if (value === "video" || value === "Video") return "video";
   const path = shareHistoryFirstPath(row).toLowerCase();
   if (/\.(?:mp4|mov|webm|mkv|m4v|flv|avi)(?:$|[?#])/.test(path) || shareHistoryNumber(row, "duration") > 0) return "video";
   if (/\.(?:jpe?g|png|webp|gif|avif|heic)(?:$|[?#])/.test(path)) return "images";
@@ -246,9 +246,9 @@ function shareHistoryPathCell(row) {
   const files = shareHistoryFiles(row);
   const totalSize = files.reduce((sum, file) => sum + Number(file.size || 0), 0);
   const fileHint = files.length > 1
-    ? `${files.length} 个文件${totalSize ? ` · ${fmtShareSize(totalSize)}` : ""}`
+    ? `${files.length}  files${totalSize ? ` · ${fmtShareSize(totalSize)}` : ""}`
     : (totalSize ? fmtShareSize(totalSize) : "");
-  const dirLabel = [p ? (p.dir || "当前目录") : "当前目录", fileHint].filter(Boolean).join(" · ");
+  const dirLabel = [p ? (p.dir || "Current directory") : "Current directory", fileHint].filter(Boolean).join(" · ");
   return `<div class="local-path" title="${esc(path)}">
     <div class="local-path-info">
       <div class="local-path-file"><span class="local-path-name" title="${esc(path)}">${esc(p ? p.name : path)}</span>${p && p.ext ? `<span class="local-path-ext">${esc(p.ext)}</span>` : ""}</div>
@@ -261,8 +261,8 @@ function populateShareHistoryFacets() {
   if (!select) return;
   const old = select.value;
   const platforms = [...new Set(SHARE_HISTORY.map(shareHistoryPlatform).filter(Boolean))].sort((a, b) => a.localeCompare(b, "zh-CN"));
-  const sharePf = { wechat: "视频号", channels: "视频号", youtube: "YouTube", weibo: "微博", twitter: "X", x: "X", facebook: "Facebook", generic: "通用站点" };
-  select.innerHTML = `<option value="">全部平台</option>` + platforms.map(platform =>
+  const sharePf = { wechat: "Channels", channels: "Channels", youtube: "YouTube", weibo: "Weibo", twitter: "X", x: "X", facebook: "Facebook", generic: "General Sites" };
+  select.innerHTML = `<option value="">All platforms</option>` + platforms.map(platform =>
     `<option value="${esc(platform)}">${esc(PF_NAME[platform] || sharePf[platform] || platform)}</option>`).join("");
   select.value = GLOBAL_MODE && platforms.includes(old) ? old : "";
   if (select._csSync) select._csSync();
@@ -290,11 +290,11 @@ function shareHistoryStatus(row) {
 function shareHistoryRow(row) {
   const metadata = shareHistoryMetadata(row);
   const type = shareHistoryType(row);
-  const typeName = type === "images" ? "图文" : type === "video" ? "视频" : (row.media_type || "媒体");
+  const typeName = type === "images" ? "Image-text" : type === "video" ? "Video" : (row.media_type || "Media");
   const status = shareHistoryStatus(row);
   const platform = shareHistoryPlatform(row);
-  const sharePf = { wechat: "视频号", channels: "视频号", youtube: "YouTube", weibo: "微博", twitter: "X", x: "X", facebook: "Facebook", generic: "通用站点" };
-  const platformName = PF_NAME[platform] || sharePf[platform] || platform || "通用站点";
+  const sharePf = { wechat: "Channels", channels: "Channels", youtube: "YouTube", weibo: "Weibo", twitter: "X", x: "X", facebook: "Facebook", generic: "General Sites" };
+  const platformName = PF_NAME[platform] || sharePf[platform] || platform || "General Sites";
   const cover = row.cover_url || metadata.thumbnail || "";
   const title = shareHistoryTitle(row);
   const author = row.author || metadata.uploader || metadata.channel || "";
@@ -311,21 +311,21 @@ function shareHistoryRow(row) {
     <span class="src-chip" title="${esc(platformName)}">${ic("i-link")}${esc(platformName)}</span>
     ${author ? `<span class="share-history-author" title="${esc(author)}">${esc(author)}</span>` : ""}
     ${itemId ? `<span class="share-history-id" title="ID ${esc(itemId)}">ID ${esc(itemId)}</span>` : ""}
-    ${downloadTime ? `<span class="share-history-download-time" title="下载于 ${esc(downloadTime)}">下载于 ${esc(downloadTime)}</span>` : ""}
+    ${downloadTime ? `<span class="share-history-download-time" title="Downloaded at ${esc(downloadTime)}">Downloaded at ${esc(downloadTime)}</span>` : ""}
   </div>`;
   const quality = shareHistoryQuality(row);
   const hasPath = Boolean(shareHistoryFirstPath(row));
   const durBadge = duration ? `<span class="thumb-dur">${esc(fmtDur(duration))}</span>` : "";
-  const specSub = [quality, mediaCount > 1 ? `${mediaCount} 媒体` : (duration ? fmtDur(duration) : "")].filter(Boolean).join(" · ");
+  const specSub = [quality, mediaCount > 1 ? `${mediaCount} Media` : (duration ? fmtDur(duration) : "")].filter(Boolean).join(" · ");
   return `<tr>
-    <td class="content-check-cell"><input type="checkbox" data-id="${Number(row.id)}" onchange="shareHistoryToggleOne(${Number(row.id)},this.checked)" ${selShareHistory.has(row.id) ? "checked" : ""} aria-label="选择下载记录"></td>
-    <td class="content-cover-cell"><span class="content-cover-box" onclick="openShareHistoryPreview(${Number(row.id)})" title="点击站内预览">${cover ? `<img class="thumb" src="${esc(safeMediaUrl(cover))}" alt="${esc(title.slice(0, 20))}" referrerpolicy="no-referrer" loading="lazy">` : `<span class="content-cover-empty">${ic(type === "images" ? "i-image" : "i-film")}</span>`}${durBadge}</span></td>
+    <td class="content-check-cell"><input type="checkbox" data-id="${Number(row.id)}" onchange="shareHistoryToggleOne(${Number(row.id)},this.checked)" ${selShareHistory.has(row.id) ? "checked" : ""} aria-label="Select download records"></td>
+    <td class="content-cover-cell"><span class="content-cover-box" onclick="openShareHistoryPreview(${Number(row.id)})" title="Click to preview in-app">${cover ? `<img class="thumb" src="${esc(safeMediaUrl(cover))}" alt="${esc(title.slice(0, 20))}" referrerpolicy="no-referrer" loading="lazy">` : `<span class="content-cover-empty">${ic(type === "images" ? "i-image" : "i-film")}</span>`}${durBadge}</span></td>
     <td class="content-desc-cell"><div class="content-desc-text clickable" title="${esc(title)}" onclick="openShareHistoryPreview(${Number(row.id)})">${esc(title)}</div>${descriptionMeta}</td>
     <td class="content-type-cell"><span class="content-kind">${esc(typeName)}</span>${specSub ? `<span class="content-quality">${esc(specSub)}</span>` : ""}</td>
     <td class="content-record-time mut num">${contentTimeCell(createTime)}</td>
     <td class="content-metrics num"><span class="metric like">${ic("i-heart")}${fmtNum(likeCount)}</span>${commentCount ? `<span class="metric">${ic("i-msg")}${fmtNum(commentCount)}</span>` : ""}</td>
     <td class="content-status-cell"><div class="content-status-row"><span class="pill ${status}">${contentStatusLabel(status)}</span>${error}</div>${shareHistoryPathCell(row)}${row.error ? `<div class="content-error-preview" data-tip="${esc(row.error)}" title="${esc(row.error)}">${esc(row.error)}</div>` : ""}</td>
-    <td class="content-action-cell acttd"><div class="content-action-buttons"><button type="button" class="ghost sm content-icon-btn" onclick="openShareHistoryPreview(${Number(row.id)})" data-tip="站内预览" title="站内预览" aria-label="预览媒体">${ic("i-eye")}</button>${hasPath ? `<button type="button" class="ghost sm content-icon-btn" onclick="openMediaInHubForTranscript('share',${Number(row.id)})" data-tip="提取文案与AI拆解" title="提取文案与AI拆解" aria-label="提取文案">${ic("i-captions")}</button><button type="button" class="ghost sm content-icon-btn local-path-action reveal" onclick="revealShareHistoryPath(${Number(row.id)},this)" data-tip="在文件夹中显示" title="在文件夹中显示" aria-label="在文件夹中显示">${ic("i-folder")}</button>` : ""}<button type="button" class="ghost sm content-action-delete danger" onclick="deleteShareHistory(${Number(row.id)})" data-tip="删除记录" title="删除记录" aria-label="删除下载记录">${ic("i-trash")}</button></div></td>
+    <td class="content-action-cell acttd"><div class="content-action-buttons"><button type="button" class="ghost sm content-icon-btn" onclick="openShareHistoryPreview(${Number(row.id)})" data-tip="In-App Preview" title="In-App Preview" aria-label="Preview media">${ic("i-eye")}</button>${hasPath ? `<button type="button" class="ghost sm content-icon-btn" onclick="openMediaInHubForTranscript('share',${Number(row.id)})" data-tip="Extract copy & AI breakdown" title="Extract copy & AI breakdown" aria-label="Extract copy">${ic("i-captions")}</button><button type="button" class="ghost sm content-icon-btn local-path-action reveal" onclick="revealShareHistoryPath(${Number(row.id)},this)" data-tip="Show in folder" title="Show in folder" aria-label="Show in folder">${ic("i-folder")}</button>` : ""}<button type="button" class="ghost sm content-action-delete danger" onclick="deleteShareHistory(${Number(row.id)})" data-tip="Delete record" title="Delete record" aria-label="Delete download records">${ic("i-trash")}</button></div></td>
   </tr>`;
 }
 function renderShareHistoryPager(total) {
@@ -337,7 +337,7 @@ function renderShareHistoryPager(total) {
     $("sd-history-page-input").value = String(SHARE_HISTORY_PAGE);
     $("sd-history-page-input").max = String(pages);
   }
-  $("sd-history-page-info").textContent = `第 ${SHARE_HISTORY_PAGE} / ${pages} 页 · 共 ${fmtNum(total)} 条`;
+  $("sd-history-page-info").textContent = `No. ${SHARE_HISTORY_PAGE} / ${pages} Page · of ${fmtNum(total)} items`;
   $("sd-history-first").disabled = SHARE_HISTORY_PAGE <= 1;
   $("sd-history-prev").disabled = SHARE_HISTORY_PAGE <= 1;
   $("sd-history-next").disabled = SHARE_HISTORY_PAGE >= pages;
@@ -346,14 +346,14 @@ function renderShareHistoryPager(total) {
 }
 function updateShareHistorySelBar() {
   const count = selShareHistory.size;
-  $("sd-history-selcount").textContent = "已选 " + count + " 项";
+  $("sd-history-selcount").textContent = "Selected " + count + " items";
   $("sd-history-selbar").style.display = count ? "inline-flex" : "none";
   const barWrap = $("sd-history-selbar")?.closest?.(".wb-bulk-bar");
   if (barWrap) barWrap.hidden = !count;
   const ids = [...document.querySelectorAll('#sd-history-body input[type="checkbox"]')].map(cb => +cb.dataset.id).filter(Boolean);
   const allSelected = ids.length > 0 && ids.every(id => selShareHistory.has(id));
   const selectedOnPage = ids.filter(id => selShareHistory.has(id)).length;
-  const toggle = $("sd-history-selall-btn"); if (toggle) toggle.textContent = allSelected ? "取消全选" : "全选";
+  const toggle = $("sd-history-selall-btn"); if (toggle) toggle.textContent = allSelected ? "Deselect all" : "Select all";
   const checkbox = $("sd-history-selall"); if (checkbox) { checkbox.checked = allSelected; checkbox.indeterminate = selectedOnPage > 0 && !allSelected; }
 }
 function renderShareHistoryRows(resetPage = false) {
@@ -368,13 +368,13 @@ function renderShareHistoryRows(resetPage = false) {
   SHARE_HISTORY_TOTAL = rows.length;
   const start = (SHARE_HISTORY_PAGE - 1) * SHARE_HISTORY_PAGE_SIZE;
   const pageRows = rows.slice(start, start + SHARE_HISTORY_PAGE_SIZE);
-  $("sd-history-count").textContent = `${scoped.length} 条`;
-  if ($("sd-history-filter-count")) $("sd-history-filter-count").textContent = `显示 ${rows.length} / ${scoped.length}`;
+  $("sd-history-count").textContent = `${scoped.length} items`;
+  if ($("sd-history-filter-count")) $("sd-history-filter-count").textContent = `Show ${rows.length} / ${scoped.length}`;
   body.innerHTML = pageRows.map(shareHistoryRow).join("") || empty(
     8,
-    rows.length ? "暂无下载历史" : (scoped.length ? "没有匹配的下载历史" : (GLOBAL_MODE ? "暂无下载历史" : `暂无 ${PF_NAME[PLATFORM] || PLATFORM} 链接下载历史`)),
+    rows.length ? "No download history" : (scoped.length ? "No matching download history" : (GLOBAL_MODE ? "No download history" : `No $ yet{PF_NAME[PLATFORM] || PLATFORM} Link Download History`)),
     "i-download",
-    scoped.length ? "调整筛选条件" : "开始下载后会自动记录；旧下载会从元数据文件补录"
+    scoped.length ? "Adjust filters" : "Recording starts automatically after download begins; older downloads will be backfilled from metadata files"
   );
   updateShareHistorySelBar();
   renderShareHistoryPager(rows.length);
@@ -391,9 +391,9 @@ async function refreshShareHistory() {
     [...selShareHistory].forEach(id => { if (!validIds.has(id)) selShareHistory.delete(id); });
     renderShareHistoryRows();
   } catch (e) {
-    $("sd-history-count").textContent = "读取失败";
+    $("sd-history-count").textContent = "Failed to read";
     if ($("sd-history-filter-count")) $("sd-history-filter-count").textContent = "";
-    body.innerHTML = empty(8, "历史记录读取失败", "i-info", e.message);
+    body.innerHTML = empty(8, "Failed to read history", "i-info", e.message);
   }
 }
 
@@ -420,16 +420,16 @@ async function exportShareHistoryReport(full = false, explicitBtn = null) {
   const btn = explicitBtn || evtBtn();
   const group = btn && btn.closest(".export-actions");
   const unlock = _lockExportGroup(group, btn);
-  await withBusy(btn, full ? "全量导出" : "筛选导出", async () => {
+  await withBusy(btn, full ? "Full export" : "Filter export", async () => {
     try {
       await _downloadExcelReport(
         "/api/reports/share-download-history.xlsx?" + _shareHistoryReportParams(full).toString(),
         "creatorhub_share_download_history.xlsx",
       );
       const count = $("sd-history-filter-count")?.textContent?.trim();
-      toast(`链接下载历史 ${full ? "全量" : "筛选结果"} Excel 已导出${!full && count ? `（${count}）` : ""}`, "ok");
+      toast(`Link Download History ${full ? "Full" : "Filter results"} Excel exported${!full && count ? `（${count}）` : ""}`, "ok");
     } catch (e) {
-      toast("下载历史导出失败: " + e.message, "err");
+      toast("Failed to export download history: " + e.message, "err");
     } finally {
       unlock();
     }
@@ -452,16 +452,16 @@ function shareHistorySelAllToggle() {
 function shareHistorySelClear() { selShareHistory.clear(); renderShareHistoryRows(); }
 async function shareHistoryBatchDelete() {
   if (!selShareHistory.size) return;
-  if (!await uiConfirm({ title: "批量删除下载历史", message: `删除选中的 ${selShareHistory.size} 条历史记录?本地媒体文件会保留。`, okText: "删除记录", danger: true })) return;
+  if (!await uiConfirm({ title: "Batch delete download history", message: `Delete selected ${selShareHistory.size} history records? Local media files will be kept.`, okText: "Delete record", danger: true })) return;
   try {
     const result = await api("/api/share-download/history/batch-delete", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ids: [...selShareHistory] }),
     });
-    toast(`已删除 ${result.deleted || 0} 条历史记录，本地文件未删除`, "ok");
+    toast(`Deleted ${result.deleted || 0} history records, local files not deleted`, "ok");
     selShareHistory.clear();
     refreshShareHistory();
-  } catch (e) { toast("批量删除失败:" + e.message, "err"); }
+  } catch (e) { toast("Bulk delete failed:" + e.message, "err"); }
 }
 function goShareHistoryPage(page) {
   const pages = Math.max(1, Math.ceil(SHARE_HISTORY_TOTAL / SHARE_HISTORY_PAGE_SIZE));
@@ -487,8 +487,8 @@ async function revealShareHistoryPath(id, btn) {
   if (btn) { btn.disabled = true; btn.innerHTML = `<span class="spin"></span>`; }
   try {
     await api(`/api/share-download/history/${id}/reveal`, { method: "POST", headers: { "X-CreatorHub-Local-Action": "reveal" } });
-    toast("已在文件夹中显示", "ok", 1800);
-  } catch (e) { toast("打开文件夹失败:" + e.message, "err"); }
+    toast("Shown in folder", "ok", 1800);
+  } catch (e) { toast("Failed to open folder:" + e.message, "err"); }
   finally { if (btn && btn.isConnected) { btn.disabled = false; btn.innerHTML = old; } }
 }
 function openShareHistoryPreview(id, startIdx) {
@@ -496,19 +496,19 @@ function openShareHistoryPreview(id, startIdx) {
 }
 async function deleteShareHistory(id) {
   const ok = await uiConfirm({
-    title: "删除下载历史",
-    message: "只删除这条历史记录，本地媒体文件会保留。",
-    okText: "删除记录",
+    title: "Delete download history",
+    message: "Only this history record will be deleted; local media files will be kept.",
+    okText: "Delete record",
     danger: true,
   });
   if (!ok) return;
   try {
     await api(`/api/share-download/history/${id}`, { method: "DELETE" });
-    toast("历史记录已删除，本地文件未删除", "ok");
+    toast("History deleted; local files not deleted", "ok");
     selShareHistory.delete(id);
     refreshShareHistory();
   } catch (e) {
-    toast("删除历史失败：" + e.message, "err");
+    toast("Failed to delete history:" + e.message, "err");
   }
 }
 
@@ -516,37 +516,37 @@ function renderShareResult(response, download) {
   const card = $("sd-result-card"), box = $("sd-result");
   const results = response.results || [];
   card.style.display = "block";
-  $("sd-result-summary").textContent = `${results.filter(x => x.ok).length}/${results.length} 成功`;
+  $("sd-result-summary").textContent = `${results.filter(x => x.ok).length}/${results.length} Success`;
   box.innerHTML = results.map((item, index) => {
     if (!item.ok) return `<div class="hint" style="margin-bottom:10px;border-color:var(--danger)">
-      <b>第 ${index + 1} 条处理失败</b><br><span style="color:var(--danger)">${esc(item.error || "未知错误")}</span>
+      <b>No. ${index + 1} failed to process</b><br><span style="color:var(--danger)">${esc(item.error || "Unknown error")}</span>
       <br><code style="word-break:break-all">${esc(item.url || "")}</code></div>`;
     const m = item.metadata || {};
     const files = item.files || [];
     const warnings = item.warnings || [];
     const dataBits = [
-      m.uploader ? `作者：${esc(m.uploader)}` : "",
-      m.duration ? `时长：${esc(fmtDur(Math.round(m.duration)))}` : "",
-      m.width && m.height ? `画面：${m.width}×${m.height}` : "",
-      m.view_count != null ? `播放：${fmtNum(m.view_count)}` : "",
-      m.like_count != null ? `点赞：${fmtNum(m.like_count)}` : "",
+      m.uploader ? `Author: ${esc(m.uploader)}` : "",
+      m.duration ? `Duration: ${esc(fmtDur(Math.round(m.duration)))}` : "",
+      m.width && m.height ? `Display: ${m.width}×${m.height}` : "",
+      m.view_count != null ? `Plays: ${fmtNum(m.view_count)}` : "",
+      m.like_count != null ? `Likes: ${fmtNum(m.like_count)}` : "",
     ].filter(Boolean).join(" · ");
     const fileHtml = files.length ? files.map(file => `
       <div style="display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line-soft)">
         <span class="pill bare">${esc(file.role || "file")}</span>
         <code style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(file.relative_path || file.name)}</code>
         <span class="mut">${fmtShareSize(file.size)}</span>
-        <button class="ghost sm" data-path="${esc(file.path || "")}" onclick="copySharePath(this)">复制路径</button>
+        <button class="ghost sm" data-path="${esc(file.path || "")}" onclick="copySharePath(this)">Copy path</button>
       </div>`).join("") : "";
     return `<div style="margin-bottom:${index + 1 < results.length ? "18px" : "0"}">
-      <div style="font-size:16px;font-weight:700;margin-bottom:5px">${esc(m.title || "作品信息")}</div>
+      <div style="font-size:16px;font-weight:700;margin-bottom:5px">${esc(m.title || "Post info")}</div>
       <div class="mut">${dataBits || esc(item.input_platform || "")}</div>
       ${m.description ? `<div class="hint" style="margin-top:9px;white-space:pre-wrap;max-height:130px;overflow:auto">${esc(m.description)}</div>` : ""}
       ${warnings.length ? `<div class="hint" style="margin-top:9px;color:var(--warn)">${warnings.map(esc).join("<br>")}</div>` : ""}
-      ${download && item.history_id ? `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="ghost sm" onclick="openMediaInHubForTranscript('share',${Number(item.history_id)})">${ic("i-captions")}提取文案与 AI 拆解</button><button type="button" class="ghost sm" onclick="openShareHistoryPreview(${Number(item.history_id)})">${ic("i-eye")}站内预览</button></div>` : ""}
-      ${download ? `<div class="mut" style="margin-top:10px">保存目录：<code>${esc(item.output_dir || "")}</code></div>${fileHtml}` : ""}
+      ${download && item.history_id ? `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="ghost sm" onclick="openMediaInHubForTranscript('share',${Number(item.history_id)})">${ic("i-captions")}Extract copy & AI breakdown</button><button type="button" class="ghost sm" onclick="openShareHistoryPreview(${Number(item.history_id)})">${ic("i-eye")}In-App Preview</button></div>` : ""}
+      ${download ? `<div class="mut" style="margin-top:10px">Save directory:<code>${esc(item.output_dir || "")}</code></div>${fileHtml}` : ""}
     </div>`;
-  }).join("") || `<div class="hint">没有返回处理结果</div>`;
+  }).join("") || `<div class="hint">No processing result returned</div>`;
   card.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
@@ -567,18 +567,18 @@ function renderShareLiveJobs() {
   const activeCount = jobs.filter(j => ["queued", "running"].includes(j.status)).length;
   card.style.display = "block";
   if (summaryEl) {
-    summaryEl.textContent = activeCount ? `${activeCount} 项进行中 · 共 ${jobs.length} 项` : `近期 ${jobs.length} 项`;
+    summaryEl.textContent = activeCount ? `${activeCount}  items in progress · $ total{jobs.length} items` : `Recent ${jobs.length} items`;
   }
   const html = jobs.map(task => {
     const items = Array.isArray(task.extra?.items) ? task.extra.items : [];
     const jobId = task.extra?.job_id || "";
     const tone = task.status === "completed" ? "ok" : task.status === "failed" ? "danger" : task.status === "canceled" ? "neutral" : "info";
-    const statusText = { queued: "排队中", running: "下载中", completed: "已完成", failed: "失败", canceled: "已取消" }[task.status] || task.status;
+    const statusText = { queued: "Queued", running: "Downloading", completed: "Completed", failed: "Failed", canceled: "Canceled" }[task.status] || task.status;
     const speedTxt = P.fmtSpeed(task.speed_bps);
     const etaTxt = P.fmtEta(task.eta_seconds);
     const bytesTxt = task.unit === "bytes" && Number(task.total) > 0
       ? `${P.fmtBytes(task.current)} / ${P.fmtBytes(task.total)}`
-      : (task.unit === "bytes" && Number(task.current) > 0 ? `已下载 ${P.fmtBytes(task.current)}` : "");
+      : (task.unit === "bytes" && Number(task.current) > 0 ? `Downloaded ${P.fmtBytes(task.current)}` : "");
     const meta = [bytesTxt, speedTxt, etaTxt].filter(Boolean).join(" · ");
     const subHtml = items.length > 1 ? `<div class="share-live-items">${items.map(it => {
       const itTone = it.status === "completed" ? "ok" : it.status === "failed" ? "danger" : "info";
@@ -606,9 +606,9 @@ function renderShareLiveJobs() {
         <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
           <span class="pill ${tone === "ok" ? "done" : tone === "danger" ? "failed" : tone === "info" ? "downloading" : "skipped"} bare">${esc(statusText)}</span>
           ${task.determinate && Number.isFinite(Number(task.percent)) ? `<b class="progress-num" style="font-size:12px">${Math.round(Number(task.percent))}%</b>` : ""}
-          ${task.cancelable ? `<button type="button" class="ghost sm danger" onclick="window.CreatorHubProgress.cancelTask(${jsArg(task.task_key)}, this)">${ic("i-x")}取消</button>` : ""}
-          ${firstHistoryId ? `<button type="button" class="ghost sm" onclick="openShareHistoryPreview(${Number(firstHistoryId)})">${ic("i-eye")}预览</button><button type="button" class="ghost sm" onclick="openMediaInHubForTranscript('share',${Number(firstHistoryId)})">${ic("i-captions")}提文案</button><button type="button" class="ghost sm" onclick="revealShareHistoryPath(${Number(firstHistoryId)}, this)">${ic("i-folder")}文件夹</button>` : ""}
-          ${hasResults ? `<button type="button" class="ghost sm" onclick="showShareJobResult(${jsArg(task.task_key)})">查看结果</button>` : ""}
+          ${task.cancelable ? `<button type="button" class="ghost sm danger" onclick="window.CreatorHubProgress.cancelTask(${jsArg(task.task_key)}, this)">${ic("i-x")}Cancel</button>` : ""}
+          ${firstHistoryId ? `<button type="button" class="ghost sm" onclick="openShareHistoryPreview(${Number(firstHistoryId)})">${ic("i-eye")}Preview</button><button type="button" class="ghost sm" onclick="openMediaInHubForTranscript('share',${Number(firstHistoryId)})">${ic("i-captions")}Extract copy</button><button type="button" class="ghost sm" onclick="revealShareHistoryPath(${Number(firstHistoryId)}, this)">${ic("i-folder")}Folder</button>` : ""}
+          ${hasResults ? `<button type="button" class="ghost sm" onclick="showShareJobResult(${jsArg(task.task_key)})">View results</button>` : ""}
         </div>
       </div>
       <div class="share-live-sub">
@@ -622,7 +622,7 @@ function renderShareLiveJobs() {
   }).join("");
   setHtmlIfChanged(box, html);
 
-  // 最新完成且未自动展示过的任务自动刷新结果区与历史列表
+  // The latest finished task not yet auto-shown refreshes the results area and history list
   for (const task of jobs) {
     if (["completed", "failed"].includes(task.status) && Array.isArray(task.extra?.results) && task.extra.results.length && !SHARE_LAST_SHOWN_RESULT.has(task.task_key)) {
       SHARE_LAST_SHOWN_RESULT.add(task.task_key);
@@ -649,32 +649,32 @@ if (typeof window !== "undefined") {
 async function runShareDownload(download, button = null) {
   const btn = button || evtBtn();
   const text = $("sd-text").value.trim();
-  if (!text) { toast("请粘贴分享链接或完整分享文案", "err"); return; }
-  // 文案发生变化时先在本地重新识别，确保单选下标对应当前输入。
+  if (!text) { toast("Please paste the share link or the full share text", "err"); return; }
+  // When the text changes, re-detect locally first so the radio index matches the current input.
   if (SHARE_SOURCE !== text || !SHARE_LINKS.length) {
     const parsed = await parseShareLinks(null);
     if (!parsed || !parsed.count) return;
   }
   if (download) {
-    $("sd-msg").textContent = "正在提交后台下载任务…";
-    await withBusy(btn, "提交中", async () => {
+    $("sd-msg").textContent = "Submitting background download task…";
+    await withBusy(btn, "Submitting", async () => {
       try {
         const job = await api("/api/share-download/jobs", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify(shareRequestBody(true)),
         });
-        $("sd-msg").textContent = `已提交后台下载（#${job.id}），可继续添加链接或切换页面 ✓`;
-        toast("已加入后台下载队列，实时进度可在当前页或右上角活动中心查看", "ok", 4500);
+        $("sd-msg").textContent = `Submitted for background download (#${job.id}), you can continue adding links or switch pages ✓`;
+        toast("Added to background download queue; view real-time progress on this page or in the Activity Center at top right", "ok", 4500);
         renderShareLiveJobs();
       } catch (e) {
-        $("sd-msg").textContent = "提交失败：" + e.message;
-        toast("提交失败：" + e.message, "err", 7000);
+        $("sd-msg").textContent = "Submission failed: " + e.message;
+        toast("Submission failed: " + e.message, "err", 7000);
       }
     });
     return;
   }
-  $("sd-msg").textContent = "正在读取远端作品信息…";
-  await withBusy(btn, "读取中", async () => {
+  $("sd-msg").textContent = "Reading remote post info…";
+  await withBusy(btn, "Loading", async () => {
     try {
       const response = await api("/api/share-download", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -682,16 +682,16 @@ async function runShareDownload(download, button = null) {
       });
       renderShareResult(response, false);
       if (response.ok) {
-        $("sd-msg").textContent = "作品信息读取完成 ✓";
-        toast("作品信息读取完成", "ok");
+        $("sd-msg").textContent = "Post info reading complete ✓";
+        toast("Post info reading complete", "ok");
       } else {
         const first = (response.results || []).find(x => !x.ok);
-        $("sd-msg").textContent = "处理完成，但有失败项：" + ((first && first.error) || "");
-        toast("有链接处理失败，请查看结果", "err", 7000);
+        $("sd-msg").textContent = "Processing completed, but some items failed: " + ((first && first.error) || "");
+        toast("Some links failed to process; check the results", "err", 7000);
       }
     } catch (e) {
-      $("sd-msg").textContent = "处理失败：" + e.message;
-      toast("处理失败：" + e.message, "err", 7000);
+      $("sd-msg").textContent = "Processing failed: " + e.message;
+      toast("Processing failed: " + e.message, "err", 7000);
     }
   });
 }
@@ -699,32 +699,32 @@ async function runShareDownload(download, button = null) {
 function inspectShareLink(button = null) { return runShareDownload(false, button); }
 function downloadShareLink(button = null) { return runShareDownload(true, button); }
 
-// ─── 通知渠道 ───
+// ─── Notification Channel ───
 const N_TEMPLATES = {
-  bark: '{\n  "key": "你的Bark设备key",\n  "server": "https://api.day.app"\n}',
-  dingtalk: '{\n  "webhook": "https://oapi.dingtalk.com/robot/send?access_token=xxx",\n  "secret": "加签密钥(可选)",\n  "keyword": "关键词(可选)"\n}',
-  telegram: '{\n  "bot_token": "123:abc",\n  "chat_id": "你的chat_id"\n}',
+  bark: '{\n  "key": "Your Bark Device Key",\n  "server": "https://api.day.app"\n}',
+  dingtalk: '{\n  "webhook": "https://oapi.dingtalk.com/robot/send?access_token=xxx",\n  "secret": "Signing key (optional)",\n  "keyword": "Keywords (optional)"\n}',
+  telegram: '{\n  "bot_token": "123:abc",\n  "chat_id": "Your chat_id"\n}',
 };
 function onTypeChange() {
   $("n-config").value = N_TEMPLATES[$("n-type").value] || "";
   setFieldError($("n-config"), "");
 }
 async function addChannel() {
-  if (!validateNotificationConfig()) { $("n-msg").textContent = "请先修正渠道配置"; return; }
+  if (!validateNotificationConfig()) { $("n-msg").textContent = "Fix the channel configuration first"; return; }
   let config;
   try { config = JSON.parse($("n-config").value || "{}"); }
-  catch (e) { $("n-msg").textContent = "配置不是合法 JSON"; toast("配置不是合法 JSON", "err"); return; }
-  $("n-msg").textContent = "添加中…";
-  await withBusy(evtBtn(), "添加中", async () => {
+  catch (e) { $("n-msg").textContent = "Configuration is not valid JSON"; toast("Configuration is not valid JSON", "err"); return; }
+  $("n-msg").textContent = "Adding…";
+  await withBusy(evtBtn(), "Adding", async () => {
   try {
     await api("/api/notifications", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: $("n-name").value.trim(), type: $("n-type").value, config }),
     });
-    $("n-name").value = ""; $("n-msg").textContent = "已添加 ✓"; toast("通知渠道已添加", "ok");
+    $("n-name").value = ""; $("n-msg").textContent = "Added ✓"; toast("Notification channel added", "ok");
     globalThis.CreatorHubWorkbench?.completed?.("notifications");
     refreshChannels();
-  } catch (e) { $("n-msg").textContent = "失败: " + e.message; toast("添加失败:" + e.message, "err"); }
+  } catch (e) { $("n-msg").textContent = "Failed: " + e.message; toast("Add failed:" + e.message, "err"); }
   });
 }
 async function refreshChannels() {
@@ -732,13 +732,13 @@ async function refreshChannels() {
   CHANNELS = cs;
   $("n-table").querySelector("tbody").innerHTML = cs.map(c => `<tr>
     <td>${esc(c.name)} <span class="mut">${c.type}</span></td>
-    <td><span class="pill ${c.enabled ? "active" : "invalid"}">${c.enabled ? "启用" : "停用"}</span></td>
+    <td><span class="pill ${c.enabled ? "active" : "invalid"}">${c.enabled ? "Enable" : "Disable"}</span></td>
     <td class="acttd">
-      <button class="ghost sm" onclick="editChannel(${c.id})">编辑</button>
-      <button class="ghost sm" onclick="testChannel(${c.id})">测试</button>
-      <button class="ghost sm" onclick="toggleChannel(${c.id}, ${!c.enabled})">${c.enabled ? "停用" : "启用"}</button>
-      <button class="ghost sm danger" onclick="delChannel(${c.id})">${ic("i-trash")}删除</button>
-    </td></tr>`).join("") || empty(3, "还没有通知渠道", "i-bell", "配置 Bark、钉钉或 Telegram，接收新作品与评论提醒。", "notifications");
+      <button class="ghost sm" onclick="editChannel(${c.id})">Edit</button>
+      <button class="ghost sm" onclick="testChannel(${c.id})">Test</button>
+      <button class="ghost sm" onclick="toggleChannel(${c.id}, ${!c.enabled})">${c.enabled ? "Disable" : "Enable"}</button>
+      <button class="ghost sm danger" onclick="delChannel(${c.id})">${ic("i-trash")}Delete</button>
+    </td></tr>`).join("") || empty(3, "No notification channels yet", "i-bell", "Set up Bark, DingTalk, or Telegram to get alerts for new posts and comments.", "notifications");
 }
 async function refreshWebhooks() {
   if (!$("wh-table")) return;
@@ -748,24 +748,24 @@ async function refreshWebhooks() {
     ]);
     WEBHOOKS = subscriptions || [];
     $("wh-table").innerHTML = WEBHOOKS.map(row => `<tr>
-      <td><b>${esc(row.name || "Webhook")}</b><div class="mut">${row.secret_configured ? "签名密钥已配置" : "未配置签名密钥"}</div></td>
+      <td><b>${esc(row.name || "Webhook")}</b><div class="mut">${row.secret_configured ? "Signing key configured" : "Signature key not configured"}</div></td>
       <td class="wrap" style="max-width:280px;word-break:break-all"><code title="${esc(row.url)}">${esc(row.url)}</code></td>
       <td>${(row.event_types || []).map(value => `<span class="meta-chip">${esc(value)}</span>`).join("")}</td>
-      <td><span class="pill ${row.enabled ? "active" : "invalid"}">${row.enabled ? "启用" : "停用"}</span></td>
-      <td class="acttd"><button class="ghost sm" onclick="editWebhook(${row.id})">编辑</button><button class="ghost sm" onclick="toggleWebhook(${row.id},${!row.enabled})">${row.enabled ? "停用" : "启用"}</button><button class="ghost sm danger" onclick="deleteWebhook(${row.id})">${ic("i-trash")}删除</button></td></tr>`).join("") || empty(5, "还没有 Webhook 订阅", "i-bolt", "添加订阅后，账号操作和业务变化会进入事件投递队列");
-    const whSt = { delivered: "已投递", failed: "投递失败", pending: "待投递", sending: "投递中" };
+      <td><span class="pill ${row.enabled ? "active" : "invalid"}">${row.enabled ? "Enable" : "Disable"}</span></td>
+      <td class="acttd"><button class="ghost sm" onclick="editWebhook(${row.id})">Edit</button><button class="ghost sm" onclick="toggleWebhook(${row.id},${!row.enabled})">${row.enabled ? "Disable" : "Enable"}</button><button class="ghost sm danger" onclick="deleteWebhook(${row.id})">${ic("i-trash")}Delete</button></td></tr>`).join("") || empty(5, "No Webhook subscriptions yet", "i-bolt", "After adding a subscription, account actions and business changes will enter the event delivery queue");
+    const whSt = { delivered: "Delivered", failed: "Delivery failed", pending: "Pending delivery", sending: "Delivering" };
     $("wh-event-table").innerHTML = (events || []).map(row => `<tr>
       <td><b>${esc(row.event_type)}</b></td><td>${esc([row.aggregate_type, row.aggregate_id].filter(Boolean).join(" / ") || "—")}</td>
       <td><span class="pill ${row.status === "delivered" ? "active" : row.status === "failed" ? "invalid" : "pending"}">${esc(whSt[row.status] || row.status)}</span>${row.last_error ? `<div class="mut" title="${esc(row.last_error)}">${esc(row.last_error.slice(0, 100))}</div>` : ""}</td>
-      <td>${Number(row.delivered_count || 0)} 成功 / ${Number(row.attempts || 0)} 次</td><td>${collectionDate(row.created_at)}</td>
-      <td class="acttd"><button class="ghost sm" onclick="dispatchWebhookEvent(${row.id})">${ic("i-play")}投递</button></td></tr>`).join("") || empty(6, "还没有事件", "i-inbox", "业务事件产生后会显示在这里");
-  } catch (e) { toast("Webhook 事件中心加载失败：" + e.message, "err"); }
+      <td>${Number(row.delivered_count || 0)} Success / ${Number(row.attempts || 0)} times</td><td>${collectionDate(row.created_at)}</td>
+      <td class="acttd"><button class="ghost sm" onclick="dispatchWebhookEvent(${row.id})">${ic("i-play")}Deliver</button></td></tr>`).join("") || empty(6, "No events yet", "i-inbox", "Business events will appear here once they occur");
+  } catch (e) { toast("Failed to load Webhook event center:" + e.message, "err"); }
 }
 function cancelWebhookEdit() {
   WEBHOOK_EDIT_ID = 0;
   ["wh-name", "wh-url", "wh-secret"].forEach(id => { if ($(id)) $(id).value = ""; });
   if ($("wh-events")) $("wh-events").value = "*";
-  $("wh-cancel").hidden = true; $("wh-save").lastChild.textContent = "添加订阅";
+  $("wh-cancel").hidden = true; $("wh-save").lastChild.textContent = "Add Subscription";
   $("wh-msg").textContent = "";
 }
 function editWebhook(id) {
@@ -773,12 +773,12 @@ function editWebhook(id) {
   WEBHOOK_EDIT_ID = row.id;
   $("wh-name").value = row.name || ""; $("wh-url").value = row.url || "";
   $("wh-events").value = (row.event_types || ["*"]).join(","); $("wh-secret").value = "";
-  $("wh-cancel").hidden = false; $("wh-save").lastChild.textContent = "保存订阅";
+  $("wh-cancel").hidden = false; $("wh-save").lastChild.textContent = "Save subscription";
   $("wh-url").focus();
 }
 async function saveWebhook() {
   const url = $("wh-url").value.trim();
-  if (!url) { setFieldError($("wh-url"), "请填写接收地址"); return; }
+  if (!url) { setFieldError($("wh-url"), "Please enter the receiving address"); return; }
   setFieldError($("wh-url"), "");
   const payload = { name: $("wh-name").value.trim(), url,
     event_types: parseCollectionKeywords($("wh-events").value) };
@@ -788,26 +788,26 @@ async function saveWebhook() {
     await api(WEBHOOK_EDIT_ID ? `/api/webhooks/${WEBHOOK_EDIT_ID}` : "/api/webhooks", {
       method: WEBHOOK_EDIT_ID ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
     });
-    toast(WEBHOOK_EDIT_ID ? "Webhook 订阅已更新" : "Webhook 订阅已添加", "ok");
+    toast(WEBHOOK_EDIT_ID ? "Webhook subscription updated" : "Webhook subscription added", "ok");
     cancelWebhookEdit(); await refreshWebhooks();
-  } catch (e) { $("wh-msg").textContent = "保存失败：" + e.message; }
+  } catch (e) { $("wh-msg").textContent = "Save failed:" + e.message; }
 }
 async function toggleWebhook(id, enabled) {
   try { await api(`/api/webhooks/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }) }); await refreshWebhooks(); }
-  catch (e) { toast("更新订阅失败：" + e.message, "err"); }
+  catch (e) { toast("Failed to update subscription:" + e.message, "err"); }
 }
 async function deleteWebhook(id) {
-  if (!await uiConfirm({ title: "删除 Webhook 订阅", message: "历史事件仍会保留。", okText: "删除", danger: true })) return;
+  if (!await uiConfirm({ title: "Delete Webhook subscription", message: "Historical events will still be kept.", okText: "Delete", danger: true })) return;
   try { await api(`/api/webhooks/${id}`, { method: "DELETE" }); if (WEBHOOK_EDIT_ID === id) cancelWebhookEdit(); await refreshWebhooks(); }
-  catch (e) { toast("删除订阅失败：" + e.message, "err"); }
+  catch (e) { toast("Failed to delete subscription: " + e.message, "err"); }
 }
 async function dispatchWebhookEvent(id) {
-  try { const result = await api(`/api/webhook-events/${id}/dispatch`, { method: "POST" }); toast(result.ok ? "事件已投递" : "事件部分投递失败", result.ok ? "ok" : "err"); await refreshWebhooks(); }
-  catch (e) { toast("事件投递失败：" + e.message, "err"); }
+  try { const result = await api(`/api/webhook-events/${id}/dispatch`, { method: "POST" }); toast(result.ok ? "Event delivered" : "Event delivery partially failed", result.ok ? "ok" : "err"); await refreshWebhooks(); }
+  catch (e) { toast("Event delivery failed: " + e.message, "err"); }
 }
 async function dispatchPendingWebhooks() {
-  try { const result = await api("/api/webhook-events/dispatch-pending", { method: "POST" }); toast(result.ok ? "待处理事件已投递" : "部分事件投递失败", result.ok ? "ok" : "err"); await refreshWebhooks(); }
-  catch (e) { toast("批量投递失败：" + e.message, "err"); }
+  try { const result = await api("/api/webhook-events/dispatch-pending", { method: "POST" }); toast(result.ok ? "Pending event dispatched" : "Some event deliveries failed", result.ok ? "ok" : "err"); await refreshWebhooks(); }
+  catch (e) { toast("Bulk delivery failed:" + e.message, "err"); }
 }
 async function editChannel(id, draft = null) {
   const c = CHANNELS.find(x => x.id === id); if (!c) return;
@@ -819,18 +819,18 @@ async function editChannel(id, draft = null) {
       raw: $("ec-config").value.trim(),
     });
     $("ui-body").innerHTML = `
-      <div><label class="field" for="ec-name">渠道名称</label>
+      <div><label class="field" for="ec-name">Channel Name</label>
         <input id="ec-name" value="${esc(initial.name)}" maxlength="60"></div>
-      <div><label class="field" for="ec-config">配置 JSON</label>
+      <div><label class="field" for="ec-config">Configure JSON</label>
         <textarea id="ec-config" rows="9" spellcheck="false" aria-describedby="ec-config-hint">${esc(initial.raw)}</textarea>
-        <p id="ec-config-hint" class="mut">密钥以 ******** 显示。保留占位或省略字段即保留原值；填写新值则替换，填写空字符串或 null 才会清空。</p></div>`;
-    _uiOpen("编辑通知渠道", `类型：${c.type} · 密钥不回传到页面。修改后可发送测试通知。`, {
-      okText: "保存修改", wide: true, icon: "i-bell",
+        <p id="ec-config-hint" class="mut">The key is shown as ********. Keep the placeholder or omit the field to retain the original value; enter a new value to replace it, or enter an empty string or null to clear it.</p></div>`;
+    _uiOpen("Edit notification channel", `Type: ${c.type} · The key is not sent back to the page. You can send a test notification after editing.`, {
+      okText: "Save changes", wide: true, icon: "i-bell",
       submit: value => {
         let config;
         try { config = JSON.parse(value.raw || "{}"); }
-        catch (_) { uiEditorError("配置不是合法 JSON，请修正后再保存", "ec-config"); }
-        if (!config || Array.isArray(config) || typeof config !== "object") uiEditorError("请使用 JSON 对象填写配置", "ec-config");
+        catch (_) { uiEditorError("Configuration is not valid JSON. Fix it before saving", "ec-config"); }
+        if (!config || Array.isArray(config) || typeof config !== "object") uiEditorError("Enter the configuration as a JSON object", "ec-config");
         return api("/api/notifications/" + id, {
           method: "PUT", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: value.name || c.type, config }),
@@ -839,13 +839,13 @@ async function editChannel(id, draft = null) {
     });
   });
   if (value === null) return;
-  toast("通知渠道已更新", "ok"); refreshChannels();
+  toast("Notification channel updated", "ok"); refreshChannels();
 }
 async function testChannel(id) {
-  const btn = event.target.closest("button"); btn.disabled = true; btn.textContent = "发送中…";
-  try { const r = await api("/api/notifications/" + id + "/test", { method: "POST" }); btn.textContent = r.ok ? "成功 ✓" : "失败"; toast(r.ok ? "测试推送已发送" : "发送失败:" + (r.detail || ""), r.ok ? "ok" : "err"); }
-  catch (e) { btn.textContent = "失败"; toast("发送失败:" + e.message, "err"); }
-  setTimeout(() => { btn.disabled = false; btn.textContent = "测试"; }, 1500);
+  const btn = event.target.closest("button"); btn.disabled = true; btn.textContent = "Sending…";
+  try { const r = await api("/api/notifications/" + id + "/test", { method: "POST" }); btn.textContent = r.ok ? "Success ✓" : "Failed"; toast(r.ok ? "Test push sent" : "Send failed:" + (r.detail || ""), r.ok ? "ok" : "err"); }
+  catch (e) { btn.textContent = "Failed"; toast("Send failed:" + e.message, "err"); }
+  setTimeout(() => { btn.disabled = false; btn.textContent = "Test"; }, 1500);
 }
-async function toggleChannel(id, enabled) { try { await api("/api/notifications/" + id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }) }); refreshChannels(); } catch (e) { toast("操作失败:" + e.message, "err"); } }
-async function delChannel(id) { if (await uiConfirm({ title: "删除渠道", message: "删除该通知渠道?", okText: "删除", danger: true })) { try { await api("/api/notifications/" + id, { method: "DELETE" }); toast("渠道已删除", "ok"); refreshChannels(); } catch (e) { toast("删除失败:" + e.message, "err"); } } }
+async function toggleChannel(id, enabled) { try { await api("/api/notifications/" + id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }) }); refreshChannels(); } catch (e) { toast("Operation failed:" + e.message, "err"); } }
+async function delChannel(id) { if (await uiConfirm({ title: "Delete channel", message: "Delete this notification channel?", okText: "Delete", danger: true })) { try { await api("/api/notifications/" + id, { method: "DELETE" }); toast("Channel Deleted", "ok"); refreshChannels(); } catch (e) { toast("Failed to delete:" + e.message, "err"); } } }

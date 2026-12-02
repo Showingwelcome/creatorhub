@@ -1,12 +1,12 @@
 /* AUTO-GENERATED FROM frontend/app/*.js BY npm run build:ui — EDIT SOURCE MODULES IN frontend/app/ */
-// 01-core-modals.js — 核心网络请求封装、全局忙碌指示器、表单辅助与通用对话框模态。
+// 01-core-modals.js — Core network request wrapper, global busy indicator, form helpers, and generic dialog modals.
 const $ = (id) => document.getElementById(id);
-// 有用户发起的慢操作(开浏览器抓评论/发评论/解析链接等)在进行时,暂停 8 秒轮询刷新,
-// 否则定时重渲染会把按钮的「…中」加载态冲掉。
+// While a user-initiated slow operation (opening a browser to scrape/post comments, parsing links, etc.) is running, pause the 8s polling refresh,
+// Otherwise the periodic re-render will wipe the button's "…" loading state.
 let INFLIGHT = 0;
-// 全局忙碌徽章:>350ms 才显示(快速轮询不闪),圆环转圈 + 已等待秒数 + 并发数。
-// 拿不到真实进度百分比(浏览器自动化/接口都是不透明操作),用计时给"在进行"的清晰感知。
-// 判忙 = 有未完成请求(_apiActive)或有用户慢操作(INFLIGHT);并发数用 INFLIGHT(用户点的操作数)。
+// Global busy badge:>Only shows after 350ms (no flicker during fast polling); spinning ring + seconds waited + concurrency.
+// Real progress percentage isn't available (browser automation / API calls are opaque), so fake it with a timer"In progress"clear visibility.
+// Busy = pending requests (_apiActive) or user slow operations (INFLIGHT); concurrency count uses INFLIGHT (number of user-triggered operations).
 let _apiActive = 0, _apiFailures = 0, _barTimer = null, _busyStart = 0, _busyTick = null, _busyHint = "";
 function _isBusy() { return _apiActive > 0 || INFLIGHT > 0; }
 function _busyShow() {
@@ -16,21 +16,21 @@ function _busyShow() {
 function _busyLabel() {
   const l = $("bs-label"); if (!l) return;
   const sec = Math.floor((Date.now() - _busyStart) / 1000);
-  l.textContent = "处理中 " + (INFLIGHT > 1 ? "×" + INFLIGHT + " · " : "") + sec + " 秒" + (_busyHint ? " · " + _busyHint : "");
+  l.textContent = "Processing " + (INFLIGHT > 1 ? "×" + INFLIGHT + " · " : "") + sec + " sec" + (_busyHint ? " · " + _busyHint : "");
 }
 function _barSync() {
   if (_isBusy()) {
-    if (!_barTimer) {                 // 空闲 -> 忙:启动计时,350ms 后才真正显示
+    if (!_barTimer) {                 // Idle -> Busy: start timer; only actually shown after 350ms
       _busyStart = Date.now();
       _barTimer = setTimeout(_busyShow, 350);
       _busyTick = setInterval(_busyLabel, 250);
     }
-  } else {                            // 全部结束:清理并隐藏
+  } else {                            // All finished: clean up and hide
     clearTimeout(_barTimer); _barTimer = null;
     clearInterval(_busyTick); _busyTick = null;
     _busyHint = "";
     const sp = $("busy-spinner"); if (sp) { sp.classList.remove("on"); sp.setAttribute("aria-hidden", "true"); }
-    const l = $("bs-label"); if (l) l.textContent = "处理中";
+    const l = $("bs-label"); if (l) l.textContent = "Processing";
   }
 }
 // A late response must never repaint another platform/account or an older query.
@@ -44,15 +44,15 @@ function beginViewRequest(key, scope = () => "") {
 function apiErrorMessage(detail, status) {
   if (Array.isArray(detail)) return detail.map(item => {
     const field = (item.loc || []).filter(x => x !== "body").join(".");
-    return `${field ? field + ": " : ""}${item.msg || "输入格式有误"}`;
+    return `${field ? field + ": " : ""}${item.msg || "Invalid input format"}`;
   }).join("；");
-  return typeof detail === "string" ? detail : `请求失败（${status}）`;
+  return typeof detail === "string" ? detail : `Request failed (${status}）`;
 }
 function scheduleToApi(value) {
   if (!value) return null;
   const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) throw new Error("预约时间格式无效");
-  if (localDateTimeValue(date.toISOString()) !== value.slice(0, 16)) throw new Error("该本地时间不存在，请重新选择");
+  if (!Number.isFinite(date.getTime())) throw new Error("Invalid reservation time format");
+  if (localDateTimeValue(date.toISOString()) !== value.slice(0, 16)) throw new Error("This local time doesn't exist; please select again");
   return date.toISOString();
 }
 function localDateTimeValue(value) {
@@ -110,7 +110,7 @@ function apiFetch(path, options) {
   return fetch(path, { ...options, credentials: "same-origin" });
 }
 
-// 支持真实上传字节进度、速率与取消的 FormData 上传封装（替代无进度的 fetch 上传）。
+// FormData upload wrapper with real byte progress, speed, and cancel (replaces the progress-less fetch upload).
 function apiUploadWithProgress(path, formData, { onProgress = null, signal = null } = {}) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -135,7 +135,7 @@ function apiUploadWithProgress(path, formData, { onProgress = null, signal = nul
     }
     const onAbort = () => { try { xhr.abort(); } catch (_) {} };
     if (signal) {
-      if (signal.aborted) { onAbort(); reject(new Error("上传已取消")); return; }
+      if (signal.aborted) { onAbort(); reject(new Error("Upload canceled")); return; }
       signal.addEventListener("abort", onAbort, { once: true });
     }
     const cleanup = () => { if (signal) signal.removeEventListener("abort", onAbort); };
@@ -155,8 +155,8 @@ function apiUploadWithProgress(path, formData, { onProgress = null, signal = nul
       err.detail = body.detail;
       reject(err);
     };
-    xhr.onerror = () => { cleanup(); reject(new Error("上传网络异常，请重试")); };
-    xhr.onabort = () => { cleanup(); reject(new Error("上传已取消")); };
+    xhr.onerror = () => { cleanup(); reject(new Error("Network error while uploading, please retry")); };
+    xhr.onabort = () => { cleanup(); reject(new Error("Upload canceled")); };
     xhr.send(formData);
   });
 }
@@ -169,7 +169,7 @@ const api = async (path, opts) => {
   try {
     opts = { ...(opts || {}) };
     if (typeof navigator !== "undefined" && !navigator.onLine && opts.method && opts.method.toUpperCase() !== "GET") {
-      throw new Error("当前离线，内容已保留；连接恢复后请手动提交");
+      throw new Error("Currently offline, content saved; please submit manually once the connection is restored");
     }
     // Bound read-only refreshes; never abort a write and imply it was not sent.
     if ((!opts.method || opts.method.toUpperCase() === "GET") && !opts.signal) {
@@ -201,14 +201,14 @@ const api = async (path, opts) => {
   } catch (e) {
     _apiFailures++;
     globalThis.CreatorHubWorkbench?.requestResult?.({ path, request: workbenchRequest, ok: false, method: (opts?.method || "GET").toUpperCase() });
-    if (timedOut) throw new Error("读取超时，请稍后重试");
+    if (timedOut) throw new Error("Read timed out, please try again later");
     throw e;
   } finally { clearTimeout(timeout); _apiActive--; _barSync(); }
 };
 
 // ─── UI helpers ───
 const ic = (id) => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
-// 按钮加载态:换成 spinner+label,返回 restore()。配合 INFLIGHT 暂停轮询,加载态不会被重渲染冲掉。
+// Button loading state: swap to spinner+label and return restore(). With INFLIGHT pausing polling, the loading state survives re-renders.
 function btnLoading(btn, label) {
   if (!btn) return () => {};
   const html = btn.innerHTML, dis = btn.disabled;
@@ -225,15 +225,15 @@ function btnLoading(btn, label) {
     if (busy === null) btn.removeAttribute("aria-busy"); else btn.setAttribute("aria-busy", busy);
   } catch (e) {} };
 }
-// 包裹一个用户发起的慢操作:按钮转圈 + 暂停轮询(避免 8 秒重渲染冲掉加载态)。
-// btn 可为 null(无按钮场景);fn 为实际 async 逻辑。
+// Wrap a user-initiated slow operation: button spinner + pause polling (so the 8s re-render doesn't wipe the loading state).
+// btn can be null (no-button case); fn is the actual async logic.
 async function withBusy(btn, label, fn) {
   const restore = btnLoading(btn, label);
   INFLIGHT++; _barSync();
   try { return await fn(); }
   finally { INFLIGHT--; restore(); _barSync(); }
 }
-// 从内联 onclick 处理器里拿到被点的按钮(event 在同步阶段有效)
+// Get the clicked button from the inline onclick handler (the event is valid only during the synchronous phase)
 function evtBtn() { try { return event.target.closest("button"); } catch (e) { return null; } }
 function toast(msg, type = "info", ms = 3600) {
   // Composer errors belong beside its return action, not over the retry button.
@@ -244,7 +244,7 @@ function toast(msg, type = "info", ms = 3600) {
   el.setAttribute("role", type === "err" ? "alert" : "status");
   const sym = type === "ok" ? "i-check" : type === "err" ? "i-x" : "i-info";
   el.innerHTML = `${ic(sym)}<span>${esc(msg)}</span>` +
-    `<button class="toast-close" type="button" aria-label="关闭提示">${ic("i-x")}</button>`;
+    `<button class="toast-close" type="button" aria-label="Disable notifications">${ic("i-x")}</button>`;
   box.appendChild(el);
   let timer = null;
   const dismiss = () => {
@@ -267,7 +267,7 @@ function toast(msg, type = "info", ms = 3600) {
 const empty = (cols, text, icon = "i-inbox", sub = "", composer = "") =>
   `<tr><td colspan="${cols}"><div class="empty">` +
   `<div class="empty-ic">${ic(icon)}</div><div class="empty-t">${esc(text)}</div>` +
-  `${sub ? `<div class="empty-sub">${esc(sub)}</div>` : ""}${composer ? `<button type="button" class="ghost sm" data-open-composer="${esc(composer)}">${ic("i-plus")}新建</button>` : ""}</div></td></tr>`;
+  `${sub ? `<div class="empty-sub">${esc(sub)}</div>` : ""}${composer ? `<button type="button" class="ghost sm" data-open-composer="${esc(composer)}">${ic("i-plus")}New</button>` : ""}</div></td></tr>`;
 const skeleton = (cols, rows = 3) => {
   let out = "";
   for (let i = 0; i < rows; i++) {
@@ -318,7 +318,7 @@ function toggleSecretInput(id, btn) {
   input.type = show ? "text" : "password";
   if (btn) {
     btn.setAttribute("aria-pressed", show ? "true" : "false");
-    btn.setAttribute("aria-label", show ? "隐藏 API Key" : "显示 API Key");
+    btn.setAttribute("aria-label", show ? "Hide API Key" : "Show API Key");
     btn.innerHTML = ic(show ? "i-eye-off" : "i-eye");
   }
   input.focus({ preventScroll: true });
@@ -343,23 +343,23 @@ function isAiCustomRequired() {
 function validateAiField(el, required = false) {
   if (!el) return true;
   const value = el.value.trim();
-  if (required && !value) return setFieldError(el, el.id === "ai-model" ? "请输入模型名称" : "请输入接口地址");
+  if (required && !value) return setFieldError(el, el.id === "ai-model" ? "Enter the model name" : "Enter the API endpoint");
   if (el.id === "ai-base" && value) {
     try {
       const url = new URL(value);
       if (!/^https?:$/.test(url.protocol)) throw new Error("protocol");
-    } catch (e) { return setFieldError(el, "请输入以 http:// 或 https:// 开头的有效地址"); }
+    } catch (e) { return setFieldError(el, "Enter a valid address starting with http:// or https://"); }
   }
   if (el.id === "ai-proxy-url" && $("ai-proxy-mode")?.value === "custom") {
-    if (!value) return setFieldError(el, "选择自定义代理时请填写代理地址");
+    if (!value) return setFieldError(el, "Please enter the proxy address when selecting a custom proxy");
     try {
       const url = new URL(value);
       if (!/^(https?|socks5h?):$/.test(url.protocol)) throw new Error("protocol");
-    } catch (e) { return setFieldError(el, "请输入合法代理地址（http:// 或 socks5://）"); }
+    } catch (e) { return setFieldError(el, "Enter a valid proxy address (http:// or socks5://)"); }
   }
   if (el.id === "ai-temp" && value) {
     const n = Number(value);
-    if (!Number.isFinite(n) || n < 0 || n > 2) return setFieldError(el, "温度需填写 0–2 之间的数字，或留空");
+    if (!Number.isFinite(n) || n < 0 || n > 2) return setFieldError(el, "Temperature must be a number between 0–2, or left blank");
   }
   return setFieldError(el, "");
 }
@@ -378,7 +378,7 @@ function validateAiSettings(requireConfigured = false) {
   if (!valid) {
     const first = fields.find(el => el && el.getAttribute("aria-invalid") === "true");
     if (first) first.focus({ preventScroll: false });
-    if ($("ai-msg")) $("ai-msg").textContent = "请先修正标红的配置项";
+    if ($("ai-msg")) $("ai-msg").textContent = "Fix the configuration items marked in red first";
   }
   return valid;
 }
@@ -389,7 +389,7 @@ function validateNotificationConfig() {
     if (!value || Array.isArray(value) || typeof value !== "object") throw new Error("object");
     return setFieldError(el, "");
   } catch (e) {
-    return setFieldError(el, "请输入合法的 JSON 对象，例如 {\"token\":\"...\"}");
+    return setFieldError(el, "Enter a valid JSON object, e.g. {\"token\":\"...\"}");
   }
 }
 
@@ -422,8 +422,8 @@ function _modalFocusables(el) {
   )].filter(node => node.offsetParent !== null);
 }
 
-// ─── 通用模态(替代原生 prompt / confirm:下拉 / 文本输入 / 确认)───
-let _uiResolve = null, _uiGetVal = null, _uiCancelVal = null, _uiSubmit = null, _uiBusy = false, _uiBusyText = "保存中";
+// ─── Universal modal (replaces native prompt / confirm: dropdown / text input / confirm)───
+let _uiResolve = null, _uiGetVal = null, _uiCancelVal = null, _uiSubmit = null, _uiBusy = false, _uiBusyText = "Saving";
 function _uiClose(val) {
   if (_uiBusy) return;
   if (typeof _openSelectClose === "function") _openSelectClose();
@@ -464,11 +464,11 @@ async function uiModalOk() {
     value = _uiGetVal ? _uiGetVal() : "";
     _uiBusy = true; body.inert = true; modal.setAttribute("aria-busy", "true");
     modal.querySelectorAll(".pv-close,#ui-actions .ghost").forEach(button => { button.disabled = true; });
-    uiEditorNotice(_uiBusyText === "保存中" ? "正在保存，请稍候…" : `${_uiBusyText}，请稍候…`);
+    uiEditorNotice(_uiBusyText === "Saving" ? "Saving, please wait…" : `${_uiBusyText}, please wait…`);
     $("ui-feedback").focus({ preventScroll: true });
     success = await withBusy($("ui-ok"), _uiBusyText, () => _uiSubmit(value)) !== false;
   } catch (error) {
-    uiEditorNotice(error.fieldId ? error.message : (_uiBusyText === "保存中" ? "保存未完成：" : "") + error.message, true);
+    uiEditorNotice(error.fieldId ? error.message : (_uiBusyText === "Saving" ? "Save incomplete:" : "") + error.message, true);
     body.inert = false;
     const field = error.fieldId && $(error.fieldId);
     if (field) {
@@ -487,15 +487,15 @@ async function uiModalOk() {
   }
   if (success) _uiClose(value);
 }
-function _uiOpen(title, hint, { okText = "确定", danger = false, wide = false, submit = null, icon = "i-edit", busyText = "保存中", noticeText = undefined } = {}) {
+function _uiOpen(title, hint, { okText = "OK", danger = false, wide = false, submit = null, icon = "i-edit", busyText = "Saving", noticeText = undefined } = {}) {
   const previousExtraAction = $("ui-extra-action");
   if (previousExtraAction) previousExtraAction.remove();
   $("ui-title").textContent = title || "";
   $("ui-hint").textContent = hint || "";
   $("ui-hint").hidden = !hint;
   $("ui-icon").setAttribute("href", "#" + (danger ? "i-trash" : icon));
-  _uiSubmit = submit; _uiBusy = false; _uiBusyText = busyText || "保存中";
-  uiEditorNotice(noticeText !== undefined ? noticeText : (submit ? "更改仅在保存后生效" : ""));
+  _uiSubmit = submit; _uiBusy = false; _uiBusyText = busyText || "Saving";
+  uiEditorNotice(noticeText !== undefined ? noticeText : (submit ? "Changes take effect only after saving" : ""));
   const ok = $("ui-ok");
   ok.innerHTML = `<svg aria-hidden="true"><use href="#${danger ? "i-trash" : "i-check"}"/></svg>` + esc(okText);
   ok.classList.toggle("danger", !!danger);
@@ -528,15 +528,15 @@ function _uiOpen(title, hint, { okText = "确定", danger = false, wide = false,
     else (danger ? modal.querySelector("#ui-actions .ghost") : ok).focus();
   }, 30);
 }
-// 确认框。返回 true / false。danger=true 时确定按钮红色(危险操作)
-function uiConfirm({ title = "确认", message = "", okText = "确定", danger = false } = {}) {
+// Confirm dialog. Returns true / false. With danger=true the OK button is red (dangerous actions)
+function uiConfirm({ title = "Confirm", message = "", okText = "OK", danger = false } = {}) {
   return new Promise(res => {
     _uiResolve = res; _uiGetVal = () => true; _uiCancelVal = false;
     $("ui-body").innerHTML = "";
     _uiOpen(title, message, { okText, danger, icon: "i-info" });
   });
 }
-// 下拉选择。options:[{value,label,disabled}]。返回选中 value 或 null(取消)
+// Dropdown select. options:[{value,label,disabled}]. Returns the selected value or null (cancel)
 function uiSelect({ title, hint, options, value }) {
   return new Promise(res => {
     _uiResolve = res; _uiCancelVal = null;
@@ -549,7 +549,7 @@ function uiSelect({ title, hint, options, value }) {
     _uiOpen(title, hint, { icon: "i-list" });
   });
 }
-// 文本输入(单行或多行)。返回字符串或 null(取消)
+// Text input (single- or multi-line). Returns a string, or null if canceled
 function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = false, submit = null }) {
   return new Promise(res => {
     _uiResolve = res; _uiCancelVal = null;
@@ -557,38 +557,38 @@ function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = f
     $("ui-body").innerHTML = multiline
       ? `<textarea id="ui-inp" aria-labelledby="ui-title" rows="${rows || 6}" placeholder="${esc(placeholder || "")}">${esc(value || "")}</textarea>`
       : `<input id="ui-inp" aria-labelledby="ui-title" type="${secret ? "password" : "text"}" value="${esc(value || "")}" placeholder="${esc(placeholder || "")}" autocomplete="${secret ? "current-password" : "off"}">`;
-    _uiOpen(title, hint, { submit, wide: !!multiline, okText: submit ? "保存修改" : "确定" });
+    _uiOpen(title, hint, { submit, wide: !!multiline, okText: submit ? "Save changes" : "OK" });
   });
 }
 
-// 01b-progress-center.js — 全局统一 SSE 实时进度总线与顶栏「活动任务中心」浮层。
+// 01b-progress-center.js — Global unified SSE real-time progress bus and top-bar "Active Task Center" overlay.
 (() => {
   const ACTIVE_STATES = new Set(["queued", "running", "waiting_user", "blocked"]);
   const TERMINAL_STATES = new Set(["completed", "failed", "canceled"]);
   const CATEGORY_META = {
-    collection: { label: "关键词采集", tab: "collections" },
-    share_download: { label: "链接下载", tab: "share-download" },
-    publish: { label: "内容发布", tab: "publish" },
-    monitor_download: { label: "监控下载", tab: "monitors" },
-    collection_download: { label: "采集下载", tab: "collections" },
-    monitor_scan: { label: "主页作品监控", tab: "monitors" },
-    follow_sync: { label: "关注/粉丝", tab: "hub" },
-    matrix_batch: { label: "矩阵批处理", tab: "accounts" },
-    works_sync: { label: "作品同步", tab: "hub" },
-    comment_rule: { label: "自动评论", tab: "autocomment" },
-    transcript: { label: "文案提取", tab: "media-hub" },
-    transcript_batch: { label: "批量提文案", tab: "media-hub" },
-    runtime: { label: "系统组件", tab: "accounts" },
-    task: { label: "后台任务", tab: "queue" },
+    collection: { label: "Keyword collection", tab: "collections" },
+    share_download: { label: "Link Download", tab: "share-download" },
+    publish: { label: "Content publishing", tab: "publish" },
+    monitor_download: { label: "Monitor Downloads", tab: "monitors" },
+    collection_download: { label: "Collect & download", tab: "collections" },
+    monitor_scan: { label: "Profile post monitoring", tab: "monitors" },
+    follow_sync: { label: "Following/Followers", tab: "hub" },
+    matrix_batch: { label: "Matrix batch processing", tab: "accounts" },
+    works_sync: { label: "Post sync", tab: "hub" },
+    comment_rule: { label: "Auto-comment", tab: "autocomment" },
+    transcript: { label: "Copy extraction", tab: "media-hub" },
+    transcript_batch: { label: "Bulk extract copy", tab: "media-hub" },
+    runtime: { label: "System components", tab: "accounts" },
+    task: { label: "Background tasks", tab: "queue" },
   };
   const STATUS_META = {
-    queued: { label: "排队中", tone: "neutral" },
-    running: { label: "执行中", tone: "info" },
-    waiting_user: { label: "需人工处理", tone: "warn" },
-    blocked: { label: "风控延后", tone: "warn" },
-    completed: { label: "已完成", tone: "ok" },
-    failed: { label: "失败", tone: "danger" },
-    canceled: { label: "已取消", tone: "neutral" },
+    queued: { label: "Queued", tone: "neutral" },
+    running: { label: "Running", tone: "info" },
+    waiting_user: { label: "Requires manual handling", tone: "warn" },
+    blocked: { label: "Risk-control delay", tone: "warn" },
+    completed: { label: "Completed", tone: "ok" },
+    failed: { label: "Failed", tone: "danger" },
+    canceled: { label: "Canceled", tone: "neutral" },
   };
 
   const tasks = new Map();
@@ -623,15 +623,15 @@ function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = f
     if (s < 60) return `${s}s`;
     const m = Math.floor(s / 60);
     const rem = s % 60;
-    if (m < 60) return rem ? `${m}分${String(rem).padStart(2, "0")}秒` : `${m}分`;
+    if (m < 60) return rem ? `${m}min${String(rem).padStart(2, "0")}sec` : `${m}min`;
     const h = Math.floor(m / 60);
-    return `${h}小时${m % 60}分`;
+    return `${h}hours${m % 60}min`;
   }
 
   function fmtEta(sec) {
     const n = Number(sec);
     if (!Number.isFinite(n) || n <= 0) return "";
-    return `剩余约 ${fmtDuration(n)}`;
+    return `About $ left{fmtDuration(n)}`;
   }
 
   function fmtCountdown(iso) {
@@ -639,11 +639,11 @@ function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = f
     const ts = Date.parse(iso.endsWith("Z") ? iso : iso + "Z");
     if (!Number.isFinite(ts)) return "";
     const diff = Math.ceil((ts - Date.now()) / 1000);
-    if (diff <= 0) return "即将恢复";
+    if (diff <= 0) return "Restoring soon";
     const m = Math.floor(diff / 60);
     const s = diff % 60;
-    if (m >= 60) return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}:${String(s).padStart(2, "0")} 后恢复`;
-    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")} 后恢复`;
+    if (m >= 60) return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}:${String(s).padStart(2, "0")} Resume after`;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")} Resume after`;
   }
 
   function elapsedSeconds(task) {
@@ -653,7 +653,7 @@ function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = f
     return Math.max(0, Number(task.elapsed_seconds || 0));
   }
 
-  function renderProgressBar({ determinate = false, percent = null, tone = "info", label = "任务进度", compact = false } = {}) {
+  function renderProgressBar({ determinate = false, percent = null, tone = "info", label = "Task Progress", compact = false } = {}) {
     const hasPct = determinate && percent !== null && percent !== undefined && Number.isFinite(Number(percent));
     const pct = hasPct ? Math.max(0, Math.min(100, Number(percent))) : 0;
     const cls = [
@@ -746,7 +746,7 @@ function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = f
   }
 
   function onTaskFinished(task) {
-    // 重要后台任务完成时刷新相关视图角标；避免与用户当前操作冲突。
+    // Refresh related view badges when key background tasks complete; avoid conflicting with the user's current actions.
     if (typeof refreshTaskQueueBadge === "function") refreshTaskQueueBadge();
     if (typeof CURRENT_TAB !== "undefined" && CURRENT_TAB === "queue" && typeof refreshTaskQueue === "function") {
       refreshTaskQueue();
@@ -801,8 +801,8 @@ function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = f
     btn.classList.toggle("is-warn", waiting.length > 0);
     btn.classList.toggle("is-error", waiting.length === 0 && active.length === 0 && failedRecent.length > 0);
     btn.title = active.length > 0
-      ? `活动任务中心 · ${active.length} 项进行中`
-      : (failedRecent.length > 0 ? `活动任务中心 · ${failedRecent.length} 项失败` : "活动任务中心 · 查看后台实时进度");
+      ? `Activity Task Center · ${active.length}  items in progress`
+      : (failedRecent.length > 0 ? `Activity Task Center · ${failedRecent.length} items failed` : "Activity Task Center · View real-time backend progress");
 
     const detTasks = running.filter(t => t.determinate && Number.isFinite(Number(t.percent)));
     const avgPct = detTasks.length
@@ -810,15 +810,15 @@ function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = f
       : null;
 
     if (waiting.length > 0) {
-      if (labelEl) labelEl.textContent = `需处理 ${waiting.length}`;
+      if (labelEl) labelEl.textContent = `$ to process{waiting.length}`;
     } else if (running.length > 0) {
-      if (labelEl) labelEl.textContent = avgPct !== null ? `进行中 · ${avgPct}%` : `进行中`;
+      if (labelEl) labelEl.textContent = avgPct !== null ? `In progress · ${avgPct}%` : `In progress`;
     } else if (active.length > 0) {
-      if (labelEl) labelEl.textContent = `等待恢复 ${active.length}`;
+      if (labelEl) labelEl.textContent = `Waiting to resume ${active.length}`;
     } else if (failedRecent.length > 0) {
-      if (labelEl) labelEl.textContent = `失败 ${failedRecent.length}`;
+      if (labelEl) labelEl.textContent = `Failed ${failedRecent.length}`;
     } else {
-      if (labelEl) labelEl.textContent = "活动中心";
+      if (labelEl) labelEl.textContent = "Activity Center";
     }
 
     if (countEl) {
@@ -845,7 +845,7 @@ function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = f
     if (task.unit === "bytes" && Number(task.total) > 0) {
       bits.push(`${fmtBytes(task.current)} / ${fmtBytes(task.total)}`);
     } else if (task.unit === "bytes" && Number(task.current) > 0) {
-      bits.push(`已下载 ${fmtBytes(task.current)}`);
+      bits.push(`Downloaded ${fmtBytes(task.current)}`);
     } else if (Number(task.total) > 0 && task.unit === "items") {
       bits.push(`${fmtNum(task.current)} / ${fmtNum(task.total)}`);
     }
@@ -858,7 +858,7 @@ function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = f
       if (cd) bits.push(cd);
     }
     const sec = elapsedSeconds(task);
-    if (sec > 0 && ACTIVE_STATES.has(task.status)) bits.push(`已用 ${fmtDuration(sec)}`);
+    if (sec > 0 && ACTIVE_STATES.has(task.status)) bits.push(`Used ${fmtDuration(sec)}`);
     return bits.join(" · ");
   }
 
@@ -868,11 +868,11 @@ function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = f
     const pfName = task.platform && typeof PF_NAME !== "undefined" ? (PF_NAME[task.platform] || task.platform) : "";
     const barTone = st.tone === "danger" ? "danger" : st.tone === "warn" ? "warn" : st.tone === "ok" ? "ok" : "info";
     const hasPct = task.determinate && task.percent !== null && task.percent !== undefined && Number.isFinite(Number(task.percent));
-    const pctText = hasPct ? `${Math.round(Number(task.percent))}%` : (ACTIVE_STATES.has(task.status) ? "进行中" : st.label);
+    const pctText = hasPct ? `${Math.round(Number(task.percent))}%` : (ACTIVE_STATES.has(task.status) ? "In progress" : st.label);
     const meta = taskMetaLine(task);
     const showBar = ACTIVE_STATES.has(task.status) || task.status === "completed";
     const actionBtn = task.action_required
-      ? `<button type="button" class="sm" onclick="window.CreatorHubProgress.handleTaskAction(${jsArg(task.task_key)})">${esc(task.action_required.label || "去处理")}</button>`
+      ? `<button type="button" class="sm" onclick="window.CreatorHubProgress.handleTaskAction(${jsArg(task.task_key)})">${esc(task.action_required.label || "Go handle it")}</button>`
       : "";
     return `<article class="act-item tone-${st.tone}" data-task-key="${esc(task.task_key)}">
       <div class="act-item-head">
@@ -893,8 +893,8 @@ function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = f
       ${task.error ? `<div class="act-item-err" title="${esc(task.error)}">${esc(task.error)}</div>` : ""}
       <div class="act-item-actions">
         ${actionBtn}
-        ${task.cancelable ? `<button type="button" class="ghost sm danger" onclick="window.CreatorHubProgress.cancelTask(${jsArg(task.task_key)}, this)">取消</button>` : ""}
-        <button type="button" class="ghost sm" onclick="window.CreatorHubProgress.jumpToTask(${jsArg(task.task_key)})">定位</button>
+        ${task.cancelable ? `<button type="button" class="ghost sm danger" onclick="window.CreatorHubProgress.cancelTask(${jsArg(task.task_key)}, this)">Cancel</button>` : ""}
+        <button type="button" class="ghost sm" onclick="window.CreatorHubProgress.jumpToTask(${jsArg(task.task_key)})">Location</button>
       </div>
     </article>`;
   }
@@ -909,19 +909,19 @@ function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = f
     const finished = all.filter(t => TERMINAL_STATES.has(t.status));
     if (clearBtn) clearBtn.hidden = finished.length === 0;
     if (sub) {
-      const connHint = connected ? "实时推送已连接" : "自动重连中";
+      const connHint = connected ? "Real-time push connected" : "Auto-reconnecting";
       sub.textContent = active.length
-        ? `${active.length} 项进行中 · ${connHint}`
-        : (finished.length ? `近期 ${finished.length} 项已结束 · ${connHint}` : `当前无后台活动任务 · ${connHint}`);
+        ? `${active.length}  items in progress · ${connHint}`
+        : (finished.length ? `Recent ${finished.length} items ended · ${connHint}` : `No active background tasks · ${connHint}`);
     }
     if (!all.length) {
-      setHtmlIfChanged(body, `<div class="act-empty"><div class="empty-ic">${ic("i-check")}</div><b>一切空闲</b><span>发起采集、链接下载、发布或批量检测后，可在这里跨页查看实时进度。</span></div>`);
+      setHtmlIfChanged(body, `<div class="act-empty"><div class="empty-ic">${ic("i-check")}</div><b>All idle</b><span>After starting scraping, link download, publishing, or bulk checking, you can view real-time progress here across pages.</span></div>`);
       return;
     }
     const groups = [
-      ["需要处理", all.filter(t => t.status === "waiting_user" || t.status === "blocked")],
-      ["正在执行", all.filter(t => t.status === "running" || t.status === "queued")],
-      ["最近结束", finished],
+      ["Needs attention", all.filter(t => t.status === "waiting_user" || t.status === "blocked")],
+      ["Executing", all.filter(t => t.status === "running" || t.status === "queued")],
+      ["Recently ended", finished],
     ].filter(([, list]) => list.length > 0);
     const html = groups.map(([title, list]) =>
       `<section class="act-group"><h4 class="act-group-title">${esc(title)} <span>${list.length}</span></h4><div class="act-list">${list.map(renderDrawerItem).join("")}</div></section>`
@@ -961,12 +961,12 @@ function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = f
     const run = async () => {
       try {
         const res = await api(`/api/progress/tasks/${encodeURIComponent(taskKey)}/cancel`, { method: "POST" });
-        if (res && res.ok) toast("已发送取消请求", "info", 3000);
+        if (res && res.ok) toast("Cancellation request sent", "info", 3000);
       } catch (e) {
-        toast("取消失败：" + e.message, "err");
+        toast("Cancel failed:" + e.message, "err");
       }
     };
-    if (btn) await withBusy(btn, "取消中", run);
+    if (btn) await withBusy(btn, "Canceling", run);
     else await run();
   }
 
@@ -978,7 +978,7 @@ function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = f
       }
       notify(null, "clear_finished");
     } catch (e) {
-      toast("清理失败：" + e.message, "err");
+      toast("Cleanup failed:" + e.message, "err");
     }
   }
 
@@ -1107,7 +1107,7 @@ function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = f
     const spinner = $("busy-spinner");
     if (spinner) {
       spinner.style.cursor = "pointer";
-      spinner.title = "点击打开活动任务中心";
+      spinner.title = "Click to open the Campaign Task Center";
       spinner.addEventListener("click", () => {
         if (tasks.size > 0) toggleDrawer(true);
       });
@@ -1141,9 +1141,9 @@ function uiPrompt({ title, hint, value, placeholder, multiline, rows, secret = f
   };
 })();
 
-// 02-ui-controls.js — 渐进增强下拉框、自定义悬浮提示、日期时间选择器与总览趋势图。
-// ─── 自定义下拉:渐进增强原生 <select>(美化展开列表)───
-// 弹层挂到 body 以避开卡片 overflow；Tab 时显式回到文档顺序，避免焦点落到 body 末尾。
+// 02-ui-controls.js — Progressively enhanced dropdowns, custom tooltips, date-time pickers, and overview trend charts.
+// ─── Custom dropdown: progressive enhancement of the native one <select>(Beautified expanded list)───
+// Mount the popup on body to dodge card overflow; on Tab, explicitly restore document order so focus doesn't land at the end of body.
 let _openSelectClose = null;
 function focusPopupItem(item, panel) {
   if (!item || !panel) return;
@@ -1185,7 +1185,7 @@ function enhanceSelect(sel) {
   trg.setAttribute("aria-haspopup", "listbox");
   trg.setAttribute("aria-expanded", "false");
   const labelEl = sel.id ? document.querySelector(`label[for="${sel.id}"]`) : null;
-  const selectLabel = sel.getAttribute("aria-label") || (labelEl || {}).textContent || "选择选项";
+  const selectLabel = sel.getAttribute("aria-label") || (labelEl || {}).textContent || "Select an option";
   if (labelEl) {
     if (!labelEl.id) labelEl.id = `label-${sel.id}`;
     trg.setAttribute("aria-labelledby", labelEl.id);
@@ -1330,7 +1330,7 @@ function enhanceAllSelects(root) {
 }
 function csSyncAll() { document.querySelectorAll("select[data-cs]").forEach(s => s._csSync && s._csSync()); }
 
-// ─── 自定义 tooltip:接管原生 title(首次 hover 时把 title 转 data-tip,避免系统提示)───
+// ─── Custom tooltip: take over the native title (convert title to data-tip on first hover to avoid the system tooltip)───
 const _tip = document.createElement("div"); _tip.className = "tip"; document.body.appendChild(_tip);
 let _tipTarget = null, _tipTimer = null;
 function _tipShow(el) {
@@ -1349,7 +1349,7 @@ function _tipHide() { _tip.classList.remove("show"); _tipTarget = null; clearTim
 document.addEventListener("mouseover", e => {
   const el = e.target.closest && e.target.closest("[title],[data-tip]");
   if (!el || el === _tip) return;
-  if (el.hasAttribute("title")) {       // 把原生 title 搬到 data-tip,从此不再弹系统提示
+  if (el.hasAttribute("title")) {       // Move the native title to data-tip so the system tooltip never pops up again
     const t = el.getAttribute("title");
     if (t) { el.setAttribute("data-tip", t); if (!el.hasAttribute("aria-label")) el.setAttribute("aria-label", t); }
     el.removeAttribute("title");
@@ -1378,7 +1378,7 @@ document.addEventListener("focusout", e => {
 window.addEventListener("scroll", _tipHide, true);
 document.addEventListener("click", _tipHide);
 
-// ─── 自定义日期时间选择器:渐进增强 <input type=datetime-local> ───
+// ─── Custom date-time picker: progressive enhancement <input type=datetime-local> ───
 const _pad2 = n => String(n).padStart(2, "0");
 let _openDateClose = null;
 function _dtFmt(d) { return `${d.getFullYear()}-${_pad2(d.getMonth() + 1)}-${_pad2(d.getDate())}T${_pad2(d.getHours())}:${_pad2(d.getMinutes())}`; }
@@ -1393,7 +1393,7 @@ function enhanceDateTime(inp) {
   inp.className = "dt-native"; inp.removeAttribute("style");
   inp.tabIndex = -1; inp.setAttribute("aria-hidden", "true");
   const labelEl = inp.id ? document.querySelector(`label[for="${inp.id}"]`) : null;
-  const ph = inp.getAttribute("aria-label") || (labelEl || {}).textContent || "选择日期时间";
+  const ph = inp.getAttribute("aria-label") || (labelEl || {}).textContent || "Select date and time";
   const trg = document.createElement("button");
   trg.type = "button"; trg.className = "dt-trg";
   trg.innerHTML = `<span class="dt-lbl"></span>` +
@@ -1444,7 +1444,7 @@ function enhanceDateTime(inp) {
     const getM = () => { const v = parseInt(panel.querySelector(".dt-m").value, 10); return isNaN(v) ? 0 : Math.max(0, Math.min(59, v)); };
     function render() {
       const y = view.getFullYear(), m = view.getMonth();
-      const lead = (new Date(y, m, 1).getDay() + 6) % 7;   // 周一为首列
+      const lead = (new Date(y, m, 1).getDay() + 6) % 7;   // Monday is the first column
       const days = new Date(y, m + 1, 0).getDate();
       const t = new Date();
       const chosenHere = chosen && chosen.getFullYear() === y && chosen.getMonth() === m;
@@ -1453,16 +1453,16 @@ function enhanceDateTime(inp) {
       for (let d = 1; d <= days; d++) {
         const today = t.getFullYear() === y && t.getMonth() === m && t.getDate() === d;
         const sel = chosen && chosen.getFullYear() === y && chosen.getMonth() === m && chosen.getDate() === d;
-        cells += `<button type="button" class="dt-day${today ? " today" : ""}${sel ? " sel" : ""}" data-d="${d}" tabindex="${sel || (!chosenHere && d === 1) ? 0 : -1}" aria-label="${y} 年 ${m + 1} 月 ${d} 日${today ? "，今天" : ""}"${sel ? ' aria-current="date"' : ""}>${d}</button>`;
+        cells += `<button type="button" class="dt-day${today ? " today" : ""}${sel ? " sel" : ""}" data-d="${d}" tabindex="${sel || (!chosenHere && d === 1) ? 0 : -1}" aria-label="${y} Year ${m + 1} Month ${d} Day${today ? ", today" : ""}"${sel ? ' aria-current="date"' : ""}>${d}</button>`;
       }
       panel.innerHTML =
-        `<div class="dt-head"><button type="button" class="dt-nav" data-nav="-1" aria-label="上个月">${ic("i-prev")}</button>` +
-        `<span class="dt-title">${y} 年 ${m + 1} 月</span>` +
-        `<button type="button" class="dt-nav" data-nav="1" aria-label="下个月">${ic("i-next")}</button></div>` +
-        `<div class="dt-wk"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>` +
+        `<div class="dt-head"><button type="button" class="dt-nav" data-nav="-1" aria-label="Last month">${ic("i-prev")}</button>` +
+        `<span class="dt-title">${y} Year ${m + 1} Month</span>` +
+        `<button type="button" class="dt-nav" data-nav="1" aria-label="Next month">${ic("i-next")}</button></div>` +
+        `<div class="dt-wk"><span>One</span><span>Tue</span><span>Three</span><span>Four</span><span>Five</span><span>Sat</span><span>Day</span></div>` +
         `<div class="dt-grid">${cells}</div>` +
-        `<div class="dt-time"><span>时间</span><input type="number" class="dt-h" min="0" max="23" value="${_pad2(h)}" aria-label="小时"><b>:</b><input type="number" class="dt-m" min="0" max="59" value="${_pad2(mi)}" aria-label="分钟"></div>` +
-        `<div class="dt-foot"><button type="button" class="ghost sm" data-act="clear">清除</button><button type="button" class="ghost sm" data-act="now">现在</button><button type="button" class="sm" data-act="ok">确定</button></div>`;
+        `<div class="dt-time"><span>Time</span><input type="number" class="dt-h" min="0" max="23" value="${_pad2(h)}" aria-label="hours"><b>:</b><input type="number" class="dt-m" min="0" max="59" value="${_pad2(mi)}" aria-label="minutes"></div>` +
+        `<div class="dt-foot"><button type="button" class="ghost sm" data-act="clear">Clear</button><button type="button" class="ghost sm" data-act="now">Now</button><button type="button" class="sm" data-act="ok">OK</button></div>`;
       panel.querySelectorAll(".dt-nav").forEach(b => b.onclick = () => { h = getH(); mi = getM(); view.setMonth(view.getMonth() + (+b.dataset.nav)); render(); });
       panel.querySelectorAll(".dt-day[data-d]").forEach(c => c.onclick = () => { h = getH(); mi = getM(); chosen = new Date(view.getFullYear(), view.getMonth(), +c.dataset.d, h, mi); render(); });
       if (panel.isConnected) requestAnimationFrame(() => {
@@ -1519,27 +1519,27 @@ function enhanceAllDateTime(root) {
 }
 function dtSyncAll() { document.querySelectorAll("input[type=datetime-local][data-dt]").forEach(i => i._dtSync && i._dtSync()); }
 
-// ─── 总览迷你图表(近 7 天采集,纯 SVG 分组柱状)───
+// ─── Overview mini chart (last 7 days of collection, pure SVG grouped bars)───
 async function refreshOverviewChart() {
   const isCurrent = beginViewRequest("overview-chart");
   const box = $("overview-chart");
   if (!box) return;
   let d;
   try { d = await api("/api/stats/series?days=7&platform=" + PLATFORM); }
-  catch (e) { if (isCurrent()) box.innerHTML = `<div class="chart-empty"><b>趋势暂未加载</b><button class="ghost sm" onclick="refreshOverviewChart()">重新加载</button></div>`; return; }
+  catch (e) { if (isCurrent()) box.innerHTML = `<div class="chart-empty"><b>Trends not loaded yet</b><button class="ghost sm" onclick="refreshOverviewChart()">Reload</button></div>`; return; }
   if (!isCurrent()) return;
   const days = d.days || [], A = d.contents || [], B = d.comments || [];
   const total = A.reduce((s, n) => s + n, 0) + B.reduce((s, n) => s + n, 0);
   if (!days.length || total === 0) {
-    box.innerHTML = `<div class="chart-empty">${ic("i-film")}<b>近 7 天还没有新增采集</b><span>开始采集后，这里会记录作品与评论的变化。</span></div>`;
+    box.innerHTML = `<div class="chart-empty">${ic("i-film")}<b>No new collections yet in the last 7 days</b><span>Once collection starts, post and comment changes will be logged here.</span></div>`;
     return;
   }
-  // viewBox 坐标系,响应式缩放
+  // viewBox coordinate system, responsive scaling
   const W = Math.max(320, Math.round(box.clientWidth) || 720), H = 180, padL = 36, padR = 12, padT = 14, padB = 30;
   const iw = W - padL - padR, ih = H - padT - padB;
   const n = days.length, slot = iw / n;
   const maxV = Math.max(1, ...A, ...B);
-  // y 轴参考线(0 / 中 / 顶)
+  // y-axis reference lines (0 / mid / top)
   const ticks = [0, Math.round(maxV / 2), maxV].filter((v, i, a) => a.indexOf(v) === i);
   const y = v => padT + ih - (v / maxV) * ih;
   let gl = "", axt = "";
@@ -1548,27 +1548,27 @@ async function refreshOverviewChart() {
     gl += `<line class="gl" x1="${padL}" y1="${yy}" x2="${W - padR}" y2="${yy}"/>`;
     axt += `<text class="axt" x="${padL - 6}" y="${(+yy + 3).toFixed(1)}" text-anchor="end">${t}</text>`;
   });
-  const bw = Math.max(5, Math.min(16, slot / 2 - 4));   // 每根柱宽
+  const bw = Math.max(5, Math.min(16, slot / 2 - 4));   // width of each bar
   let bars = "", labels = "";
   const md = (s) => s.slice(5);   // MM-DD
   for (let i = 0; i < n; i++) {
     const cx = padL + slot * i + slot / 2;
     const xa = cx - bw - 1, xb = cx + 1;
     const ha = (A[i] / maxV) * ih, hb = (B[i] / maxV) * ih;
-    bars += `<rect class="bar" x="${xa.toFixed(1)}" y="${y(A[i]).toFixed(1)}" width="${bw}" height="${ha.toFixed(1)}" rx="2" fill="var(--acc)"><title>${md(days[i])} · 作品 ${A[i]}</title></rect>`;
-    bars += `<rect class="bar" x="${xb.toFixed(1)}" y="${y(B[i]).toFixed(1)}" width="${bw}" height="${hb.toFixed(1)}" rx="2" fill="var(--chart-secondary)"><title>${md(days[i])} · 评论 ${B[i]}</title></rect>`;
+    bars += `<rect class="bar" x="${xa.toFixed(1)}" y="${y(A[i]).toFixed(1)}" width="${bw}" height="${ha.toFixed(1)}" rx="2" fill="var(--acc)"><title>${md(days[i])} · Post ${A[i]}</title></rect>`;
+    bars += `<rect class="bar" x="${xb.toFixed(1)}" y="${y(B[i]).toFixed(1)}" width="${bw}" height="${hb.toFixed(1)}" rx="2" fill="var(--chart-secondary)"><title>${md(days[i])} · Comment ${B[i]}</title></rect>`;
     labels += `<text class="axt" x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle">${md(days[i])}</text>`;
   }
-  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="近 7 天每日新增作品与评论柱状图">${gl}${axt}${bars}${labels}</svg><details class="wb-chart-data"><summary>查看每日数据</summary><table><caption class="sr-only">每日新增作品与评论</caption><thead><tr><th>日期</th><th>作品</th><th>评论</th></tr></thead><tbody>${days.map((day, i) => `<tr><th>${esc(day)}</th><td>${Number(A[i]) || 0}</td><td>${Number(B[i]) || 0}</td></tr>`).join("")}</tbody></table></details>`;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Bar chart of daily new posts and comments over the last 7 days">${gl}${axt}${bars}${labels}</svg><details class="wb-chart-data"><summary>View daily data</summary><table><caption class="sr-only">Daily new posts and comments</caption><thead><tr><th>Date</th><th>Posts</th><th>Comment</th></tr></thead><tbody>${days.map((day, i) => `<tr><th>${esc(day)}</th><td>${Number(A[i]) || 0}</td><td>${Number(B[i]) || 0}</td></tr>`).join("")}</tbody></table></details>`;
 }
 
-// 03-navigation-platform.js — 十一平台上下文切换、平台差异化表单显隐与工作台标签页导航。
-// ─── 平台切换(抖音 / 小红书) ───
+// 03-navigation-platform.js — Eleven-platform context switching, platform-specific form show/hide, and workspace tab navigation.
+// ─── Platform Switch (Douyin / Xiaohongshu) ───
 
 async function exportMonitorReport(explicitBtn = null) {
   const btn = explicitBtn || evtBtn();
   const params = new URLSearchParams({ platform: PLATFORM });
-  await withBusy(btn, "导出中", async () => {
+  await withBusy(btn, "Exporting", async () => {
     try {
       const response = await apiFetch("/api/reports/monitor.xlsx?" + params.toString());
       if (!response.ok) {
@@ -1592,9 +1592,9 @@ async function exportMonitorReport(explicitBtn = null) {
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast("Excel 监控报告已导出", "ok");
+      toast("Excel monitoring report exported", "ok");
     } catch (e) {
-      toast("报告导出失败: " + e.message, "err");
+      toast("Report export failed: " + e.message, "err");
     }
   });
 }
@@ -1603,7 +1603,7 @@ async function exportMonitorReport(explicitBtn = null) {
 async function _downloadExcelReport(path, fallbackName) {
   const response = await apiFetch(path);
   if (!response.ok) {
-    let message = response.status >= 500 ? `服务端异常 (${response.status})` : `HTTP ${response.status}`;
+    let message = response.status >= 500 ? `Server error (${response.status})` : `HTTP ${response.status}`;
     try {
       const body = await response.json();
       message = body.detail || message;
@@ -1682,12 +1682,12 @@ function _moduleReportParams(module, full) {
 }
 
 const _reportLabels = {
-  monitors: "监控列表",
-  contents: "作品数据",
-  "comment-watches": "评论监控",
-  comments: "评论数据",
-  "danmaku-watches": "弹幕监控",
-  danmaku: "弹幕数据",
+  monitors: "Monitoring List",
+  contents: "Post Data",
+  "comment-watches": "Comment monitoring",
+  comments: "Comment data",
+  "danmaku-watches": "Danmaku monitoring",
+  danmaku: "Danmaku data",
 };
 const _reportCountIds = {
   monitors: "mon-filter-count",
@@ -1725,19 +1725,19 @@ async function exportModuleReport(module, full = false, explicitBtn = null) {
   const btn = explicitBtn || evtBtn();
   const group = btn && btn.closest(".export-actions");
   const unlock = _lockExportGroup(group, btn);
-  const label = _reportLabels[module] || "模块数据";
+  const label = _reportLabels[module] || "Module data";
   const params = _moduleReportParams(module, full);
-  await withBusy(btn, full ? "全量导出" : "筛选导出", async () => {
+  await withBusy(btn, full ? "Full export" : "Filter export", async () => {
     try {
       await _downloadExcelReport(
         path + "?" + params.toString(),
         "creatorhub_" + module + "_report.xlsx",
       );
       const count = $( _reportCountIds[module] )?.textContent?.trim();
-      const scope = full ? "全量" : "筛选结果";
-      toast(`${label} ${scope} Excel 已导出${!full && count ? `（${count}）` : ""}`, "ok");
+      const scope = full ? "Full" : "Filter results";
+      toast(`${label} ${scope} Excel exported${!full && count ? `（${count}）` : ""}`, "ok");
     } catch (e) {
-      toast("报告导出失败: " + e.message, "err");
+      toast("Report export failed: " + e.message, "err");
     } finally {
       unlock();
     }
@@ -1746,97 +1746,97 @@ async function exportModuleReport(module, full = false, explicitBtn = null) {
 
 let PLATFORM = "douyin";
 let GLOBAL_MODE = true;
-const PF_NAME = { douyin: "抖音", xhs: "小红书", rednote: "海外小红书", kuaishou: "快手", shipinhao: "视频号", tiktok: "TikTok", bilibili: "哔哩哔哩", instagram: "Instagram", twitter: "Twitter", facebook: "Facebook", youtube: "YouTube" };
+const PF_NAME = { douyin: "Douyin", xhs: "Xiaohongshu", rednote: "Overseas Rednote", kuaishou: "Kuaishou", shipinhao: "Channels", tiktok: "TikTok", bilibili: "Bilibili", instagram: "Instagram", twitter: "Twitter", facebook: "Facebook", youtube: "YouTube" };
 let CURRENT_TAB = "overview";
 const PAGE_META = {
   overview: {
-    title: "指挥概览", desc: "跨平台查看账号健康态势、高赞内容快览与今日发布排期。"
+    title: "Command overview", desc: "View account health trends, top-liked content at a glance, and today's publishing schedule across platforms."
   },
   "media-hub": {
-    title: "汇总预览库", desc: "跨平台统一画廊预览主页作品监控、关键词采集、自有作品与本地下载素材，支持右侧分栏快览。"
+    title: "Summary preview library", desc: "Unified cross-platform gallery previewing profile post monitoring, keyword collection, your own posts, and locally downloaded assets, with a right-side split-pane quick view."
   },
   accounts: {
-    title: "账号矩阵", desc: "按跨平台人设组管理多账号，支持异常快筛、批量配代理与连续扫码补登。"
+    title: "Account matrix", desc: "Manage multiple accounts by cross-platform persona groups, with quick anomaly screening, batch proxy assignment, and continuous QR-code re-login."
   },
   "risk-control": {
-    title: "风控中心", desc: "统一管理风控规则，查看账号状态、触发原因、恢复进度与事件记录。"
+    title: "Risk Control Center", desc: "Centrally manage risk-control rules; view account status, trigger reasons, recovery progress, and event logs."
   },
   monitors: {
-    title: "主页作品监控", desc: "持续追踪关注的创作者主页新作品，检查采集进度与自动下载（单条作品请用「链接下载」）。"
+    title: "Profile post monitoring", desc: "Continuously track new posts from followed creators' profiles, checking collection progress and auto-download (use 'Link Download' for individual posts)."
   },
   collections: {
-    title: "关键词采集", desc: "按关键词批量搜索作品、抓取评论并按需下载媒体。"
+    title: "Keyword collection", desc: "Batch search works by keyword, scrape comments, and download media as needed."
   },
   comments: {
-    title: "评论监控", desc: "订阅作品或账号评论，按来源、分组和标签筛选。"
+    title: "Comment monitoring", desc: "Subscribe to posts or account comments, filterable by source, group, and tag."
   },
   danmaku: {
-    title: "弹幕监控", desc: "监控短视频播放器内的弹幕，保留每条弹幕在视频中的时间点。"
+    title: "Danmaku monitoring", desc: "Monitors danmaku in the short-video player, keeping the timestamp of each danmaku within the video."
   },
   hub: {
-    title: "矩阵数据与私信", desc: "横向对比全部账号涨粉、播放、0播异常与全平台聚合私信，或下钻单账号明细。"
+    title: "Matrix data & DMs", desc: "Compare follower growth, views, zero-view anomalies, and cross-platform aggregated DMs across all accounts, or drill down into a single account's details."
   },
   "tiktok-tools": {
-    title: "用户互动", desc: "搜索其他 TikTok 用户并创建关注、取关、私信、评论或回复任务。"
+    title: "User engagement", desc: "Search other TikTok users and create follow, unfollow, DM, comment, or reply tasks."
   },
   "youtube-tools": {
-    title: "互动与养号", desc: "执行 YouTube 视频/评论互动、按真实播放进度观看、关键词搜索养号、筛选发现与多品牌频道管理。"
+    title: "Interaction & Account Warming", desc: "Run YouTube video/comment engagement, watch with real playback progress, keyword-search account warming, Shorts feed filtering, and multi-brand channel management."
   },
   publish: {
-    title: "内容发布", desc: "支持单账号精细发布或跨平台多账号错峰矩阵群发。"
+    title: "Content publishing", desc: "Supports fine-grained posting on a single account or staggered matrix mass-posting across multiple accounts and platforms."
   },
   queue: {
-    title: "任务队列", desc: "统一查看采集、发布、评论、账号动作与下载任务的排队、执行和阻塞状态。"
+    title: "Task Queue", desc: "Centrally view queueing, execution, and blocking status of scraping, posting, commenting, account actions, and download tasks."
   },
   autocomment: {
-    title: "自动评论", desc: "配置评论与回复规则，并审核待发布文案。"
+    title: "Auto-comment", desc: "Configure comment and reply rules, and review copy pending publication."
   },
   "share-download": {
-    title: "链接下载", desc: "从分享文案识别链接，检查媒体信息并下载到本地。"
+    title: "Link Download", desc: "Detect links from share text, check media info, and download locally."
   },
   notifications: {
-    title: "通知渠道", desc: "配置 Bark、钉钉或 Telegram，及时接收任务提醒。"
+    title: "Notification Channel", desc: "Set up Bark, DingTalk, or Telegram to get task alerts in time."
   },
   settings: {
-    title: "设置", desc: "管理外观、下载、AI 文案与采集运行配置。"
+    title: "Settings", desc: "Manage appearance, downloads, AI copywriting, and collection run configuration."
   },
 };
 const SINGLE_PF_ONLY_TABS = ["monitors", "collections", "comments", "danmaku", "tiktok-tools", "youtube-tools", "autocomment"];
 function updatePageContext(name = CURRENT_TAB) {
   const meta = PAGE_META[name] || PAGE_META.overview;
   const showGlobalLabel = GLOBAL_MODE && !SINGLE_PF_ONLY_TABS.includes(name);
-  const pfName = PF_NAME[PLATFORM] || "当前平台";
+  const pfName = PF_NAME[PLATFORM] || "Current platform";
   let effectiveTitle = meta.title;
   let effectiveDesc = meta.desc;
   if (GLOBAL_MODE) {
     if (name === "publish") {
-      effectiveTitle = "矩阵群发与排期";
-      effectiveDesc = "一次上传素材与主文案，按跨平台矩阵组一键错峰群发，并统一追踪全平台发布进度。";
+      effectiveTitle = "Matrix mass messaging & scheduling";
+      effectiveDesc = "Upload assets and main copy once, then one-click staggered bulk posting by cross-platform matrix group, with unified tracking of publishing progress across all platforms.";
     }
   } else {
     if (name === "overview") {
-      effectiveDesc = `查看 ${pfName} 账号健康态势、高赞内容快览与今日发布排期。`;
+      effectiveDesc = `View ${pfName} Account health overview, top-liked content at a glance, and today's publishing schedule.`;
     } else if (name === "media-hub") {
-      effectiveDesc = `统一画廊预览 ${pfName} 主页作品监控、关键词采集、自有作品与本地下载素材，支持右侧分栏快览。`;
+      effectiveDesc = `Unified gallery preview ${pfName} Profile post monitoring, keyword collection, own posts, and local downloaded assets, with a right-side split-pane quick preview.`;
     } else if (name === "accounts") {
-      effectiveDesc = `管理 ${pfName} 账号登录态、分组归类、独立代理与浏览器指纹环境。`;
+      effectiveDesc = `Manage ${pfName} Account login state, grouping, dedicated proxies, and browser fingerprint environments.`;
     } else if (name === "hub") {
-      effectiveTitle = "数据与私信";
-      effectiveDesc = `对比 ${pfName} 各账号涨粉、播放、0播异常与聚合私信，或下钻单账号明细。`;
+      effectiveTitle = "Data & DMs";
+      effectiveDesc = `Compare ${pfName} Follower growth, plays, zero-play anomalies, and aggregated DMs for each account, or drill down to single-account details.`;
     } else if (name === "publish") {
-      effectiveDesc = `支持 ${pfName} 单账号精细发布或同平台多账号错峰群发。`;
+      effectiveDesc = `Supports ${pfName} Fine-grained publishing for a single account, or staggered bulk posting across multiple accounts on the same platform.`;
     }
   }
   if ($("page-title")) $("page-title").textContent = effectiveTitle;
   if ($("page-desc")) $("page-desc").textContent = effectiveDesc;
-  if ($("page-platform")) $("page-platform").textContent = showGlobalLabel ? "全平台矩阵" : pfName;
-  if ($("page-kicker")) $("page-kicker").textContent = showGlobalLabel ? "跨 11 大平台全局视角" : (pfIsChannels(PLATFORM) ? "本账号工作台" : "单平台精细工作台");
-  document.title = `${effectiveTitle} · ${showGlobalLabel ? "全平台" : (PF_NAME[PLATFORM] || "")} | CreatorHub`;
+  if ($("page-platform")) $("page-platform").textContent = showGlobalLabel ? "All-platform matrix" : pfName;
+  if ($("page-kicker")) $("page-kicker").textContent = showGlobalLabel ? "Global view across 11 major platforms" : (pfIsChannels(PLATFORM) ? "Workspace for this account" : "Fine-grained single-platform workspace");
+  document.title = `${effectiveTitle} · ${showGlobalLabel ? "All platforms" : (PF_NAME[PLATFORM] || "")} | CreatorHub`;
   globalThis.CreatorHubWorkbench?.navigate?.();
 }
-// 是否支持「发布」面板
+// Whether the 'Publish' panel is supported
 function pfHasPublish(pf) { return ["xhs", "rednote", "kuaishou", "douyin", "shipinhao", "tiktok", "bilibili", "instagram", "twitter", "facebook", "youtube"].includes(pf); }
-// 视频号只有「本账号」数据(助手接口本账号),不支持监控他人作品/评论
+// Channels only has "this account" data (assistant API, this account only); doesn't support monitoring others' works/comments
 function pfIsChannels(pf) { return pf === "shipinhao"; }
 function switchPlatform(pf) {
   const wantGlobal = pf === "all";
@@ -1879,7 +1879,7 @@ function switchPlatform(pf) {
   if (typeof selShareHistory !== "undefined") selShareHistory.clear();
   applyPlatformUI();
   ["t-interval", "w-interval", "d-w-interval"].forEach(id => $(id)?._monitorIntervalSync?.());
-  // 切换后立刻刷新对应数据
+  // Refresh the corresponding data immediately after switching
   refreshAccounts(); refreshMonitors(); refreshContents(); refreshWatches(); refreshComments(); refreshDanmakuWatches(); refreshDanmaku(); refreshCollections();
   updateTaskQueuePlatformLabel();
   if (CURRENT_TAB === "queue") refreshTaskQueue(true); else refreshTaskQueueBadge();
@@ -1903,7 +1903,7 @@ function applyPlatformUI() {
   document.body.classList.toggle("pf-twitter", !GLOBAL_MODE && PLATFORM === "twitter");
   document.body.classList.toggle("pf-facebook", !GLOBAL_MODE && PLATFORM === "facebook");
   document.body.classList.toggle("pf-youtube", !GLOBAL_MODE && PLATFORM === "youtube");
-  // 视频号:只有本账号数据,隐藏「监控他人作品/评论」相关入口(.notsh-only)
+  // Channels: only this account's data; hide entries for "monitor others' works/comments" (.notsh-only)
   document.body.classList.toggle("pf-channels", !GLOBAL_MODE && pfIsChannels(PLATFORM));
   if (!["douyin", "bilibili"].includes(PLATFORM) && CURRENT_TAB === "danmaku") switchTab("overview");
   document.querySelectorAll(".pswitch button").forEach(b => {
@@ -1951,74 +1951,74 @@ function applyPlatformUI() {
   });
   document.querySelectorAll(".collect-only").forEach(e => e.classList.toggle(
     "hidden", !["douyin", "xhs", "rednote", "kuaishou", "shipinhao", "tiktok", "bilibili", "instagram", "twitter", "facebook", "youtube"].includes(PLATFORM)));
-  // 全平台模式下隐藏所有单平台专属采集/监控/互动入口与分组标题
+  // In all-platform mode, hide all single-platform-specific collection/monitoring/interaction entries and group titles
   if (GLOBAL_MODE) {
     document.querySelectorAll(".single-pf-only").forEach(e => e.classList.add("hidden"));
   } else {
     document.querySelectorAll("#nav-sep-collect").forEach(e => e.classList.remove("hidden"));
   }
-  if ($("nav-publish-label")) $("nav-publish-label").textContent = GLOBAL_MODE ? "矩阵群发" : "内容发布";
-  if ($("nav-hub-label")) $("nav-hub-label").textContent = GLOBAL_MODE ? "矩阵数据与私信" : "数据与私信";
+  if ($("nav-publish-label")) $("nav-publish-label").textContent = GLOBAL_MODE ? "Matrix mass messaging" : "Content publishing";
+  if ($("nav-hub-label")) $("nav-hub-label").textContent = GLOBAL_MODE ? "Matrix data & DMs" : "Data & DMs";
   document.querySelectorAll(".meta-scope").forEach(e => {
-    e.textContent = (PF_NAME[PLATFORM] || "当前平台") + "内独立";
+    e.textContent = (PF_NAME[PLATFORM] || "Current platform") + "Independent (internal)";
   });
-  // 发布面板入口
+  // Publish panel entry
   document.querySelectorAll(".pub-only").forEach(e => e.classList.toggle("hidden", !GLOBAL_MODE && !pfHasPublish(PLATFORM)));
-  // 发布面板文案随平台切换
+  // Publish panel copy switches with the platform
   const ks = PLATFORM === "kuaishou", dy = PLATFORM === "douyin", sph = PLATFORM === "shipinhao", tk = PLATFORM === "tiktok", bili = PLATFORM === "bilibili", rn = PLATFORM === "rednote", ig = PLATFORM === "instagram", tw = PLATFORM === "twitter", fb = PLATFORM === "facebook", yt = PLATFORM === "youtube";
   const pubType = $("pub-type");
   if (pubType) {
     const before = pubType.value;
-    if (tk || yt) pubType.innerHTML = '<option value="video">视频</option>';
+    if (tk || yt) pubType.innerHTML = '<option value="video">Video</option>';
     else if (![...pubType.options].some(o => o.value === "images")) {
-      pubType.innerHTML = '<option value="images">图文（图集）</option><option value="video">视频</option>';
+      pubType.innerHTML = '<option value="images">Image-text (gallery)</option><option value="video">Video</option>';
       pubType.value = before === "video" ? "video" : "images";
     }
     if (tk || yt) pubType.value = "video";
     if (pubType.value !== before) onPubType();
   }
   const pubSub = $("pub-head-sub");
-  if (pubSub) pubSub.textContent = dy ? "上传图集 / 视频到抖音创作平台(实验性)"
-    : ks ? "上传图集 / 视频到快手创作平台(实验性)"
-    : sph ? "上传图集 / 视频到视频号助手(实验性)"
-    : tk ? "上传视频到 TikTok Studio(实验性)"
-    : bili ? "上传图文动态 / 视频稿件到哔哩哔哩创作中心"
-    : ig ? "上传单图 / 轮播 / Reels / Story 到 Instagram"
-    : tw ? "发布纯文本 / 图集（最多 4 图） / 视频推文到 X (Twitter)"
-    : fb ? "发布纯文本 / 图集（最多 20 图） / 视频到 Facebook 个人主页、公共主页、群组或 Story"
-    : yt ? "通过 YouTube Studio 上传常规视频或 Shorts（支持品牌频道切换、标签/播单/缩略图与首评）"
-    : rn ? "上传图集 / 视频到海外小红书 creator.rednote.com"
-    : "上传图集 / 视频到小红书(实验性)";
-  if ($("pub-head-lead")) $("pub-head-lead").textContent = tw ? "发布推文" : fb ? "发布帖子" : yt ? "上传视频" : (ks || dy || sph || tk || bili || ig) ? "发布作品" : "发布笔记";
+  if (pubSub) pubSub.textContent = dy ? "Upload image galleries / videos to Douyin Creator Platform (experimental)"
+    : ks ? "Upload image galleries / videos to Kuaishou Creator Platform (experimental)"
+    : sph ? "Upload image galleries / videos to WeChat Channels Assistant (experimental)"
+    : tk ? "Upload videos to TikTok Studio (experimental)"
+    : bili ? "Upload image-text posts / video submissions to Bilibili Creator Center"
+    : ig ? "Upload a single image / carousel / Reels / Story to Instagram"
+    : tw ? "Post plain text / image sets (up to 4 images) / video tweets to X (Twitter)"
+    : fb ? "Post plain text / image sets (up to 20 images) / videos to Facebook personal profiles, Pages, groups, or Stories"
+    : yt ? "Upload regular videos or Shorts via YouTube Studio (supports brand channel switching, tags/playlists/thumbnails, and first comment)"
+    : rn ? "Upload image galleries / videos to international Xiaohongshu creator.rednote.com"
+    : "Upload image galleries / videos to Xiaohongshu (experimental)";
+  if ($("pub-head-lead")) $("pub-head-lead").textContent = tw ? "Publish tweet" : fb ? "Publish post" : yt ? "Upload video" : (ks || dy || sph || tk || bili || ig) ? "Publish post" : "Publish note";
   const titleCap = fb ? 5000 : tw ? ($("pub-tw-long")?.value === "1" ? 4000 : 280) : ig ? 2200 : yt ? 100 : bili ? 80 : rn ? 40 : dy ? 30 : sph ? 16 : 20;
-  if ($("pub-title-label-text")) $("pub-title-label-text").textContent = fb ? `首行标题（可选，正文与话题合并 ≤${titleCap} 字）` : tw ? `推文首行标题（可选，合并总重 ≤${titleCap}）` : yt ? `视频标题（必填，≤${titleCap} 字符）` : rn ? "标题(≤20 汉字 / 40 英文字符)" : `标题(≤${titleCap} 字)`;
+  if ($("pub-title-label-text")) $("pub-title-label-text").textContent = fb ? `First-line title (optional, body and topics merged ≤${titleCap}  chars)` : tw ? `Tweet first-line title (optional, merged into total weight ≤${titleCap}）` : yt ? `Video title (required, ≤${titleCap}  characters)` : rn ? "Title (≤20 Chinese chars / 40 English chars)" : `Title (≤${titleCap}  chars)`;
   if ($("pub-title")) {
     $("pub-title").maxLength = titleCap;
-    $("pub-title").placeholder = fb ? "帖子首行标题（可选，正文与话题会自动合并，可纯文本发布）" : tw ? "推文首行（可选，直接填正文也可；URL 固定计 23 权重）" : yt ? "填写 YouTube 视频标题（最多 100 字符，Shorts 形态会自动追加 #Shorts）" : ig ? "Caption 首行标题（可选，正文与话题自动合并）" : bili ? "填写视频稿件标题（图文动态可选）" : tk ? "视频说明的首行标题" : (ks || dy || sph) ? "给作品起个标题" : "给笔记起个标题";
+    $("pub-title").placeholder = fb ? "Title from first line of post (optional; body and hashtags merge automatically; plain-text posting supported)" : tw ? "Tweet first line (optional, body text also works; URLs count as fixed 23 weight)" : yt ? "Enter the YouTube video title (up to 100 characters; #Shorts is appended automatically for Shorts format)" : ig ? "First-line caption title (optional; body and hashtags merged automatically)" : bili ? "Enter the video post title (optional for image/text posts)" : tk ? "First line of video description as title" : (ks || dy || sph) ? "Give your work a title" : "Give your note a title";
   }
   if ($("pub-dy-opts")) $("pub-dy-opts").classList.toggle("hidden", !["douyin", "xhs", "rednote", "kuaishou"].includes(PLATFORM));
   if (bili) { onBiliCopyrightChange(); if ($("pub-acc")?.value) loadBiliPartitions($("pub-acc").value); }
   const pubHintText = dy
-    ? "发布通过自动化抖音创作平台完成。首次登录或触发验证时，请在弹出窗口中完成短信验证或扫码；视频上传后还需等待转码。注意：定时发布可能因本人验证而暂停，建议发布时在场。"
+    ? "Publishing is done via the automated Douyin creator platform. On first login or when verification is triggered, complete SMS verification or QR code scanning in the popup window; after video upload, wait for transcoding. Note: scheduled publishing may pause pending in-person verification, so it is best to be present when publishing."
     : ks
-    ? "发布通过自动化快手创作平台完成。若遇验证码或需要补充封面，请在弹出窗口中手动处理；定时任务由后台引擎按计划执行。"
+    ? "Publishing is done via the automated Kuaishou creator platform. If a CAPTCHA appears or a cover image needs to be added, handle it manually in the popup window; scheduled tasks are executed by the background engine as planned."
     : sph
-    ? "发布通过自动化视频号助手完成。视频需等待转码，发布前可能要求补充封面、实名或人脸验证，请在弹出窗口中处理。注意：平台页面改版后可能需要重新适配。"
+    ? "Publishing is done via the automated WeChat Channels Assistant. Videos need to wait for transcoding; before publishing, you may be asked to add a cover or complete real-name or face verification—handle these in the popup window. Note: re-adaptation may be needed after platform page redesigns."
     : tk
-    ? "发布通过账号独立的可见 TikTok Studio 页面完成，目前支持单视频、话题、可见范围、评论、Duet 与 Stitch。提交只点击一次；若显示“结果待确认”，请先到 TikTok Studio 核对，系统不会自动重发。"
+    ? "Publishing is done via a visible TikTok Studio page dedicated to each account, currently supporting single videos, hashtags, visibility, comments, Duet, and Stitch. Submit is clicked only once; if it shows“Result pending confirmation”, please check in TikTok Studio first; the system won't repost automatically."
     : bili
-    ? "视频稿件通过哔哩哔哩创作中心完成上传，并按所选分区、自制/转载、创作者声明及弹幕/评论权限提交；图文通过动态页发布。提交只执行一次；若显示“结果待确认”，请先到创作中心核对，系统不会自动重发。"
+    ? "Video uploads are completed via the Bilibili Creator Center and submitted with the selected category, original/repost setting, creator declaration, and danmaku/comment permissions; image-text posts are published via the Dynamics page. Submission runs only once; if it shows“Result pending confirmation”, please check in the Creator Center first; the system won't repost automatically."
     : ig
-    ? "支持单图、混合多图轮播（最多 10 项）、Reels 短视频与 Story 快拍。默认优先走两阶段 rupload + configure 直连协议，并在普通兼容失败时回退独立浏览器 Create 弹窗；若显示“结果待确认”，请先到 Instagram 主页核对。"
+    ? "Supports single image, mixed multi-image carousels (up to 10 items), Reels short videos, and Stories. Defaults to the two-phase rupload + configure direct protocol, falling back to a standalone browser Create popup if standard compatibility fails; if shown“Result pending confirmation”, please check on the Instagram profile first."
     : tw
-    ? "支持纯文本推文、最多 4 张图片或单个视频/GIF，可配置回复权限与首评自回复串推。通过独立可见浏览器窗口完成上传并拦截 CreateTweet 响应确认，提交只执行一次；若显示“结果待确认”，请先到 x.com 主页核对。"
+    ? "Supports plain-text tweets, up to 4 images, or a single video/GIF, with configurable reply permissions and first-comment self-reply thread posting. Uploads run in a standalone visible browser window, confirming by intercepting the CreateTweet response; submission runs only once; if shown“Result pending confirmation”, please check on the x.com profile first."
     : fb
-    ? "支持纯文本、最多 20 张图片或单个视频，可发布到个人动态、公共主页（自动通过 i_user 切换身份并在完成后恢复）、Facebook 群组或 Story，支持可见范围与发布后自动首评。提交只执行一次；若显示“结果待确认”，请先到 facebook.com 主页核对。"
+    ? "Supports plain text, up to 20 images, or a single video; can post to personal timelines, Pages (automatically switching identity via i_user and restoring afterward), Facebook groups, or Stories, with audience settings and automatic first comment after posting. Submission runs only once; if shown“Result pending confirmation”, please check on the facebook.com profile first."
     : yt
-    ? "通过账号独立的可见浏览器窗口在 YouTube Studio 上传单个视频或 Shorts，支持切换品牌频道、设置标题/简介/Tags/播放列表/缩略图/儿童向声明/公开·不公开·私享·即时首映及发布后自动追加首评。提交只执行一次；若显示“结果待确认”，请先到 studio.youtube.com 核对。"
+    ? "Upload a single video or Shorts to YouTube Studio via a per-account visible browser window; supports switching brand channels and setting title/description/Tags/playlist/thumbnail/made-for-kids setting/Public·Unlisted·Private·Instant Premiere, plus auto-posting a first comment after publish. Submission runs only once; if it shows“Result pending confirmation”, please check at studio.youtube.com first."
     : rn
-    ? "发布通过海外小红书 creator.rednote.com 独立可见浏览器窗口完成（拦截 webapi.rednote.com/web_api/sns/v2/note 确认），不混用国内小红书会话。提交只点击一次；若显示“结果待确认”，请先到平台核对。"
-    : "发布通过账号独立的可见 Chrome 页面完成。提交只点击一次；若显示“结果待确认”，请先到小红书核对，系统不会自动重发。";
+    ? "Publishing is done via a dedicated visible browser window on overseas Xiaohongshu creator.rednote.com (confirmed by intercepting webapi.rednote.com/web_api/sns/v2/note), without mixing in domestic Xiaohongshu sessions. Submit is clicked only once; if it shows“Result pending confirmation”, please check on the platform first."
+    : "Publishing is done via a visible Chrome page dedicated to each account. Submit is clicked only once; if it shows“Result pending confirmation”, please check on Xiaohongshu first; the system won't repost automatically.";
   const pubHint = $("pub-hint");
   if (pubHint) {
     const copy = pubHint.querySelector("span");
@@ -2028,7 +2028,7 @@ function applyPlatformUI() {
   if (typeof updatePubCoverHelp === "function") updatePubCoverHelp();
   if (typeof onPubActionChange === "function") onPubActionChange();
   if (typeof syncPublishPlatformFields === "function") syncPublishPlatformFields();
-  // 评论监控「类型」下拉随平台改写文案
+  // The "Type" dropdown in comment monitoring rewrites its labels per platform
   const wk = $("w-kind");
   if (wk) {
     const cur = wk.value;
@@ -2036,71 +2036,71 @@ function applyPlatformUI() {
     const isTweetPf = PLATFORM === "twitter";
     const isPostPf = PLATFORM === "instagram" || PLATFORM === "facebook";
     const isYtPf = PLATFORM === "youtube";
-    const videoText = isNotePf ? "单条笔记" : isTweetPf ? "单条推文" : isPostPf ? "单条帖子" : "单条视频";
-    const userText = isNotePf ? "创作者近期笔记" : isTweetPf ? "账号近期推文" : isPostPf ? "主页近期帖子" : isYtPf ? "频道近期视频" : "账号近期作品";
-    wk.innerHTML = `<option value="auto">自动识别（粘贴链接自动联动）</option><option value="video">${videoText}</option><option value="user">${userText}</option>`;
+    const videoText = isNotePf ? "Per note" : isTweetPf ? "Per tweet" : isPostPf ? "Per post" : "Per video";
+    const userText = isNotePf ? "Recent notes by creator" : isTweetPf ? "Recent account tweets" : isPostPf ? "Profile Recent Posts" : isYtPf ? "Recent channel videos" : "Recent account posts";
+    wk.innerHTML = `<option value="auto">Auto-detect (auto-syncs when a link is pasted)</option><option value="video">${videoText}</option><option value="user">${userText}</option>`;
     if ([...wk.options].some(o => o.value === cur)) wk.value = cur;
     wk._csSync?.();
   }
   const wl = $("w-url-label");
   if (wl) wl.textContent = (PLATFORM === "xhs" || PLATFORM === "rednote")
-    ? "笔记 / 创作者主页 / 完整分享文案 / ID"
-    : PLATFORM === "kuaishou" ? "作品 / 创作者主页 / 完整分享文案 / ID"
-    : PLATFORM === "shipinhao" ? "分享链接 / 作品 objectId / 创作者 v2_...@finder"
-    : PLATFORM === "bilibili" ? "视频 BV/av / 图文动态 / 空间主页 / 完整分享文案"
-    : PLATFORM === "instagram" ? "帖子 /p/ / Reels /reel/ / 创作者 @username / 主页链接"
-    : PLATFORM === "twitter" ? "推文 /status/ / 创作者 @username / x.com 主页链接"
-    : PLATFORM === "facebook" ? "帖子 / Reel / Watch 链接或个人/公共主页/群组链接"
-    : PLATFORM === "youtube" ? "视频 watch / Shorts / youtu.be 或频道 /@handle 链接"
-    : "视频 / 账号主页 / 完整分享文案 / ID";
+    ? "Note / Creator profile / Full share text / ID"
+    : PLATFORM === "kuaishou" ? "Posts / creator profile / full share text / ID"
+    : PLATFORM === "shipinhao" ? "Share link / post objectId / creator v2_...@finder"
+    : PLATFORM === "bilibili" ? "Video BV/av / Image-text post / Space page / Full share text"
+    : PLATFORM === "instagram" ? "Post /p/ / Reels /reel/ / creator @username / profile link"
+    : PLATFORM === "twitter" ? "Tweet /status/ / creator @username / x.com profile link"
+    : PLATFORM === "facebook" ? "Post / Reel / Watch link, or profile / Page / group link"
+    : PLATFORM === "youtube" ? "Video watch / Shorts / youtu.be or channel /@handle links"
+    : "Video / Profile page / Full share text / ID";
   if ($("w-url")) $("w-url").placeholder = PLATFORM === "xhs"
-    ? "直接粘贴整段小红书分享文案，将自动提取笔记或主页链接"
-    : PLATFORM === "kuaishou" ? "直接粘贴整段快手分享文案，将自动提取作品或主页链接"
-    : PLATFORM === "shipinhao" ? "粘贴 weixin.qq.com/sph/... 分享链、视频号作品链接、objectId 或 v2_...@finder"
-    : PLATFORM === "tiktok" ? "直接粘贴整段 TikTok 分享文案，将自动提取视频或主页链接"
-    : PLATFORM === "rednote" ? "粘贴 www.rednote.com/zh/discovery/item/... 笔记链接、user/profile/... 主页链接或 24 位 ID"
-    : PLATFORM === "bilibili" ? "直接粘贴整段哔哩哔哩分享文案、BV/av 号、opus 动态链接或 space 主页"
-    : PLATFORM === "instagram" ? "粘贴 instagram.com/p/...、/reel/...、创作者主页链接或 @username"
-    : PLATFORM === "twitter" ? "粘贴 x.com/.../status/...、创作者主页链接或 @username"
-    : PLATFORM === "facebook" ? "粘贴 facebook.com 帖子/Reel/Watch 链接、fb.watch 短链、公共主页或群组链接"
-    : PLATFORM === "youtube" ? "粘贴 youtube.com/watch?v=...、youtu.be/...、/shorts/... 或频道 /@handle 链接"
-    : "直接粘贴整段抖音分享文案，将自动提取视频或主页链接";
+    ? "Paste the entire Xiaohongshu share text and the note or profile link will be extracted automatically"
+    : PLATFORM === "kuaishou" ? "Paste the entire Kuaishou share text and the video or profile link will be extracted automatically"
+    : PLATFORM === "shipinhao" ? "Paste a weixin.qq.com/sph/... share link, Channels video link, objectId, or v2_...@finder"
+    : PLATFORM === "tiktok" ? "Paste the entire TikTok share text directly; the video or profile link will be extracted automatically"
+    : PLATFORM === "rednote" ? "Paste a www.rednote.com/zh/discovery/item/... note link, user/profile/... profile link, or 24-character ID"
+    : PLATFORM === "bilibili" ? "Paste the entire Bilibili share text, BV/av ID, opus post link, or space profile directly"
+    : PLATFORM === "instagram" ? "Paste an instagram.com/p/..., /reel/..., creator profile link, or @username"
+    : PLATFORM === "twitter" ? "Paste an x.com/.../status/... link, creator profile link, or @username"
+    : PLATFORM === "facebook" ? "Paste a facebook.com post/Reel/Watch link, fb.watch short link, Page, or group link"
+    : PLATFORM === "youtube" ? "Paste a youtube.com/watch?v=..., youtu.be/..., /shorts/..., or channel /@handle link"
+    : "Paste the entire Douyin share text and the video or profile link will be extracted automatically";
   if (typeof applyWatchForm === "function") applyWatchForm(true);
   else resetWatchTargetState();
   const ckl = $("ck-label");
   if (ckl) ckl.textContent = PLATFORM === "xhs"
-    ? "完整 Cookie(含 a1;发布需创作者会话)"
-    : PLATFORM === "kuaishou" ? "完整 Cookie(含 userId 与 web_st)"
-    : PLATFORM === "rednote" ? "完整 rednote.com Cookie(含 web_session / a1;禁混用 xiaohongshu.com)"
-    : PLATFORM === "bilibili" ? "完整 Cookie(含 SESSDATA 与 bili_jct)"
-    : PLATFORM === "instagram" ? "完整 Cookie(含 sessionid、ds_user_id 与 csrftoken)"
-    : PLATFORM === "twitter" ? "Token (auth_token) / 多字段凭证 / 完整 Cookie"
-    : PLATFORM === "facebook" ? "完整 Facebook Cookie(必须含 c_user 与 xs)"
-    : PLATFORM === "youtube" ? "完整 YouTube Cookie(含 SAPISID / SID 等登录项)"
-    : "完整 Cookie(含 sessionid)";
+    ? "Full Cookie (including a1; posting requires creator session)"
+    : PLATFORM === "kuaishou" ? "Full Cookie (must include userId and web_st)"
+    : PLATFORM === "rednote" ? "Full rednote.com Cookie (must include web_session / a1; do not mix with xiaohongshu.com)"
+    : PLATFORM === "bilibili" ? "Full Cookie (including SESSDATA and bili_jct)"
+    : PLATFORM === "instagram" ? "Full Cookie (including sessionid, ds_user_id and csrftoken)"
+    : PLATFORM === "twitter" ? "Token (auth_token) / multi-field credentials / full Cookie"
+    : PLATFORM === "facebook" ? "Full Facebook Cookie (must include c_user and xs)"
+    : PLATFORM === "youtube" ? "Full YouTube Cookie (must include SAPISID / SID and other login items)"
+    : "Full Cookie (including sessionid)";
   if ($("ck-val")) $("ck-val").placeholder = PLATFORM === "xhs"
-    ? "从 creator.xiaohongshu.com 登录后复制完整 Cookie"
-    : PLATFORM === "kuaishou" ? "从 www.kuaishou.com 登录后复制完整 Cookie"
-    : PLATFORM === "rednote" ? "从 www.rednote.com 或 creator.rednote.com 登录后复制完整 Cookie"
-    : PLATFORM === "bilibili" ? "从 www.bilibili.com 或 member.bilibili.com 登录后复制完整 Cookie"
-    : PLATFORM === "instagram" ? "从 www.instagram.com 登录后复制完整 Cookie(含 sessionid)"
-    : PLATFORM === "twitter" ? "可直接粘贴 40 位 auth_token、账号----密码----Token 文本、JSON 数组或 x.com 完整 Cookie"
-    : PLATFORM === "facebook" ? "从 www.facebook.com 登录后复制完整 Cookie（含 c_user 与 xs）或粘贴 JSON Cookie 数组"
-    : PLATFORM === "youtube" ? "从 www.youtube.com 复制完整 Cookie（含 SAPISID 与 SID）、Netscape Cookie 文本或 JSON 数组"
-    : "从浏览器开发者工具复制完整 Cookie";
+    ? "Log in at creator.xiaohongshu.com and copy the full Cookie"
+    : PLATFORM === "kuaishou" ? "Log in at www.kuaishou.com and copy the full Cookie"
+    : PLATFORM === "rednote" ? "Log in at www.rednote.com or creator.rednote.com and copy the full Cookie"
+    : PLATFORM === "bilibili" ? "Log in at www.bilibili.com or member.bilibili.com and copy the full Cookie"
+    : PLATFORM === "instagram" ? "Log in at www.instagram.com and copy the full Cookie (including sessionid)"
+    : PLATFORM === "twitter" ? "Paste directly: 40-character auth_token, account----password----Token text, JSON array, or full x.com Cookie"
+    : PLATFORM === "facebook" ? "Log in at www.facebook.com and copy the full Cookie (including c_user and xs), or paste a JSON Cookie array"
+    : PLATFORM === "youtube" ? "Copy the full Cookie (including SAPISID and SID) from www.youtube.com, or paste Netscape cookie text or a JSON array"
+    : "Copy the full Cookie from your browser's DevTools";
   applyMonitorForm();
   applyCollectionForm();
   if (["douyin", "bilibili"].includes(PLATFORM)) applyDanmakuForm(true);
-  // 全平台视角下不展示单平台专属面板：若当前停留在单平台页，自动回到指挥概览
+  // In all-platform view, don't show single-platform-specific panels: if currently on a single-platform page, auto-return to the command overview
   if (GLOBAL_MODE && SINGLE_PF_ONLY_TABS.includes(CURRENT_TAB)) {
     switchTab("overview");
     return;
   }
-  // 视频号不支持自动评论规则:若正停在自动评论面板,切回本账号管理
+  // Channels doesn't support auto-comment rules: if on the auto-comment panel, switch back to this account's management
   if (!GLOBAL_MODE && pfIsChannels(PLATFORM)) {
     const cur = (document.querySelector('.navitem.active') || {}).dataset;
     if (cur && cur.tab === "autocomment") switchTab("hub");
-    // 视频号本账号只有「我的作品 / 数据」;若停在关注/粉丝/私信子页,切回我的作品
+    // For Channels, this account only has "My Works / Data"; if on a Following/Followers/DMs sub-tab, switch back to My Works
     if (["following", "fans", "dm"].includes(HUB_TAB)) switchHubTab("myworks");
   }
   if (!GLOBAL_MODE && PLATFORM === "tiktok" && CURRENT_TAB === "autocomment") switchTab("hub");
@@ -2111,12 +2111,12 @@ function applyPlatformUI() {
   if (!GLOBAL_MODE && PLATFORM === "rednote" && ["following", "fans", "dm"].includes(HUB_TAB)) switchHubTab("myworks");
   if (!GLOBAL_MODE && PLATFORM === "youtube" && ["fans", "dm"].includes(HUB_TAB)) switchHubTab("myworks");
   if (!GLOBAL_MODE && !["douyin", "xhs", "rednote", "kuaishou", "shipinhao", "tiktok", "bilibili", "instagram", "twitter", "facebook", "youtube"].includes(PLATFORM) && CURRENT_TAB === "collections") switchTab("overview");
-  // 不支持发布的平台:若正停在该面板则回到总览(当前十一平台均支持,兜底保留)
+  // Platforms that don't support publishing: if currently on that panel, return to Overview (all eleven platforms currently support it; kept as a fallback)
   if (!GLOBAL_MODE && !pfHasPublish(PLATFORM)) {
     const pub = document.querySelector('[data-panel="publish"]');
     if (pub && pub.style.display !== "none") switchTab("overview");
   }
-  csSyncAll();   // 平台切换可能改了下拉选项/值,同步自定义下拉显示
+  csSyncAll();   // platform switch may change dropdown options/values, sync custom dropdown display
   if (typeof syncShareHistoryPlatformControl === "function") syncShareHistoryPlatformControl();
   if (typeof updateTaskQueuePlatformLabel === "function") updateTaskQueuePlatformLabel();
   requestAnimationFrame(() => window.dispatchEvent(new Event("creatorhub:layout")));
@@ -2125,7 +2125,7 @@ function applyPlatformUI() {
 const SMART_TARGET_PARSE_SEQ = Object.create(null);
 
 function smartTargetPlatformName(platform = PLATFORM) {
-  return PF_NAME[platform] || (platform === "wechat" ? "微信/视频号" : platform === "generic" ? "其他站点" : String(platform || "当前平台"));
+  return PF_NAME[platform] || (platform === "wechat" ? "WeChat / Channels" : platform === "generic" ? "Other sites" : String(platform || "Current platform"));
 }
 
 function setSmartTargetFeedback(feedbackId, message, state = "") {
@@ -2154,7 +2154,7 @@ function isChannelsCreatorId(value) {
   return /^v2_[0-9a-f]{16,}(?:@finder)?$/i.test(text) || /^sph[0-9a-z_]{5,}$/i.test(text);
 }
 
-async function copyTextValue(value, okMsg = "已复制", errMsg = "复制失败，请手动复制") {
+async function copyTextValue(value, okMsg = "Copied", errMsg = "Copy failed, please copy manually") {
   const text = String(value || "").trim();
   if (!text) return false;
   try {
@@ -2198,10 +2198,10 @@ async function normalizePlatformShareTarget({
   const old = button && button.innerHTML;
   if (button) {
     button.disabled = true;
-    button.innerHTML = `<span class="spin"></span><span>识别中</span>`;
+    button.innerHTML = `<span class="spin"></span><span>Detecting</span>`;
   }
   input.removeAttribute("aria-invalid");
-  setSmartTargetFeedback(feedbackId, "正在识别链接与对象类型…", "parsing");
+  setSmartTargetFeedback(feedbackId, "Identifying links and object types…", "parsing");
   try {
     const accountId = accountSelectId && $(accountSelectId)?.value ? Number($(accountSelectId).value) : null;
     const result = await api("/api/targets/detect", {
@@ -2215,7 +2215,7 @@ async function normalizePlatformShareTarget({
     });
     if (seq !== SMART_TARGET_PARSE_SEQ[inputId]) return input.value.trim();
     if (result.mismatch) {
-      const message = result.error || `识别到其他平台链接，与当前${smartTargetPlatformName(platform)}页面不匹配`;
+      const message = result.error || `Detected a link from another platform, different from the current ${smartTargetPlatformName(platform)}Page mismatch`;
       input.setAttribute("aria-invalid", "true");
       setSmartTargetFeedback(feedbackId, message, "error");
       if (showErrorToast) toast(message, "err");
@@ -2230,17 +2230,17 @@ async function normalizePlatformShareTarget({
     const canExtractCreator = Boolean(result.can_extract_creator);
     const pfLabel = result.platform_name || smartTargetPlatformName(platform);
 
-    // 1) 视频号单条作品在「主页作品监控」或「账号评论监控」里自动反查创作者
+    // 1) A single Channels post auto-looks-up its creator in "Profile Post Monitor" or "Account Comment Monitor"
     if (platform === "shipinhao" && resolveChannelsCreator && (isChannelsWorkUrl(candidate) || detectedKind === "video")) {
       if (quiet) {
         setSmartTargetFeedback(
           feedbackId,
-          "已识别视频号作品链接，点击「识别」或提交后将自动反查作者 v2_...@finder ✓",
+          "Recognized a WeChat Channels post link; after clicking \"Recognize\" or submitting, the author v2_...@finder will be looked up automatically ✓",
           "success",
         );
         return candidate;
       }
-      setSmartTargetFeedback(feedbackId, "正在从视频号作品反查创作者 finderUsername…", "parsing");
+      setSmartTargetFeedback(feedbackId, "Reverse-looking up creator finderUsername from the Channels post…", "parsing");
       try {
         const resolved = await api("/api/channels/resolve-creator", {
           method: "POST", headers: { "Content-Type": "application/json" },
@@ -2252,8 +2252,8 @@ async function normalizePlatformShareTarget({
         if (username) {
           input.value = username;
           const label = nickname ? `${nickname} (${username})` : username;
-          setSmartTargetFeedback(feedbackId, `已反查到创作者：${label} ✓`, "success");
-          toast(`已反查到创作者：${label}`, "ok", 2400);
+          setSmartTargetFeedback(feedbackId, `Traced back to creator: ${label} ✓`, "success");
+          toast(`Traced back to creator: ${label}`, "ok", 2400);
           return username;
         }
       } catch (resolveErr) {
@@ -2265,10 +2265,10 @@ async function normalizePlatformShareTarget({
       }
     }
 
-    // 2) 主页作品监控联动：误贴单条作品链接给出明确提醒与引导
+    // 2) Profile-works monitoring linkage: show a clear reminder and guidance when a single work link is pasted by mistake
     if (mode === "monitor") {
       if (detectedKind === "video" && !canExtractCreator) {
-        const msg = `检测到${pfLabel}${kindLabel || "单条作品"}链接，不是创作者主页；主页作品监控请粘贴创作者主页链接（单条作品下载请用「链接下载」，单条评论请用「评论监控」）`;
+        const msg = `Detected ${pfLabel}${kindLabel || "Per post"}link, not a creator profile; for profile post monitoring, paste a creator profile link (use 'Link Download' to download a single post, 'Comment Monitoring' for a single comment)`;
         input.setAttribute("aria-invalid", "true");
         setSmartTargetFeedback(feedbackId, msg, "error");
         if (showErrorToast) toast(msg, "err", 5500);
@@ -2277,7 +2277,7 @@ async function normalizePlatformShareTarget({
       if (detectedKind === "video" && canExtractCreator) {
         setSmartTargetFeedback(
           feedbackId,
-          `已识别${pfLabel}${kindLabel || "作品"}链接，提交后将自动提取创作者主页并监控 ✓`,
+          `Identified ${pfLabel}${kindLabel || "Posts"}link; after submission, the creator profile will be extracted automatically and monitored ✓`,
           "success",
         );
         return candidate;
@@ -2285,23 +2285,23 @@ async function normalizePlatformShareTarget({
       if (detectedKind === "user") {
         setSmartTargetFeedback(
           feedbackId,
-          `${changed ? "已清洗文案并" : ""}识别为${pfLabel}${kindLabel || "创作者主页"} ✓`,
+          `${changed ? "Copy cleaned and" : ""}Detected as ${pfLabel}${kindLabel || "Creator profile"} ✓`,
           "success",
         );
         return candidate;
       }
       if (!links.length) {
         if (platform === "shipinhao" && isChannelsCreatorId(raw)) {
-          setSmartTargetFeedback(feedbackId, "视频号创作者标识已识别 ✓", "success");
+          setSmartTargetFeedback(feedbackId, "Channels creator badge identified ✓", "success");
           return raw;
         }
-        setSmartTargetFeedback(feedbackId, "未发现链接，将按创作者 ID 或主页标识直接解析");
-        if (!quiet) toast("未发现链接；也可以直接填写创作者 ID 或 @用户名", "info");
+        setSmartTargetFeedback(feedbackId, "No link found; will resolve directly by creator ID or profile identifier");
+        if (!quiet) toast("No link found; you can also enter a creator ID or @username directly", "info");
         return raw;
       }
     }
 
-    // 3) 评论监控联动：按识别出的单条作品/创作者主页自动切换「监控对象类型」并联动相关表单项
+    // 3) Comment monitoring linkage: auto-switch the "monitor target type" based on the detected single work/creator profile, and sync the related form fields
     if (mode === "watch") {
       const wk = $("w-kind");
       if (wk && (detectedKind === "video" || detectedKind === "user")) {
@@ -2309,26 +2309,26 @@ async function normalizePlatformShareTarget({
         wk.value = detectedKind;
         wk._csSync?.();
         if (typeof applyWatchForm === "function") applyWatchForm(false);
-        const optText = wk.selectedOptions?.[0]?.textContent || (detectedKind === "video" ? "单条作品" : "账号近期作品");
-        const switchedHint = prevKind !== detectedKind ? `，已自动切换监控对象为「${optText}」` : `（${optText}）`;
+        const optText = wk.selectedOptions?.[0]?.textContent || (detectedKind === "video" ? "Per post" : "Recent account posts");
+        const switchedHint = prevKind !== detectedKind ? `, monitoring target automatically switched to "{optText}」` : `（${optText}）`;
         setSmartTargetFeedback(
           feedbackId,
-          `已识别为${pfLabel}${kindLabel || (detectedKind === "video" ? "单条作品" : "创作者主页")}${switchedHint} ✓`,
+          `Identified as ${pfLabel}${kindLabel || (detectedKind === "video" ? "Per post" : "Creator profile")}${switchedHint} ✓`,
           "success",
         );
         return candidate;
       }
       if (!links.length) {
-        setSmartTargetFeedback(feedbackId, "未发现链接，将按作品或用户 ID 自动解析");
-        if (!quiet) toast("没有发现链接；也可以直接填写作品或用户 ID", "info");
+        setSmartTargetFeedback(feedbackId, "No link found; will auto-resolve by post or user ID");
+        if (!quiet) toast("No links found; you can also enter a post or user ID directly", "info");
         return raw;
       }
     }
 
-    // 4) 弹幕监控联动：按识别出的视频/账号自动切换「监控对象」，并拦截 B 站图文动态
+    // 4) Danmaku monitoring linkage: auto-switch the "monitor target" based on the detected video/account, and block Bilibili image-text posts
     if (mode === "danmaku") {
       if (result.is_bili_opus) {
-        const msg = "检测到哔哩哔哩图文动态链接；弹幕监控仅支持 BV 视频或 UP 主空间主页";
+        const msg = "Detected a Bilibili image-text post link; danmaku monitoring only supports BV videos or uploader space homepages";
         input.setAttribute("aria-invalid", "true");
         setSmartTargetFeedback(feedbackId, msg, "error");
         if (showErrorToast) toast(msg, "err", 4500);
@@ -2340,18 +2340,18 @@ async function normalizePlatformShareTarget({
         dk.value = detectedKind;
         dk._csSync?.();
         if (typeof applyDanmakuForm === "function") applyDanmakuForm(false);
-        const optText = dk.selectedOptions?.[0]?.textContent || (detectedKind === "video" ? "单条视频" : "账号近期作品");
-        const switchedHint = prevKind !== detectedKind ? `，已自动切换监控对象为「${optText}」` : `（${optText}）`;
+        const optText = dk.selectedOptions?.[0]?.textContent || (detectedKind === "video" ? "Per video" : "Recent account posts");
+        const switchedHint = prevKind !== detectedKind ? `, monitoring target automatically switched to "{optText}」` : `（${optText}）`;
         setSmartTargetFeedback(
           feedbackId,
-          `已识别为${pfLabel}${kindLabel || (detectedKind === "video" ? "单条视频" : "创作者主页")}${switchedHint} ✓`,
+          `Identified as ${pfLabel}${kindLabel || (detectedKind === "video" ? "Per video" : "Creator profile")}${switchedHint} ✓`,
           "success",
         );
         return candidate;
       }
       if (!links.length) {
-        setSmartTargetFeedback(feedbackId, "未发现链接，将按视频 BV/ID 或账号 UID 自动解析");
-        if (!quiet) toast("没有发现链接；也可以直接填写 BV 号、视频 ID 或账号 UID", "info");
+        setSmartTargetFeedback(feedbackId, "No link found; will auto-resolve by video BV/ID or account UID");
+        if (!quiet) toast("No links found; you can also enter a BV ID, video ID, or account UID directly", "info");
         return raw;
       }
     }
@@ -2359,15 +2359,15 @@ async function normalizePlatformShareTarget({
     setSmartTargetFeedback(
       feedbackId,
       changed
-        ? `已去除无关文案，提取出${pfLabel}链接 ✓`
-        : `${pfLabel}链接已识别 ✓`,
+        ? `Removed irrelevant text, extracted ${pfLabel}Link ✓`
+        : `${pfLabel}Link recognized ✓`,
       "success",
     );
     return candidate || raw;
   } catch (e) {
     if (seq !== SMART_TARGET_PARSE_SEQ[inputId]) return input.value.trim();
-    setSmartTargetFeedback(feedbackId, "自动识别暂未完成，提交时仍会在服务端解析", "error");
-    if (!quiet) toast("识别失败：" + e.message, "err");
+    setSmartTargetFeedback(feedbackId, "Auto-recognition isn't finished yet; it will still be parsed on the server when submitted", "error");
+    if (!quiet) toast("Detection failed:" + e.message, "err");
     return raw;
   } finally {
     if (button && button.isConnected) {
@@ -2380,12 +2380,12 @@ async function normalizePlatformShareTarget({
 function resetMonitorTargetState() {
   resetSmartTargetState("t-url", "t-url-feedback",
     PLATFORM === "shipinhao"
-    ? "支持视频号主页链接、v2_...@finder、sph 标识，或单条视频 weixin.qq.com/sph/... 链接（自动反查作者）"
+    ? "Supports Channels profile links, v2_...@finder, sph identifiers, or single-video weixin.qq.com/sph/... links (author auto-resolved)"
     : PLATFORM === "tiktok"
-    ? "支持 TikTok 创作者主页链接、@username，或单条视频分享链接（自动提取作者）"
+    ? "Supports TikTok creator profile links, @username, or a single video share link (author extracted automatically)"
     : PLATFORM === "bilibili"
-    ? "请粘贴 UP 主空间主页链接（space.bilibili.com/<mid>）、b23.tv 空间短链或纯数字 UID"
-    : "请粘贴创作者主页完整分享文案、主页长链、平台短链或用户 ID（单条作品请前往「链接下载」）");
+    ? "Please paste the uploader's space homepage link (space.bilibili.com/<mid>), b23.tv space short links, or plain numeric UIDs"
+    : "Paste the creator's full share text, profile long link, platform short link, or user ID (for a single post, go to \"Link Download\")");
 }
 
 async function normalizeMonitorTarget(button = null, { quiet = false, toastErrors = false } = {}) {
@@ -2411,8 +2411,8 @@ function resetWatchTargetState() {
   resetSmartTargetState(
     "w-url", "w-url-feedback",
     PLATFORM === "shipinhao" && $("w-kind")?.value === "user"
-      ? "已选「账号近期作品」：可粘贴 v2_...@finder、主页链接或单条视频 weixin.qq.com/sph/...（自动反查作者）"
-      : "粘贴单条作品或创作者主页链接，将自动识别并联动下方「监控对象类型」",
+      ? "Selected \"Account recent posts\": paste v2_...@finder, a profile link, or a single video weixin.qq.com/sph/... (author auto-resolved)"
+      : "Paste a single post or creator profile link; it will be auto-detected and sync with \"Monitor target type\" below",
   );
 }
 
@@ -2440,8 +2440,8 @@ function resetDanmakuTargetState() {
   resetSmartTargetState(
     "d-w-url", "d-w-url-feedback",
     PLATFORM === "bilibili"
-      ? "粘贴哔哩哔哩 BV 视频链接或 UP 主空间链接，将自动联动下方「监控对象」"
-      : "粘贴抖音视频或账号主页分享文案，将自动联动下方「监控对象」",
+      ? "Paste a Bilibili BV video link or uploader space link; it will auto-sync with \"Monitor target\" below"
+      : "Paste a Douyin video or profile share text; it will auto-sync with \"Monitor target\" below",
   );
 }
 
@@ -2478,7 +2478,7 @@ function applyMonitorDownloadLinkage() {
   if (conflictEl) {
     const warnings = [];
     if (!isNone && ((recMedia === "video" && dlMode === "images") || (recMedia === "images" && dlMode === "video"))) {
-      warnings.push(`高级筛选设为「${recMedia === "video" ? "仅视频入库" : "仅图文入库"}」，与自动下载范围「${dlMode === "images" ? "仅图集" : "仅视频"}」互斥，将不会下载任何媒体。`);
+      warnings.push(`Advanced filter set to "${recMedia === "video" ? "Store videos only" : "Image-text ingestion only"}」, matching the auto-download scope 「${dlMode === "images" ? "Gallery only" : "Videos only"}\" are mutually exclusive; no media will be downloaded.`);
     }
     if (!isNone && typeof parseDownloadKeywords === "function" && typeof parseDanmakuKeywords === "function") {
       const dlTerms = parseDownloadKeywords($("t-dl-keywords")?.value);
@@ -2487,12 +2487,12 @@ function applyMonitorDownloadLinkage() {
         const excSet = new Set(excTerms.map(x => x.toLocaleLowerCase()));
         const overlap = dlTerms.filter(x => excSet.has(x.toLocaleLowerCase()));
         if (overlap.length) {
-          warnings.push(`下载关键词「${overlap.join("、")}」同时位于入库排除关键词中，命中作品将在入库阶段被直接丢弃。`);
+          warnings.push(`Download keyword "${overlap.join("、")}\" is also in the intake exclusion keywords; matching works will be dropped outright at the intake stage.`);
         }
       }
     }
     conflictEl.hidden = !warnings.length;
-    conflictEl.textContent = warnings.length ? "提示：" + warnings.join(" ") : "";
+    conflictEl.textContent = warnings.length ? "Note: " + warnings.join(" ") : "";
   }
 }
 
@@ -2520,60 +2520,60 @@ function applyMonitorForm(resetFeedback = true) {
   const isYt = PLATFORM === "youtube";
   const isXhs = PLATFORM === "xhs";
   const isRn = PLATFORM === "rednote";
-  if (title) title.innerHTML = '添加主页作品监控 <span class="sub">持续追踪创作者主页新作品，单条作品请用「链接下载」</span>';
+  if (title) title.innerHTML = 'Add profile post monitoring <span class="sub">Continuously track new posts on creators\' profiles; use \'Link Download\' for individual posts</span>';
   if (lbl) lbl.textContent = isTikTok
-    ? "创作者主页 / 完整分享文案 / @username"
+    ? "Creator profile / full share text / @username"
     : isIg
-    ? "Instagram 主页链接 / @username / 数字 UID"
+    ? "Instagram profile link / @username / numeric UID"
     : isTw
-    ? "Twitter (X) 主页链接 / @username / 数字 UID"
+    ? "Twitter (X) profile link / @username / numeric UID"
     : isFb
-    ? "Facebook 个人主页 / 公共主页 / 群组链接或数字 ID"
+    ? "Facebook profile / Page / group link or numeric ID"
     : isYt
-    ? "YouTube 频道链接 / @handle / UC... 频道 ID"
+    ? "YouTube channel link / @handle / UC... channel ID"
     : isSph
-    ? "创作者主页 / v2_...@finder / 单条视频分享链接"
+    ? "Creator profile / v2_...@finder / single video share link"
     : isKs
-    ? "创作者主页 / 完整分享文案 / user_id"
+    ? "Creator profile / full share text / user_id"
     : isBili
-    ? "UP 主空间主页 / mid"
+    ? "Uploader space homepage / mid"
     : (isXhs || isRn)
-    ? "创作者主页 / 完整分享文案 / user_id"
-    : "创作者主页 / 完整分享文案 / sec_uid";
+    ? "Creator profile / full share text / user_id"
+    : "Creator profile / full share text / sec_uid";
   $("t-url").placeholder = isTikTok
-    ? "粘贴 TikTok 主页或作品分享文案，将自动提取 @username"
+    ? "Paste a TikTok profile or post share text; the @username will be extracted automatically"
     : isIg
-    ? "粘贴 https://www.instagram.com/<username>/ 或填写 @username"
+    ? "Paste https://www.instagram.com/<username>/ or enter @username"
     : isTw
-    ? "粘贴 https://x.com/<username> 或填写 @username"
+    ? "Paste https://x.com/<username> or enter @username"
     : isFb
-    ? "粘贴 https://www.facebook.com/<page>、/groups/<id> 或 profile.php?id=..."
+    ? "Paste https://www.facebook.com/<page>、/groups/<id> or profile.php?id=..."
     : isYt
-      ? "粘贴 https://www.youtube.com/@handle、/channel/UC... 或填写 @handle"
+      ? "Paste https://www.youtube.com/@handle, /channel/UC..., or enter @handle"
       : isSph
-      ? "粘贴视频号主页链接、v2_...@finder、sph 标识或单条视频 weixin.qq.com/sph/... 链接"
+      ? "Paste a Channels profile URL, v2_...@finder, sph ID, or a single-video weixin.qq.com/sph/... link"
       : isKs
-      ? "直接粘贴整段快手主页分享文案，将自动提取有效链接"
+      ? "Paste the entire Kuaishou profile share text and a valid link will be extracted automatically"
       : isBili
-      ? "粘贴 https://space.bilibili.com/<mid> 空间主页链接、b23.tv 空间短链或填写数字 mid"
+      ? "Paste https://space.bilibili.com/<mid> Space profile URL, b23.tv space short link, or numeric mid"
       : isRn
-      ? "粘贴 www.rednote.com/zh/user/profile/... 主页链接或 24 位 user_id"
+      ? "Paste a www.rednote.com/zh/user/profile/... profile link or 24-character user_id"
       : isXhs
-      ? "直接粘贴整段小红书主页分享文案，将自动提取有效链接"
-      : "直接粘贴整段抖音主页分享文案，将自动提取有效链接";
+      ? "Paste the entire Xiaohongshu profile share text directly; a valid link will be extracted automatically"
+      : "Paste the entire Douyin profile share text and a valid link will be extracted automatically";
   if (parseButton) parseButton.classList.remove("hidden");
   applyMonitorDownloadLinkage();
   if (resetFeedback) resetMonitorTargetState();
 }
 
-// ─── 标签页切换 ───
+// ─── Tab switching ───
 function switchTab(name, pushHistory = false) {
   if (name === "agent") {
     window.dispatchEvent(new Event("creatorhub:assistant:open"));
     return;
   }
   if (!PAGE_META[name]) name = "overview";
-  // 若从全平台入口主动跳转到某个单平台功能（如去添加作品监控），自动退出全平台模式聚焦当前底层平台
+  // If navigating from the all-platform entry to a single-platform feature (e.g., to add a work monitor), automatically exit all-platform mode and focus on the current underlying platform
   if (GLOBAL_MODE && SINGLE_PF_ONLY_TABS.includes(name)) {
     GLOBAL_MODE = false;
     try { localStorage.setItem("dym-global", "0"); } catch (e) {}
@@ -2615,7 +2615,7 @@ function switchTab(name, pushHistory = false) {
     if (title && (!activePanel || !activePanel.contains(document.activeElement))) title.focus({ preventScroll: true });
   });
   if (name === "hub") { refreshHubSummary(); refreshHubPanel(); }
-  else stopDmStream();   // 离开本账号管理即断开私信实时流
+  else stopDmStream();   // disconnect the live DM stream when leaving this account's management
   if (name === "share-download") {
     loadShareAccounts();
     refreshShareHistory();
@@ -2629,7 +2629,7 @@ function switchTab(name, pushHistory = false) {
 }
 
 
-// ── 单行自适应 Priority+ 平台栏：空间充足全展开，窄屏自动折叠尾部到「+N ▾」并始终保留当前平台可见 ──
+// ── Single-row adaptive Priority+ platform bar: fully expanded when space allows; on narrow screens, trailing items auto-collapse into '+N' ▾」 and always keep it visible on the current platform ──
 (() => {
   const host = document.getElementById("pswitch-host");
   const list = host ? host.querySelector(".pswitch") : document.querySelector(".pswitch");
@@ -2662,7 +2662,7 @@ function switchTab(name, pushHistory = false) {
     mo.disconnect();
     try {
       const candidates = allBtns.filter(b => !b.classList.contains("ps-idle-hidden"));
-      // 1. 先恢复全部可见以便准确测量自然宽度
+      // 1. Restore full visibility first to accurately measure natural width
       allBtns.forEach(b => b.classList.remove("ps-overflow-hidden"));
       moreBtn.hidden = true;
 
@@ -2677,7 +2677,7 @@ function switchTab(name, pushHistory = false) {
         return;
       }
 
-      // 2. 空间不足：按 Priority+ 折叠，保留「全平台」+ 尽可能多的平台 + 当前选中平台 + 「+N ▾」
+      // 2. Insufficient space: collapse by Priority+, keeping "All platforms" + as many platforms as possible + the currently selected platform + "+N ▾」
       moreBtn.hidden = false;
       if (moreLabel) moreLabel.textContent = `+${candidates.length}`;
       const moreW = Math.max(54, Math.ceil(moreBtn.getBoundingClientRect().width) + gap);
@@ -2725,7 +2725,7 @@ function switchTab(name, pushHistory = false) {
       } else {
         moreBtn.hidden = false;
         if (moreLabel) moreLabel.textContent = `+${hiddenCount}`;
-        moreBtn.title = `展开其余 ${hiddenCount} 个平台`;
+        moreBtn.title = `Expand remaining ${hiddenCount}  platforms`;
         if (moreDot) {
           moreDot.hidden = !(hiddenDanger || hiddenWarn);
           moreDot.className = "ps-more-dot" + (hiddenDanger ? " danger" : hiddenWarn ? " warn" : "");
@@ -2755,7 +2755,7 @@ function switchTab(name, pushHistory = false) {
       const cntHtml = cntEl ? cntEl.outerHTML : "";
       return `<button type="button" class="pswitch-pop-item${active ? " active" : ""}${folded ? " is-folded" : ""}" data-pf="${esc(pf)}"><span class="pswitch-pop-name">${esc(label)}</span>${cntHtml}</button>`;
     }).join("");
-    popover.innerHTML = `<div class="pswitch-pop-head"><b>全部平台</b><span class="mut">共 ${btns.length} 项</span></div><div class="pswitch-pop-grid">${items}</div>`;
+    popover.innerHTML = `<div class="pswitch-pop-head"><b>All platforms</b><span class="mut">Total ${btns.length} items</span></div><div class="pswitch-pop-grid">${items}</div>`;
     popover.querySelectorAll(".pswitch-pop-item").forEach(btn => {
       btn.addEventListener("click", () => {
         const pf = btn.dataset.pf;
@@ -2809,15 +2809,15 @@ function switchTab(name, pushHistory = false) {
     scheduleLayout();
     if (popOpen) positionPopover();
   }, { passive: true });
-  // 当 syncHeaderPlatformBadges 更新计数徽标后重新计算一次折叠
+  // Recompute collapse once after syncHeaderPlatformBadges updates the count badges
   mo.observe(list, moOpts);
 
   window._syncPlatformStripOverflow = () => { lastLayoutSig = ""; scheduleLayout(); };
   scheduleLayout();
 })();
 
-// 04-auth-login.js — 多平台浏览器扫码登录、预登录指纹选择与 Cookie/Token 凭证导入。
-// ─── 扫码登录(真实浏览器窗口) ───
+// 04-auth-login.js — Multi-platform browser QR login, pre-login fingerprint selection, and Cookie/Token credential import.
+// ─── QR code login (real browser window) ───
 let qrTimer = null;
 let preLoginBrowserBackend = "default";
 let preLoginBrowserCatalog = null;
@@ -2834,7 +2834,7 @@ function browserChoiceOptions(catalog, { localOnly = false } = {}) {
   const options = [];
   if (!localOnly || catalog.default === "local") options.push({
       value: "default",
-      label: `跟随全局（${defaultBackend ? defaultBackend.label : catalog.default}）`,
+      label: `Follow global (${defaultBackend ? defaultBackend.label : catalog.default}）`,
       disabled: !!defaultBackend && !defaultBackend.available,
   });
   if (local) options.push({
@@ -2843,18 +2843,18 @@ function browserChoiceOptions(catalog, { localOnly = false } = {}) {
   });
   if (!localOnly) runtimes.forEach(runtime => options.push({
     value: `fingerprint_chromium::${runtime.runtime_id}`,
-    label: `${runtime.name}${runtime.version ? ` · ${runtime.version}` : ""}${runtime.is_default ? " · 默认" : ""}`
-      + (runtime.available ? "" : ` · 不可用：${runtime.detail || "未配置"}`),
+    label: `${runtime.name}${runtime.version ? ` · ${runtime.version}` : ""}${runtime.is_default ? " · Default" : ""}`
+      + (runtime.available ? "" : ` · Unavailable: ${runtime.detail || "Not configured"}`),
     disabled: !runtime.available,
   }));
   if (!localOnly && !runtimes.length && fingerprint) options.push({
     value: "fingerprint_chromium",
-    label: fingerprint.label + (fingerprint.available ? "" : ` · 不可用：${fingerprint.detail || "未配置"}`),
+    label: fingerprint.label + (fingerprint.available ? "" : ` · Unavailable: ${fingerprint.detail || "Not configured"}`),
     disabled: !fingerprint.available,
   });
   return options;
 }
-// 新账号尚未落库，扫码前先确定浏览器内核；成功后该选择随账号持久化。
+// New account isn't persisted yet, so pick the browser kernel before scanning; on success the choice is saved with the account.
 function isDomesticPlatform(pf) {
   return !["tiktok", "rednote", "instagram", "twitter", "facebook", "youtube"].includes(pf || "douyin");
 }
@@ -2864,7 +2864,7 @@ function isMainlandGeoClient(country, region, city) {
   if (!c) return false;
   if (["HK", "MO", "TW", "HONG KONG", "MACAU", "MACAO", "TAIWAN"].includes(c)) return false;
   if (/(hong\s*kong|香港|macau|macao|澳门|taiwan|台湾)/i.test(r)) return false;
-  return c === "CN" || c === "CHINA" || /中国/.test(String(country || ""));
+  return c === "CN" || c === "CHINA" || /China/.test(String(country || ""));
 }
 function proxyEndpointSummary(p) {
   const sample = String(p.masked || p.url || "").trim();
@@ -2877,7 +2877,7 @@ function proxyEndpointSummary(p) {
     scheme,
     hostPort,
     rawLabel,
-    displayName: rawLabel || hostPort || p.masked || p.label || "未命名代理",
+    displayName: rawLabel || hostPort || p.masked || p.label || "Unnamed proxy",
   };
 }
 function proxyOptionMeta(p, platform = PLATFORM, { currentProxy = "", currentProxyId = null } = {}) {
@@ -2914,41 +2914,41 @@ function compareProxyRank(a, b) {
 }
 function formatProxyOptionLabel(p, platform = PLATFORM) {
   const meta = proxyOptionMeta(p, platform);
-  const stTxt = { ok: "可连接", bad: "连接失败", auth_error: "认证失败", blocked: "检测受限", unknown: "未测" };
+  const stTxt = { ok: "Connectable", bad: "Connection failed", auth_error: "Authentication failed", blocked: "Detection restricted", unknown: "Untested" };
   const geo = p.geo_loc ? ` · ${p.geo_loc}` : "";
   const geoWarn = meta.geoMatched === false
-    ? (meta.domestic ? " · ⚠️非大陆" : " · ⚠️大陆节点")
+    ? (meta.domestic ? " · ⚠️Non-mainland" : " · ⚠️Mainland node")
     : "";
   const usageTag = meta.otherSamePf > 0
-    ? `⚠️同平台共用(${meta.otherSamePf})`
-    : (meta.otherTotal > 0 ? `跨平台(${meta.otherTotal})` : "空闲独立");
-  return `${meta.displayName}${geo}${geoWarn} · ${usageTag} · ${stTxt[p.status] || p.status}${p.enabled === false ? " · 已停用" : ""}`;
+    ? `⚠️Shared on same platform (${meta.otherSamePf})`
+    : (meta.otherTotal > 0 ? `Cross-platform (${meta.otherTotal})` : "Idle · standalone");
+  return `${meta.displayName}${geo}${geoWarn} · ${usageTag} · ${stTxt[p.status] || p.status}${p.enabled === false ? " · Disabled" : ""}`;
 }
 function renderProxyNodeCard(p, meta, { selected = false, preview = false } = {}) {
   const stMap = {
-    ok: { cls: "active", txt: "可连接" },
-    bad: { cls: "invalid", txt: "连接失败" },
-    auth_error: { cls: "invalid", txt: "认证失败" },
-    blocked: { cls: "invalid", txt: "检测受限" },
-    unknown: { cls: "bare", txt: "未测" },
+    ok: { cls: "active", txt: "Connectable" },
+    bad: { cls: "invalid", txt: "Connection failed" },
+    auth_error: { cls: "invalid", txt: "Authentication failed" },
+    blocked: { cls: "invalid", txt: "Detection restricted" },
+    unknown: { cls: "bare", txt: "Untested" },
   };
-  const st = p.enabled === false ? { cls: "bare", txt: "已停用" } : (stMap[p.status] || stMap.unknown);
+  const st = p.enabled === false ? { cls: "bare", txt: "Disabled" } : (stMap[p.status] || stMap.unknown);
   const geoBadge = !meta.geoChecked
-    ? `<span class="pill bare">地区未测</span>`
+    ? `<span class="pill bare">Region untested</span>`
     : meta.geoMatched
-      ? `<span class="pill active bare">${meta.domestic ? "大陆匹配" : "境外匹配"}</span>`
-      : `<span class="pill pending bare">⚠️ ${meta.domestic ? "非大陆节点" : "大陆节点"}</span>`;
+      ? `<span class="pill active bare">${meta.domestic ? "Mainland match" : "Overseas match"}</span>`
+      : `<span class="pill pending bare">⚠️ ${meta.domestic ? "Non-mainland node" : "Mainland node"}</span>`;
   const usageBadge = meta.otherSamePf > 0
-    ? `<span class="pill pending bare" title="同平台已有 ${meta.otherSamePf} 个其他账号绑定该代理，共用出口 IP 存在关联风险">⚠️ 同平台共用(${meta.otherSamePf})</span>`
+    ? `<span class="pill pending bare" title="Same platform already has ${meta.otherSamePf}  other accounts are bound to this proxy; sharing the exit IP poses a linkage risk">⚠️ Shared on same platform (${meta.otherSamePf})</span>`
     : meta.otherTotal > 0
-      ? `<span class="pill bare" title="其他平台有 ${meta.otherTotal} 个账号使用，当前平台内独立">跨平台(${meta.otherTotal})</span>`
-      : `<span class="pill active bare">空闲独立</span>`;
-  const curBadge = meta.isCurrent && !preview ? `<span class="pill downloading bare">当前绑定</span>` : "";
+      ? `<span class="pill bare" title="Other platforms have ${meta.otherTotal}  accounts in use, independent within the current platform">Cross-platform (${meta.otherTotal})</span>`
+      : `<span class="pill active bare">Idle · standalone</span>`;
+  const curBadge = meta.isCurrent && !preview ? `<span class="pill downloading bare">Current binding</span>` : "";
   const subParts = [p.masked || p.url];
-  if (p.exit_ip) subParts.push(`出口 ${p.exit_ip}`);
+  if (p.exit_ip) subParts.push(`Egress ${p.exit_ip}`);
   if (p.note) subParts.push(p.note);
   const testBtn = p.id && !preview
-    ? `<button type="button" class="ghost sm pxp-test-btn" data-pxp-test="${p.id}" title="检测该节点连通性与出口归属地">测试</button>`
+    ? `<button type="button" class="ghost sm pxp-test-btn" data-pxp-test="${p.id}" title="Check the node's connectivity and exit location">Test</button>`
     : "";
   const cls = ["pxp-item", selected ? "selected" : "", preview ? "preview" : "", p.enabled === false ? "disabled-node" : ""]
     .filter(Boolean).join(" ");
@@ -3005,62 +3005,62 @@ function mountProxyPickerControl(container, {
 
   const currentBarHtml = isAccountEdit ? (() => {
     if (initialCurrent) {
-      return `<div class="pxp-cur-bar"><span>当前状态：已绑定代理池节点 <b>${esc(initialCurrent.meta.displayName)}</b></span><code>${esc(initialCurrent.p.masked)}</code></div>`;
+      return `<div class="pxp-cur-bar"><span>Current status: bound to a proxy pool node <b>${esc(initialCurrent.meta.displayName)}</b></span><code>${esc(initialCurrent.p.masked)}</code></div>`;
     }
     if (currentProxy) {
-      return `<div class="pxp-cur-bar"><span>当前状态：使用独立手动代理</span><code>${esc(currentProxy)}</code></div>`;
+      return `<div class="pxp-cur-bar"><span>Current status: using a dedicated manual proxy</span><code>${esc(currentProxy)}</code></div>`;
     }
-    return `<div class="pxp-cur-bar"><span>当前状态：<b>本机直连</b>（尚未绑定代理）</span><span>建议绑定独立代理防多号关联</span></div>`;
+    return `<div class="pxp-cur-bar"><span>Current status: <b>Local direct connection</b>(No proxy bound yet)</span><span>Bind a dedicated proxy to prevent multi-account linking</span></div>`;
   })() : "";
 
   container.innerHTML = `<div class="pxp-wrap">
     ${currentBarHtml}
-    <div class="pxp-modes" role="tablist" aria-label="代理分配模式">
-      <button type="button" class="pxp-mode-btn" data-pxp-mode="auto"><span class="pxp-mode-dot" id="pxp-auto-dot"></span><span>自动分配</span></button>
-      <button type="button" class="pxp-mode-btn" data-pxp-mode="pool" id="pxp-tab-pool">代理池 (${opts.length})</button>
-      <button type="button" class="pxp-mode-btn" data-pxp-mode="custom">手动输入</button>
-      <button type="button" class="pxp-mode-btn" data-pxp-mode="direct">${isAccountEdit && currentProxy ? "清除(直连)" : "本机直连"}</button>
+    <div class="pxp-modes" role="tablist" aria-label="Proxy assignment mode">
+      <button type="button" class="pxp-mode-btn" data-pxp-mode="auto"><span class="pxp-mode-dot" id="pxp-auto-dot"></span><span>Auto-assign</span></button>
+      <button type="button" class="pxp-mode-btn" data-pxp-mode="pool" id="pxp-tab-pool">Proxy pool (${opts.length})</button>
+      <button type="button" class="pxp-mode-btn" data-pxp-mode="custom">Enter manually</button>
+      <button type="button" class="pxp-mode-btn" data-pxp-mode="direct">${isAccountEdit && currentProxy ? "Clear (Direct)" : "Local direct connection"}</button>
     </div>
     <div id="pxp-panel-auto" class="pxp-card"></div>
     <div id="pxp-panel-pool" class="stack" style="gap:8px">
       <div class="pxp-toolbar">
         <div class="pxp-filters" id="pxp-filters">
-          <button type="button" class="pxp-flt-btn" data-pxp-flt="all" id="pxp-flt-all">全部</button>
-          <button type="button" class="pxp-flt-btn" data-pxp-flt="idle" id="pxp-flt-idle">本平台空闲</button>
-          <button type="button" class="pxp-flt-btn" data-pxp-flt="match" id="pxp-flt-match">${domestic ? "大陆匹配" : "境外匹配"}</button>
+          <button type="button" class="pxp-flt-btn" data-pxp-flt="all" id="pxp-flt-all">All</button>
+          <button type="button" class="pxp-flt-btn" data-pxp-flt="idle" id="pxp-flt-idle">This platform is idle</button>
+          <button type="button" class="pxp-flt-btn" data-pxp-flt="match" id="pxp-flt-match">${domestic ? "Mainland match" : "Overseas match"}</button>
         </div>
-        <input id="pxp-search" class="pxp-search" type="search" placeholder="搜索备注、地区、IP 或端口…" aria-label="搜索代理池节点" autocomplete="off">
+        <input id="pxp-search" class="pxp-search" type="search" placeholder="Search notes, region, IP, or port…" aria-label="Search proxy pool nodes" autocomplete="off">
       </div>
-      <div id="pxp-list" class="pxp-list" role="listbox" aria-label="代理池节点列表"></div>
+      <div id="pxp-list" class="pxp-list" role="listbox" aria-label="Proxy Pool Node List"></div>
       <div id="pxp-pool-warn" hidden></div>
     </div>
     <div id="pxp-panel-custom" class="pxp-card">
       <div class="pxp-card-head">
-        <b>填写指定代理地址</b>
-        <span class="mut" style="font-size:11px">支持 HTTP / SOCKS5 及裸 host:port:user:pass</span>
+        <b>Enter the specified proxy address</b>
+        <span class="mut" style="font-size:11px">Supports HTTP / SOCKS5 and raw host:port:user:pass</span>
       </div>
       <div class="pxp-custom-row">
-        <input id="pxp-custom-url" type="text" placeholder="http://user:pass@host:port 或 socks5://host:port" autocomplete="off" aria-label="代理地址">
-        <button type="button" class="ghost sm" id="pxp-btn-detect">${ic("i-network")}检测连通性</button>
+        <input id="pxp-custom-url" type="text" placeholder="http://user:pass@host:port or socks5://host:port" autocomplete="off" aria-label="Proxy address">
+        <button type="button" class="ghost sm" id="pxp-btn-detect">${ic("i-network")}Check connectivity</button>
       </div>
-      <div id="pxp-detect-msg" class="pxp-detect-msg">可点击「检测连通性」自动识别 HTTP/SOCKS5 协议并核验出口归属地。${isAccountEdit && currentProxy && !initialCurrent ? `留空请切至「清除(直连)」。` : ""}</div>
+      <div id="pxp-detect-msg" class="pxp-detect-msg">Click \"Test Connectivity\" to auto-detect HTTP/SOCKS5 protocol and verify the exit location. ${isAccountEdit && currentProxy && !initialCurrent ? `To leave blank, switch to "Clear (direct)".` : ""}</div>
       <div class="pxp-save-row">
         <label class="pxp-save-chk">
           <input type="checkbox" id="pxp-save-pool" checked>
-          <span>同时保存到代理池（方便后续一键选用）</span>
+          <span>Also save to proxy pool (for easy one-click selection later)</span>
         </label>
-        <input id="pxp-custom-label" class="pxp-label-inp" type="text" placeholder="代理池备注（可选，如 住宅-广东-01）" autocomplete="off" aria-label="代理池备注名">
+        <input id="pxp-custom-label" class="pxp-label-inp" type="text" placeholder="Proxy pool note (optional, e.g. Residential-Guangdong-01)" autocomplete="off" aria-label="Proxy Pool Label">
       </div>
     </div>
     <div id="pxp-panel-direct" class="pxp-card">
       <div class="pxp-card-head">
-        <b>${isAccountEdit && currentProxy ? "清除代理并改用本机直连" : "使用本机网络直连（不走代理）"}</b>
-        <span class="pill pending bare">⚠️ 暴露本机真实出口 IP</span>
+        <b>${isAccountEdit && currentProxy ? "Clear proxy and switch to local direct connection" : "Use local network direct connection (no proxy)"}</b>
+        <span class="pill pending bare">⚠️ Exposes this machine's real outbound IP</span>
       </div>
       <div id="pxp-direct-guard" hidden></div>
       <p>${domestic
-        ? `系统不强制拦截本机直连，单账号本地运营可正常使用；但若在「${esc(pfName)}」下同时运营多个账号，共用本机真实出口 IP 容易触发关联限流或设备安全验证。`
-        : `⚠️ 「${esc(pfName)}」属于海外平台，强烈建议绑定境外独立代理。本机直连可能受本地网络环境限制导致连接超时，且多账号共用同一 IP 易触发风控。`}</p>
+        ? `The system does not force-block local direct connections; single-account local operation works fine; but if in「${esc(pfName)}" Running multiple accounts under it at the same time while sharing this machine's real exit IP can easily trigger association-based rate limiting or device security verification.`
+        : `⚠️ 「${esc(pfName)}」 is an overseas platform; we strongly recommend binding an overseas dedicated proxy. Direct connection from this machine may time out due to local network restrictions, and multiple accounts sharing the same IP can easily trigger risk control.`}</p>
     </div>
   </div>`;
 
@@ -3085,7 +3085,7 @@ function mountProxyPickerControl(container, {
       const showGuard = !isAccountEdit && domestic && healthyItems.length > 0 && !compatibleHealthyItems.length;
       directGuard.hidden = !showGuard;
       directGuard.innerHTML = showGuard
-        ? `<div class="pxp-inline-warn">${ic("i-shield")}<span>已自动防呆切至「本机直连」：检测到代理池内现有可用节点均为境外 IP，海外住宅代理商通常会屏蔽「${esc(pfName)}」等大陆域名导致连接失败（ERR_SOCKS_CONNECTION_FAILED）。如需多号防关联，请点「手动输入」添加中国大陆代理。</span></div>`
+        ? `<div class="pxp-inline-warn">${ic("i-shield")}<span>Automatically switched to \"Local Direct Connection\" as a safeguard: all available nodes in the proxy pool are overseas IPs, and overseas residential proxy providers usually block \"${esc(pfName)}」 and other mainland domains, causing connection failure (ERR_SOCKS_CONNECTION_FAILED). For multi-account anti-association, click 「Manual Input」 to add a mainland China proxy.</span></div>`
         : "";
     }
 
@@ -3095,7 +3095,7 @@ function mountProxyPickerControl(container, {
     const dot = container.querySelector("#pxp-auto-dot");
     if (dot) dot.className = "pxp-mode-dot " + (idealAutoItems.length > 0 ? "ok" : "warn");
     const tabPool = container.querySelector("#pxp-tab-pool");
-    if (tabPool) tabPool.textContent = `代理池 (${items.length})`;
+    if (tabPool) tabPool.textContent = `Proxy pool (${items.length})`;
 
     ["auto", "pool", "custom", "direct"].forEach(m => {
       const panel = container.querySelector(`#pxp-panel-${m}`);
@@ -3106,38 +3106,38 @@ function mountProxyPickerControl(container, {
     const autoPanel = container.querySelector("#pxp-panel-auto");
     if (autoPanel) {
       const statsHtml = `<div style="display:flex;flex-wrap:wrap;gap:5px">
-        <span class="pill ${healthyItems.length ? "active" : "bare"} bare">可用 ${healthyItems.length}/${items.length}</span>
-        <span class="pill ${idleItems.length ? "active" : "pending"} bare">本平台空闲 ${idleItems.length}</span>
-        <span class="pill ${matchItems.length ? "active" : "bare"} bare">${domestic ? "大陆匹配" : "境外匹配"} ${matchItems.length}</span>
+        <span class="pill ${healthyItems.length ? "active" : "bare"} bare">Available ${healthyItems.length}/${items.length}</span>
+        <span class="pill ${idleItems.length ? "active" : "pending"} bare">This platform is idle ${idleItems.length}</span>
+        <span class="pill ${matchItems.length ? "active" : "bare"} bare">${domestic ? "Mainland match" : "Overseas match"} ${matchItems.length}</span>
       </div>`;
       if (!items.length || !healthyItems.length) {
-        autoPanel.innerHTML = `<div class="pxp-card-head"><b>自动分配策略</b>${statsHtml}</div>
+        autoPanel.innerHTML = `<div class="pxp-card-head"><b>Auto-assignment strategy</b>${statsHtml}</div>
           <p>${!items.length
-            ? `当前代理池为空，${isAccountEdit ? "无法自动分配，请先在「手动输入」中填写代理并勾选保存到代理池。" : "继续登录将自动回退为本机直连；建议切换至「手动输入」添加首个代理节点。"}`
-            : `代理池内暂无启用且连通正常的节点，${isAccountEdit ? "请切换至「代理池」测试启用节点或使用「手动输入」。" : "继续登录将回退为本机直连，也可去「代理池」重测节点。"}`}</p>
+            ? `The current proxy pool is empty, ${isAccountEdit ? "Cannot auto-assign. Please enter a proxy under \"Manual Input\" and check \"Save to proxy pool\" first." : "Continuing login will automatically fall back to direct local connection; switch to \"Manual Input\" to add your first proxy node."}`
+            : `No enabled, reachable nodes in the proxy pool yet, ${isAccountEdit ? "Switch to 'Proxy Pool' to test enabled nodes, or use 'Manual Input'." : "Continuing login will fall back to direct local connection; you can also retest nodes in \"Proxy Pool\"."}`}</p>
           <div class="row" style="gap:8px">
-            <button type="button" class="ghost sm" data-pxp-jump="custom">${ic("i-plus")}手动输入新代理</button>
-            ${items.length ? `<button type="button" class="ghost sm" data-pxp-jump="pool">查看池内节点 (${items.length})</button>` : ""}
+            <button type="button" class="ghost sm" data-pxp-jump="custom">${ic("i-plus")}Manually enter new proxy</button>
+            ${items.length ? `<button type="button" class="ghost sm" data-pxp-jump="pool">View nodes in pool (${items.length})</button>` : ""}
           </div>`;
       } else if (!compatibleHealthyItems.length) {
-        autoPanel.innerHTML = `<div class="pxp-card-head"><b>自动分配策略（地区防错配保护）</b>${statsHtml}</div>
+        autoPanel.innerHTML = `<div class="pxp-card-head"><b>Auto-assignment strategy (region mismatch protection)</b>${statsHtml}</div>
           <p>${domestic
-            ? `⚠️ 代理池内现有 ${healthyItems.length} 个可用节点均为境外出口 IP（无中国大陆节点）。由于海外代理商普遍屏蔽大陆网站，自动分配已启用防呆保护，${isAccountEdit ? "不会强行绑定境外节点，请添加大陆代理或切至「清除(直连)」。" : "继续登录将自动走「本机直连」，避免出现 ERR_SOCKS_CONNECTION_FAILED。"}`
-            : `⚠️ 代理池内现有可用节点均为中国大陆出口 IP，无法直达「${esc(pfName)}」，请切换至「手动输入」添加境外独立代理。`}</p>
+            ? `⚠️ Proxy pool currently has ${healthyItems.length}  available nodes all use overseas exit IPs (no mainland China nodes). Since overseas proxy providers commonly block mainland websites, foolproof protection is enabled for auto-assignment, ${isAccountEdit ? "Overseas nodes will not be forced; please add a mainland proxy or switch to \"Clear (Direct)\"." : "Continuing login will automatically use \"Direct Local Connection\" to avoid ERR_SOCKS_CONNECTION_FAILED."}`
+            : `⚠️ All available nodes in the proxy pool use mainland China exit IPs and cannot directly reach "${esc(pfName)}」, please switch to 「Manual Input」 to add an overseas dedicated proxy.`}</p>
           <div class="row" style="gap:8px">
-            <button type="button" class="ghost sm" data-pxp-jump="custom">${ic("i-plus")}手动输入${domestic ? "大陆" : "境外"}代理</button>
-            ${domestic ? `<button type="button" class="ghost sm" data-pxp-jump="direct">改选本机直连</button>` : ""}
+            <button type="button" class="ghost sm" data-pxp-jump="custom">${ic("i-plus")}Manually enter ${domestic ? "Mainland" : "Overseas"}Proxy</button>
+            ${domestic ? `<button type="button" class="ghost sm" data-pxp-jump="direct">Switch to local direct connection</button>` : ""}
           </div>`;
       } else {
         const desc = idealAutoItems.length > 0
-          ? `将优先从池内分配「空闲独立 + 地区匹配」节点，确保「${esc(pfName)}」一号一独立出口 IP。`
-          : `⚠️ 池内暂无空闲的匹配地区节点，自动分配将按最少占用原则复用现有同区可用节点；也可切换「手动输入」补充新节点。`;
-        autoPanel.innerHTML = `<div class="pxp-card-head"><b>自动分配最优节点</b>${statsHtml}</div>
+          ? `Will prioritize allocating "idle dedicated + region-matched" nodes from the pool, ensuring "{esc(pfName)}" — one account, one dedicated exit IP.`
+          : `⚠️ No idle nodes matching the region in the pool; auto-assignment will reuse available nodes in the same region based on least usage. You can also switch to "Manual input" to add new nodes.`;
+        autoPanel.innerHTML = `<div class="pxp-card-head"><b>Auto-assign best node</b>${statsHtml}</div>
           <p>${desc}</p>
           <div style="display:grid;gap:6px">
             <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--mut)">
-              <span>预计优先命中节点预览：</span>
-              <button type="button" class="ghost sm" style="min-height:24px;padding:2px 8px;font-size:11px" data-pxp-jump="pool">手动指定其他节点 →</button>
+              <span>Preview of nodes expected to be hit first: </span>
+              <button type="button" class="ghost sm" style="min-height:24px;padding:2px 8px;font-size:11px" data-pxp-jump="pool">Manually specify another node →</button>
             </div>
             ${renderProxyNodeCard(autoCandidate.p, autoCandidate.meta, { preview: true })}
           </div>`;
@@ -3151,9 +3151,9 @@ function mountProxyPickerControl(container, {
     const fltAll = container.querySelector("#pxp-flt-all");
     const fltIdle = container.querySelector("#pxp-flt-idle");
     const fltMatch = container.querySelector("#pxp-flt-match");
-    if (fltAll) fltAll.textContent = `全部 (${items.length})`;
-    if (fltIdle) fltIdle.textContent = `本平台空闲 (${idleItems.length})`;
-    if (fltMatch) fltMatch.textContent = `${domestic ? "大陆匹配" : "境外匹配"} (${matchItems.length})`;
+    if (fltAll) fltAll.textContent = `All (${items.length})`;
+    if (fltIdle) fltIdle.textContent = `Platform idle (${idleItems.length})`;
+    if (fltMatch) fltMatch.textContent = `${domestic ? "Mainland match" : "Overseas match"} (${matchItems.length})`;
     container.querySelectorAll("[data-pxp-flt]").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.pxpFlt === filter);
     });
@@ -3176,15 +3176,15 @@ function mountProxyPickerControl(container, {
     if (listEl) {
       if (!items.length) {
         listEl.innerHTML = `<div class="pxp-empty">
-          <span>代理池暂无节点，可在「手动输入」中添加并勾选保存到代理池</span>
-          <button type="button" class="ghost sm" id="pxp-empty-to-custom">${ic("i-plus")}切换至手动输入</button>
+          <span>No nodes in the proxy pool yet. Add them under 'Manual Input' and check 'Save to proxy pool'.</span>
+          <button type="button" class="ghost sm" id="pxp-empty-to-custom">${ic("i-plus")}Switch to manual input</button>
         </div>`;
         const jumpBtn = listEl.querySelector("#pxp-empty-to-custom");
         if (jumpBtn) jumpBtn.onclick = () => { mode = "custom"; updateUI(); customUrlInp?.focus(); };
       } else if (!filtered.length) {
         listEl.innerHTML = `<div class="pxp-empty">
-          <span>当前筛选条件下没有匹配的代理节点</span>
-          <button type="button" class="ghost sm" id="pxp-reset-flt">显示全部节点 (${items.length})</button>
+          <span>No matching proxy nodes under the current filter</span>
+          <button type="button" class="ghost sm" id="pxp-reset-flt">Show all nodes (${items.length})</button>
         </div>`;
         const rst = listEl.querySelector("#pxp-reset-flt");
         if (rst) rst.onclick = () => { filter = "all"; query = ""; if (searchInp) searchInp.value = ""; updateUI(); };
@@ -3209,7 +3209,7 @@ function mountProxyPickerControl(container, {
             const pid = Number(btn.dataset.pxpTest);
             const target = opts.find(o => Number(o.id) === pid);
             if (!target || btn.disabled) return;
-            btn.disabled = true; btn.textContent = "测试中…";
+            btn.disabled = true; btn.textContent = "Testing…";
             try {
               const r = await api(`/api/proxies/${pid}/test`, { method: "POST" });
               target.status = r.ok ? "ok" : "bad";
@@ -3225,7 +3225,7 @@ function mountProxyPickerControl(container, {
               }
               if (typeof refreshProxies === "function") refreshProxies();
             } catch (e) {
-              toast("节点测试失败：" + e.message, "err");
+              toast("Node test failed: " + e.message, "err");
             } finally {
               updateUI();
             }
@@ -3240,14 +3240,14 @@ function mountProxyPickerControl(container, {
     if (warnEl) {
       const reasons = [];
       if (pickedItem) {
-        if (pickedItem.p.enabled === false) reasons.push("该节点当前处于「已停用」状态");
-        if (["bad", "auth_error", "blocked"].includes(pickedItem.p.status)) reasons.push("最近一次连通性检测未通过，建议先点右侧「测试」确认可用");
-        if (pickedItem.meta.geoMatched === false) reasons.push(domestic ? "该节点为境外出口 IP，绝大多数海外住宅代理商（如 IPWO 等）会直接屏蔽大陆网站导致报 ERR_SOCKS_CONNECTION_FAILED，建议改选本机直连或大陆代理" : "该节点为中国大陆出口 IP，通常无法直达海外平台，建议更换境外代理");
-        if (pickedItem.meta.otherSamePf > 0) reasons.push(`同平台已有 ${pickedItem.meta.otherSamePf} 个其他账号共用此代理，存在同 IP 关联风险`);
+        if (pickedItem.p.enabled === false) reasons.push("This node is currently in “Disabled” status.");
+        if (["bad", "auth_error", "blocked"].includes(pickedItem.p.status)) reasons.push("The last connectivity check failed. Click \"Test\" on the right first to confirm availability");
+        if (pickedItem.meta.geoMatched === false) reasons.push(domestic ? "This node uses an overseas exit IP. Most overseas residential proxy providers (e.g., IPWO) block mainland China sites outright, causing ERR_SOCKS_CONNECTION_FAILED. Choose direct connection or a mainland proxy instead." : "This node uses a mainland China exit IP, which usually can't reach overseas platforms directly. Consider switching to an overseas proxy.");
+        if (pickedItem.meta.otherSamePf > 0) reasons.push(`Same platform already has ${pickedItem.meta.otherSamePf}  other accounts share this proxy, posing a same-IP linkage risk`);
       }
       warnEl.hidden = !reasons.length;
       warnEl.innerHTML = reasons.length
-        ? `<div class="pxp-inline-warn">${ic("i-alert")}<span>${esc(reasons.join("；"))}（系统不强制拦截，仍可继续使用）。</span></div>`
+        ? `<div class="pxp-inline-warn">${ic("i-alert")}<span>${esc(reasons.join("；"))}(The system won't force-block; you can still keep using it).</span></div>`
         : "";
     }
 
@@ -3260,17 +3260,17 @@ function mountProxyPickerControl(container, {
       let summary = "";
       if (mode === "auto") {
         summary = autoCandidate
-          ? `当前策略：自动分配（预计优先：${autoCandidate.meta.displayName}）`
-          : `当前策略：自动分配${!items.length && !isAccountEdit ? "（池空将走本机直连）" : ""}`;
+          ? `Current policy: auto-assign (estimated priority: ${autoCandidate.meta.displayName}）`
+          : `Current policy: auto-assign ${!items.length && !isAccountEdit ? "(Falls back to direct local connection when pool is empty)" : ""}`;
       } else if (mode === "pool") {
         summary = pickedItem
-          ? `已选池节点：${pickedItem.meta.displayName}${pickedItem.p.geo_loc ? " · " + pickedItem.p.geo_loc : ""}`
-          : "请从列表中选择一个代理节点";
+          ? `Selected pool node: ${pickedItem.meta.displayName}${pickedItem.p.geo_loc ? " · " + pickedItem.p.geo_loc : ""}`
+          : "Select a proxy node from the list";
       } else if (mode === "custom") {
         const raw = customUrlInp?.value.trim() || "";
-        summary = raw ? "已填写手动代理地址" : "请输入代理服务器地址";
+        summary = raw ? "Manual proxy address filled in" : "Enter the proxy server address";
       } else {
-        summary = isAccountEdit && currentProxy ? "将清除代理并改走本机直连" : "当前策略：本机直连（无代理隔离）";
+        summary = isAccountEdit && currentProxy ? "Will clear the proxy and switch to direct local connection" : "Current policy: direct local connection (no proxy isolation)";
       }
       onSummary(summary);
     }
@@ -3301,15 +3301,15 @@ function mountProxyPickerControl(container, {
       const raw = customUrlInp.value.trim();
       if (!raw) {
         detectMsgEl.dataset.tone = "err";
-        detectMsgEl.textContent = "请先输入代理地址后再点击检测";
+        detectMsgEl.textContent = "Enter a proxy address before clicking Test";
         customUrlInp.focus();
         return;
       }
       detectBtn.disabled = true;
       const oldHtml = detectBtn.innerHTML;
-      detectBtn.textContent = "检测中…";
+      detectBtn.textContent = "Checking…";
       detectMsgEl.removeAttribute("data-tone");
-      detectMsgEl.textContent = "正在自动探测协议与出口 IP 归属地…";
+      detectMsgEl.textContent = "Auto-detecting protocol and exit IP location…";
       try {
         const r = await api("/api/proxies/detect", {
           method: "POST",
@@ -3318,7 +3318,7 @@ function mountProxyPickerControl(container, {
         });
         if (!r.ok) {
           detectMsgEl.dataset.tone = "err";
-          detectMsgEl.textContent = "检测未通过：" + (r.error || "连接失败");
+          detectMsgEl.textContent = "Check failed: " + (r.error || "Connection failed");
           return;
         }
         customUrlInp.value = r.recommend || raw;
@@ -3327,13 +3327,13 @@ function mountProxyPickerControl(container, {
           const g = r.geo;
           customLblInp.value = [g.country, g.region, g.city].filter(Boolean).join("·");
         }
-        const tag = String(r.scheme || "http").toUpperCase() + (r.auth === "required" ? " · 含认证" : " · 免密");
+        const tag = String(r.scheme || "http").toUpperCase() + (r.auth === "required" ? " · Includes verification" : " · Password-free");
         detectMsgEl.dataset.tone = "ok";
-        detectMsgEl.textContent = `✓ 连通正常（${tag}）${r.geo_text ? " · " + r.geo_text : ""}`;
+        detectMsgEl.textContent = `✓ Connection OK (${tag}）${r.geo_text ? " · " + r.geo_text : ""}`;
         updateUI();
       } catch (e) {
         detectMsgEl.dataset.tone = "err";
-        detectMsgEl.textContent = "检测失败：" + e.message;
+        detectMsgEl.textContent = "Detection failed: " + e.message;
       } finally {
         detectBtn.disabled = false;
         detectBtn.innerHTML = oldHtml;
@@ -3361,11 +3361,11 @@ function mountProxyPickerControl(container, {
     },
     async validateAndCommitCustom(choice) {
       if (choice.mode === "pool" && !choice.proxy) {
-        uiEditorError("请先从代理池列表中选择一个节点，或切换其他代理模式");
+        uiEditorError("First select a node from the proxy pool list, or switch to another proxy mode");
       }
       if (choice.mode === "custom") {
         if (!choice.proxy) {
-          uiEditorError("请填写代理地址，或切换为「自动分配 / 本机直连」", "pxp-custom-url");
+          uiEditorError("Enter a proxy address, or switch to 'Auto-assign / Direct connection'", "pxp-custom-url");
         }
         if (choice.saveToPool) {
           const geo = (detected && detected.url === choice.proxy) ? detected.geo : null;
@@ -3379,9 +3379,9 @@ function mountProxyPickerControl(container, {
             if (typeof refreshProxies === "function") refreshProxies();
           } catch (err) {
             if (err && err.status === 409) {
-              // 已存在于代理池中，无需中断后续绑定/登录
+              // Already in the proxy pool; no need to interrupt the subsequent binding/login
             } else {
-              uiEditorError(err.message || "代理格式无效", "pxp-custom-url");
+              uiEditorError(err.message || "Invalid proxy format", "pxp-custom-url");
             }
           }
         }
@@ -3391,14 +3391,14 @@ function mountProxyPickerControl(container, {
   };
 }
 async function uiProxyPicker({
-  title = "选择代理",
+  title = "Select proxy",
   hint = "",
   platform = PLATFORM,
   currentProxy = "",
   currentProxyId = null,
   isAccountEdit = false,
-  okText = "确定",
-  busyText = "保存中",
+  okText = "OK",
+  busyText = "Saving",
   submit = null,
 } = {}) {
   let opts = [];
@@ -3435,16 +3435,16 @@ async function choosePreLoginBrowserBackend({ platform = "" } = {}) {
     catalog = await api("/api/browser-backends");
     preLoginBrowserCatalog = catalog;
   } catch (e) {
-    toast("读取登录环境失败：" + e.message, "err");
+    toast("Failed to read login environment:" + e.message, "err");
     return null;
   }
   const isXhs = platform === "xhs";
   const options = browserChoiceOptions(catalog, { localOnly: false });
   const selected = await uiSelect({
-    title: "选择扫码登录环境",
+    title: "Select QR code login environment",
     hint: isXhs
-      ? "单号推荐使用系统 Chrome/CDP 原生环境；同机运营多个小红书号时可选 Fingerprint Chromium 实现底层硬件指纹隔离。"
-      : "扫码、Cookie 落地和后续账号任务将使用同一浏览器内核。新的指纹环境会同时打开环境体检标签。",
+      ? "For a single account, the native system Chrome/CDP environment is recommended; when running multiple Xiaohongshu accounts on the same machine, choose Fingerprint Chromium to isolate low-level hardware fingerprints."
+      : "QR scan, Cookie landing, and subsequent account tasks will use the same browser kernel. The new fingerprint environment will also open an environment check tab.",
     options,
     value: isXhs && preLoginBrowserBackend === "default" ? "local" : preLoginBrowserBackend,
   });
@@ -3454,25 +3454,25 @@ async function choosePreLoginBrowserBackend({ platform = "" } = {}) {
 function notifyProxyChoiceRisk(choice, pf) {
   if (!choice) return;
   if (choice.proxy === "") {
-    toast("⚠️ 提醒：本次登录使用本机直连，多账号或海外平台请注意真实 IP 关联与网络风控风险", "info", 5500);
+    toast("⚠️ Note: This login uses a direct local connection. For multiple accounts or overseas platforms, watch out for real IP correlation and network risk control.", "info", 5500);
   } else if (choice.mode === "pool" && choice.pickedMeta && choice.pickedMeta.otherSamePf > 0) {
-    toast(`⚠️ 提醒：所选代理已在同平台绑定 ${choice.pickedMeta.otherSamePf} 个账号，共用同一出口 IP 存在关联风险`, "info", 6000);
+    toast(`⚠️ Note: The selected proxy is already bound on the same platform to ${choice.pickedMeta.otherSamePf}  accounts share the same exit IP, which poses a linking risk`, "info", 6000);
   }
 }
-// 登录前选代理(兼容独立调用):返回 "" (不用) | "auto" | 具体url | null(取消)
+// Pick a proxy before login (also usable standalone): returns "" (No) | "auto" | Specific URL | null (cancel)
 async function choosePreLoginProxy({ platform = PLATFORM } = {}) {
   const pf = platform || "douyin";
   const domestic = isDomesticPlatform(pf);
   const hint = domestic
-    ? "建议尽量保持「一号一独立代理」。系统不强制拦截本机直连或多号共用代理，但同平台多号共用出口 IP 容易触发关联限流。"
-    : "⚠️ 海外平台强烈建议绑定境外独立代理；系统不强制拦截本机直连或多号共用代理，但直连易受网络限制或触发风控。";
+    ? "Keep 'one dedicated proxy per account' where possible. The system won't force-block direct connections or shared proxies, but multiple accounts on the same platform sharing an exit IP can easily trigger linked rate-limiting."
+    : "⚠️ A dedicated overseas proxy is strongly recommended for overseas platforms; the system won't force-block local direct connections or shared proxies across accounts, but direct connections are prone to network restrictions or risk-control triggers.";
   const choice = await uiProxyPicker({
-    title: "选择本次登录使用的代理",
+    title: "Select the proxy to use for this login",
     hint,
     platform: pf,
     isAccountEdit: false,
-    okText: "确认代理并继续",
-    busyText: "校验中",
+    okText: "Confirm proxy and continue",
+    busyText: "Verifying",
   });
   if (!choice) return null;
   notifyProxyChoiceRisk(choice, pf);
@@ -3510,14 +3510,14 @@ async function configurePreLoginFingerprint(browserBackend, platform = PLATFORM)
   if (effectiveBackend !== "fingerprint_chromium") return "";
   const draft = freshPreLoginFingerprint(browserBackend, platform);
   const account = {
-    nickname: "新账号",
+    nickname: "New account",
     environment: { runtime_version: draft.runtime_version },
   };
   const action = await uiFingerprintEditor(account, draft, { preLogin: true });
   if (!action) return null;
   return action.action === "auto" ? "" : action.data;
 }
-// 扫码前一体化环境与代理配置：将「选浏览器内核 + 指纹模式 + 选代理」合并为单步弹窗
+// All-in-one environment & proxy setup before QR scan: merge 'browser kernel + fingerprint mode + proxy' into a single-step dialog
 async function preparePreLoginEnvironment({ platform = PLATFORM } = {}) {
   const pf = platform || "douyin";
   const domestic = isDomesticPlatform(pf);
@@ -3531,7 +3531,7 @@ async function preparePreLoginEnvironment({ platform = PLATFORM } = {}) {
     ]);
     preLoginBrowserCatalog = catalog;
   } catch (e) {
-    toast("读取登录环境失败：" + e.message, "err");
+    toast("Failed to read login environment:" + e.message, "err");
     return null;
   }
   const backendOpts = browserChoiceOptions(catalog, { localOnly: false });
@@ -3549,30 +3549,30 @@ async function preparePreLoginEnvironment({ platform = PLATFORM } = {}) {
     body.innerHTML = `
       <div class="prelogin-section">
         <div class="prelogin-sec-head">
-          <span class="prelogin-sec-title">${ic("i-monitor")}<span>浏览器内核与指纹隔离</span></span>
-          <span class="pill ${domestic ? "bare" : "pending bare"}">${esc(pfName)} · ${domestic ? "国内平台" : "海外平台"}</span>
+          <span class="prelogin-sec-title">${ic("i-monitor")}<span>Browser kernel and fingerprint isolation</span></span>
+          <span class="pill ${domestic ? "bare" : "pending bare"}">${esc(pfName)} · ${domestic ? "Domestic platforms" : "Overseas Platforms"}</span>
         </div>
-        <select id="pl-backend" style="width:100%" aria-label="浏览器内核">
+        <select id="pl-backend" style="width:100%" aria-label="Browser kernel">
           ${backendOpts.map(o => `<option value="${esc(o.value)}"${o.value === initialBackend ? " selected" : ""}${o.disabled ? " disabled" : ""}>${esc(o.label)}</option>`).join("")}
         </select>
         <p class="prelogin-env-hint">${isXhs
-          ? "单号推荐使用系统 Chrome/CDP 原生环境；同机运营多个小红书号可选 Fingerprint Chromium 隔离底层硬件指纹。"
-          : "扫码、Cookie 落地与后续任务共用同一独立 Profile，确保登录态与环境一致。"}</p>
+          ? "For a single account, the native system Chrome/CDP environment is recommended; for running multiple Xiaohongshu accounts on the same machine, choose Fingerprint Chromium to isolate low-level hardware fingerprints."
+          : "QR scan, Cookie landing, and subsequent tasks share the same isolated Profile to keep login state and environment consistent."}</p>
         <div class="prelogin-fp-row" id="pl-fp-row" hidden>
           <div>
-            <b>硬件与环境指纹</b>
-            <span>默认按代理/本机出口 IP 自动匹配时区、语言与硬件种子，无需额外弹窗</span>
+            <b>Hardware & Environment Fingerprint</b>
+            <span>By default, timezone, language, and hardware seed are auto-matched to the proxy/local egress IP—no extra popups</span>
           </div>
-          <div class="fp-segment" role="group" aria-label="指纹生成方式">
-            <button type="button" class="active" data-pl-fp="auto">跟随出口 IP 自动</button>
-            <button type="button" data-pl-fp="custom">下一步手动设置…</button>
+          <div class="fp-segment" role="group" aria-label="Fingerprint generation method">
+            <button type="button" class="active" data-pl-fp="auto">Follow exit IP automatically</button>
+            <button type="button" data-pl-fp="custom">Next: manual setup…</button>
           </div>
         </div>
       </div>
       <div class="prelogin-section" style="margin-bottom:0">
         <div class="prelogin-sec-head">
-          <span class="prelogin-sec-title">${ic("i-globe")}<span>本次登录使用的代理</span></span>
-          <span class="mut" style="font-size:11px">建议一号一独立代理防关联</span>
+          <span class="prelogin-sec-title">${ic("i-globe")}<span>Proxy used for this login</span></span>
+          <span class="mut" style="font-size:11px">One dedicated proxy per account recommended to prevent linking</span>
         </div>
         <div id="pl-proxy-mount"></div>
       </div>`;
@@ -3585,7 +3585,7 @@ async function preparePreLoginEnvironment({ platform = PLATFORM } = {}) {
       if (fpRow) fpRow.hidden = !isFp;
       const okBtn = $("ui-ok");
       if (okBtn && !_uiBusy) {
-        const nextTxt = (isFp && fpMode === "custom") ? "下一步：配置指纹" : "开始扫码登录";
+        const nextTxt = (isFp && fpMode === "custom") ? "Next: Configure fingerprint" : "Start QR code login";
         okBtn.innerHTML = `<svg aria-hidden="true"><use href="#${(isFp && fpMode === "custom") ? "i-fingerprint" : "i-qr"}"/></svg>${esc(nextTxt)}`;
       }
     };
@@ -3616,15 +3616,15 @@ async function preparePreLoginEnvironment({ platform = PLATFORM } = {}) {
       choice: picker.getValue(),
     });
     _uiOpen(
-      `配置扫码登录环境 · ${pfName}`,
+      `Set up QR code login environment · ${pfName}`,
       domestic
-        ? "一次确认浏览器内核与独立代理即可直接弹出扫码窗口。"
-        : "海外平台建议绑定境外独立代理，确认后直接打开独立登录窗口。",
+        ? "Confirm the browser kernel and dedicated proxy once, and the QR-scan window pops up directly."
+        : "Overseas platforms should be bound to a dedicated overseas proxy. Once confirmed, a separate login window will open directly.",
       {
-        okText: "开始扫码登录",
+        okText: "Start QR code login",
         wide: true,
         icon: "i-qr",
-        busyText: "准备中",
+        busyText: "Preparing",
         noticeText: latestSummary,
         submit: async payload => {
           await picker.validateAndCommitCustom(payload.choice);
@@ -3668,18 +3668,18 @@ async function startLogin() {
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开浏览器窗口…";
+  $("qrstatus").textContent = "Opening browser window…";
   try {
     const res = await api(loginStartUrl("/api/login/browser/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>浏览器窗口已打开</b>，请在该窗口点击「登录」并使用抖音 App 扫码。<br>完成后这里会自动刷新。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Browser window is open</b>, please click \"Log In\" in this window and scan the QR code with the Douyin app.<br>This will refresh automatically when done.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start login:" + e.message, "err"); }
 }
 function loginEnvironmentText(env) {
   if (!env || !env.backend_label) return "";
   let text = env.backend_label;
   if (env.runtime_version && !text.includes(env.runtime_version)) text += " · " + env.runtime_version;
-  text += env.has_proxy ? " · 账号代理" : " · 本机直连";
+  text += env.has_proxy ? " · Account proxy" : " · Direct local connection";
   if (env.fallback_reason) text += "（" + env.fallback_reason + "）";
   return text;
 }
@@ -3694,36 +3694,36 @@ function pollLogin(tid) {
       const pxWarn = res.warning || res.environment?.proxy_warning || "";
       const warnHtml = pxWarn ? `<div style="margin-top:6px;color:var(--warn);font-size:12px">⚠️ ${esc(pxWarn)}</div>` : "";
       if (["opening", "waiting"].includes(res.status) && envText) {
-        $("qrstatus").innerHTML = `${ic("i-eye")} 浏览器已打开 · <b>${esc(envText)}</b><br>请在可见窗口完成登录。${warnHtml}`;
+        $("qrstatus").innerHTML = `${ic("i-eye")} Browser is open · <b>${esc(envText)}</b><br>Please complete the login in the visible window.${warnHtml}`;
       }
       if (res.status === "verification") {
-        $("qrstatus").innerHTML = `${ic("i-info")} <b>需要完成一次设备安全验证</b><br>${esc(res.hint || "请扫描浏览器中的验证二维码，验证通过后会自动继续登录。")}${warnHtml}`;
+        $("qrstatus").innerHTML = `${ic("i-info")} <b>A one-time device security verification is required</b><br>${esc(res.hint || "Scan the verification QR code in the browser. Login will continue automatically after verification.")}${warnHtml}`;
       } else if (res.status === "persisted") {
-        $("qrstatus").textContent = "扫码已确认，正在校验登录态并同步账号资料…";
+        $("qrstatus").textContent = "QR scan confirmed, verifying login state and syncing account profile…";
         if (!accountShown) {
           accountShown = true;
-          toast("扫码已确认，正在校验登录态", "info");
+          toast("QR scan confirmed, verifying login state", "info");
           refreshAccounts();
         }
       } else if (res.status === "confirmed") {
         clearTimeout(qrTimer);
         if (res.profile_status === "invalid") {
-          $("qrstatus").textContent = "登录校验未通过，请重新扫码";
-          toast((PF_NAME[PLATFORM] || "账号") + "登录校验未通过，请重新扫码", "err");
+          $("qrstatus").textContent = "Login verification failed, please scan the QR code again";
+          toast((PF_NAME[PLATFORM] || "Account") + "Login verification failed, please scan the QR code again", "err");
         } else {
-          const suffix = ["error", "deferred"].includes(res.profile_status) ? "（资料可稍后刷新）" : "";
-          $("qrstatus").textContent = "登录成功 ✓ " + (res.nickname || "") + suffix;
-          toast("登录成功 " + (res.nickname || "") + suffix, res.profile_status === "error" ? "info" : "ok");
+          const suffix = ["error", "deferred"].includes(res.profile_status) ? "(Profiles can be refreshed later)" : "";
+          $("qrstatus").textContent = "Login successful ✓ " + (res.nickname || "") + suffix;
+          toast("Login successful " + (res.nickname || "") + suffix, res.profile_status === "error" ? "info" : "ok");
           if (pxWarn) setTimeout(() => toast("⚠️ " + pxWarn, "info", 6500), 350);
           setTimeout(() => { $("qrbox").style.display = "none"; }, 650);
         }
         refreshAccounts();
         return;
       } else if (res.status === "expired") {
-        clearTimeout(qrTimer); $("qrstatus").textContent = "超时未登录,请重试"; toast("二维码超时,请重试", "err");
+        clearTimeout(qrTimer); $("qrstatus").textContent = "Login timed out, please try again"; toast("QR code timed out, please try again", "err");
         return;
       } else if (res.status === "error") {
-        clearTimeout(qrTimer); $("qrstatus").textContent = "出错: " + (res.error || ""); toast("登录出错:" + (res.error || ""), "err");
+        clearTimeout(qrTimer); $("qrstatus").textContent = "Error: " + (res.error || ""); toast("Login error:" + (res.error || ""), "err");
         return;
       }
       qrTimer = setTimeout(tick, 600);
@@ -3732,149 +3732,149 @@ function pollLogin(tid) {
   tick();
 }
 
-// ─── 创作者登录(自有账号评论模式用) ───
+// ─── Creator login (for own-account comment mode) ───
 async function startCreatorLogin() {
   const session = await preparePreLoginEnvironment({ platform: "douyin" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开创作中心窗口…";
+  $("qrstatus").textContent = "Opening Creator Center window…";
   try {
     const res = await api(loginStartUrl("/api/login/creator/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>创作中心窗口已打开</b>，请在该窗口扫码登录抖音账号。<br>此登录态也可用于公开抓取。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Creator Center window is already open</b>, please scan the QR code in this window to log in to your Douyin account.<br>This login session can also be used for public scraping.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("创作者登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start creator login:" + e.message, "err"); }
 }
 
-// ─── 小红书扫码登录 ───
+// ─── Xiaohongshu QR code login ───
 async function startXhsLogin() {
   const session = await preparePreLoginEnvironment({ platform: "xhs" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开小红书窗口…";
+  $("qrstatus").textContent = "Opening Xiaohongshu window…";
   try {
     const res = await api(loginStartUrl("/api/login/xhs/start", proxy, browserBackend), loginStartOptions(fingerprint));
     if (res.reused) {
-      $("qrstatus").innerHTML = `${ic("i-eye")} <b>已有小红书扫码窗口</b>，已尝试切换到前台，请直接在该窗口继续。`;
-      toast("已有扫码窗口，已切换到前台", "info");
+      $("qrstatus").innerHTML = `${ic("i-eye")} <b>Xiaohongshu scan window already exists</b>, attempted to bring it to the foreground; please continue directly in that window.`;
+      toast("Scan window already exists; switched to foreground", "info");
     } else {
-      $("qrstatus").innerHTML = `${ic("i-eye")} <b>小红书官网首页已用系统 Chrome 打开</b>，请在窗口中点击「登录」并使用小红书 App 扫码。<br>如出现平台安全验证，自动任务会暂停，请只在当前窗口按提示完成。<br>主站登录成功后会保存读取登录态并自动关闭窗口。<br>如需发布，请随后单独点击「创作者登录」。`;
+      $("qrstatus").innerHTML = `${ic("i-eye")} <b>Xiaohongshu homepage opened in system Chrome</b>, click \"Log In\" in the window and scan the QR code with the Xiaohongshu app.<br>If a platform security verification appears, automated tasks will pause. Please complete it only in the current window as prompted.<br>After a successful main-site login, it saves and reads the login state and automatically closes the window.<br>To publish, please click 'Creator Login' separately afterwards.`;
     }
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("小红书登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Xiaohongshu login failed to start:" + e.message, "err"); }
 }
 
-// ─── 小红书创作者登录(发布用) ───
+// ─── Xiaohongshu creator login (for publishing) ───
 async function startXhsCreatorLogin() {
   const session = await preparePreLoginEnvironment({ platform: "xhs" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开小红书创作平台窗口…";
+  $("qrstatus").textContent = "Opening Xiaohongshu Creator Platform window…";
   try {
     const res = await api(loginStartUrl("/api/login/xhs-creator/start", proxy, browserBackend), loginStartOptions(fingerprint));
     if (res.reused) {
-      $("qrstatus").innerHTML = `${ic("i-eye")} <b>已有小红书创作平台扫码窗口</b>，已尝试切换到前台，请直接在该窗口继续。`;
-      toast("已有创作者扫码窗口，已切换到前台", "info");
+      $("qrstatus").innerHTML = `${ic("i-eye")} <b>Xiaohongshu Creator Platform QR code window already exists</b>, attempted to bring it to the foreground; please continue directly in that window.`;
+      toast("Creator QR code window already exists and has been brought to the foreground", "info");
     } else {
-      $("qrstatus").innerHTML = `${ic("i-eye")} <b>小红书创作平台窗口已打开</b>，请扫码登录，此登录态用于发布。<br>登录成功后请稍等片刻再关闭窗口。`;
+      $("qrstatus").innerHTML = `${ic("i-eye")} <b>Xiaohongshu Creator Platform window opened</b>, please log in via QR code; this login session is used for publishing.<br>After a successful login, please wait a moment before closing the window.`;
     }
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("创作者登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start creator login:" + e.message, "err"); }
 }
 
-// ─── 快手扫码登录 ───
+// ─── Kuaishou QR code login ───
 async function startKsLogin() {
   const session = await preparePreLoginEnvironment({ platform: "kuaishou" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开快手窗口…";
+  $("qrstatus").textContent = "Opening Kuaishou window…";
   try {
     const res = await api(loginStartUrl("/api/login/kuaishou/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>快手扫码窗口已打开</b>，登录二维码会自动弹出，请使用快手 App 扫码。<br>完成后这里会自动识别并刷新资料。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Kuaishou QR code window opened</b>, a login QR code will pop up automatically; scan it with the Kuaishou app.<br>When done, this will auto-detect and refresh the profile info.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("快手登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start Kuaishou login:" + e.message, "err"); }
 }
 
-// ─── 快手创作者登录(发布用) ───
+// ─── Kuaishou creator login (for publishing) ───
 async function startKsCreatorLogin() {
   const session = await preparePreLoginEnvironment({ platform: "kuaishou" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开快手创作平台窗口…";
+  $("qrstatus").textContent = "Opening Kuaishou Creator Platform window…";
   try {
     const res = await api(loginStartUrl("/api/login/kuaishou-creator/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>快手创作平台窗口已打开</b>。普通快手扫码登录已可同时用于发布；仅在创作平台仍提示登录时使用此备用入口。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Kuaishou Creator Platform window opened</b>. Regular Kuaishou QR-code login can now also be used for publishing; use this fallback entry only if the Creator Platform still prompts you to log in.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("创作者登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start creator login:" + e.message, "err"); }
 }
 
-// ─── 视频号扫码登录(读取/发布共用,微信扫码) ───
+// ─── Channels QR code login (shared for read/publish, scan with WeChat) ───
 async function startChannelsLogin() {
   const session = await preparePreLoginEnvironment({ platform: "shipinhao" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开视频号助手窗口…";
+  $("qrstatus").textContent = "Opening Channels Assistant window…";
   try {
     const res = await api(loginStartUrl("/api/login/shipinhao/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>视频号助手窗口已打开</b>，请使用微信扫码登录，读取和发布共用此登录态。<br>登录成功后请稍等片刻再关闭窗口。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Channels Assistant window opened</b>, scan with WeChat to log in; reading and posting share this login session.<br>After a successful login, please wait a moment before closing the window.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("视频号登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start Channels login:" + e.message, "err"); }
 }
 
-// ─── TikTok Web 登录（读取、采集和写操作共用） ───
+// ─── TikTok Web login (shared for reads, scraping, and write operations) ───
 async function startTikTokLogin() {
   const session = await preparePreLoginEnvironment({ platform: "tiktok" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开 TikTok 窗口…";
+  $("qrstatus").textContent = "Opening TikTok window…";
   try {
     const res = await api(loginStartUrl("/api/login/tiktok/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>TikTok Web 窗口已打开</b>，请在该窗口完成登录。<br>登录成功后，此账号 Profile 会用于页面动态签名、批量采集、关注、私信和评论。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>TikTok Web window is open</b>, please complete the login in that window.<br>After successful login, this account's Profile will be used for dynamic page signatures, bulk scraping, following, DMs, and comments.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("TikTok 登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start TikTok login:" + e.message, "err"); }
 }
 
-// ─── 哔哩哔哩扫码登录（读取、创作中心与写操作共用） ───
+// ─── Bilibili QR code login (shared by read, Creator Center, and write operations) ───
 async function startBilibiliLogin() {
   const session = await preparePreLoginEnvironment({ platform: "bilibili" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开哔哩哔哩窗口…";
+  $("qrstatus").textContent = "Opening Bilibili window…";
   try {
     const res = await api(loginStartUrl("/api/login/bilibili/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>哔哩哔哩窗口已打开</b>，请使用哔哩哔哩 App 扫码完成登录。<br>登录成功后会自动同步创作中心会话，可用于采集、弹幕、互动与投稿。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Bilibili window is already open</b>, scan the QR code with the Bilibili app to finish logging in.<br>After successful login, the Creator Center session will sync automatically and can be used for scraping, danmaku, engagement, and posting.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("哔哩哔哩登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start Bilibili login:" + e.message, "err"); }
 }
 
-// ─── 海外小红书（Rednote）登录 ───
+// ─── Overseas Rednote (Rednote) Login ───
 async function startRednoteLogin() {
   const session = await preparePreLoginEnvironment({ platform: "rednote" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开海外小红书（www.rednote.com）窗口…";
+  $("qrstatus").textContent = "Opening overseas Xiaohongshu (www.rednote.com) window…";
   try {
     const res = await api(loginStartUrl("/api/login/rednote/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>海外小红书（www.rednote.com）窗口已打开</b>，请使用 Rednote / 小红书海外版扫码或网页登录。<br>会话严格隔离在 <code>.rednote.com</code> 域，绝不混用国内小红书 Cookie。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Overseas Rednote (www.rednote.com) window opened</b>, scan with Rednote / the overseas version of Xiaohongshu or log in via the web.<br>Sessions strictly isolated in <code>.rednote.com</code> domain; never mix in domestic Xiaohongshu cookies.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("海外小红书登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Overseas Rednote login failed to start:" + e.message, "err"); }
 }
 
 async function startRednoteCreatorLogin() {
@@ -3883,75 +3883,75 @@ async function startRednoteCreatorLogin() {
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开海外小红书创作服务平台（creator.rednote.com）窗口…";
+  $("qrstatus").textContent = "Opening overseas Xiaohongshu Creator Service Platform (creator.rednote.com) window…";
   try {
     const res = await api(loginStartUrl("/api/login/rednote-creator/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>海外小红书创作平台（creator.rednote.com）窗口已打开</b>，请完成创作者扫码登录，用于图文/视频笔记发布与作品管理。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Overseas Rednote creator platform (creator.rednote.com) window opened</b>, please complete creator QR-code login, used for publishing image/video notes and managing your content.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("创作者登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start creator login:" + e.message, "err"); }
 }
 
-// ─── Instagram 独立浏览器登录（Mobile API 与 Web 端共用会话） ───
+// ─── Instagram standalone browser login (Mobile API and Web share the same session) ───
 async function startInstagramLogin() {
   const session = await preparePreLoginEnvironment({ platform: "instagram" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开 Instagram 窗口…";
+  $("qrstatus").textContent = "Opening Instagram window…";
   try {
     const res = await api(loginStartUrl("/api/login/instagram/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Instagram 窗口已打开</b>，请在该窗口完成登录（含两步验证/TOTP）。<br>登录成功后会自动同步 <code>sessionid</code> 与令牌，支持采集、互动、私信与发布。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Instagram window opened</b>, please complete login in this window (including two-step verification/TOTP).<br>Will sync automatically after successful login <code>sessionid</code> and tokens; supports scraping, interaction, DMs, and posting.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("Instagram 登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to launch Instagram login:" + e.message, "err"); }
 }
 
-// ─── Twitter (X) 独立浏览器登录（Web 与 Syndication/REST 共用会话） ───
+// ─── Twitter (X) standalone browser login (Web and Syndication/REST share the same session) ───
 async function startTwitterLogin() {
   const session = await preparePreLoginEnvironment({ platform: "twitter" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开 X (Twitter) 登录窗口…";
+  $("qrstatus").textContent = "Opening X (Twitter) login window…";
   try {
     const res = await api(loginStartUrl("/api/login/twitter/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>X (Twitter) 窗口已打开</b>，请在该窗口完成账号登录（含两步验证/TOTP）。<br>登录成功后会自动同步 <code>auth_token</code> 与 <code>ct0</code>，支持采集、互动、私信与发推。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>X (Twitter) window opened</b>, please complete account login in this window (including two-step verification/TOTP).<br>Will sync automatically after successful login <code>auth_token</code> and <code>ct0</code>, supports scraping, engagement, DMs, and tweeting.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("Twitter 登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start Twitter login:" + e.message, "err"); }
 }
 
-// ─── Facebook 独立浏览器登录（含个人号与公共主页 Profile+ 会话） ───
+// ─── Facebook standalone browser login (includes personal accounts and Page Profile+ sessions) ───
 async function startFacebookLogin() {
   const session = await preparePreLoginEnvironment({ platform: "facebook" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开 Facebook 登录窗口…";
+  $("qrstatus").textContent = "Opening Facebook login window…";
   try {
     const res = await api(loginStartUrl("/api/login/facebook/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Facebook 窗口已打开</b>，请在该窗口完成账号登录及安全验证/2FA。<br>登录成功后会自动同步 <code>c_user</code> 与 <code>xs</code>，支持采集、公共主页/群组发布、多表情互动与 Messenger 私信。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Facebook window opened</b>, please complete account login and security verification/2FA in this window.<br>Will sync automatically after successful login <code>c_user</code> and <code>xs</code>, supports scraping, Page/Group posting, multi-reaction engagement, and Messenger DMs.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("Facebook 登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to launch Facebook login:" + e.message, "err"); }
 }
 
-// ─── YouTube 独立浏览器登录（含 Google 账户与品牌频道会话） ───
+// ─── YouTube standalone browser login (includes Google account & brand channel sessions) ───
 async function startYouTubeLogin() {
   const session = await preparePreLoginEnvironment({ platform: "youtube" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开 YouTube / Google 登录窗口…";
+  $("qrstatus").textContent = "Opening YouTube / Google login window…";
   try {
     const res = await api(loginStartUrl("/api/login/youtube/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>YouTube 窗口已打开</b>，请在该窗口完成 Google 账号登录及两步验证/通行密钥。<br>登录成功后会自动同步 <code>SAPISID</code> / <code>SID</code> 会话，支持频道采集、视频下载、Studio 上传发布、多频道切换与互动养号。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>YouTube window opened</b>, complete Google account sign-in and 2-step verification/passkey in that window.<br>Will sync automatically after successful login <code>SAPISID</code> / <code>SID</code> sessions, supporting channel scraping, video download, Studio upload & publishing, multi-channel switching, and interactive account warming.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("YouTube 登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start YouTube login:" + e.message, "err"); }
 }
 
-// ─── Cookie 登录 ───
+// ─── Cookie login ───
 function toggleCookie() {
   $("qrbox").style.display = "none";
   clearInterval(qrTimer);
@@ -3960,22 +3960,22 @@ function toggleCookie() {
 }
 async function saveCookie() {
   const cookie = $("ck-val").value.trim();
-  if (!cookie) { toast("请先粘贴 Cookie", "err"); return; }
+  if (!cookie) { toast("Please paste the Cookie first", "err"); return; }
   try {
     const res = await api("/api/login/cookie", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ cookie, nickname: $("ck-nick").value.trim(), platform: PLATFORM }),
     });
     $("ck-val").value = ""; $("cookiebox").style.display = "none";
-    if (res && res.warning) toast(`账号已保存(${res.nickname || ""})，但状态异常：${res.warning}`, "err");
-    else toast((PLATFORM === "twitter" || PLATFORM === "facebook" || PLATFORM === "youtube") && res && res.nickname ? `Cookie 已导入：${res.nickname}` : "Cookie 已保存", "ok");
+    if (res && res.warning) toast(`Account saved (${res.nickname || ""}), but status is abnormal: ${res.warning}`, "err");
+    else toast((PLATFORM === "twitter" || PLATFORM === "facebook" || PLATFORM === "youtube") && res && res.nickname ? `Cookie imported: ${res.nickname}` : "Cookie saved", "ok");
     if (res && res.proxy_warning) setTimeout(() => toast("⚠️ " + res.proxy_warning, "info", 6500), 300);
     refreshAccounts();
-  } catch (e) { toast("保存失败:" + e.message, "err"); }
+  } catch (e) { toast("Save failed:" + e.message, "err"); }
 }
 
-// 05-accounts.js — 账号列表渲染、环境指纹编辑、浏览器内核目录与账号级操作。
-// ─── 账号 ───
+// 05-accounts.js — Account list rendering, environment fingerprint editing, browser kernel catalog, and account-level actions.
+// ─── Account ───
 let ACCOUNTS = [], ALL_ACCOUNTS = [];
 function findAnyAccount(id) {
   const num = Number(id);
@@ -4025,7 +4025,7 @@ function parseDownloadKeywords(raw) {
 function itemTags(item) { return Array.isArray(item && item.tags) ? item.tags : []; }
 let OPEN_META_COMBO = null;
 function metaCatalog(kind) {
-  // 两类监控共享当前平台的分类词库；切换平台后不会带入其他平台的数据。
+  // Both monitor types share the current platform's category lexicon; switching platforms does not carry over data from other platforms.
   const items = [...MONITORS, ...WATCHES, ...DANMAKU_WATCHES].filter(item => item.platform === PLATFORM);
   const values = kind === "group"
     ? items.map(item => item.group_name)
@@ -4062,8 +4062,8 @@ function enhanceMetaControl(input, kind) {
   query.className = "meta-combo-query";
   query.autocomplete = "off";
   query.maxLength = kind === "group" ? 40 : 24;
-  query.placeholder = input.getAttribute("placeholder") || (kind === "group" ? "选择或输入新分组" : "选择或输入新标签");
-  query.setAttribute("aria-label", kind === "group" ? "选择或新建分组" : "选择或新建标签");
+  query.placeholder = input.getAttribute("placeholder") || (kind === "group" ? "Select or enter a new group" : "Select or enter a new tag");
+  query.setAttribute("aria-label", kind === "group" ? "Select or create a group" : "Select or create a tag");
   const arrow = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   arrow.setAttribute("class", "meta-combo-arr");
   arrow.setAttribute("viewBox", "0 0 24 24");
@@ -4096,7 +4096,7 @@ function enhanceMetaControl(input, kind) {
       const remove = document.createElement("button");
       remove.type = "button";
       remove.textContent = "×";
-      remove.setAttribute("aria-label", "移除标签 " + tag);
+      remove.setAttribute("aria-label", "Remove tag " + tag);
       remove.addEventListener("click", event => {
         event.stopPropagation();
         selected = selected.filter(value => value !== tag);
@@ -4149,7 +4149,7 @@ function enhanceMetaControl(input, kind) {
     if (kind === "tags") values = [...new Set([...selected, ...values])];
     values = values.filter(value => !needle || value.toLocaleLowerCase().includes(needle));
     if (kind === "group" && !needle && selected) {
-      addOption("", "不设置分组", { clear: true });
+      addOption("", "No group set", { clear: true });
     }
     values.forEach(value => addOption(value, value, {
       isSelected: kind === "group" ? selected === value : selected.includes(value),
@@ -4157,12 +4157,12 @@ function enhanceMetaControl(input, kind) {
     const raw = rawQuery;
     const exact = metaCatalog(kind).some(value => value.toLocaleLowerCase() === raw.toLocaleLowerCase());
     if (raw && !exact && (kind === "group" ? raw !== selected : !selected.includes(raw))) {
-      addOption(raw, `新建${kind === "group" ? "分组" : "标签"}“${raw}”`, { create: true });
+      addOption(raw, `New ${kind === "group" ? "Group" : "Tags"}“${raw}”`, { create: true });
     }
     if (!panel.children.length) {
       const empty = document.createElement("div");
       empty.className = "meta-combo-empty";
-      empty.textContent = `暂无可选${kind === "group" ? "分组" : "标签"}，输入名称即可新建`;
+      empty.textContent = `No selectable ${kind === "group" ? "Group" : "Tags"}, enter a name to create a new one`;
       panel.appendChild(empty);
     }
   }
@@ -4254,14 +4254,14 @@ function monitorName(t) { const base = monitorBaseName(t); return t.alias ? `${t
 function watchName(w) { const base = watchBaseName(w); return w.alias ? `${w.alias} · ${base}` : base; }
 function monitorById(id) { return MONITORS.find(t => t.id === id); }
 function watchById(id) { return WATCHES.find(w => w.id === id); }
-function srcChip(name) { return `<span class="src-chip" title="来源监控:${esc(name)}">${ic("i-target")}${esc(name)}</span>`; }
+function srcChip(name) { return `<span class="src-chip" title="Source monitor: ${esc(name)}">${ic("i-target")}${esc(name)}</span>`; }
 function metaChips(item, limit = 2) {
   const tags = itemTags(item), shown = tags.slice(0, limit), rest = tags.length - shown.length;
   const parts = [];
-  if (item && item.group_name) parts.push(`<span class="meta-chip group" title="分组:${esc(item.group_name)}">${esc(item.group_name)}</span>`);
-  shown.forEach(tag => parts.push(`<span class="meta-chip tag" title="标签:${esc(tag)}">#${esc(tag)}</span>`));
+  if (item && item.group_name) parts.push(`<span class="meta-chip group" title="Group:${esc(item.group_name)}">${esc(item.group_name)}</span>`);
+  shown.forEach(tag => parts.push(`<span class="meta-chip tag" title="Tags: ${esc(tag)}">#${esc(tag)}</span>`));
   if (rest > 0) parts.push(`<span class="meta-chip more" title="${esc(tags.slice(limit).join("、"))}">+${rest}</span>`);
-  return parts.length ? `<div class="meta-stack">${parts.join("")}</div>` : `<span class="meta-empty">未分组</span>`;
+  return parts.length ? `<div class="meta-stack">${parts.join("")}</div>` : `<span class="meta-empty">Ungrouped</span>`;
 }
 function sourceMeta(item) {
   if (!item) return "";
@@ -4279,16 +4279,16 @@ function setFacetOptions(id, emptyLabel, values) {
   return sel.value;
 }
 function populateMonitorFacets() {
-  setFacetOptions("mon-group", "全部分组", MONITORS.map(x => x.group_name));
-  setFacetOptions("mon-tag", "全部标签", MONITORS.flatMap(itemTags));
-  CONTENT_GROUP = setFacetOptions("content-group", "全部分组", MONITORS.map(x => x.group_name));
-  CONTENT_TAG = setFacetOptions("content-tag", "全部标签", MONITORS.flatMap(itemTags));
+  setFacetOptions("mon-group", "All groups", MONITORS.map(x => x.group_name));
+  setFacetOptions("mon-tag", "All tags", MONITORS.flatMap(itemTags));
+  CONTENT_GROUP = setFacetOptions("content-group", "All groups", MONITORS.map(x => x.group_name));
+  CONTENT_TAG = setFacetOptions("content-tag", "All tags", MONITORS.flatMap(itemTags));
 }
 function populateWatchFacets() {
-  setFacetOptions("watch-group", "全部分组", WATCHES.map(x => x.group_name));
-  setFacetOptions("watch-tag", "全部标签", WATCHES.flatMap(itemTags));
-  COMMENT_GROUP = setFacetOptions("comment-group", "全部分组", WATCHES.map(x => x.group_name));
-  COMMENT_TAG = setFacetOptions("comment-tag", "全部标签", WATCHES.flatMap(itemTags));
+  setFacetOptions("watch-group", "All groups", WATCHES.map(x => x.group_name));
+  setFacetOptions("watch-tag", "All tags", WATCHES.flatMap(itemTags));
+  COMMENT_GROUP = setFacetOptions("comment-group", "All groups", WATCHES.map(x => x.group_name));
+  COMMENT_TAG = setFacetOptions("comment-tag", "All tags", WATCHES.flatMap(itemTags));
 }
 function populateContentSrc() {
   const sel = $("content-src"); if (!sel) return;
@@ -4297,9 +4297,9 @@ function populateContentSrc() {
     id: t.id, name: monitorName(t), deleted: false, target_kind: t.target_kind,
   }));
   if (CONTENT_SRC && !sources.has(CONTENT_SRC)) sources.set(CONTENT_SRC, {
-    id: CONTENT_SRC, name: `任务 #${CONTENT_SRC}（来源待确认）`,
+    id: CONTENT_SRC, name: `Task #${CONTENT_SRC}(Source pending confirmation)`,
   });
-  sel.innerHTML = `<option value="">全部监控任务</option>` +
+  sel.innerHTML = `<option value="">All monitoring tasks</option>` +
     [...sources.values()].map(t => `<option value="${esc(String(t.id))}">${esc(t.name)}${t.deleted ? "" : ` · #${esc(String(t.id))}`}</option>`).join("");
   sel.value = CONTENT_SRC;
   if (sel._csSync) sel._csSync();
@@ -4312,23 +4312,23 @@ function contentSource(r) {
   if (cached) return cached;
   const t = MONITORS.find(item => item.platform === PLATFORM && String(item.id) === String(r.target_id));
   return t ? { id: t.id, name: monitorName(t), deleted: false, target_kind: t.target_kind }
-    : CONTENT_SOURCE_CACHE.get(String(r.target_id)) || { id: r.target_id, name: `任务 #${r.target_id}（来源待确认）` };
+    : CONTENT_SOURCE_CACHE.get(String(r.target_id)) || { id: r.target_id, name: `Task #${r.target_id}(Source pending confirmation)` };
 }
 function contentSourceMarkup(r) {
   const source = contentSource(r), id = Number(source.id);
-  const kind = source.deleted ? "原任务已删除，历史记录保留" : source.target_kind === "keyword" ? "历史关键词监控（已下线）" : "主页作品监控";
-  const label = esc(source.name || `任务 #${id}`);
-  return `<div class="content-origin"><span class="content-origin-label">来源任务</span>
-    ${Number.isSafeInteger(id) && id > 0 ? `<button type="button" class="content-source-link" onclick="showMonitorRecords(${id})" title="查看此任务的记录">${label}</button>` : `<span>${label}</span>`}
-    <span class="content-origin-meta">${id > 0 ? `任务 #${esc(String(source.id))} · ${kind}` : "来源任务信息未记录"}</span></div>`;
+  const kind = source.deleted ? "Original task deleted; history retained" : source.target_kind === "keyword" ? "Historical keyword monitoring (discontinued)" : "Profile post monitoring";
+  const label = esc(source.name || `Task #${id}`);
+  return `<div class="content-origin"><span class="content-origin-label">Source task</span>
+    ${Number.isSafeInteger(id) && id > 0 ? `<button type="button" class="content-source-link" onclick="showMonitorRecords(${id})" title="View logs for this task">${label}</button>` : `<span>${label}</span>`}
+    <span class="content-origin-meta">${id > 0 ? `Task #${esc(String(source.id))} · ${kind}` : "Source task info not recorded"}</span></div>`;
 }
 function updateContentScope() {
   const title = $("content-scope-name"), hint = $("content-scope-hint");
   const source = CONTENT_SRC ? contentSource({ target_id: CONTENT_SRC }) : null;
-  if (title) title.textContent = source ? source.name : "全部监控任务";
+  if (title) title.textContent = source ? source.name : "All monitoring tasks";
   if (hint) hint.textContent = source
-    ? `仅查看任务 #${CONTENT_SRC} 的记录${source.deleted ? " · 原任务已删除" : ""}；抓取时间指首次入库，重试不会改写。`
-    : "当前平台的任务汇总；点击来源任务可单独查看。抓取时间与作品发布时间分开记录。";
+    ? `View task #$ only{CONTENT_SRC} 's records${source.deleted ? " · Original task deleted" : ""}; crawl time refers to when it was first stored; retries won't change it.`
+    : "Task summary for the current platform; click a source task to view it individually. Scrape time and post publish time are recorded separately.";
   if ($("content-show-all")) $("content-show-all").hidden = !CONTENT_SRC;
 }
 function showMonitorRecords(id) {
@@ -4352,21 +4352,21 @@ function backToMonitorTasks() {
 }
 function contentCaptureBounds(prefix = "content") {
   const from = $(prefix + "-captured-from")?.value || "", to = $(prefix + "-captured-to")?.value || "";
-  if (from && to && from > to) throw new Error("抓取开始日期应早于或等于结束日期");
+  if (from && to && from > to) throw new Error("Fetch start date must be earlier than or equal to the end date");
   const bounds = {};
   for (const [key, value] of [["captured_from", from], ["captured_before", to]]) {
     if (!value) continue;
     const date = new Date(value + "T00:00:00");
-    if (!Number.isFinite(date.getTime())) throw new Error("请填写有效的抓取日期");
+    if (!Number.isFinite(date.getTime())) throw new Error("Please enter a valid scrape date");
     if (key === "captured_before") date.setDate(date.getDate() + 1);
     bounds[key] = date.toISOString();
   }
   return bounds;
 }
 function contentCapturedTime(raw, milliseconds = false) {
-  if (!raw) return `<span class="mut">未记录</span>`;
+  if (!raw) return `<span class="mut">Not recorded</span>`;
   const value = String(raw), date = new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(value) ? value : value + "Z");
-  if (!Number.isFinite(date.getTime())) return `<span class="mut">未记录</span>`;
+  if (!Number.isFinite(date.getTime())) return `<span class="mut">Not recorded</span>`;
   return `<time class="content-captured-time" datetime="${esc(date.toISOString())}"><span>${esc(date.toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" }))}</span><span>${esc(date.toLocaleTimeString("zh-CN", { hour12: false }))}${milliseconds ? "." + String(date.getMilliseconds()).padStart(3, "0") : ""}</span></time>`;
 }
 function populateCommentSrc() {
@@ -4375,11 +4375,11 @@ function populateCommentSrc() {
 
 // Shared task provenance for comments and danmaku; acquisition channel remains separate.
 function watchRecordConfig(kind) {
-  if (kind !== "comment" && kind !== "danmaku") throw new Error("未知记录类型");
+  if (kind !== "comment" && kind !== "danmaku") throw new Error("Unknown record type");
   return kind === "comment"
-    ? { module: "comments", label: "评论", src: COMMENT_SRC, watches: WATCHES, refresh: refreshComments,
+    ? { module: "comments", label: "Comment", src: COMMENT_SRC, watches: WATCHES, refresh: refreshComments,
         pager: renderCommentPager, pageSize: COMMENT_PAGE_SIZE, state: WATCH_RECORD_STATE.comment }
-    : { module: "danmaku", label: "弹幕", src: DANMAKU_SRC, watches: DANMAKU_WATCHES, refresh: refreshDanmaku,
+    : { module: "danmaku", label: "Danmaku", src: DANMAKU_SRC, watches: DANMAKU_WATCHES, refresh: refreshDanmaku,
         pager: renderDanmakuPager, pageSize: DANMAKU_PAGE_SIZE, state: WATCH_RECORD_STATE.danmaku };
 }
 function watchRecordSource(kind, row) {
@@ -4390,14 +4390,14 @@ function watchRecordSource(kind, row) {
   const cached = view.state.cache.get(String(id));
   if (cached && cached.module === view.module && cached.platform === PLATFORM) return cached;
   return { id, module: view.module, platform: PLATFORM, unassigned: id === 0,
-    name: id > 0 ? `${view.label}任务 #${id}（来源待确认）` : `未关联${view.label}监控` };
+    name: id > 0 ? `${view.label}Task #${id}(Source pending confirmation)` : `Not linked ${view.label}Monitor` };
 }
 function updateWatchRecordScope(kind) {
   const view = watchRecordConfig(kind), source = view.src !== "" ? watchRecordSource(kind, { watch_id: view.src }) : null;
-  if ($(kind + "-scope-name")) $(kind + "-scope-name").textContent = source ? source.name : `全部${view.label}监控任务`;
+  if ($(kind + "-scope-name")) $(kind + "-scope-name").textContent = source ? source.name : `All ${view.label}Monitoring Tasks`;
   if ($(kind + "-scope-hint")) $(kind + "-scope-hint").textContent = source
-    ? `${source.unassigned ? "仅查看未关联监控的记录" : `仅查看${view.label}任务 #${view.src} 的记录`}${source.deleted ? " · 原任务已删除" : ""}；抓取时间指首次入库，不是${view.label}发送时间。`
-    : `当前平台的${view.label}记录汇总；点击来源任务可单独查看。抓取时间指首次入库。`;
+    ? `${source.unassigned ? "Show only records not linked to monitoring" : `View only ${view.label}Task #${view.src} 's records`}${source.deleted ? " · Original task deleted" : ""}; crawl time refers to when it was first stored, not ${view.label}Send time.`
+    : `Current platform's ${view.label}Record summary; click a source task to view it individually. Capture time refers to when it was first stored.`;
   if ($(kind + "-show-all")) $(kind + "-show-all").hidden = view.src === "";
 }
 function populateWatchRecordSource(kind) {
@@ -4406,7 +4406,7 @@ function populateWatchRecordSource(kind) {
   view.watches.filter(w => w.platform === PLATFORM).forEach(w => sources.set(String(w.id), watchRecordSource(kind, { watch_id: w.id })));
   sources.set("0", watchRecordSource(kind, { watch_id: 0 }));
   if (view.src !== "" && !sources.has(view.src)) sources.set(view.src, watchRecordSource(kind, { watch_id: view.src }));
-  sel.innerHTML = `<option value="">全部${view.label}监控任务</option>` + [...sources.values()].map(s =>
+  sel.innerHTML = `<option value="">All ${view.label}Monitoring Tasks</option>` + [...sources.values()].map(s =>
     `<option value="${esc(String(s.id))}">${esc(s.name)}${s.id > 0 && !s.deleted ? ` · #${esc(String(s.id))}` : ""}</option>`).join("");
   sel.value = view.src; sel._csSync?.(); updateWatchRecordScope(kind);
 }
@@ -4435,16 +4435,16 @@ function backToWatchTasks(kind) {
 function watchRecordSourceMarkup(kind, row) {
   const view = watchRecordConfig(kind), source = watchRecordSource(kind, row), id = Number(source.id);
   const label = esc(source.name), linked = Number.isSafeInteger(id) && id >= 0;
-  const detail = source.unassigned ? "来源监控信息未记录" : `${view.label}任务 #${id}${source.deleted ? " · 原任务已删除，历史记录保留" : source.kind === "user" ? " · 账号监控" : " · 单条作品"}`;
-  return `<div class="content-origin"><span class="content-origin-label">来源任务</span>
-    ${linked ? `<button type="button" class="content-source-link" onclick="showWatchRecords('${kind}',${id})" title="查看此来源的记录">${label}</button>` : `<span>${label}</span>`}
+  const detail = source.unassigned ? "Source monitoring info not recorded" : `${view.label}Task #${id}${source.deleted ? " · Original task deleted, history preserved" : source.kind === "user" ? " · Account monitoring" : " · Single post"}`;
+  return `<div class="content-origin"><span class="content-origin-label">Source task</span>
+    ${linked ? `<button type="button" class="content-source-link" onclick="showWatchRecords('${kind}',${id})" title="View logs for this source">${label}</button>` : `<span>${label}</span>`}
     <span class="content-origin-meta">${esc(detail)}</span>
-    ${row.aweme_id ? `<span class="watch-record-work">作品 ID：${esc(row.aweme_id)}</span>` : ""}</div>`;
+    ${row.aweme_id ? `<span class="watch-record-work">Post ID: ${esc(row.aweme_id)}</span>` : ""}</div>`;
 }
 function watchRecordTimeMarkup(kind, row) {
   const captured = row.captured_at !== undefined ? row.captured_at : row.created_at;
-  return `<span class="content-origin-label">抓取入库</span>${contentCapturedTime(captured, kind === "danmaku")}
-    <div class="content-published-time">${kind === "comment" ? "评论发布" : "弹幕发送"} · ${fmtTime(row.create_time)}</div>`;
+  return `<span class="content-origin-label">Fetched & stored</span>${contentCapturedTime(captured, kind === "danmaku")}
+    <div class="content-published-time">${kind === "comment" ? "Comment posting" : "Danmaku sending"} · ${fmtTime(row.create_time)}</div>`;
 }
 function prepareWatchRecordLoad(kind, resetPage) {
   const view = watchRecordConfig(kind), scope = PLATFORM + ":" + view.src;
@@ -4453,30 +4453,30 @@ function prepareWatchRecordLoad(kind, resetPage) {
   if (clear) {
     if (kind === "comment") { COMMENT_PAGE = 1; selComment.clear(); updateCommentSelBar(); }
     else DANMAKU_PAGE = 1;
-    $(kind + "-table").innerHTML = empty(6, "正在读取当前来源的记录…", "i-clock");
+    $(kind + "-table").innerHTML = empty(6, "Reading records for the current source…", "i-clock");
     view.pager({ total: 0, page: 1, page_size: view.pageSize });
-    if ($(kind + "-filter-count")) $(kind + "-filter-count").textContent = "正在读取…";
+    if ($(kind + "-filter-count")) $(kind + "-filter-count").textContent = "Reading…";
   }
   const hint = $(kind + "-capture-help");
   try {
     const bounds = contentCaptureBounds(kind);
-    if (hint) { hint.textContent = "按当前设备时区筛选，包含结束当天；抓取时间为首次入库时间。"; delete hint.dataset.error; }
+    if (hint) { hint.textContent = "Filtered by device's current timezone, including the end day; capture time is the first time stored."; delete hint.dataset.error; }
     ["from", "to"].forEach(end => $(kind + "-captured-" + end)?.removeAttribute("aria-invalid"));
     return { bounds, clear };
   } catch (e) {
     if (hint) { hint.textContent = e.message; hint.dataset.error = "true"; }
     ["from", "to"].forEach(end => $(kind + "-captured-" + end)?.setAttribute("aria-invalid", "true"));
     $(kind + "-table").innerHTML = empty(6, e.message, "i-info");
-    if ($(kind + "-filter-count")) $(kind + "-filter-count").textContent = "请检查日期范围";
+    if ($(kind + "-filter-count")) $(kind + "-filter-count").textContent = "Please check the date range";
     toast(e.message, "err"); return null;
   }
 }
 function watchRecordLoadError(kind, error, clear) {
   if (clear) {
-    $(kind + "-table").innerHTML = empty(6, "记录加载失败，请重新加载", "i-info");
-    if ($(kind + "-filter-count")) $(kind + "-filter-count").textContent = "加载失败";
+    $(kind + "-table").innerHTML = empty(6, "Failed to load records, please reload", "i-info");
+    if ($(kind + "-filter-count")) $(kind + "-filter-count").textContent = "Failed to load";
   }
-  toast("记录加载失败：" + error.message, "err");
+  toast("Failed to load records:" + error.message, "err");
 }
 function cacheWatchRecordSources(kind, meta, rows) {
   const view = watchRecordConfig(kind);
@@ -4534,7 +4534,7 @@ async function refreshAccounts() {
     ]);
   }
   catch (e) {
-    if (isCurrent() && !$("acc-table").querySelector("[data-account-id]")) $("acc-table").querySelector("tbody").innerHTML = empty(3, "账号暂未加载", "i-info", "检查连接后，点击页面右上角刷新。");
+    if (isCurrent() && !$("acc-table").querySelector("[data-account-id]")) $("acc-table").querySelector("tbody").innerHTML = empty(3, "Account not loaded yet", "i-info", "After checking the connection, click Refresh at the top right of the page.");
     return;
   }
   if (!isCurrent()) return;
@@ -4557,8 +4557,8 @@ async function refreshAccounts() {
     const isTw = a.platform === "twitter";
     const isFb = a.platform === "facebook";
     const isYt = a.platform === "youtube";
-    const idName = isXhs ? "小红书号 " : isKs ? "快手号 " : isChannels ? "视频号 " : isTikTok ? "TikTok号 " : isBili ? "UID " : (isIg || isTw || isYt) ? "@ " : isFb ? "FB " : "抖音号 ";
-    const secName = isChannels ? "finder_id " : isKs ? "主页ID " : isXhs ? "user_id " : isTikTok ? "unique_id " : isBili ? "mid " : isIg ? "pk " : isTw ? "screen_name " : isFb ? "UID " : isYt ? "频道ID " : "sec_uid ";
+    const idName = isXhs ? "Xiaohongshu ID " : isKs ? "Kuaishou ID " : isChannels ? "Channels " : isTikTok ? "TikTok account " : isBili ? "UID " : (isIg || isTw || isYt) ? "@ " : isFb ? "FB " : "Douyin ID ";
+    const secName = isChannels ? "finder_id " : isKs ? "Profile ID " : isXhs ? "user_id " : isTikTok ? "unique_id " : isBili ? "mid " : isIg ? "pk " : isTw ? "screen_name " : isFb ? "UID " : isYt ? "Channel ID " : "sec_uid ";
     const rawSecUid = String(a.sec_uid || "");
     const shortSecUid = rawSecUid.length > 18 ? rawSecUid.slice(0, 18) + "…" : rawSecUid;
     const idline = [
@@ -4566,107 +4566,107 @@ async function refreshAccounts() {
       a.sec_uid ? secName + esc(shortSecUid) : null,
     ].filter(Boolean).join(" · ");
     const loginDetails = isXhs
-      ? [a.has_read_login ? "读取登录已保存" : "读取登录未配置",
-         a.has_creator ? "创作登录已保存" : "创作登录未配置"]
+      ? [a.has_read_login ? "Read login saved" : "Read login not configured",
+         a.has_creator ? "Creator login saved" : "Creator login not configured"]
       : [a.has_storage
-          ? (a.status === "invalid" ? "登录态已保存但校验失效" : "登录态有效")
-          : "无登录态"];
-    const ksGender = ({ M: "男", F: "女", MALE: "男", FEMALE: "女" })[
+          ? (a.status === "invalid" ? "Login state saved but verification failed" : "Login state valid")
+          : "No login session"];
+    const ksGender = ({ M: "Male", F: "Female", MALE: "Male", FEMALE: "Female" })[
       String(a.gender || "").toUpperCase()
     ] || String(a.gender || "");
     const detail = [
-      isKs || a.aweme_count ? fmtNum(a.aweme_count || 0) + (isXhs ? " 笔记" : " 作品") : null,
-      isKs ? fmtNum(a.following_count || 0) + " 关注" : null,
-      isKs || a.follower_count ? fmtNum(a.follower_count || 0) + " 粉丝" : null,
-      isKs ? fmtNum(a.total_favorited || 0) + " 获赞" : null,
-      isKs && ksGender ? "性别 " + ksGender : null,
-      isXhs ? "扫码登录" : (a.login_type === "cookie" ? "Cookie 登录" : "扫码登录"),
+      isKs || a.aweme_count ? fmtNum(a.aweme_count || 0) + (isXhs ? " Note" : " Posts") : null,
+      isKs ? fmtNum(a.following_count || 0) + " Follow" : null,
+      isKs || a.follower_count ? fmtNum(a.follower_count || 0) + " Followers" : null,
+      isKs ? fmtNum(a.total_favorited || 0) + " Likes received" : null,
+      isKs && ksGender ? "Gender " + ksGender : null,
+      isXhs ? "QR code login" : (a.login_type === "cookie" ? "Cookie login" : "QR code login"),
       ...loginDetails,
-      `被 ${a.monitor_count} 个监控使用`,
-      `任务 ${Number(task.pending || 0)} 待执行 / ${Number(task.running || 0)} 执行中 / ${Number(task.blocked || 0)} 受阻 / ${Number(task.failed || 0)} 失败`,
-      work.unread_dm ? `${Number(work.unread_dm)} 条未读私信` : null,
-      a.created_at ? "登录于 " + new Date(a.created_at + "Z").toLocaleString() : null,
+      `By ${a.monitor_count}  monitors in use`,
+      `Task ${Number(task.pending || 0)} Pending execution / ${Number(task.running || 0)} Running / ${Number(task.blocked || 0)} Blocked / ${Number(task.failed || 0)} Failed`,
+      work.unread_dm ? `${Number(work.unread_dm)} unread DMs` : null,
+      a.created_at ? "Logged in at " + new Date(a.created_at + "Z").toLocaleString() : null,
     ].filter(Boolean).join(" · ");
     const pill = isXhs
       ? (a.has_creator
-          ? `<span class="pill active has-ic ic-text" title="已完成创作者登录,可发布">${ic("i-film")}创作者号</span>`
-          : `<span class="pill bare has-ic ic-text" title="仅监控/读取,未授权创作平台,不能发布">${ic("i-eye")}读取号</span>`)
-      : `<span class="pill ${a.has_creator ? "active" : "bare"} has-ic ic-text" title="${a.has_creator ? "创作者登录,可用于创作中心评论模式,也可抓取" : "普通抓取账号"}">${a.has_creator ? ic("i-film") + "创作者号" : ic("i-card") + "抓取号"}</span>`;
-    // 代理(风控隔离):有代理显示脱敏地址 + 状态 + 共用提醒;无代理高亮提醒直连风险(均不强制拦截)
-    const pxText = { ok: "代理正常", rotating: "代理正常（轮换出口）", drifted: "代理正常（出口已变化）", bad: "代理不可用", disabled: "池节点已停用", bound: "代理已绑定（待检测）", unknown: "代理已绑定（未检测）", auth_error: "代理认证失败", blocked: "代理被拦截" };
+          ? `<span class="pill active has-ic ic-text" title="Creator login complete, ready to publish">${ic("i-film")}Creator account</span>`
+          : `<span class="pill bare has-ic ic-text" title="Monitor/read only; creator platform not authorized, cannot publish">${ic("i-eye")}Load accounts</span>`)
+      : `<span class="pill ${a.has_creator ? "active" : "bare"} has-ic ic-text" title="${a.has_creator ? "Creator login; works for Creator Center comment mode and can also be used for scraping" : "Regular scraping account"}">${a.has_creator ? ic("i-film") + "Creator account" : ic("i-card") + "Scraper account"}</span>`;
+    // Proxy (risk-control isolation): with a proxy, show masked address + status + shared-use reminder; without one, highlight the direct-connection risk (neither forcibly blocks)
+    const pxText = { ok: "Proxy OK", rotating: "Proxy OK (rotating exit)", drifted: "Proxy OK (exit IP changed)", bad: "Proxy unavailable", disabled: "Pool node disabled", bound: "Proxy bound (pending check)", unknown: "Proxy bound (not checked)", auth_error: "Proxy authentication failed", blocked: "Proxy blocked" };
     const pxCls = ["ok", "rotating", "drifted"].includes(a.proxy_status) ? "active" : ["bad", "auth_error", "blocked", "disabled"].includes(a.proxy_status) ? "invalid" : "bare";
     const pxWarnings = Array.isArray(a.proxy_warnings) ? a.proxy_warnings : [];
     const pxWarnTitle = pxWarnings.join("；");
     const sharedBadge = a.shared_proxy
-      ? `<span class="pill pending" title="${esc(pxWarnTitle || "同平台多账号正共用此代理或出口 IP，建议尽量一号一独立代理")}">⚠️ 共用代理(${Number(a.shared_proxy_count || 2)}号)</span>`
-      : (a.cross_platform_shared_proxy ? `<span class="pill bare" title="${esc(pxWarnTitle || "跨平台复用同一代理")}">跨平台复用</span>` : "");
+      ? `<span class="pill pending" title="${esc(pxWarnTitle || "Multiple accounts on the same platform are sharing this proxy or exit IP; use one dedicated proxy per account whenever possible")}">⚠️ Shared proxy (${Number(a.shared_proxy_count || 2)}account)</span>`
+      : (a.cross_platform_shared_proxy ? `<span class="pill bare" title="${esc(pxWarnTitle || "Reuse the same proxy across platforms")}">Cross-platform reuse</span>` : "");
     const directPill = pxWarnings.length
-      ? `<span class="pill pending" title="${esc(pxWarnTitle)}">⚠️ 本机直连</span>`
-      : `<span class="mut" title="当前走本机真实网络，多号或海外平台建议配置独立代理">本机直连</span>`;
+      ? `<span class="pill pending" title="${esc(pxWarnTitle)}">⚠️ Local direct connection</span>`
+      : `<span class="mut" title="Currently using the local real network; a dedicated proxy is recommended for multiple accounts or overseas platforms">Local direct connection</span>`;
     const proxyWarnDetail = pxWarnings.length
       ? `<div class="ic-text" style="font-size:11px;margin-top:3px;color:var(--warn)">${ic("i-info")}${esc(pxWarnTitle)}</div>`
       : "";
     const proxyLine = a.has_proxy
-      ? `<div class="mut" style="font-size:11px;margin-top:2px">代理 <code>${esc(a.proxy)}</code> <span class="pill ${pxCls}">${pxText[a.proxy_status] || a.proxy_status}</span> ${sharedBadge}</div>${proxyWarnDetail}`
-      : `<div class="ic-text" style="font-size:11px;margin-top:2px;color:var(--warn)">${ic("i-info")}${esc(pxWarnTitle || "未配置代理（当前走本机直连；不拦截任务，同平台多账号建议配置独立代理防关联）")}</div>`;
+      ? `<div class="mut" style="font-size:11px;margin-top:2px">Proxy <code>${esc(a.proxy)}</code> <span class="pill ${pxCls}">${pxText[a.proxy_status] || a.proxy_status}</span> ${sharedBadge}</div>${proxyWarnDetail}`
+      : `<div class="ic-text" style="font-size:11px;margin-top:2px;color:var(--warn)">${ic("i-info")}${esc(pxWarnTitle || "No proxy configured (currently using direct local connection; tasks are not blocked. For multiple accounts on the same platform, it is recommended to configure separate proxies to prevent linking)")}</div>`;
     const browserLine = a.environment
-      ? `<div class="mut" style="font-size:11px;margin-top:2px">浏览器 ${esc(loginEnvironmentText(a.environment))}</div>`
+      ? `<div class="mut" style="font-size:11px;margin-top:2px">Browser ${esc(loginEnvironmentText(a.environment))}</div>`
       : "";
     const fingerprintPlace = [a.fingerprint_country, a.fingerprint_region, a.fingerprint_city]
       .filter(Boolean).join(" · ");
     const fingerprintLine = a.fingerprint_ip
-      ? `<div class="mut" style="font-size:11px;margin-top:2px">指纹 ${esc(a.fingerprint_id || "-")} · IP ${esc(a.fingerprint_ip)} · ${esc(fingerprintPlace || a.fingerprint_timezone || "未知地区")}${a.exit_ip && !a.fingerprint_ip_matches_exit ? ' <span class="pill invalid">与当前出口不一致</span>' : ""}</div>`
-      : `<div class="mut" style="font-size:11px;margin-top:2px">指纹尚未按出口 IP 生成</div>`;
+      ? `<div class="mut" style="font-size:11px;margin-top:2px">Fingerprint ${esc(a.fingerprint_id || "-")} · IP ${esc(a.fingerprint_ip)} · ${esc(fingerprintPlace || a.fingerprint_timezone || "Unknown region")}${a.exit_ip && !a.fingerprint_ip_matches_exit ? ' <span class="pill invalid">Does not match the current exit</span>' : ""}</div>`
+      : `<div class="mut" style="font-size:11px;margin-top:2px">Fingerprint not yet generated by exit IP</div>`;
     const isolationLine = a.profile_isolated
-      ? `<div class="mut" style="font-size:11px;margin-top:2px">环境隔离 <span class="pill active">独立 Profile ${esc(a.profile_isolation_id || "")}</span></div>`
-      : `<div class="ic-text" style="font-size:11px;margin-top:2px;color:var(--danger)">${ic("i-info")}环境隔离异常：Profile 与其他账号重复或尚未分配</div>`;
+      ? `<div class="mut" style="font-size:11px;margin-top:2px">Environment isolation <span class="pill active">Standalone Profile ${esc(a.profile_isolation_id || "")}</span></div>`
+      : `<div class="ic-text" style="font-size:11px;margin-top:2px;color:var(--danger)">${ic("i-info")}Environment isolation issue: Profile duplicates another account or is unassigned</div>`;
     const environmentCheck = a.environment_check;
     const checkLine = environmentCheck && environmentCheck.enabled
-      ? `<div class="mut" style="font-size:11px;margin-top:2px">环境体检 <span class="pill ${environmentCheck.required ? "pending" : "active"}">${environmentCheck.required ? "待打开" : "已提示"}</span>${environmentCheck.last_opened_at ? ` · ${new Date(environmentCheck.last_opened_at).toLocaleString()}` : " · 新环境首次启动自动打开"}</div>`
+      ? `<div class="mut" style="font-size:11px;margin-top:2px">Environment checkup <span class="pill ${environmentCheck.required ? "pending" : "active"}">${environmentCheck.required ? "Pending open" : "Prompted"}</span>${environmentCheck.last_opened_at ? ` · ${new Date(environmentCheck.last_opened_at).toLocaleString()}` : " · Auto-opens on first launch in a new environment"}</div>`
       : "";
     const reloginButton = isXhs && !a.has_read_login
-      ? `<button class="sm warning-action" onclick="relogin(${a.id},'read')">补读取登录</button>`
+      ? `<button class="sm warning-action" onclick="relogin(${a.id},'read')">Redo read login</button>`
       : (a.status === "invalid"
-          ? `<button class="sm warning-action" onclick="relogin(${a.id})">重新登录</button>`
-          : `<button class="ghost sm" onclick="relogin(${a.id})" title="${isXhs ? "重新扫码登录当前授权" : "重新扫码登录"}">重新登录</button>`);
+          ? `<button class="sm warning-action" onclick="relogin(${a.id})">Log in again</button>`
+          : `<button class="ghost sm" onclick="relogin(${a.id})" title="${isXhs ? "Rescan QR code to log in to the current authorization" : "Rescan QR code to log in"}">Log in again</button>`);
     const creatorLoginButton = isXhs && !a.has_creator
-      ? `<button class="ghost sm" onclick="relogin(${a.id},'creator')">补创作登录</button>` : "";
+      ? `<button class="ghost sm" onclick="relogin(${a.id},'creator')">Redo creator login</button>` : "";
     const accountStatusLabel = a.status === "invalid"
-      ? "登录失效" : (isXhs && !a.has_read_login && a.has_creator ? "创作登录正常" : "正常");
+      ? "Login expired" : (isXhs && !a.has_read_login && a.has_creator ? "Creator login OK" : "Normal");
     return `<tr data-account-id="${a.id}">
       <td>
         <div class="user-cell">
-          ${a.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(a.avatar))}" alt="" referrerpolicy="no-referrer">` : `<span class="wb-avatar-fallback" aria-hidden="true">${esc((a.nickname || "账").slice(0, 1))}</span>`}
+          ${a.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(a.avatar))}" alt="" referrerpolicy="no-referrer">` : `<span class="wb-avatar-fallback" aria-hidden="true">${esc((a.nickname || "Account").slice(0, 1))}</span>`}
           <div>
-            <button type="button" class="wb-account-name" data-account-detail="${a.id}" aria-haspopup="dialog">${esc(a.nickname || "未命名账号")}${ic("i-next")}</button>
-            <div class="wb-account-meta">${idline || `账号 #${a.id}`} · ${a.monitor_count || 0} 个监控</div>
-            <div class="wb-account-pills">${pill}${!a.has_proxy ? directPill : `<span class="pill ${pxCls}">${pxText[a.proxy_status] || "代理状态未知"}</span>${sharedBadge}`}</div>
+            <button type="button" class="wb-account-name" data-account-detail="${a.id}" aria-haspopup="dialog">${esc(a.nickname || "Unnamed account")}${ic("i-next")}</button>
+            <div class="wb-account-meta">${idline || `Account #${a.id}`} · ${a.monitor_count || 0}  monitors</div>
+            <div class="wb-account-pills">${pill}${!a.has_proxy ? directPill : `<span class="pill ${pxCls}">${pxText[a.proxy_status] || "Proxy status unknown"}</span>${sharedBadge}`}</div>
           </div>
         </div>
-        <div data-account-info hidden><div class="wb-inspector-block"><h3>账号资料</h3><p>${idline}</p><p>${esc(detail)}</p></div>
-          <div class="wb-inspector-block"><h3>网络与环境</h3>${proxyLine}${browserLine}${fingerprintLine}${isolationLine}${checkLine}</div></div>
+        <div data-account-info hidden><div class="wb-inspector-block"><h3>Account profile</h3><p>${idline}</p><p>${esc(detail)}</p></div>
+          <div class="wb-inspector-block"><h3>Network & environment</h3>${proxyLine}${browserLine}${fingerprintLine}${isolationLine}${checkLine}</div></div>
       </td>
-      <td><span class="pill ${a.status}">${accountStatusLabel}</span>${work.browser_open ? '<div class="mut" style="margin-top:6px"><span class="pill downloading">浏览器已打开</span></div>' : ""}${Number(task.total || 0) ? `<div class="mut" style="margin-top:6px">${Number(task.running || 0)} 执行中 · ${Number(task.blocked || 0)} 受阻 · ${Number(task.failed || 0)} 失败</div>` : ""}${work.unread_dm ? `<div class="mut" style="margin-top:4px">${Number(work.unread_dm)} 条未读私信</div>` : ""}</td>
+      <td><span class="pill ${a.status}">${accountStatusLabel}</span>${work.browser_open ? '<div class="mut" style="margin-top:6px"><span class="pill downloading">Browser is open</span></div>' : ""}${Number(task.total || 0) ? `<div class="mut" style="margin-top:6px">${Number(task.running || 0)} Running · ${Number(task.blocked || 0)} Blocked · ${Number(task.failed || 0)} Failed</div>` : ""}${work.unread_dm ? `<div class="mut" style="margin-top:4px">${Number(work.unread_dm)} unread DMs</div>` : ""}</td>
       <td class="acttd wb-account-actions">
-        <button class="ghost sm" onclick="openAccountHub(${a.id})" title="查看该账号自己的作品与数据">本账号管理</button>
-        ${a.status === "invalid" ? reloginButton : `<button class="ghost sm" onclick="openAccountBrowser(${a.id})">打开浏览器</button>`}
+        <button class="ghost sm" onclick="openAccountHub(${a.id})" title="View this account's own posts and data">Account Management</button>
+        ${a.status === "invalid" ? reloginButton : `<button class="ghost sm" onclick="openAccountBrowser(${a.id})">Open browser</button>`}
         <span data-account-menu></span>
         <div data-account-actions>
         ${reloginButton}
         ${creatorLoginButton}
-        <button class="ghost sm" onclick="refreshProfile(${a.id})">刷新资料</button>
-        <button class="ghost sm" onclick="openAccountHub(${a.id})" title="查看该账号自己的作品与数据">本账号管理</button>
-        <button class="ghost sm" onclick="openAccountBrowser(${a.id})" title="用该账号登录态弹出真实浏览器窗口,手动收发私信 / 维护 / 抓接口(关窗即保存)">打开浏览器</button>
-        <button class="ghost sm" onclick="setBrowserBackend(${a.id})" title="选择本地 Chrome/Patchright 或开源 Fingerprint Chromium 内核">环境</button>
-        <button class="ghost sm" onclick="manageFingerprint(${a.id})" title="根据账号当前出口 IP 生成稳定指纹、时区、语言和地理位置">指纹</button>
-        ${environmentCheck && environmentCheck.enabled ? `<button class="ghost sm" onclick="checkBrowserEnvironment(${a.id})" title="在该账号独立 Profile 中打开环境检测页，查看实际 IP、时区、WebRTC 和指纹">环境检测</button>` : ""}
-        <button class="ghost sm" onclick="setProxy(${a.id})" title="设置/分配该账号专属代理(防多账号关联)">代理</button>
-        ${a.has_proxy ? `<button class="ghost sm" onclick="testProxy(${a.id})" title="经该代理实连一次,验证可用">测代理</button>` : ""}
-        <button class="ghost sm danger" onclick="delAccount(${a.id})" aria-label="删除账号">${ic("i-trash")}删除</button>
+        <button class="ghost sm" onclick="refreshProfile(${a.id})">Refresh profile</button>
+        <button class="ghost sm" onclick="openAccountHub(${a.id})" title="View this account's own posts and data">Account Management</button>
+        <button class="ghost sm" onclick="openAccountBrowser(${a.id})" title="Open a real browser window with this account's login session to manually send/receive DMs, maintain, or capture APIs (changes are saved when the window closes)">Open browser</button>
+        <button class="ghost sm" onclick="setBrowserBackend(${a.id})" title="Select local Chrome/Patchright or the open-source Fingerprint Chromium kernel">Environment</button>
+        <button class="ghost sm" onclick="manageFingerprint(${a.id})" title="Generate a stable fingerprint, timezone, language, and geolocation based on the account's current exit IP">Fingerprint</button>
+        ${environmentCheck && environmentCheck.enabled ? `<button class="ghost sm" onclick="checkBrowserEnvironment(${a.id})" title="Open the environment check page in this account's isolated profile to view actual IP, timezone, WebRTC, and fingerprint">Environment check</button>` : ""}
+        <button class="ghost sm" onclick="setProxy(${a.id})" title="Set/assign a dedicated proxy for this account (prevents multi-account linking)">Proxy</button>
+        ${a.has_proxy ? `<button class="ghost sm" onclick="testProxy(${a.id})" title="Verified with one live connection through this proxy">Test proxy</button>` : ""}
+        <button class="ghost sm danger" onclick="delAccount(${a.id})" aria-label="Delete account">${ic("i-trash")}Delete</button>
         </div>
       </td>
     </tr>`;
-  }).join("") || empty(3, "还没有账号", "i-user", "用上方按钮扫码登录,或粘贴 Cookie 添加一个账号");
+  }).join("") || empty(3, "No accounts yet", "i-user", "Scan the QR code with the button above, or paste a Cookie to add an account");
   globalThis.CreatorHubWorkbench?.accountsUpdated?.();
   if ($("tb-acc")) $("tb-acc").textContent = accs.length;
   populateAccountSelect();
@@ -4687,7 +4687,7 @@ async function refreshAccounts() {
 let TIKTOK_USERS = [];
 function populateTikTokAccounts() {
   const accounts = ACCOUNTS.filter(a => a.platform === "tiktok" && a.status !== "invalid" && a.has_storage);
-  const options = accOptions(accounts, accounts.length ? "请选择 TikTok 账号" : "暂无可用 TikTok 账号");
+  const options = accOptions(accounts, accounts.length ? "Select a TikTok account" : "No available TikTok accounts");
   for (const id of ["tk-account", "tk-comment-account"]) {
     const select = $(id);
     if (!select) continue;
@@ -4710,29 +4710,29 @@ function renderTikTokUsers() {
       : '<span class="wb-avatar-fallback" aria-hidden="true">' + esc((user.nickname || uniqueId || "T").slice(0, 1)) + '</span>';
     const disabled = uniqueId ? "" : " disabled";
     return '<tr><td><div class="user-cell">' + avatar + '<div><b>'
-      + esc(user.nickname || uniqueId || "未命名用户") + '</b><div class="mut">'
-      + (uniqueId ? "@" + esc(uniqueId) : "缺少 unique_id") + '</div></div></div></td>'
+      + esc(user.nickname || uniqueId || "Unnamed user") + '</b><div class="mut">'
+      + (uniqueId ? "@" + esc(uniqueId) : "Missing unique_id") + '</div></div></div></td>'
       + '<td><code>' + esc(user.uid || "—") + '</code><div class="mut" title="' + esc(secUid)
       + '">sec_uid ' + esc(secUid ? secUid.slice(0, 22) + (secUid.length > 22 ? "…" : "") : "—") + '</div></td>'
-      + '<td>' + fmtNum(user.follower_count || 0) + ' 粉丝<div class="mut">'
-      + fmtNum(user.following_count || 0) + ' 关注 · ' + fmtNum(user.video_count || 0) + ' 视频</div></td>'
+      + '<td>' + fmtNum(user.follower_count || 0) + ' Followers<div class="mut">'
+      + fmtNum(user.following_count || 0) + ' Following · ' + fmtNum(user.video_count || 0) + ' Video</div></td>'
       + '<td class="wrap" style="max-width:260px" title="' + esc(user.signature || "") + '">' + esc((user.signature || "—").slice(0, 120)) + '</td>'
-      + '<td class="acttd"><button class="ghost sm"' + disabled + ' onclick="runTikTokUserAction(' + index + ',\'follow\')">关注</button>'
-      + '<button class="ghost sm"' + disabled + ' onclick="runTikTokUserAction(' + index + ',\'unfollow\')">取关</button>'
-      + '<button class="ghost sm"' + disabled + ' onclick="runTikTokUserAction(' + index + ',\'send_dm\')">私信</button></td></tr>';
-  }).join("") || empty(5, "暂无 TikTok 用户结果", "i-user", "选择已登录账号并输入昵称或 unique_id 搜索");
+      + '<td class="acttd"><button class="ghost sm"' + disabled + ' onclick="runTikTokUserAction(' + index + ',\'follow\')">Follow</button>'
+      + '<button class="ghost sm"' + disabled + ' onclick="runTikTokUserAction(' + index + ',\'unfollow\')">Unfollow</button>'
+      + '<button class="ghost sm"' + disabled + ' onclick="runTikTokUserAction(' + index + ',\'send_dm\')">DM</button></td></tr>';
+  }).join("") || empty(5, "No TikTok user results", "i-user", "Select a logged-in account and enter a nickname or unique_id to search");
 }
 async function searchTikTokUsers() {
   const accountId = Number($("tk-account")?.value || 0);
   const keyword = $("tk-user-query")?.value.trim() || "";
   const maxResults = Math.max(1, Math.min(100, Number($("tk-user-limit")?.value || 30)));
   let valid = true;
-  valid = setFieldError($("tk-account"), !accountId ? "请选择 TikTok 账号" : "") && valid;
-  valid = setFieldError($("tk-user-query"), !keyword ? "请输入用户关键词" : "") && valid;
+  valid = setFieldError($("tk-account"), !accountId ? "Select a TikTok account" : "") && valid;
+  valid = setFieldError($("tk-user-query"), !keyword ? "Enter user keywords" : "") && valid;
   if (!valid) return;
   const status = $("tk-user-status");
-  if (status) status.textContent = "正在通过已登录页面搜索…";
-  await withBusy(evtBtn(), "搜索中", async () => {
+  if (status) status.textContent = "Searching via the logged-in page…";
+  await withBusy(evtBtn(), "Searching", async () => {
     try {
       const result = await api("/api/tiktok/users/search", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -4741,13 +4741,13 @@ async function searchTikTokUsers() {
       TIKTOK_USERS = Array.isArray(result.items) ? result.items : [];
       renderTikTokUsers();
       if (status) status.textContent = result.error
-        ? "返回 " + TIKTOK_USERS.length + " 个结果；" + result.error
-        : "找到 " + TIKTOK_USERS.length + " 个用户";
+        ? "Back " + TIKTOK_USERS.length + "  results;" + result.error
+        : "Found " + TIKTOK_USERS.length + "  users";
     } catch (e) {
       TIKTOK_USERS = [];
       renderTikTokUsers();
-      if (status) status.textContent = "搜索失败：" + e.message;
-      toast("TikTok 用户搜索失败：" + e.message, "err");
+      if (status) status.textContent = "Search failed: " + e.message;
+      toast("TikTok user search failed:" + e.message, "err");
     }
   });
 }
@@ -4755,21 +4755,21 @@ async function runTikTokUserAction(index, action) {
   const user = TIKTOK_USERS[index];
   if (!user) return;
   const accountId = Number($("tk-account")?.value || 0);
-  if (!accountId) { toast("请选择 TikTok 执行账号", "err"); return; }
-  const labels = { follow: "关注", unfollow: "取关", send_dm: "私信" };
+  if (!accountId) { toast("Select a TikTok execution account", "err"); return; }
+  const labels = { follow: "Follow", unfollow: "Unfollow", send_dm: "DM" };
   let content = "";
   if (action === "send_dm") {
     const value = await uiPrompt({
-      title: "私信 @" + (user.unique_id || user.nickname || "TikTok 用户"),
-      hint: "任务提交后受统一限速和风控控制；无明确回执时需人工核对。",
+      title: "DM @" + (user.unique_id || user.nickname || "TikTok Users"),
+      hint: "After submission, tasks are subject to unified rate limiting and risk control; manual verification is required when no explicit receipt is returned.",
       multiline: true, rows: 4,
     });
     if (value === null) return;
     content = value.trim();
-    if (!content) { toast("私信内容不能为空", "err"); return; }
+    if (!content) { toast("DM content cannot be empty", "err"); return; }
   } else if (!await uiConfirm({
-    title: labels[action] + "确认",
-    message: "确认对 @" + (user.unique_id || user.nickname || "该用户") + " 执行" + labels[action] + "？",
+    title: labels[action] + "Confirm",
+    message: "Confirm action on @" + (user.unique_id || user.nickname || "This user") + " Run" + labels[action] + "？",
     danger: action === "unfollow",
   })) return;
   const runNow = Boolean($("tk-action-run-now")?.checked);
@@ -4785,11 +4785,11 @@ async function runTikTokUserAction(index, action) {
     const uncertain = result.status === "uncertain"
       || String(result.execution_error || "").startsWith("write_uncertain:");
     const message = uncertain
-      ? labels[action] + "已提交，结果待核对：" + (result.execution_error || "请到 TikTok 查看")
-      : result.ran ? labels[action] + "成功" : labels[action] + "任务 #" + result.id + " 已进入队列";
+      ? labels[action] + "Submitted; result pending verification:" + (result.execution_error || "Please check on TikTok")
+      : result.ran ? labels[action] + "Success" : labels[action] + "Task #" + result.id + " Queued";
     toast(message, uncertain ? "info" : result.ran ? "ok" : "info", 7000);
     refreshTaskQueueBadge();
-  } catch (e) { toast(labels[action] + "失败：" + e.message, "err"); }
+  } catch (e) { toast(labels[action] + "Failed:" + e.message, "err"); }
 }
 async function createTikTokCommentTask() {
   const accountId = Number($("tk-comment-account")?.value || 0);
@@ -4799,13 +4799,13 @@ async function createTikTokCommentTask() {
   const targetCommentId = $("tk-target-comment-id")?.value.trim() || "";
   const targetText = $("tk-target-text")?.value.trim() || "";
   let valid = true;
-  valid = setFieldError($("tk-comment-account"), !accountId ? "请选择 TikTok 账号" : "") && valid;
-  valid = setFieldError($("tk-aweme-id"), !awemeId ? "请输入作品链接或 ID" : "") && valid;
-  valid = setFieldError($("tk-author-id"), /^\d+$/.test(awemeId) && !authorUniqueId ? "只填作品 ID 时需填写作者 @username" : "") && valid;
-  valid = setFieldError($("tk-comment-content"), !content ? "请输入评论内容" : "") && valid;
-  valid = setFieldError($("tk-target-text"), targetCommentId && !targetText ? "回复任务需填写目标评论原文" : "") && valid;
+  valid = setFieldError($("tk-comment-account"), !accountId ? "Select a TikTok account" : "") && valid;
+  valid = setFieldError($("tk-aweme-id"), !awemeId ? "Enter a post link or ID" : "") && valid;
+  valid = setFieldError($("tk-author-id"), /^\d+$/.test(awemeId) && !authorUniqueId ? "When entering only the post ID, the author's @username is required" : "") && valid;
+  valid = setFieldError($("tk-comment-content"), !content ? "Enter a comment" : "") && valid;
+  valid = setFieldError($("tk-target-text"), targetCommentId && !targetText ? "Reply tasks require the original text of the target comment" : "") && valid;
   if (!valid) return;
-  await withBusy(evtBtn(), "提交中", async () => {
+  await withBusy(evtBtn(), "Submitting", async () => {
     try {
       const result = await api("/api/tiktok/comment-tasks", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -4819,8 +4819,8 @@ async function createTikTokCommentTask() {
       const uncertain = result.status === "uncertain"
         || String(result.execution_error || "").startsWith("write_uncertain:");
       const message = uncertain
-        ? "评论已提交，结果待核对：" + (result.execution_error || "请到 TikTok 查看")
-        : result.ran ? "评论已发布" : "评论任务 #" + result.id + " 已进入队列";
+        ? "Comment submitted, result pending verification:" + (result.execution_error || "Please check on TikTok")
+        : result.ran ? "Comment published" : "Comment task #" + result.id + " Queued";
       toast(message, uncertain ? "info" : result.ran ? "ok" : "info", 7000);
       if (!uncertain) {
         $("tk-comment-content").value = "";
@@ -4830,11 +4830,11 @@ async function createTikTokCommentTask() {
       }
       refreshCommentTasks();
       refreshTaskQueueBadge();
-    } catch (e) { toast("TikTok 评论任务创建失败：" + e.message, "err"); }
+    } catch (e) { toast("Failed to create TikTok comment task:" + e.message, "err"); }
   });
 }
 
-// ── YouTube 互动、真实观看、养号与多频道工具 ──
+// ── YouTube engagement, real watching, warming & multi-channel tools ──
 let YT_SEARCH_ITEMS = [];
 let YT_SEARCH_SCOPE = "videos";
 let YT_MANAGED_CHANNELS = [];
@@ -4842,7 +4842,7 @@ let YT_WARMUP_ITEMS = [];
 
 function populateYouTubeToolsAccounts() {
   const accounts = ACCOUNTS.filter(a => a.platform === "youtube" && a.status !== "invalid" && a.has_storage);
-  const options = accOptions(accounts, accounts.length ? "请选择 YouTube 账号" : "暂无可用 YouTube 账号");
+  const options = accOptions(accounts, accounts.length ? "Select a YouTube account" : "No available YouTube accounts");
   for (const id of ["yt-act-account", "yt-watch-account", "yt-warmup-account", "yt-search-account"]) {
     const select = $(id);
     if (!select) continue;
@@ -4879,14 +4879,14 @@ function syncYouTubeInteractForm() {
   const inp = $("yt-act-target");
   if (lbl && inp) {
     if (isSub) {
-      lbl.textContent = "目标频道或视频链接";
-      inp.placeholder = "https://www.youtube.com/@handle、/channel/UC... 或该频道任一视频链接";
+      lbl.textContent = "Target channel or video link";
+      inp.placeholder = "https://www.youtube.com/@handle, /channel/UC..., or any video link from that channel";
     } else if (isCommentLike || isReply) {
-      lbl.textContent = "目标评论链接或视频链接";
-      inp.placeholder = "含 ?lc=... 的评论直链，或粘贴视频链接并在下方填入目标评论 ID";
+      lbl.textContent = "Target comment link or video link";
+      inp.placeholder = "Contains a direct comment link with ?lc=..., or paste the video link and enter the target comment ID below";
     } else {
-      lbl.textContent = "目标视频 / Shorts 链接或 11 位 ID";
-      inp.placeholder = "https://www.youtube.com/watch?v=...、youtu.be/...、/shorts/... 或 11 位视频 ID";
+      lbl.textContent = "Target video / Shorts link or 11-character ID";
+      inp.placeholder = "https://www.youtube.com/watch?v=..., youtu.be/..., /shorts/..., or an 11-character video ID";
     }
   }
 }
@@ -4917,32 +4917,32 @@ async function runYouTubeInteract() {
   const channelName = $("yt-act-channel")?.value.trim() || "";
 
   let valid = true;
-  valid = setFieldError($("yt-act-account"), !accountId ? "请选择可用的 YouTube 账号" : "") && valid;
+  valid = setFieldError($("yt-act-account"), !accountId ? "Select an available YouTube account" : "") && valid;
   if (action !== "change_profile_name") {
-    valid = setFieldError($("yt-act-target"), !targetUrl ? "请输入目标链接或 ID" : "") && valid;
+    valid = setFieldError($("yt-act-target"), !targetUrl ? "Enter the target link or ID" : "") && valid;
   } else {
     setFieldError($("yt-act-target"), "");
-    valid = setFieldError($("yt-act-new-name"), !newName ? "请输入新的频道展示名称" : "") && valid;
+    valid = setFieldError($("yt-act-new-name"), !newName ? "Enter a new channel display name" : "") && valid;
   }
   if (action === "comment" || action === "reply_comment") {
-    valid = setFieldError($("yt-act-comment"), !commentText ? "请输入评论或回复内容" : "") && valid;
+    valid = setFieldError($("yt-act-comment"), !commentText ? "Enter a comment or reply" : "") && valid;
   } else {
     setFieldError($("yt-act-comment"), "");
   }
   if (!valid) return;
 
   const actionLabels = {
-    like: "视频点赞", unlike: "取消点赞", dislike: "视频点踩", undislike: "取消点踩",
-    subscribe: "订阅频道", unsubscribe: "取消订阅",
-    comment: "发表评论", reply_comment: "回复评论",
-    like_comment: "点赞评论", unlike_comment: "取消评论点赞",
-    like_video_comments: "批量点赞评论", change_profile_name: "修改频道名称",
+    like: "Video like", unlike: "Unlike", dislike: "Video dislike", undislike: "Remove dislike",
+    subscribe: "Subscribe to channel", unsubscribe: "Unsubscribe",
+    comment: "Post comment", reply_comment: "Reply to comments",
+    like_comment: "Like comment", unlike_comment: "Unlike comment",
+    like_video_comments: "Bulk like comments", change_profile_name: "Edit channel name",
   };
   const label = actionLabels[action] || action;
   const status = $("yt-act-status");
-  if (status) status.textContent = `正在打开隔离浏览器执行「${label}」…`;
+  if (status) status.textContent = `Opening isolated browser to run "${label}」…`;
 
-  await withBusy(evtBtn(), "执行中", async () => {
+  await withBusy(evtBtn(), "Running", async () => {
     try {
       const res = await api("/api/youtube/interact", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -4955,17 +4955,17 @@ async function runYouTubeInteract() {
       });
       let extra = "";
       if (res.result && typeof res.result === "object") {
-        if (typeof res.result.liked_count === "number") extra = `（共点赞 ${res.result.liked_count} 条评论）`;
-        else if (res.result.comment_id) extra = `（评论链接/ID：${res.result.comment_id}）`;
-        else if (res.result.new_name) extra = `（新名称：${res.result.new_name}）`;
+        if (typeof res.result.liked_count === "number") extra = `(Total likes ${res.result.liked_count}  comments)`;
+        else if (res.result.comment_id) extra = `(Comment link/ID: ${res.result.comment_id}）`;
+        else if (res.result.new_name) extra = `(New name: ${res.result.new_name}）`;
       }
-      if (status) status.textContent = `${label}执行成功${extra}`;
-      toast(`YouTube ${label}成功${extra}`, "ok", 6000);
+      if (status) status.textContent = `${label}Execution succeeded${extra}`;
+      toast(`YouTube ${label}Success ${extra}`, "ok", 6000);
       if (action === "comment" || action === "reply_comment") $("yt-act-comment").value = "";
       refreshTaskQueueBadge();
     } catch (e) {
-      if (status) status.textContent = `${label}失败：${e.message}`;
-      toast(`YouTube ${label}失败：${e.message}`, "err", 7000);
+      if (status) status.textContent = `${label}Failed: ${e.message}`;
+      toast(`YouTube ${label}Failed: ${e.message}`, "err", 7000);
     }
   });
 }
@@ -4984,16 +4984,16 @@ async function runYouTubeWatch() {
   const channelName = $("yt-watch-channel")?.value.trim() || "";
 
   let valid = true;
-  valid = setFieldError($("yt-watch-account"), !accountId ? "请选择可用的 YouTube 账号" : "") && valid;
-  valid = setFieldError($("yt-watch-url"), !videoUrl ? "请输入视频/Shorts 链接或 11 位 ID" : "") && valid;
+  valid = setFieldError($("yt-watch-account"), !accountId ? "Select an available YouTube account" : "") && valid;
+  valid = setFieldError($("yt-watch-url"), !videoUrl ? "Enter a video/Shorts link or 11-character ID" : "") && valid;
   if (!valid) return;
 
   const status = $("yt-watch-status");
   const resultBox = $("yt-watch-result");
-  if (status) status.textContent = "正在隔离浏览器中真实播放视频，请勿提前关闭窗口…";
+  if (status) status.textContent = "Actually playing the video in the isolated browser; do not close the window early…";
   if (resultBox) { resultBox.classList.add("hidden"); resultBox.innerHTML = ""; }
 
-  await withBusy(evtBtn(), "观看中", async () => {
+  await withBusy(evtBtn(), "Watching", async () => {
     try {
       const res = await api("/api/youtube/watch", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -5007,21 +5007,21 @@ async function runYouTubeWatch() {
       });
       const st = res.stats || {};
       const pctText = st.view_percentage != null ? `${st.view_percentage}%` : "—";
-      const durText = st.video_duration ? `${st.video_duration}s` : "未知";
-      if (status) status.textContent = `观看完成：已看 ${st.view_time || 0} 秒（约 ${pctText}）`;
+      const durText = st.video_duration ? `${st.video_duration}s` : "Unknown";
+      if (status) status.textContent = `Watch completed: watched ${st.view_time || 0} sec (approx. ${pctText}）`;
       if (resultBox) {
         resultBox.classList.remove("hidden");
         resultBox.innerHTML =
           `<div class="platform-callout" role="status"><svg aria-hidden="true"><use href="#i-check"/></svg>`
-          + `<div><b>真实观看完成 · ${esc(res.video_id || "")}</b>`
-          + `<p>实际观看 <b>${esc(String(st.view_time || 0))} 秒</b>（完播占比 ${esc(pctText)} / 视频总长 ${esc(durText)}）`
-          + ` · 点赞：${st.liked ? "已赞" : "未执行"} · 订阅：${st.subscribed ? "已订阅" : "未执行"} · 评论：${st.commented ? "已发布" : "未执行"}</p></div></div>`;
+          + `<div><b>Real full watch · ${esc(res.video_id || "")}</b>`
+          + `<p>Actual views <b>${esc(String(st.view_time || 0))} sec</b>(Watch-through rate ${esc(pctText)} / Total video length ${esc(durText)}）`
+          + ` · Likes: ${st.liked ? "Liked" : "Not executed"} · Subscribed: ${st.subscribed ? "Subscribed" : "Not executed"} · Comment: ${st.commented ? "Published" : "Not executed"}</p></div></div>`;
       }
-      toast("YouTube 视频观看完成", "ok", 6000);
+      toast("YouTube video watch completed", "ok", 6000);
       refreshTaskQueueBadge();
     } catch (e) {
-      if (status) status.textContent = "观看失败：" + e.message;
-      toast("YouTube 视频观看失败：" + e.message, "err", 7000);
+      if (status) status.textContent = "Watch failed:" + e.message;
+      toast("YouTube video watch failed:" + e.message, "err", 7000);
     }
   });
 }
@@ -5036,9 +5036,9 @@ function renderYouTubeWarmupResults() {
       ? `<a href="${esc(safe)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>`
       : esc(url || "—");
     return `<tr><td class="wrap">${linkHtml}</td>`
-      + `<td>${esc(String(item.watched_seconds || 0))} 秒</td>`
-      + `<td><span class="pill ${item.liked ? "ok" : ""}">${item.liked ? "已随机点赞" : "仅观看"}</span></td></tr>`;
-  }).join("") || empty(3, "暂无养号记录", "i-sparkles", "输入兴趣关键词后点击「启动养号浏览」执行");
+      + `<td>${esc(String(item.watched_seconds || 0))} sec</td>`
+      + `<td><span class="pill ${item.liked ? "ok" : ""}">${item.liked ? "Random likes completed" : "Watch only"}</span></td></tr>`;
+  }).join("") || empty(3, "No account-warming records", "i-sparkles", "Enter interest keywords, then click \"Start Account-Warming Browsing\" to run");
 }
 
 async function runYouTubeWarmup() {
@@ -5049,14 +5049,14 @@ async function runYouTubeWarmup() {
   const likeProbability = Math.max(0, Math.min(100, Number($("yt-warmup-prob")?.value || 50))) / 100;
 
   let valid = true;
-  valid = setFieldError($("yt-warmup-account"), !accountId ? "请选择可用的 YouTube 账号" : "") && valid;
-  valid = setFieldError($("yt-warmup-keyword"), !keyword ? "请输入养号搜索关键词" : "") && valid;
+  valid = setFieldError($("yt-warmup-account"), !accountId ? "Select an available YouTube account" : "") && valid;
+  valid = setFieldError($("yt-warmup-keyword"), !keyword ? "Enter account-warming search keywords" : "") && valid;
   if (!valid) return;
 
   const status = $("yt-warmup-status");
-  if (status) status.textContent = `正在搜索「${keyword}」并模拟浏览观看（共 ${maxVideos} 条）…`;
+  if (status) status.textContent = `Searching "${keyword}」 and simulate browsing/watching (total ${maxVideos} )…`;
 
-  await withBusy(evtBtn(), "养号中", async () => {
+  await withBusy(evtBtn(), "Farming in progress", async () => {
     try {
       const res = await api("/api/youtube/warmup", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -5069,12 +5069,12 @@ async function runYouTubeWarmup() {
       YT_WARMUP_ITEMS = Array.isArray(sum.videos) ? sum.videos : [];
       renderYouTubeWarmupResults();
       const likedN = sum.liked_count != null ? sum.liked_count : YT_WARMUP_ITEMS.filter(v => v.liked).length;
-      if (status) status.textContent = `养号完成：观看 ${sum.watched_count || YT_WARMUP_ITEMS.length} 条视频，随机点赞 ${likedN} 条`;
-      toast(`YouTube 养号完成（观看 ${sum.watched_count || YT_WARMUP_ITEMS.length} 条 / 点赞 ${likedN} 条）`, "ok", 6000);
+      if (status) status.textContent = `Farming completed: watched ${sum.watched_count || YT_WARMUP_ITEMS.length} videos, randomly like ${likedN} items`;
+      toast(`YouTube warming completed (watched ${sum.watched_count || YT_WARMUP_ITEMS.length} items / likes ${likedN} )`, "ok", 6000);
       refreshTaskQueueBadge();
     } catch (e) {
-      if (status) status.textContent = "养号失败：" + e.message;
-      toast("YouTube 养号失败：" + e.message, "err", 7000);
+      if (status) status.textContent = "Farming failed:" + e.message;
+      toast("YouTube warming failed:" + e.message, "err", 7000);
     }
   });
 }
@@ -5090,19 +5090,19 @@ function renderYouTubeSearchResults() {
       const av = ch.avatar
         ? `<img class="avatar" src="${esc(safeMediaUrl(ch.avatar))}" alt="" referrerpolicy="no-referrer">`
         : `<span class="wb-avatar-fallback" aria-hidden="true">${esc((ch.nickname || "Y").slice(0, 1))}</span>`;
-      return `<tr><td><div class="user-cell">${av}<div><b>${esc(ch.nickname || handle || "未命名频道")}</b><div class="mut">${esc((ch.signature || "").slice(0, 80))}</div></div></div></td>`
+      return `<tr><td><div class="user-cell">${av}<div><b>${esc(ch.nickname || handle || "Unnamed channel")}</b><div class="mut">${esc((ch.signature || "").slice(0, 80))}</div></div></div></td>`
         + `<td><code>${esc(handle || "—")}</code></td>`
-        + `<td>${fmtNum(ch.follower_count || 0)} 订阅<div class="mut">${fmtNum(ch.aweme_count || 0)} 视频</div></td>`
-        + `<td class="acttd"><button class="ghost sm" onclick="quickYouTubeResultAction(${idx},'subscribe')">订阅</button>`
-        + (safe ? `<a class="btn ghost sm" href="${esc(safe)}" target="_blank" rel="noopener noreferrer">主页</a>` : "")
+        + `<td>${fmtNum(ch.follower_count || 0)} Subscribe<div class="mut">${fmtNum(ch.aweme_count || 0)} Video</div></td>`
+        + `<td class="acttd"><button class="ghost sm" onclick="quickYouTubeResultAction(${idx},'subscribe')">Subscribe</button>`
+        + (safe ? `<a class="btn ghost sm" href="${esc(safe)}" target="_blank" rel="noopener noreferrer">Profile</a>` : "")
         + `</td></tr>`;
-    }).join("") || empty(4, "暂无频道搜索结果", "i-search", "输入关键词并选择「频道」范围搜索");
+    }).join("") || empty(4, "No channel search results", "i-search", "Enter keywords and select \"Channels\" as the search scope");
     return;
   }
 
   body.innerHTML = YT_SEARCH_ITEMS.map((v, idx) => {
     const vid = String(v.video_id || "");
-    const title = String(v.title || v.desc || vid || "未命名视频");
+    const title = String(v.title || v.desc || vid || "Untitled video");
     const author = String(v.author_name || "");
     const handle = String(v.channel_handle || v.channel_id || "");
     const url = String(v.source_url || (vid ? `https://www.youtube.com/watch?v=${vid}` : ""));
@@ -5110,14 +5110,14 @@ function renderYouTubeSearchResults() {
     const dur = v.duration ? `${Math.floor(v.duration / 60)}:${String(v.duration % 60).padStart(2, "0")}` : "";
     return `<tr><td class="wrap" style="max-width:340px"><b>${esc(title.slice(0, 96))}</b><div class="mut">${esc(vid)}${dur ? " · " + esc(dur) : ""}${v.published_text ? " · " + esc(v.published_text) : ""}</div></td>`
       + `<td>${esc(author || "—")}<div class="mut"><code>${esc(handle || "—")}</code></div></td>`
-      + `<td>${fmtNum(v.play_count || 0)} 播放</td>`
+      + `<td>${fmtNum(v.play_count || 0)} Plays</td>`
       + `<td class="acttd">`
-      + `<button class="ghost sm" onclick="quickYouTubeResultAction(${idx},'like')">点赞</button>`
-      + `<button class="ghost sm" onclick="quickYouTubeResultAction(${idx},'watch')">观看</button>`
-      + `<button class="ghost sm" onclick="quickYouTubeResultAction(${idx},'comment')">评论</button>`
-      + (safe ? `<a class="btn ghost sm" href="${esc(safe)}" target="_blank" rel="noopener noreferrer">打开</a>` : "")
+      + `<button class="ghost sm" onclick="quickYouTubeResultAction(${idx},'like')">Like</button>`
+      + `<button class="ghost sm" onclick="quickYouTubeResultAction(${idx},'watch')">Watch</button>`
+      + `<button class="ghost sm" onclick="quickYouTubeResultAction(${idx},'comment')">Comment</button>`
+      + (safe ? `<a class="btn ghost sm" href="${esc(safe)}" target="_blank" rel="noopener noreferrer">Open</a>` : "")
       + `</td></tr>`;
-  }).join("") || empty(4, "暂无 YouTube 搜索结果", "i-search", "输入关键词可筛选搜索视频或频道，并一键带入点赞 / 观看 / 评论");
+  }).join("") || empty(4, "No YouTube search results", "i-search", "Enter keywords to filter searched videos or channels, and import likes / views / comments with one click");
 }
 
 async function searchYouTubeTools() {
@@ -5130,14 +5130,14 @@ async function searchYouTubeTools() {
   const limit = Math.max(1, Math.min(120, Number($("yt-search-limit")?.value || 20)));
 
   let valid = true;
-  valid = setFieldError($("yt-search-account"), !accountId ? "请选择可用的 YouTube 账号" : "") && valid;
-  valid = setFieldError($("yt-search-query"), !keyword ? "请输入搜索关键词" : "") && valid;
+  valid = setFieldError($("yt-search-account"), !accountId ? "Select an available YouTube account" : "") && valid;
+  valid = setFieldError($("yt-search-query"), !keyword ? "Enter search keywords" : "") && valid;
   if (!valid) return;
 
   const status = $("yt-search-status");
-  if (status) status.textContent = "正在搜索 YouTube…";
+  if (status) status.textContent = "Searching YouTube…";
 
-  await withBusy(evtBtn(), "搜索中", async () => {
+  await withBusy(evtBtn(), "Searching", async () => {
     try {
       const res = await api("/api/youtube/search", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -5154,14 +5154,14 @@ async function searchYouTubeTools() {
       renderYouTubeSearchResults();
       if (status) {
         status.textContent = res.error
-          ? `返回 ${YT_SEARCH_ITEMS.length} 条（${res.source || "api"}）；${res.error}`
-          : `共找到 ${YT_SEARCH_ITEMS.length} 条${scope === "channels" ? "频道" : "视频"}（通道：${res.source || "api"}）`;
+          ? `Back to ${YT_SEARCH_ITEMS.length}  (${res.source || "api"}）；${res.error}`
+          : `Found $ in total{YT_SEARCH_ITEMS.length} items${scope === "channels" ? "Channel" : "Video"}(Channel: ${res.source || "api"}）`;
       }
     } catch (e) {
       YT_SEARCH_ITEMS = [];
       renderYouTubeSearchResults();
-      if (status) status.textContent = "搜索失败：" + e.message;
-      toast("YouTube 搜索失败：" + e.message, "err");
+      if (status) status.textContent = "Search failed: " + e.message;
+      toast("YouTube search failed:" + e.message, "err");
     }
   });
 }
@@ -5170,18 +5170,18 @@ async function quickYouTubeResultAction(index, mode) {
   const item = YT_SEARCH_ITEMS[index];
   if (!item) return;
   const accountId = Number($("yt-search-account")?.value || 0);
-  if (!accountId) { toast("请先选择 YouTube 执行账号", "err"); return; }
+  if (!accountId) { toast("Please select a YouTube execution account first", "err"); return; }
   const isCh = YT_SEARCH_SCOPE === "channels";
   const targetUrl = isCh
     ? String(item.url || (item.unique_id ? `https://www.youtube.com/${item.unique_id}` : item.sec_uid || ""))
     : String(item.source_url || (item.video_id ? `https://www.youtube.com/watch?v=${item.video_id}` : ""));
-  if (!targetUrl) { toast("该条目缺少有效链接", "err"); return; }
+  if (!targetUrl) { toast("This entry is missing a valid link", "err"); return; }
 
   if (mode === "watch") {
     if ($("yt-watch-account")) { $("yt-watch-account").value = String(accountId); $("yt-watch-account")._csSync?.(); }
     if ($("yt-watch-url")) $("yt-watch-url").value = targetUrl;
     globalThis.CreatorHubWorkbench?.showSection?.("youtube-tools", "yt-watch");
-    toast("已带入「真实观看」表单，可调整时长后开始观看", "info");
+    toast("Pre-filled the \"Real Viewing\" form. Adjust the duration and start watching", "info");
     return;
   }
   if (mode === "comment") {
@@ -5191,13 +5191,13 @@ async function quickYouTubeResultAction(index, mode) {
     if ($("yt-act-target")) $("yt-act-target").value = targetUrl;
     globalThis.CreatorHubWorkbench?.showSection?.("youtube-tools", "yt-interact");
     $("yt-act-comment")?.focus();
-    toast("已带入「互动操作 → 发表主评论」，填写内容后执行", "info");
+    toast("Pre-filled \"Interaction\" → \"Post main comment\", fill in the content, then execute", "info");
     return;
   }
-  const label = mode === "subscribe" ? "订阅该频道" : "点赞该视频";
+  const label = mode === "subscribe" ? "Subscribe to this channel" : "Like this video";
   const okConfirm = await uiConfirm({
-    title: `确认${label}`,
-    message: `确认使用当前所选 YouTube 账号对「${item.title || item.nickname || targetUrl}」执行${label}？`,
+    title: `Confirm ${label}`,
+    message: `Confirm using the currently selected YouTube account for "${item.title || item.nickname || targetUrl}」 run ${label}？`,
   });
   if (!okConfirm) return;
   try {
@@ -5210,10 +5210,10 @@ async function quickYouTubeResultAction(index, mode) {
         channel_name: $("yt-act-channel")?.value.trim() || "",
       }),
     });
-    toast(`YouTube ${label}成功`, "ok", 5000);
+    toast(`YouTube ${label}Success`, "ok", 5000);
     refreshTaskQueueBadge();
   } catch (e) {
-    toast(`YouTube ${label}失败：${e.message}`, "err", 7000);
+    toast(`YouTube ${label}Failed: ${e.message}`, "err", 7000);
   }
 }
 
@@ -5226,12 +5226,12 @@ function renderYouTubeManagedChannels() {
     const av = ch.avatar
       ? `<img class="avatar" src="${esc(safeMediaUrl(ch.avatar))}" alt="" referrerpolicy="no-referrer">`
       : `<span class="wb-avatar-fallback" aria-hidden="true">${esc((name || "C").slice(0, 1))}</span>`;
-    return `<tr><td><div class="user-cell">${av}<div><b>${esc(name || "未命名频道")}</b></div></div></td>`
+    return `<tr><td><div class="user-cell">${av}<div><b>${esc(name || "Unnamed channel")}</b></div></div></td>`
       + `<td><code>${esc(handle || "—")}</code></td>`
       + `<td>${esc(ch.subscribers_text || (ch.subscribers_count ? fmtNum(ch.subscribers_count) : "—"))}</td>`
-      + `<td><span class="pill ${ch.is_selected ? "ok" : ""}">${ch.is_selected ? "当前默认" : "可切换"}</span></td>`
-      + `<td class="acttd"><button class="ghost sm" onclick="applyYouTubeBrandChannel(${idx})">设为操作频道</button></td></tr>`;
-  }).join("") || empty(5, "尚未同步多频道列表", "i-user", "点击「同步账号下多频道」读取该 Google 账号下全部个人与品牌频道");
+      + `<td><span class="pill ${ch.is_selected ? "ok" : ""}">${ch.is_selected ? "Current default" : "Switchable"}</span></td>`
+      + `<td class="acttd"><button class="ghost sm" onclick="applyYouTubeBrandChannel(${idx})">Set as active channel</button></td></tr>`;
+  }).join("") || empty(5, "Multi-channel list not synced yet", "i-user", "Click “Sync Multiple Channels Under Account” to read all personal and brand channels under this Google account");
 }
 
 function applyYouTubeBrandChannel(index) {
@@ -5242,15 +5242,15 @@ function applyYouTubeBrandChannel(index) {
   for (const id of ["yt-act-channel", "yt-watch-channel", "pub-yt-channel"]) {
     if ($(id)) $(id).value = name;
   }
-  toast(`已将「${name}」设为当前操作品牌频道（互动 / 观看 / 发布已同步填入）`, "ok", 5000);
+  toast(`Moved "$"{name}」 as the current brand channel for operations (Interact / Watch / Publish filled in sync)`, "ok", 5000);
 }
 
 async function syncYouTubeManagedChannels() {
   const accountId = Number($("yt-search-account")?.value || $("yt-act-account")?.value || 0);
-  if (!accountId) { toast("请先选择可用的 YouTube 账号", "err"); return; }
+  if (!accountId) { toast("Please select an available YouTube account first", "err"); return; }
   const status = $("yt-search-status");
-  if (status) status.textContent = "正在读取当前 Google 账号下的可管理频道列表…";
-  await withBusy(evtBtn(), "同步中", async () => {
+  if (status) status.textContent = "Reading the list of manageable channels under the current Google account…";
+  await withBusy(evtBtn(), "Syncing", async () => {
     try {
       const res = await api("/api/youtube/channels", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -5260,19 +5260,19 @@ async function syncYouTubeManagedChannels() {
       renderYouTubeManagedChannels();
       if (status) {
         status.textContent = res.error
-          ? `已读取 ${YT_MANAGED_CHANNELS.length} 个频道；${res.error}`
-          : `已同步 ${YT_MANAGED_CHANNELS.length} 个可管理频道（通道：${res.source || "api"}）`;
+          ? `Read ${YT_MANAGED_CHANNELS.length}  channels; ${res.error}`
+          : `Synced ${YT_MANAGED_CHANNELS.length}  manageable channels (tunnel: ${res.source || "api"}）`;
       }
-      toast(`已同步 ${YT_MANAGED_CHANNELS.length} 个 YouTube 频道`, "ok");
+      toast(`Synced ${YT_MANAGED_CHANNELS.length}  YouTube channels`, "ok");
     } catch (e) {
-      if (status) status.textContent = "同步多频道失败：" + e.message;
-      toast("同步多频道失败：" + e.message, "err");
+      if (status) status.textContent = "Failed to sync multiple channels:" + e.message;
+      toast("Failed to sync multiple channels:" + e.message, "err");
     }
   });
 }
 
-// 06-risk-center.js — 风控中心看板、场景方案与分项规则开关、人工验证解除与审计日志。
-// ═══════════ 风控中心 ═══════════
+// 06-risk-center.js — Risk control center dashboard, scenario presets and per-rule switches, manual verification release, and audit logs.
+// ═══════════ Risk Control Center ═══════════
 let RISK_ACCOUNTS = [];
 let RISK_CONFIG = null;
 let RISK_DIRTY = false;
@@ -5289,17 +5289,17 @@ function riskTime(value) {
 function autoRunHint(value) {
   const date = riskDate(value);
   if (!date) return "";
-  const label = date.getTime() > Date.now() ? `下次最早 ${riskTime(value)}` : "已到期，等待调度";
-  return `<div class="mut" title="自动任务的最早调度时间；仍需满足账号风控、并发和队列条件">${esc(label)}</div>`;
+  const label = date.getTime() > Date.now() ? `Earliest next ${riskTime(value)}` : "Expired, waiting for scheduling";
+  return `<div class="mut" title="Earliest time auto tasks can be scheduled; account risk controls, concurrency, and queue conditions still apply">${esc(label)}</div>`;
 }
 function riskDuration(seconds) {
   let left = Math.max(0, Math.ceil(Number(seconds) || 0));
-  if (!left) return "已到期";
+  if (!left) return "Expired";
   const days = Math.floor(left / 86400); left %= 86400;
   const hours = Math.floor(left / 3600); left %= 3600;
   const minutes = Math.floor(left / 60), remainder = left % 60;
-  return [days ? `${days}天` : "", hours ? `${hours}小时` : "", minutes ? `${minutes}分钟` : "",
-    !days && !hours && remainder ? `${remainder}秒` : ""].filter(Boolean).join("");
+  return [days ? `${days}days` : "", hours ? `${hours}hours` : "", minutes ? `${minutes}minutes` : "",
+    !days && !hours && remainder ? `${remainder}sec` : ""].filter(Boolean).join("");
 }
 function riskRemaining(value) {
   const date = riskDate(value);
@@ -5307,26 +5307,26 @@ function riskRemaining(value) {
 }
 function riskPlatformLabel(platform) { return PF_NAME[platform] || platform || "—"; }
 const RISK_KIND_LABELS = {
-  read_light: "轻量读取", read_heavy: "重读取", download: "下载", publish: "发布",
-  comment: "评论", social: "关注操作", dm: "私信", login: "登录",
+  read_light: "Light read", read_heavy: "Re-read", download: "Download", publish: "Publish",
+  comment: "Comment", social: "Follow actions", dm: "DM", login: "Log in",
 };
 const RISK_OUTCOME_LABELS = {
-  success: "成功", risk: "平台风控", auth: "登录失效", network: "网络异常",
-  business: "业务异常", manual: "人工操作",
+  success: "Success", risk: "Platform Risk Control", auth: "Login expired", network: "Network error",
+  business: "Business exception", manual: "Manual operation",
 };
 const RISK_MODULE_LABELS = {
-  cooldown: "异常冷却恢复",
-  write_limits: "写操作频控",
-  pacing: "读写防抖休息",
-  quiet_hours: "夜间休眠",
-  network_guard: "同出口防连坐",
-  jitter: "随机错峰",
-  native_write_gate: "写入环境门禁",
+  cooldown: "Exception cooldown recovery",
+  write_limits: "Write operation rate limiting",
+  pacing: "Read/write debounce rest",
+  quiet_hours: "Night sleep",
+  network_guard: "Same-exit ban isolation",
+  jitter: "Random stagger",
+  native_write_gate: "Write environment gate",
 };
 
 const RISK_PRESETS = {
   off: {
-    label: "关闭风控",
+    label: "Disable risk control",
     risk_control: {
       enabled: false,
       cooldown_enabled: false,
@@ -5342,7 +5342,7 @@ const RISK_PRESETS = {
     },
   },
   light: {
-    label: "轻度防护",
+    label: "Light protection",
     risk_control: {
       enabled: true,
       mode: "custom",
@@ -5375,7 +5375,7 @@ const RISK_PRESETS = {
     },
   },
   balanced: {
-    label: "稳妥防护",
+    label: "Safe protection",
     risk_control: {
       enabled: true,
       mode: "custom",
@@ -5420,7 +5420,7 @@ const RISK_PRESETS = {
     },
   },
   strict: {
-    label: "严格保守",
+    label: "Strictly conservative",
     risk_control: {
       enabled: true,
       mode: "custom",
@@ -5499,9 +5499,9 @@ async function refreshRiskCenter(force = false, announce = force) {
     renderRiskSummary(summary);
     renderRiskAccounts();
     if (shouldFillConfig) fillRiskConfig(config);
-    if (announce) toast("风控状态已刷新", "ok");
+    if (announce) toast("Risk-control status refreshed", "ok");
   } catch (e) {
-    if (isCurrent() && (force || CURRENT_TAB === "risk-control")) toast("风控中心加载失败：" + e.message, "err");
+    if (isCurrent() && (force || CURRENT_TAB === "risk-control")) toast("Failed to load Risk Control Center: " + e.message, "err");
   }
 }
 
@@ -5524,32 +5524,32 @@ function renderRiskSummary(summary) {
     const titleEl = $("risk-status-policy-title");
     const descEl = $("risk-status-policy-desc");
     if (!active) {
-      if (titleEl) titleEl.textContent = "风控规则当前未开启";
-      if (descEl) descEl.textContent = "所有采集、发布、评论与互动任务将直接执行，不做额外拦截或冷却。";
+      if (titleEl) titleEl.textContent = "No risk-control rules are currently enabled";
+      if (descEl) descEl.textContent = "All scraping, publishing, commenting, and engagement tasks will run directly, with no extra interception or cooldown.";
     } else {
       const names = modules.map(key => RISK_MODULE_LABELS[key] || key);
-      if (titleEl) titleEl.textContent = `风控保护运行中（${names.length} 项）`;
-      if (descEl) descEl.textContent = "已生效：" + names.join(" · ");
+      if (titleEl) titleEl.textContent = `Risk-control protection active (${names.length}  items)`;
+      if (descEl) descEl.textContent = "Applied:" + names.join(" · ");
     }
   }
 }
 
 function riskAccountWait(account, now = Date.now()) {
   if (account.manual_review_required || account.status === "verification_required") {
-    return { label: "等待人工验证", until: null, waiting: true, manual: true,
-      title: "请在账号浏览器中处理平台验证，确认完成后填写原因并人工解除暂停" };
+    return { label: "Awaiting manual verification", until: null, waiting: true, manual: true,
+      title: "Handle the platform verification in the account browser; once confirmed complete, enter a reason and manually lift the suspension" };
   }
   const deadlines = [
-    [account.cooldown_until, "风险冷却"], [account.next_probe_at, "下次探测"],
-    [account.retry_not_before, "网络退避"], [account.session_rest_until, "连续操作休息"],
-    [account.operation_not_before, "操作间隔"],
+    [account.cooldown_until, "Risk cooldown"], [account.next_probe_at, "Next probe"],
+    [account.retry_not_before, "Network backoff"], [account.session_rest_until, "Rest after consecutive operations"],
+    [account.operation_not_before, "Action interval"],
   ].map(([until, label]) => ({ until, label, time: riskDate(until)?.getTime() || 0 }))
     .filter(item => item.time > now).sort((a, b) => b.time - a.time);
   const hold = deadlines[0];
   return hold ? { ...hold, waiting: true, manual: false,
-    title: `${hold.label}，最早 ${riskTime(hold.until)} 再探测` }
-    : { label: account.status === "recovering" ? "已到探测时间" : "无需等待",
-      until: null, waiting: false, manual: false, title: "执行一次受风控闸门约束的轻量账号探测" };
+    title: `${hold.label}, earliest ${riskTime(hold.until)} Detect again` }
+    : { label: account.status === "recovering" ? "Probe time reached" : "No waiting required",
+      until: null, waiting: false, manual: false, title: "Run a lightweight account probe constrained by risk-control gates" };
 }
 
 function renderRiskAccounts() {
@@ -5563,35 +5563,35 @@ function renderRiskAccounts() {
     return [account.nickname, account.reason, account.proxy, account.status_label]
       .some(value => String(value || "").toLowerCase().includes(query));
   });
-  if ($("risk-filter-count")) $("risk-filter-count").textContent = `显示 ${rows.length} / ${RISK_ACCOUNTS.length}`;
+  if ($("risk-filter-count")) $("risk-filter-count").textContent = `Show ${rows.length} / ${RISK_ACCOUNTS.length}`;
   tbody.innerHTML = rows.map(account => {
     const progress = account.risk_level > 0
       ? Math.min(100, Math.round((account.recovery_successes || 0) * 100 / Math.max(1, account.recovery_target || 1)))
       : 100;
     const wait = riskAccountWait(account);
     const timing = wait.until
-      ? `<b>${esc(wait.label)} · ${esc(riskRemaining(wait.until))}</b><small>最早 ${esc(riskTime(wait.until))}</small>`
-      : `<span class="mut">${esc(wait.label)}</span>${wait.manual ? "<small>浏览器处理后人工解除</small>" : ""}`;
+      ? `<b>${esc(wait.label)} · ${esc(riskRemaining(wait.until))}</b><small>Earliest ${esc(riskTime(wait.until))}</small>`
+      : `<span class="mut">${esc(wait.label)}</span>${wait.manual ? "<small>Manual release after browser handling</small>" : ""}`;
     const queue = account.queued_tasks || { total: 0 };
-    const reason = account.reason || "未检测到风险信号";
+    const reason = account.reason || "No risk signals detected";
     const actualAccountId = account.platform_account_id
-      ? `${account.platform_account_id_label || "账号 ID"} ${account.platform_account_id}`
-      : "尚未获取平台账号 ID";
+      ? `${account.platform_account_id_label || "Account ID"} ${account.platform_account_id}`
+      : "Platform account ID not obtained yet";
     return `<tr>
-      <td><div class="risk-account"><b>${esc(account.nickname || "未命名账号")}</b><small title="${esc(actualAccountId)}">${esc(riskPlatformLabel(account.platform))} · ${esc(actualAccountId)}</small></div></td>
+      <td><div class="risk-account"><b>${esc(account.nickname || "Unnamed account")}</b><small title="${esc(actualAccountId)}">${esc(riskPlatformLabel(account.platform))} · ${esc(actualAccountId)}</small></div></td>
       <td><div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap"><span class="risk-status ${esc(account.status_tone)}">${esc(account.status_label)}</span><span class="pill bare num">L${Number(account.risk_level) || 0}</span></div></td>
-      <td><div class="risk-reason"><span title="${esc(reason)}">${esc(reason)}</span><small>${account.last_risk_at ? "触发于 " + esc(riskTime(account.last_risk_at)) : "暂无风险记录"}</small></div></td>
-      <td><div class="risk-account">${timing}<div class="risk-progress" style="margin-top:4px"><div class="risk-progress-track"><i style="width:${progress}%"></i></div><span>${account.risk_level > 0 ? `${account.recovery_successes}/${account.recovery_target}` : "完成"}</span></div></div></td>
-      <td><b class="num">${account.blocked_tasks || 0} / ${queue.total || 0}</b><div class="mut" style="font-size:11px" title="${esc(account.latest_block_reason || "")}">受阻 / 待执行${account.task_next_allowed_at ? ` · ${esc(riskRemaining(account.task_next_allowed_at))}` : ""}</div></td>
-      <td><div class="risk-account"><span>${account.proxy ? `<code>${esc(account.proxy)}</code>` : '<span style="color:var(--warn)">⚠️ 本机直连</span>'}</span><small>${esc(account.proxy_status || "unknown")} · ${esc(account.network_key || "—")}</small>${account.proxy_warning ? `<small style="color:var(--warn)" title="${esc(account.proxy_warning)}">⚠️ ${esc(account.proxy_warning)}</small>` : ""}</div></td>
+      <td><div class="risk-reason"><span title="${esc(reason)}">${esc(reason)}</span><small>${account.last_risk_at ? "Triggered at " + esc(riskTime(account.last_risk_at)) : "No risk records yet"}</small></div></td>
+      <td><div class="risk-account">${timing}<div class="risk-progress" style="margin-top:4px"><div class="risk-progress-track"><i style="width:${progress}%"></i></div><span>${account.risk_level > 0 ? `${account.recovery_successes}/${account.recovery_target}` : "Done"}</span></div></div></td>
+      <td><b class="num">${account.blocked_tasks || 0} / ${queue.total || 0}</b><div class="mut" style="font-size:11px" title="${esc(account.latest_block_reason || "")}">Blocked / Pending ${account.task_next_allowed_at ? ` · ${esc(riskRemaining(account.task_next_allowed_at))}` : ""}</div></td>
+      <td><div class="risk-account"><span>${account.proxy ? `<code>${esc(account.proxy)}</code>` : '<span style="color:var(--warn)">⚠️ Local direct connection</span>'}</span><small>${esc(account.proxy_status || "unknown")} · ${esc(account.network_key || "—")}</small>${account.proxy_warning ? `<small style="color:var(--warn)" title="${esc(account.proxy_warning)}">⚠️ ${esc(account.proxy_warning)}</small>` : ""}</div></td>
       <td class="acttd">
-        <button class="ghost sm" onclick="probeRiskAccount(${account.account_id})" ${wait.waiting ? "disabled" : ""} title="${esc(wait.title)}">${wait.manual ? "待验证" : wait.waiting ? "等待探测" : "探测"}</button>
-        <button class="ghost sm" onclick="showRiskEvents(${account.account_id})">记录</button>
-        <button class="ghost sm" onclick="openAccountBrowser(${account.account_id})">浏览器</button>
-        ${account.status !== "normal" ? `<button class="ghost sm danger" onclick="clearRiskAccount(${account.account_id})">解除</button>` : ""}
+        <button class="ghost sm" onclick="probeRiskAccount(${account.account_id})" ${wait.waiting ? "disabled" : ""} title="${esc(wait.title)}">${wait.manual ? "Pending verification" : wait.waiting ? "Waiting to probe" : "Probe"}</button>
+        <button class="ghost sm" onclick="showRiskEvents(${account.account_id})">Records</button>
+        <button class="ghost sm" onclick="openAccountBrowser(${account.account_id})">Browser</button>
+        ${account.status !== "normal" ? `<button class="ghost sm danger" onclick="clearRiskAccount(${account.account_id})">Release</button>` : ""}
       </td>
     </tr>`;
-  }).join("") || empty(7, "没有匹配的账号状态", "i-shield", "调整筛选条件或先添加平台账号");
+  }).join("") || empty(7, "No matching account statuses", "i-shield", "Adjust filters or add a platform account first");
 }
 
 function _riskValNum(id, fallback = 0) {
@@ -5601,7 +5601,7 @@ function _riskValNum(id, fallback = 0) {
 function _riskFmtHour(hour) {
   const h = Number(hour) || 0;
   if (h <= 24) return `${String(h).padStart(2, "0")}:00`;
-  return `次日${String(h - 24).padStart(2, "0")}:00`;
+  return `next day ${String(h - 24).padStart(2, "0")}:00`;
 }
 
 function detectRiskPreset() {
@@ -5661,25 +5661,25 @@ function syncRiskConfigUI() {
     if (card) card.classList.toggle("is-active", effective);
     const badge = $(`risk-badge-${key}`);
     if (badge) {
-      badge.textContent = effective ? "生效中" : (checked && !enabled ? "总开关已关" : "未开启");
+      badge.textContent = effective ? "Active" : (checked && !enabled ? "Master switch is off" : "Off");
     }
     if (effective) activeNames.push(key);
   });
 
-  // 各模块精简参数预览
+  // Simplified parameter preview for each module
   const stepsStr = ($("risk-cooldown-steps")?.value || "").split(/[,，\s]+/).filter(Boolean).join("/");
   if ($("risk-summary-cooldown")) {
     $("risk-summary-cooldown").textContent =
-      `阶梯 ${stepsStr || "—"} 分 · 探测间隔 ${_riskValNum("risk-probe-gap")} 分 · 成功 ${_riskValNum("risk-recovery-count")} 次恢复`;
+      `Tier ${stepsStr || "—"} min · probe interval ${_riskValNum("risk-probe-gap")} min · success ${_riskValNum("risk-recovery-count")} times then recover`;
   }
   if ($("risk-summary-write_limits")) {
     const cGap = _riskValNum("risk-comment-gap"), cH = _riskValNum("risk-comment-hourly"), cD = _riskValNum("risk-comment-daily");
     const pGap = _riskValNum("risk-publish-gap"), pD = _riskValNum("risk-publish-daily");
     const sh = _riskValNum("risk-shared-write");
     const parts = [];
-    if (sh > 0) parts.push(`共享写间隔 ${sh}分`);
-    parts.push(`评论 ${cGap ? cGap + "分" : "不限"}/${cH ? cH + "次/时" : "不限"}/${cD ? cD + "次/日" : "不限"}`);
-    parts.push(`发布 ${pGap ? pGap + "分" : "不限"}/${pD ? pD + "次/日" : "不限"}`);
+    if (sh > 0) parts.push(`Shared write interval ${sh}min`);
+    parts.push(`Comment ${cGap ? cGap + "min" : "Unlimited"}/${cH ? cH + "times/hour" : "Unlimited"}/${cD ? cD + "times/day" : "Unlimited"}`);
+    parts.push(`Publish ${pGap ? pGap + "min" : "Unlimited"}/${pD ? pD + "times/day" : "Unlimited"}`);
     $("risk-summary-write_limits").textContent = parts.join(" · ");
   }
   if ($("risk-summary-pacing")) {
@@ -5687,7 +5687,7 @@ function syncRiskConfigUI() {
     const omin = _riskValNum("risk-operation-min"), omax = _riskValNum("risk-operation-max");
     const slim = _riskValNum("risk-session-limit"), rmin = _riskValNum("risk-rest-min"), rmax = _riskValNum("risk-rest-max");
     $("risk-summary-pacing").textContent =
-      `轻/重读 ${rl}/${rh}秒 · 跨功能 ${omin}–${omax}秒 · ${slim > 0 ? `连续 ${slim}次休 ${rmin}–${rmax}秒` : "关闭连续休息"}`;
+      `Light/Heavy read ${rl}/${rh}sec · cross-feature ${omin}–${omax}sec · ${slim > 0 ? `Consecutive ${slim}times then rest ${rmin}–${rmax}sec` : "Disable consecutive rest"}`;
   }
   if ($("risk-summary-quiet_hours")) {
     const st = _riskFmtHour(_riskValNum("risk-active-start", 8));
@@ -5695,7 +5695,7 @@ function syncRiskConfigUI() {
     const inc = !!$("risk-quiet-include-reads")?.checked;
     const jit = _riskValNum("risk-quiet-jitter");
     $("risk-summary-quiet_hours").textContent =
-      `活跃 ${st}–${ed} · ${inc ? "含后台监控与采集" : "仅限制自动写操作"}${jit > 0 ? ` · ±${jit}分错峰` : ""}`;
+      `Active ${st}–${ed} · ${inc ? "Includes background monitoring and collection" : "Restrict automatic write operations only"}${jit > 0 ? ` · ±${jit}Staggered distribution` : ""}`;
   }
   if ($("risk-summary-network_guard")) {
     const conc = _riskValNum("risk-network-concurrency", 1);
@@ -5703,23 +5703,23 @@ function syncRiskConfigUI() {
     const win = _riskValNum("risk-network-window");
     const cd = _riskValNum("risk-network-cooldown");
     $("risk-summary-network_guard").textContent =
-      `同出口并发 ${conc} · ${accs >= 2 ? `${win}分内 ${accs}号命中熔断 ${cd}分` : "关闭多号熔断"}`;
+      `Same-exit concurrency ${conc} · ${accs >= 2 ? `${win}within $ min{accs}Account hit circuit breaker ${cd}min` : "Disable multi-account circuit breaker"}`;
   }
   if ($("risk-summary-jitter")) {
     const sj = _riskValNum("risk-scan-jitter"), cj = _riskValNum("risk-comment-jitter");
     const dj = _riskValNum("risk-dm-poll-jitter"), sp = _riskValNum("risk-initial-spread");
     const rj = _riskValNum("risk-retry-jitter");
     $("risk-summary-jitter").textContent =
-      `扫描 +${sj}% · 评论 +${cj}% · 私信 +${dj}% · 首跑 ${sp}秒 · 重试 ${rj}秒`;
+      `Scan +${sj}% · Comments +${cj}% · DMs +${dj}% · First Run ${sp}sec · retry ${rj}sec`;
   }
 
-  // 场景方案高亮
+  // Scenario plan highlight
   const activePreset = detectRiskPreset();
   document.querySelectorAll(".risk-preset[data-risk-preset]").forEach(btn => {
     btn.classList.toggle("active", btn.dataset.riskPreset === activePreset);
   });
 
-  // 顶部态势 Hero
+  // Top status Hero
   const hero = $("risk-rules-hero");
   const titleEl = $("risk-hero-title");
   const pillEl = $("risk-hero-pill");
@@ -5729,36 +5729,36 @@ function syncRiskConfigUI() {
 
   if (!enabled && !nativeOn) {
     hero.dataset.state = "off";
-    titleEl.textContent = "风控规则当前全部关闭";
-    pillEl.textContent = "默认不拦截";
-    descEl.textContent = "所有采集、发布、评论与互动任务将直接按计划执行，不做额外拦截、冷却或随机延迟。如需防护，可在下方一键套用方案或单独勾选规则。";
+    titleEl.textContent = "All risk-control rules are currently off";
+    pillEl.textContent = "No interception by default";
+    descEl.textContent = "All scraping, publishing, commenting, and engagement tasks will run directly as scheduled, with no extra interception, cooldown, or random delays. For protection, apply a preset below with one click or select individual rules.";
     if (chipsEl) { chipsEl.hidden = true; chipsEl.innerHTML = ""; }
   } else if (!enabled && nativeOn) {
     hero.dataset.state = "empty";
-    titleEl.textContent = "统一风控已关闭（仅 native 写入环境门禁开启）";
-    pillEl.textContent = "1 项环境门禁";
-    descEl.textContent = "统一频控、冷却与休眠均未开启；仅高级维护中的 native 写入环境门禁生效，可在下方「高级与维护参数」中关闭。";
+    titleEl.textContent = "Unified risk control is off (only the native write environment gate is on)";
+    pillEl.textContent = "1 environment gate";
+    descEl.textContent = "Unified rate limiting, cooldown, and sleep are all off; only the native write environment gate in advanced maintenance is active, and can be disabled under \"Advanced & Maintenance Parameters\" below.";
     if (chipsEl) {
       chipsEl.hidden = false;
-      chipsEl.innerHTML = `<span class="risk-active-chip env">native 写入环境门禁</span>`;
+      chipsEl.innerHTML = `<span class="risk-active-chip env">native environment write gate</span>`;
     }
   } else if (enabled && activeNames.length === 0 && !nativeOn) {
     hero.dataset.state = "empty";
-    titleEl.textContent = "总开关已开启，但尚未启用任何子规则";
-    pillEl.textContent = "0 项生效";
-    descEl.textContent = "当前仍不会对任务做额外拦截或延迟。请点击下方快捷方案，或勾选需要的分项规则开关后保存。";
+    titleEl.textContent = "Master switch is on, but no sub-rules are enabled yet";
+    pillEl.textContent = "0 in effect";
+    descEl.textContent = "No additional blocking or delay is applied to tasks yet. Click a quick preset below, or select the required rule toggles and save.";
     if (chipsEl) { chipsEl.hidden = true; chipsEl.innerHTML = ""; }
   } else {
     hero.dataset.state = "on";
     const totalActive = activeNames.length + (nativeOn ? 1 : 0);
-    const presetLabel = activePreset && RISK_PRESETS[activePreset] ? RISK_PRESETS[activePreset].label : "自定义组合";
-    titleEl.textContent = `统一风控已开启 · ${presetLabel}`;
-    pillEl.textContent = `已启用 ${totalActive} 项规则`;
-    descEl.textContent = "仅下方标注「生效中」的规则会参与后台调度；所有参数所见即所得，保存后立即生效。";
+    const presetLabel = activePreset && RISK_PRESETS[activePreset] ? RISK_PRESETS[activePreset].label : "Custom combination";
+    titleEl.textContent = `Unified risk control is on · ${presetLabel}`;
+    pillEl.textContent = `Enabled ${totalActive} rules`;
+    descEl.textContent = "Only rules marked “Active” below participate in background scheduling; all parameters are WYSIWYG and take effect immediately after saving.";
     if (chipsEl) {
       chipsEl.hidden = false;
       const chipHtml = activeNames.map(key => `<span class="risk-active-chip">${esc(RISK_MODULE_LABELS[key] || key)}</span>`);
-      if (nativeOn) chipHtml.push(`<span class="risk-active-chip env">写入环境门禁</span>`);
+      if (nativeOn) chipHtml.push(`<span class="risk-active-chip env">Write environment gate</span>`);
       chipsEl.innerHTML = chipHtml.join("");
     }
   }
@@ -5767,7 +5767,7 @@ function syncRiskConfigUI() {
 function onRiskMasterToggle() {
   RISK_DIRTY = true;
   syncRiskConfigUI();
-  setRiskConfigMsg("有未保存修改 · 点击「保存并立即生效」应用", "dirty");
+  setRiskConfigMsg("Unsaved changes · Click \"Save & Apply Now\" to apply", "dirty");
 }
 
 function onRiskModuleToggle(moduleKey) {
@@ -5783,7 +5783,7 @@ function onRiskModuleToggle(moduleKey) {
   if (checked && $("risk-enabled") && !$("risk-enabled").checked) {
     $("risk-enabled").checked = true;
   }
-  // 首次单独开启随机错峰时若参数全为 0，自动填入温和默认错峰参数，避免开启后无效果
+  // When enabling random stagger alone for the first time, if all parameters are 0, auto-fill gentle default stagger values to avoid the toggle having no effect
   if (checked && moduleKey === "jitter") {
     const allZero = ["risk-scan-jitter", "risk-comment-jitter", "risk-dm-poll-jitter", "risk-initial-spread", "risk-retry-jitter"]
       .every(id => _riskValNum(id) <= 0);
@@ -5803,13 +5803,13 @@ function onRiskModuleToggle(moduleKey) {
   }
   RISK_DIRTY = true;
   syncRiskConfigUI();
-  setRiskConfigMsg("有未保存修改 · 点击「保存并立即生效」应用", "dirty");
+  setRiskConfigMsg("Unsaved changes · Click \"Save & Apply Now\" to apply", "dirty");
 }
 
 function onRiskFieldChange() {
   RISK_DIRTY = true;
   syncRiskConfigUI();
-  setRiskConfigMsg("有未保存修改 · 点击「保存并立即生效」应用", "dirty");
+  setRiskConfigMsg("Unsaved changes · Click \"Save & Apply Now\" to apply", "dirty");
 }
 
 function applyRiskPreset(presetKey) {
@@ -5867,7 +5867,7 @@ function applyRiskPreset(presetKey) {
 
   RISK_DIRTY = true;
   syncRiskConfigUI();
-  setRiskConfigMsg(`已套用「${preset.label}」方案 · 点击「保存并立即生效」应用`, "dirty");
+  setRiskConfigMsg(`Applied "$"{preset.label}」 plan · Click 「Save & Apply Now」 to apply`, "dirty");
 }
 
 function resetRiskConfigToOff() {
@@ -5934,7 +5934,7 @@ function fillRiskConfig(config) {
     $("risk-admin-token-btn").style.display = config.admin_token_required ? "" : "none";
     let configured = false;
     try { configured = !!sessionStorage.getItem("creatorhub-risk-admin-token"); } catch (e) {}
-    $("risk-admin-token-btn").innerHTML = `${ic("i-shield")}${configured ? "管理口令已设置" : "设置管理口令"}`;
+    $("risk-admin-token-btn").innerHTML = `${ic("i-shield")}${configured ? "Admin passcode set" : "Set admin passcode"}`;
   }
   RISK_DIRTY = false;
   syncRiskConfigUI();
@@ -5942,8 +5942,8 @@ function fillRiskConfig(config) {
 
 async function setRiskAdminToken() {
   const token = await uiPrompt({
-    title: "设置本次会话的风控管理口令",
-    hint: "口令只保存在当前浏览器标签会话中。留空会清除已经保存的口令。",
+    title: "Set risk-control admin passcode for this session",
+    hint: "The passphrase is only stored in the current browser tab session. Leaving it blank clears the saved passphrase.",
     placeholder: "CREATORHUB_ADMIN_TOKEN", secret: true,
   });
   if (token === null) return;
@@ -5952,7 +5952,7 @@ async function setRiskAdminToken() {
     else sessionStorage.removeItem("creatorhub-risk-admin-token");
   } catch (e) {}
   fillRiskConfig(RISK_CONFIG);
-  toast(token.trim() ? "管理口令已保存到当前会话" : "管理口令已清除", "ok");
+  toast(token.trim() ? "Admin passcode saved to current session" : "Admin passcode cleared", "ok");
 }
 
 function _revealRiskField(field) {
@@ -5968,26 +5968,26 @@ function riskNumber(id, multiplier = 1) {
       || (field.max !== undefined && field.max !== "" && value > Number(field.max))) {
     field.setAttribute("aria-invalid", "true");
     _revealRiskField(field);
-    throw new Error((field.labels?.[0]?.textContent || id) + "填写不正确，请检查取值范围");
+    throw new Error((field.labels?.[0]?.textContent || id) + "Invalid input, please check the value range");
   }
   return Math.round(value * multiplier);
 }
 
 async function saveRiskConfig() {
-  const restore = btnLoading(evtBtn() || $("risk-save-btn"), "保存中");
+  const restore = btnLoading(evtBtn() || $("risk-save-btn"), "Saving");
   INFLIGHT++; _barSync();
   try {
     const stepsField = $("risk-cooldown-steps");
     const steps = stepsField.value.split(/[,，\s]+/).filter(Boolean).map(Number);
     if (!steps.length || steps.length > 8 || steps.some(v => !Number.isFinite(v) || v <= 0)) {
       _revealRiskField(stepsField);
-      throw new Error("阶梯冷却时长需要填写 1–8 个正数（分钟）");
+      throw new Error("Tier cooldown durations must be 1–8 positive numbers (minutes)");
     }
     const stepSeconds = steps.map(v => Math.round(v * 60));
     for (let i = 1; i < stepSeconds.length; i++) {
       if (stepSeconds[i] < stepSeconds[i - 1]) {
         _revealRiskField(stepsField);
-        throw new Error("阶梯冷却时长须按由短到长排列（例如 30, 120, 360, 1440）");
+        throw new Error("Tier cooldown durations must be sorted from shortest to longest (e.g. 30, 120, 360, 1440)");
       }
     }
     const r = {
@@ -6020,11 +6020,11 @@ async function saveRiskConfig() {
     };
     if (r.operation_gap_max_seconds < r.operation_gap_min_seconds) {
       _revealRiskField($("risk-operation-max"));
-      throw new Error("跨功能最大间隔应不小于最小间隔");
+      throw new Error("Across features, max interval must not be less than min interval");
     }
     if (r.session_rest_max_seconds < r.session_rest_min_seconds) {
       _revealRiskField($("risk-rest-max"));
-      throw new Error("休息最长时长应不小于最短时长");
+      throw new Error("Maximum rest duration must be no less than the minimum");
     }
     ["comment", "social", "dm", "publish"].forEach(key => {
       r[`${key}_min_gap_seconds`] = riskNumber(`risk-${key}-gap`, 60);
@@ -6050,9 +6050,9 @@ async function saveRiskConfig() {
     };
     if (schedule.active_hours_end <= schedule.active_hours_start) {
       _revealRiskField($("risk-active-end"));
-      throw new Error("活跃结束小时必须晚于开始小时");
+      throw new Error("Active end hour must be later than start hour");
     }
-    setRiskConfigMsg("保存中…");
+    setRiskConfigMsg("Saving…");
     RISK_CONFIG = await api("/api/risk-control/config", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -6060,26 +6060,26 @@ async function saveRiskConfig() {
     });
     const woken = Number(RISK_CONFIG.woken_tasks || 0);
     fillRiskConfig(RISK_CONFIG);
-    setRiskConfigMsg(woken ? `已保存并生效（已放行 ${woken} 条等待任务）` : "已保存并生效", "ok");
-    toast(woken ? `风控规则已保存并生效，已自动放行 ${woken} 条等待任务` : "风控规则已保存并立即生效", "ok");
+    setRiskConfigMsg(woken ? `Saved and applied ($ allowed{woken} waiting tasks)` : "Saved and applied", "ok");
+    toast(woken ? `Risk-control rule saved and in effect; $ auto-released{woken} waiting tasks` : "Risk-control rule saved and effective immediately", "ok");
     globalThis.CreatorHubEngineSettings?.load?.();
     await refreshRiskCenter();
   } catch (e) {
     setRiskConfigMsg(e.message, "err");
-    toast("保存失败：" + e.message, "err");
+    toast("Save failed:" + e.message, "err");
   }
   finally { INFLIGHT--; restore(); _barSync(); }
 }
 
 async function probeRiskAccount(accountId) {
   const button = evtBtn();
-  await withBusy(button, "探测中", async () => {
+  await withBusy(button, "Probing", async () => {
     try {
       const response = await api(`/api/risk-control/accounts/${accountId}/probe`, { method: "POST" });
       const result = response.result || {};
-      if (result.skipped) toast("当前尚未放行探测：" + (result.reason || "仍处于冷却期"), "info", 7000);
-      else toast(`轻量探测成功，恢复进度已更新${response.woken_tasks ? `，已唤醒 ${response.woken_tasks} 条任务` : ""}`, "ok");
-    } catch (e) { toast("探测失败：" + e.message, "err", 7000); }
+      if (result.skipped) toast("No probe released yet:" + (result.reason || "Still in cooldown"), "info", 7000);
+      else toast(`Light probe succeeded, recovery progress updated ${response.woken_tasks ? `, awakened ${response.woken_tasks} tasks` : ""}`, "ok");
+    } catch (e) { toast("Probe failed:" + e.message, "err", 7000); }
     await refreshRiskCenter();
   });
 }
@@ -6087,129 +6087,129 @@ async function probeRiskAccount(accountId) {
 async function clearRiskAccount(accountId) {
   const nickname = RISK_ACCOUNTS.find(account => account.account_id === accountId)?.nickname
     || ACCOUNTS.find(account => account.id === accountId)?.nickname
-    || `账号 ${accountId}`;
+    || `Account ${accountId}`;
   const reason = await uiPrompt({
-    title: "填写解除原因",
-    hint: `请说明已对「${nickname}」完成的人工检查。该内容会进入审计记录。`,
-    placeholder: "例如：已完成验证码并确认代理出口正常", multiline: true, rows: 4,
+    title: "Enter the reason for lifting",
+    hint: `Please explain what has been done to "${nickname}" manual check completed. This content will be recorded in the audit log.`,
+    placeholder: "e.g. Captcha completed and proxy exit confirmed working", multiline: true, rows: 4,
   });
   if (reason === null) return;
-  if (reason.trim().length < 3) { toast("请填写至少 3 个字符的解除原因", "err"); return; }
-  if (!await uiConfirm({ title: "解除账号风控状态", message: `请确认已人工检查「${nickname}」的登录态、验证码和网络出口。解除后待执行任务可能继续运行。`, okText: "确认解除", danger: true })) return;
+  if (reason.trim().length < 3) { toast("Please enter an unbind reason of at least 3 characters", "err"); return; }
+  if (!await uiConfirm({ title: "Release account risk-control status", message: `Please confirm manual review of "${nickname}」's login state, verification codes, and network exit. After unbinding, pending tasks may continue running.`, okText: "Confirm unblock", danger: true })) return;
   try {
     const result = await api(`/api/risk-control/accounts/${accountId}/clear`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ confirmed: true, reason: reason.trim() }),
     });
-    toast(`账号风控状态已解除${result.woken_tasks ? `，已唤醒 ${result.woken_tasks} 条任务` : ""}`, "ok");
+    toast(`Risk control lifted for account ${result.woken_tasks ? `, awakened ${result.woken_tasks} tasks` : ""}`, "ok");
     await refreshRiskCenter();
     if (CURRENT_TAB === "collections") await refreshCollections();
-  } catch (e) { toast("解除失败：" + e.message, "err"); }
+  } catch (e) { toast("Release failed:" + e.message, "err"); }
 }
 
 async function showRiskEvents(accountId) {
-  const nickname = RISK_ACCOUNTS.find(account => account.account_id === accountId)?.nickname || `账号 ${accountId}`;
+  const nickname = RISK_ACCOUNTS.find(account => account.account_id === accountId)?.nickname || `Account ${accountId}`;
   const modal = $("risk-event-modal");
-  $("risk-event-title").textContent = `${nickname || "账号"} · 风险事件`;
-  $("risk-event-subtitle").textContent = "正在加载最近事件…";
-  $("risk-event-list").innerHTML = '<div class="hint">正在加载事件记录…</div>';
+  $("risk-event-title").textContent = `${nickname || "Account"} · Risk events`;
+  $("risk-event-subtitle").textContent = "Loading recent events…";
+  $("risk-event-list").innerHTML = '<div class="hint">Loading event logs…</div>';
   modal.style.display = "flex"; modalOpened(modal);
   try {
     const data = await api(`/api/risk-control/accounts/${accountId}/events?limit=100`);
-    $("risk-event-subtitle").textContent = `最近 ${data.events.length} 条 · 不保存响应正文或账号凭据`;
+    $("risk-event-subtitle").textContent = `Recent ${data.events.length} items · does not save response bodies or account credentials`;
     $("risk-event-list").innerHTML = data.events.map(event => `<div class="risk-event">
       <time>${esc(riskTime(event.occurred_at))}</time>
       <span class="risk-status ${event.outcome === "success" ? "success" : event.outcome === "manual" || event.outcome === "business" ? "warn" : "danger"}">${esc(RISK_OUTCOME_LABELS[event.outcome] || event.outcome)}</span>
       <b>${esc(RISK_KIND_LABELS[event.operation_kind] || event.operation_kind)}</b>
-      <div class="risk-event-detail">${esc(event.detail || event.signal || "无补充说明")}<small>${esc(event.signal || "—")} · ${esc(event.network_key || "—")}</small></div>
-    </div>`).join("") || '<div class="hint">暂无风险事件；账号发生平台操作后会在这里形成记录。</div>';
-  } catch (e) { $("risk-event-list").innerHTML = `<div class="hint">加载失败：${esc(e.message)}</div>`; }
+      <div class="risk-event-detail">${esc(event.detail || event.signal || "No additional notes")}<small>${esc(event.signal || "—")} · ${esc(event.network_key || "—")}</small></div>
+    </div>`).join("") || '<div class="hint">No risk events yet; records will appear here after the account performs platform actions.</div>';
+  } catch (e) { $("risk-event-list").innerHTML = `<div class="hint">Load failed: ${esc(e.message)}</div>`; }
 }
 function hideRiskEvents() { const modal = $("risk-event-modal"); modal.style.display = "none"; modalClosed(modal); }
 async function showRiskAudit() {
   const modal = $("risk-event-modal");
-  $("risk-event-title").textContent = "风控管理变更记录";
-  $("risk-event-subtitle").textContent = "正在加载审计记录…";
-  $("risk-event-list").innerHTML = '<div class="hint">正在加载变更记录…</div>';
+  $("risk-event-title").textContent = "Risk-control management change log";
+  $("risk-event-subtitle").textContent = "Loading audit records…";
+  $("risk-event-list").innerHTML = '<div class="hint">Loading change history…</div>';
   modal.style.display = "flex"; modalOpened(modal);
   try {
     const rows = await api("/api/risk-control/audit?limit=100");
-    $("risk-event-subtitle").textContent = `最近 ${rows.length} 条 · 包含规则修改、人工探测和解除操作`;
-    const labels = { policy_updated: "规则修改", manual_probe: "人工探测", account_risk_cleared: "人工解除", task_result_resolved: "任务结果核对" };
+    $("risk-event-subtitle").textContent = `Recent ${rows.length} items · includes rule changes, manual probes, and unblock operations`;
+    const labels = { policy_updated: "Edit rule", manual_probe: "Manual detection", account_risk_cleared: "Manual release", task_result_resolved: "Task Result Verification" };
     $("risk-event-list").innerHTML = rows.map(row => {
       const detail = row.detail || {};
       const changeCount = Object.values(detail.changes || {}).reduce((sum, section) => sum + Object.keys(section || {}).length, 0);
-      const summary = detail.note || detail.reason || (changeCount ? `修改 ${changeCount} 项规则` : detail.skipped ? `探测延后：${detail.reason || "风控闸门未放行"}` : "操作完成");
-      return `<div class="risk-event"><time>${esc(riskTime(row.created_at))}</time><span class="risk-status warn">${esc(labels[row.action] || row.action)}</span><b>${row.account_id ? `账号 ${row.account_id}` : "全局"}</b><div class="risk-event-detail">${esc(summary)}<small>${esc(row.actor || "local-ui")}</small></div></div>`;
-    }).join("") || '<div class="hint">暂无风控管理变更记录。</div>';
-  } catch (e) { $("risk-event-list").innerHTML = `<div class="hint">加载失败：${esc(e.message)}</div>`; }
+      const summary = detail.note || detail.reason || (changeCount ? `Edit ${changeCount} rules` : detail.skipped ? `Probe delay: ${detail.reason || "Risk-control gate not open"}` : "Operation completed");
+      return `<div class="risk-event"><time>${esc(riskTime(row.created_at))}</time><span class="risk-status warn">${esc(labels[row.action] || row.action)}</span><b>${row.account_id ? `Account ${row.account_id}` : "Global"}</b><div class="risk-event-detail">${esc(summary)}<small>${esc(row.actor || "local-ui")}</small></div></div>`;
+    }).join("") || '<div class="hint">No risk-control management change records yet.</div>';
+  } catch (e) { $("risk-event-list").innerHTML = `<div class="hint">Load failed: ${esc(e.message)}</div>`; }
 }
 document.addEventListener("keydown", event => {
   if (event.key === "Escape" && $("risk-event-modal")?.style.display !== "none") hideRiskEvents();
 });
 
-// 07-account-hub.js — 账号中心（本账号作品、关注列表、粉丝列表与异步同步进度）。
-// ═══════════ 账号管理(独立面板:我的作品 / 关注 / 粉丝 / 私信)═══════════
-// 当前操作的账号 id —— 按平台各记各的,切平台不串号、不串数
+// 07-account-hub.js — Account hub (own posts, following list, follower list, and async sync progress).
+// ═══════════ Account management (standalone panel: my posts / following / followers / DMs)═══════════
+// ID of the account in use — tracked per platform, so switching platforms never mixes up accounts or counts
 let HUB_ACC = "";
 let HUB_TAB = (() => { try { return localStorage.getItem("dym-hubtab") || "myworks"; } catch (e) { return "myworks"; } })();
-let DM_CONV = null;     // 当前打开的会话 id
-let DM_CONVS = [];      // 会话缓存(供发送时取 peer 信息)
-let DM_NEW_TARGET = ""; // 尚未建会的抖音号或 sec_uid
+let DM_CONV = null;     // currently open conversation id
+let DM_CONVS = [];      // conversation cache (to get peer info when sending)
+let DM_NEW_TARGET = ""; // Douyin account or sec_uid that hasn't joined a guild yet
 function hubAccKey() { return "dym-hubacc:" + PLATFORM; }
 function loadHubAcc() { try { HUB_ACC = localStorage.getItem(hubAccKey()) || ""; } catch (e) { HUB_ACC = ""; } }
 function setHubAcc(id) { HUB_ACC = String(id || ""); try { localStorage.setItem(hubAccKey(), HUB_ACC); } catch (e) {} if (HUB_TAB === "dm") startDmStream(); }
 
-// 用该账号登录态弹出真实浏览器窗口,留给用户手动操作(收发私信 / 维护 / F12 抓接口)
+// Open a real browser window with this account's login state for manual use (DMs / maintenance / F12 to inspect APIs)
 async function openAccountBrowser(id, url = "") {
-  await withBusy(evtBtn(), "打开中", async () => {
+  await withBusy(evtBtn(), "Opening…", async () => {
     try {
       const qs = url ? "?url=" + encodeURIComponent(url) : "";
       const result = await api("/api/accounts/" + id + "/open-browser" + qs, { method: "POST" });
       const checkHint = result.environment_check_opened
-        ? " 已同时打开浏览器环境体检标签。" : "";
+        ? " Browser environment check tab opened as well." : "";
       if (result.logged_out) {
-        toast("该账号登录态已失效，请关闭当前窗口后点「重新登录」完成扫码。" + checkHint, "err", 8000);
+        toast("This account's login session has expired. Close the current window and click “Re-login” to scan the QR code." + checkHint, "err", 8000);
         refreshAccounts();
       } else if (result.login_state === "verification") {
-        toast("浏览器已打开；小红书要求安全验证，请在窗口中按提示完成。" + checkHint, "info", 8000);
+        toast("Browser is open; Xiaohongshu requires security verification. Please follow the prompts in the window to complete it." + checkHint, "info", 8000);
       } else if (result.login_state === "unconfirmed") {
-        toast("浏览器已打开；页面尚未返回登录校验结果，不会因此把账号标记为登录失败。" + checkHint, "info", 7000);
+        toast("Browser is open; the page hasn't returned a login verification result yet, so the account won't be marked as a login failure because of this." + checkHint, "info", 7000);
       } else {
-        const scope = result.login_scope === "creator" ? "创作平台" : "主站读取";
-        toast("已弹出该账号" + scope + "浏览器窗口;用完请关窗(关窗即保存登录态)。窗口开着时该账号后台同步会暂停。" + checkHint, "ok", 7000);
+        const scope = result.login_scope === "creator" ? "Creator platform" : "Main site reading";
+        toast("This account has been popped out" + scope + "Browser window; please close it when done (closing the window saves the login state). While the window is open, background sync for this account will be paused." + checkHint, "ok", 7000);
       }
       window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
-    } catch (e) { toast("打开失败:" + e.message, "err"); }
+    } catch (e) { toast("Failed to open:" + e.message, "err"); }
   });
 }
 
 async function checkBrowserEnvironment(id) {
   const btn = evtBtn();
   const confirmed = await uiConfirm({
-    title: "打开浏览器环境检测",
-    message: "将在该账号的独立指纹环境中打开外部环境检测页。检测站点会读取当前出口 IP 和浏览器特征；结果仅用于环境核对，不代表平台风控一定通过。",
-    okText: "打开检测页",
+    title: "Open browser environment check",
+    message: "The external environment check page will open in this account's isolated fingerprint environment. The check site reads the current exit IP and browser fingerprint; results are for environment verification only and do not guarantee passing platform risk control.",
+    okText: "Open check page",
   });
   if (!confirmed) return;
-  await withBusy(btn, "打开中", async () => {
+  await withBusy(btn, "Opening…", async () => {
     try {
       await api("/api/accounts/" + id + "/environment-check", { method: "POST" });
-      toast("环境检测页已在该账号独立环境中打开，请核对 IP、时区、WebRTC 与指纹一致性", "ok", 8000);
+      toast("Environment check page opened in this account's standalone environment; verify IP, timezone, WebRTC, and fingerprint consistency", "ok", 8000);
       await refreshAccounts();
     } catch (e) {
-      toast("环境检测打开失败:" + e.message, "err", 8000);
+      toast("Failed to open environment check:" + e.message, "err", 8000);
     }
   });
 }
 
-// 私信页:用当前选中账号打开真实浏览器手动收发。
+// DM page: open a real browser with the currently selected account to manually send/receive.
 function openHubAccountBrowser() {
-  if (!HUB_ACC) { toast("请先选择账号", "err"); return; }
+  if (!HUB_ACC) { toast("Please select an account first", "err"); return; }
   openAccountBrowser(+HUB_ACC);
 }
 
-// 从「账号」面板或跨平台矩阵跳转查看该账号的本账号数据(作品/关注/粉丝/私信)
+// Jump from the "Accounts" panel or the cross-platform matrix to view this account's own data (works/following/followers/DMs)
 function openAccountHub(id) {
   const targetAcc = typeof findAnyAccount === "function" ? findAnyAccount(id) : null;
   if (targetAcc && targetAcc.platform && (GLOBAL_MODE || targetAcc.platform !== PLATFORM)) {
@@ -6230,7 +6230,7 @@ function openAccountHub(id) {
   window.dispatchEvent(new CustomEvent("creatorhub:hub-mode", { detail: { mode: "single", accountId: Number(id) } }));
   refreshHubSummary();
   switchTab("hub", true);
-  switchHubTab("myworks");   // 默认落到「我的作品」,可再切关注/粉丝/私信
+  switchHubTab("myworks");   // Default to \"My Posts\"; can switch to Following/Followers/DMs
 }
 function openAggregatedDm(accountId, convId) {
   const targetAcc = typeof findAnyAccount === "function" ? findAnyAccount(accountId) : null;
@@ -6256,14 +6256,14 @@ function openAggregatedDm(accountId, convId) {
 function populateHubAccounts() {
   const sel = $("hub-acc"); if (!sel) return;
   const list = ACCOUNTS;
-  loadHubAcc();   // 账号按平台各记各的:先取当前平台上次选中的
+  loadHubAcc();   // accounts are tracked per platform: load the last selected one on the current platform first
   if (!list.some(a => String(a.id) === HUB_ACC)) setHubAcc(list.length ? list[0].id : "");
   sel.innerHTML = list.length
-    ? list.map(a => `<option value="${a.id}">${esc(a.nickname || ("账号#" + a.id))}${a.status === "invalid" ? " · 登录失效" : ""}</option>`).join("")
-    : `<option value="">无已登录账号</option>`;
+    ? list.map(a => `<option value="${a.id}">${esc(a.nickname || ("Account #" + a.id))}${a.status === "invalid" ? " · Login expired" : ""}</option>`).join("")
+    : `<option value="">No logged-in accounts</option>`;
   sel.value = HUB_ACC;
   if (sel._csSync) sel._csSync();
-  refreshHubSummary();   // 账号列表/选中账号变了(含切平台)→ 立刻刷新计数徽章
+  refreshHubSummary();   // account list/selected account changed (including platform switch)→ Refresh count badges now
 }
 function onHubAcc() {
   const sel = $("hub-acc"); if (!sel) return;
@@ -6280,7 +6280,7 @@ function onHubAcc() {
   refreshHubSummary();
   refreshHubPanel();
 }
-// 面板内子标签(我的作品/关注/粉丝/私信)切换
+// Sub-tab switching within the panel (My Works/Following/Followers/DMs)
 function switchHubTab(name) {
   if (PLATFORM === "tiktok" && ["following", "fans", "dm"].includes(name)) name = "myworks";
   if (PLATFORM === "youtube" && ["fans", "dm"].includes(name)) name = "myworks";
@@ -6291,7 +6291,7 @@ function switchHubTab(name) {
   if (name === "dm") startDmStream(); else stopDmStream();
   refreshHubPanel();
 }
-// 计数徽章:纯查库汇总,进面板/换账号/切平台即刷新,不用点进子页才有数
+// Count badges: pure DB-query aggregation; refresh on entering the panel/switching account/switching platform — no need to open sub-pages to see counts
 async function refreshHubSummary() {
   const isCurrent = beginViewRequest("hub-summary", () => String(HUB_ACC));
   const ids = { works: "hb-myworks", following: "hb-following", fans: "hb-fans", dm: "hb-dm", stats: "hb-stats" };
@@ -6310,17 +6310,17 @@ function refreshHubPanel() {
   else if (HUB_TAB === "stats") loadHubStats();
 }
 
-// ── 本账号数据分析 ──
+// ── Data analytics for this account ──
 function _kpiCard(label, val, delta) {
   const d = (delta === undefined || delta === null || delta === 0) ? ""
-    : `<span class="kpi-delta ${delta > 0 ? "pos" : "neg"}">较上次 ${delta > 0 ? "+" : "−"}${fmtNum(Math.abs(delta))}</span>`;
+    : `<span class="kpi-delta ${delta > 0 ? "pos" : "neg"}">vs. previous ${delta > 0 ? "+" : "−"}${fmtNum(Math.abs(delta))}</span>`;
   return `<div class="kpi-card"><div class="kpi-label">${esc(label)}</div>`
     + `<div class="kpi-value">${fmtNum(val)}${d}</div></div>`;
 }
 function _spark(vals) {
-  // 极简 SVG 折线(粉丝趋势),无外部依赖
+  // Minimal SVG line chart (follower trend), no external dependencies
   vals = vals.filter(v => typeof v === "number");
-  if (vals.length < 2) return '<div class="empty" style="padding:18px 8px"><div class="empty-t">趋势数据不足</div><div class="empty-sub">运行几天后会生成连续曲线</div></div>';
+  if (vals.length < 2) return '<div class="empty" style="padding:18px 8px"><div class="empty-t">Not enough trend data</div><div class="empty-sub">A continuous curve will appear after a few days of running</div></div>';
   const w = 480, h = 60, mn = Math.min(...vals), mx = Math.max(...vals), rng = (mx - mn) || 1;
   const points = vals.map((v, i) => ({ x: +(i / (vals.length - 1) * w).toFixed(1), y: +(h - (v - mn) / rng * (h - 10) - 5).toFixed(1) }));
   const pts = points.map(p => `${p.x},${p.y}`).join(" "), last = points[points.length - 1];
@@ -6336,30 +6336,30 @@ async function loadHubStats() {
   const isCurrent = beginViewRequest("hub-stats", () => String(HUB_ACC));
   const kpi = $("stats-kpi"), tr = $("stats-trend"), wb = $("stats-works");
   if (!kpi) return;
-  if (!HUB_ACC) { kpi.innerHTML = ""; if (tr) tr.innerHTML = ""; if (wb) wb.innerHTML = `<tr><td colspan="5" class="mut">请先选择账号</td></tr>`; return; }
+  if (!HUB_ACC) { kpi.innerHTML = ""; if (tr) tr.innerHTML = ""; if (wb) wb.innerHTML = `<tr><td colspan="5" class="mut">Please select an account first</td></tr>`; return; }
   try {
     const d = await api("/api/account-stats/" + HUB_ACC + "?days=30");
     if (!isCurrent()) return;
     if ($("hb-stats")) $("hb-stats").textContent = (d.works || []).length;
-    kpi.innerHTML = _kpiCard("粉丝", d.account.follower_count || 0, d.fans_delta)
-      + _kpiCard("作品数", d.account.aweme_count || 0)
-      + _kpiCard("近30天快照", (d.trend || []).length);
+    kpi.innerHTML = _kpiCard("Followers", d.account.follower_count || 0, d.fans_delta)
+      + _kpiCard("Post Count", d.account.aweme_count || 0)
+      + _kpiCard("Last 30 days snapshot", (d.trend || []).length);
     if (tr) {
       const vals = (d.trend || []).map(x => x.follower_count);
-      const summary = vals.length > 1 ? `粉丝数从 ${fmtNum(vals[0])} 变化到 ${fmtNum(vals[vals.length - 1])}` : "粉丝趋势数据不足";
-      tr.innerHTML = `<div class="trend-panel"><div class="trend-head"><b>粉丝趋势</b><span>近 30 天</span></div>`
+      const summary = vals.length > 1 ? `Followers from ${fmtNum(vals[0])} Changed to ${fmtNum(vals[vals.length - 1])}` : "Not enough data for follower trend";
+      tr.innerHTML = `<div class="trend-panel"><div class="trend-head"><b>Follower trend</b><span>Last 30 days</span></div>`
         + `<div class="spark-wrap" role="img" aria-label="${summary}">${_spark(vals)}</div></div>`;
     }
     if (wb) wb.innerHTML = (d.works || []).length
       ? d.works.map(w => {
-        const fullTitle = w.desc || w.item_id || "无描述";
+        const fullTitle = w.desc || w.item_id || "No description";
         return `<tr><td class="wrap" style="max-width:340px"><span class="content-desc-text clickable" title="${esc(fullTitle)}" onclick="openWork(${jsArg(w.platform || PLATFORM)},${jsArg(w.item_id)})">${esc(fullTitle)}</span></td>`
           + `<td class="num">${fmtNum(w.play_count || 0)}</td><td class="num">${fmtNum(w.like_count || 0)}</td><td class="num">${fmtNum(w.comment_count || 0)}</td>`
           + `<td><span class="pill bare">${esc(w.status || "—")}</span></td></tr>`;
       }).join("")
-      : `<tr><td colspan="5" class="mut">暂无作品数据,先到「我的作品」点「同步作品」</td></tr>`;
+      : `<tr><td colspan="5" class="mut">No post data yet. Go to \"My Posts\" and click \"Sync Posts\" first</td></tr>`;
   } catch (e) { if (!isCurrent()) return;
-    kpi.innerHTML = `<div class="mut">加载失败:${esc(e.message)}</div>`;
+    kpi.innerHTML = `<div class="mut">Failed to load: ${esc(e.message)}</div>`;
   }
 }
 function hubGridEmpty(text, sub = "") {
@@ -6367,18 +6367,18 @@ function hubGridEmpty(text, sub = "") {
     `<div class="empty-t">${esc(text)}</div>${sub ? `<div class="empty-sub">${esc(sub)}</div>` : ""}</div>`;
 }
 
-// ── 我的作品 ──
+// ── My Posts ──
 async function refreshMyWorks() {
   const isCurrent = beginViewRequest("my-works", () => String(HUB_ACC));
   const grid = $("mw-grid"); if (!grid) return;
-  if (!HUB_ACC) { grid.innerHTML = hubGridEmpty("请先选择已登录账号"); return; }
+  if (!HUB_ACC) { grid.innerHTML = hubGridEmpty("Please select a logged-in account first"); return; }
   try {
     const list = await api("/api/account-works?account_id=" + HUB_ACC);
     if (!isCurrent()) return;
     if ($("hb-myworks")) $("hb-myworks").textContent = list.length;
     grid.innerHTML = list.length ? list.map(workCard).join("")
-      : hubGridEmpty("暂无作品", "点右上「同步作品」抓取本账号已发布作品");
-  } catch (e) { if (!isCurrent()) return; grid.innerHTML = hubGridEmpty("加载失败:" + e.message); }
+      : hubGridEmpty("No posts", "Click \"Sync Works\" at the top right to fetch this account's published works");
+  } catch (e) { if (!isCurrent()) return; grid.innerHTML = hubGridEmpty("Failed to load:" + e.message); }
 }
 function workLink(platform, id) {
   id = encodeURIComponent(id);
@@ -6420,15 +6420,15 @@ function workLink(platform, id) {
 function openWork(platform, id) { try { window.open(workLink(platform, id), "_blank", "noopener"); } catch (e) {} }
 function workCard(w) {
   const oc = `onclick="openWork(${jsArg(w.platform)},${jsArg(w.item_id)})"`;
-  // 图裂时回退占位(onerror 换成灰底图标),避免绝对角标压到标题
+  // Fall back to a placeholder on broken image (onerror swaps in a gray icon) so the absolute corner badge doesn't overlap the title
   const cover = w.cover_url
     ? `<img class="ncard-cover" src="${esc(safeMediaUrl(w.cover_url))}" referrerpolicy="no-referrer" loading="lazy" alt="" ${oc}
          onerror="this.onerror=null;this.removeAttribute('src');this.style.visibility='hidden'">`
     : `<div class="ncard-cover ph" ${oc}>${ic("i-image")}</div>`;
-  const title = esc(w.desc || "无描述");
+  const title = esc(w.desc || "No description");
   return `<div class="ncard">
     ${cover}
-    <span class="ncard-type">${ic(w.media_type === "video" ? "i-play" : "i-image")}${w.media_type === "video" ? "视频" : "图文"}</span>
+    <span class="ncard-type">${ic(w.media_type === "video" ? "i-play" : "i-image")}${w.media_type === "video" ? "Video" : "Image-text"}</span>
     <div class="ncard-body">
       <p class="ncard-title" style="cursor:pointer" title="${title}" ${oc}>${title}</p>
       <div class="ncard-foot">
@@ -6438,9 +6438,9 @@ function workCard(w) {
         <span class="like">${fmtTime(w.create_time)}</span>
       </div>
       <div class="ncard-actions">
-        ${w.platform === "douyin" ? `<button class="ghost sm" onclick="monitorOwnWorkDanmaku(${jsArg(w.item_id)},${Number(w.account_id) || "null"})">${ic("i-msg")}弹幕</button>` : ""}
-        <button class="ghost sm" onclick="openWorkComments(${Number(w.id)},${jsArg(w.platform)},${jsArg(w.desc || "无描述")})">${ic("i-msg")}评论</button>
-        ${w.platform === "rednote" ? `<button class="ghost sm" onclick="toggleRednoteWorkVisibility(${Number(w.id)},${jsArg(w.status || "")})">${w.status === "仅自己可见" ? "设为公开" : "设为私密"}</button><button type="button" class="ghost sm danger ncard-icon-btn" onclick="deleteRednoteWork(${Number(w.id)})" title="删除" aria-label="删除">${ic("i-trash")}</button>` : ""}
+        ${w.platform === "douyin" ? `<button class="ghost sm" onclick="monitorOwnWorkDanmaku(${jsArg(w.item_id)},${Number(w.account_id) || "null"})">${ic("i-msg")}Danmaku</button>` : ""}
+        <button class="ghost sm" onclick="openWorkComments(${Number(w.id)},${jsArg(w.platform)},${jsArg(w.desc || "No description")})">${ic("i-msg")}Comment</button>
+        ${w.platform === "rednote" ? `<button class="ghost sm" onclick="toggleRednoteWorkVisibility(${Number(w.id)},${jsArg(w.status || "")})">${w.status === "Visible to me only" ? "Set to public" : "Set to private"}</button><button type="button" class="ghost sm danger ncard-icon-btn" onclick="deleteRednoteWork(${Number(w.id)})" title="Delete" aria-label="Delete">${ic("i-trash")}</button>` : ""}
       </div>
     </div>
   </div>`;
@@ -6453,26 +6453,26 @@ function monitorOwnWorkDanmaku(itemId, accountId) {
   if ($("d-w-mode")) $("d-w-mode").value = "creator";
   applyDanmakuForm();
   if ($("d-w-acc") && accountId) $("d-w-acc").value = String(accountId);
-  toast("已填入作品 ID，请确认后开始弹幕监控", "info", 5000);
+  toast("Post ID filled in. Please confirm before starting danmaku monitoring", "info", 5000);
 }
 async function toggleRednoteWorkVisibility(workId, currentStatus) {
-  const nextVis = currentStatus === "仅自己可见" ? "public" : "private";
+  const nextVis = currentStatus === "Visible to me only" ? "public" : "private";
   try {
     await api(`/api/account-works/${workId}/rednote-visibility`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ visibility: nextVis }),
     });
-    toast(nextVis === "private" ? "已设为仅自己可见" : "已设为公开可见", "ok");
+    toast(nextVis === "private" ? "Set to visible only to me" : "Set to public", "ok");
     refreshMyWorks();
-  } catch (e) { toast("修改可见性失败:" + e.message, "err"); }
+  } catch (e) { toast("Failed to update visibility:" + e.message, "err"); }
 }
 async function deleteRednoteWork(workId) {
-  if (!await uiConfirm({ title: "删除海外小红书笔记", message: "确定从海外小红书平台删除这条已发布笔记吗？删除后不可恢复。", okText: "删除笔记", danger: true })) return;
+  if (!await uiConfirm({ title: "Delete overseas Xiaohongshu notes", message: "Are you sure you want to delete this published note from the overseas Xiaohongshu platform? This action cannot be undone.", okText: "Delete note", danger: true })) return;
   try {
     await api(`/api/account-works/${workId}/rednote-delete`, { method: "DELETE" });
-    toast("已从海外小红书删除该笔记", "ok");
+    toast("Note deleted from overseas Xiaohongshu", "ok");
     refreshMyWorks();
-  } catch (e) { toast("删除失败:" + e.message, "err"); }
+  } catch (e) { toast("Failed to delete:" + e.message, "err"); }
 }
 const _WATCHED_WORKS_SYNCS = new Set();
 window.addEventListener("creatorhub:progress:update", e => {
@@ -6483,11 +6483,11 @@ window.addEventListener("creatorhub:progress:update", e => {
   _WATCHED_WORKS_SYNCS.delete(task.task_key);
   const r = task.extra?.result;
   if (task.status === "failed") {
-    toast("同步失败:" + (task.error || task.phase_label || "未知错误"), "err", 7000);
+    toast("Sync failed:" + (task.error || task.phase_label || "Unknown error"), "err", 7000);
   } else if (r && r.skipped) {
-    toast(`同步暂缓:${r.reason || "操作间隔尚未结束"}`, "info", 5000);
+    toast(`Sync paused: ${r.reason || "Action interval has not ended yet"}`, "info", 5000);
   } else if (r) {
-    toast(`同步完成:抓到 ${Number(r.fetched) || 0} 条,新增 ${Number(r.added) || 0}${transportSourceSuffix(r.source)}`, "ok");
+    toast(`Sync complete: fetched ${Number(r.fetched) || 0} items, added ${Number(r.added) || 0}${transportSourceSuffix(r.source)}`, "ok");
   }
   refreshMyWorks();
   refreshHubSummary();
@@ -6495,32 +6495,32 @@ window.addEventListener("creatorhub:progress:update", e => {
   window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
 });
 async function syncMyWorks() {
-  if (!HUB_ACC) { toast("请先选择账号", "err"); return; }
-  await withBusy(evtBtn(), "发起中", async () => {
+  if (!HUB_ACC) { toast("Please select an account first", "err"); return; }
+  await withBusy(evtBtn(), "Initiating", async () => {
     try {
       const r = await api("/api/accounts/" + HUB_ACC + "/works/sync?async_mode=true", { method: "POST" });
       if (r.async && r.queued) {
         if (r.task_key) _WATCHED_WORKS_SYNCS.add(r.task_key);
-        toast("已开始后台同步本账号作品，可在右上角「活动中心」查看进度", "info", 4500);
+        toast("Started syncing this account's posts in the background. Check progress in \"Activity Center\" at the top right", "info", 4500);
         return;
       }
-      if (r.skipped) { toast(`同步暂缓:${r.reason || "操作间隔尚未结束"}`, "info", 5000); return; }
-      toast(`同步完成:抓到 ${Number(r.fetched) || 0} 条,新增 ${Number(r.added) || 0}${transportSourceSuffix(r.source)}`, "ok");
+      if (r.skipped) { toast(`Sync paused: ${r.reason || "Action interval has not ended yet"}`, "info", 5000); return; }
+      toast(`Sync complete: fetched ${Number(r.fetched) || 0} items, added ${Number(r.added) || 0}${transportSourceSuffix(r.source)}`, "ok");
       refreshMyWorks();
       refreshHubSummary();
       if (typeof refreshAccounts === "function") refreshAccounts();
       window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
     }
-    catch (e) { toast("同步失败:" + e.message, "err"); }
+    catch (e) { toast("Sync failed:" + e.message, "err"); }
   });
 }
 
-// ── 作品评论(弹窗:抖音直连分页 / 小红书客户端 / 快手拦截,落库后展示)──
-let WC_WORK = null;   // 当前查看评论的作品 {id, platform, title}
+// ── Post Comments (popup: Douyin direct pagination / Xiaohongshu client / Kuaishou interception; shown after saving to DB)──
+let WC_WORK = null;   // post whose comments are being viewed {id, platform, title}
 async function openWorkComments(workId, platform, title) {
   WC_WORK = { id: workId, platform, title: title || "" };
-  $("wc-title").textContent = "评论 · " + (title || "");
-  $("wc-count").textContent = "加载中…";
+  $("wc-title").textContent = "Comment · " + (title || "");
+  $("wc-count").textContent = "Loading…";
   $("wc-list").innerHTML = "";
   $("wcmodal").style.display = "flex";
   modalOpened($("wcmodal"));
@@ -6535,38 +6535,38 @@ async function loadWorkComments() {
   if (!WC_WORK) return;
   try {
     const list = await api("/api/account-works/" + WC_WORK.id + "/comments");
-    $("wc-count").textContent = list.length ? (list.length + " 条(含回复)") : "暂无评论";
+    $("wc-count").textContent = list.length ? (list.length + " items (including replies)") : "No comments";
     $("wc-list").innerHTML = list.length ? list.map(cmtRow).join("")
-      : `<div class="empty" style="padding:26px"><div class="empty-ic">${ic("i-msg")}</div><div class="empty-t">还没抓到评论</div><div class="empty-sub">点右上「抓取评论」用该账号登录态拉取</div></div>`;
+      : `<div class="empty" style="padding:26px"><div class="empty-ic">${ic("i-msg")}</div><div class="empty-t">No comments captured yet</div><div class="empty-sub">Click \"Fetch Comments\" at the top right to pull using this account's login session</div></div>`;
   } catch (e) {
     $("wc-count").textContent = "—";
-    $("wc-list").innerHTML = `<div class="empty" style="padding:24px"><div class="empty-t">加载失败:${esc(e.message)}</div></div>`;
+    $("wc-list").innerHTML = `<div class="empty" style="padding:24px"><div class="empty-t">Failed to load: ${esc(e.message)}</div></div>`;
   }
 }
 function cmtRow(c) {
   return `<div class="wc-item${c.is_reply ? " reply" : ""}">
-    <div class="wc-head"><b>${esc(c.user_nickname || "匿名")}</b><span class="wc-time">${fmtTime(c.create_time)}</span></div>
+    <div class="wc-head"><b>${esc(c.user_nickname || "Anonymous")}</b><span class="wc-time">${fmtTime(c.create_time)}</span></div>
     ${c.user_sec_uid ? `<div class="comment-user-sec" title="${esc(c.user_sec_uid)}">sec_uid: ${esc(c.user_sec_uid)}</div>` : ""}
     <div class="wc-text">${esc(c.text || "")}</div>
-    <div class="wc-meta">${ic("i-heart")}${fmtNum(c.like_count)}${c.is_reply ? " · 回复" : ""}</div>
+    <div class="wc-meta">${ic("i-heart")}${fmtNum(c.like_count)}${c.is_reply ? " · Reply" : ""}</div>
   </div>`;
 }
 async function syncWorkComments() {
   if (!WC_WORK) return;
-  await withBusy(evtBtn(), "抓取中", async () => {
+  await withBusy(evtBtn(), "Fetching", async () => {
     try {
       const r = await api("/api/account-works/" + WC_WORK.id + "/comments/sync", { method: "POST" });
-      if (r.skipped) { toast(`抓取暂缓:${r.reason || "操作间隔尚未结束"}`, "info", 5000); return; }
-      toast(`抓到 ${Number(r.fetched) || 0} 条,新增 ${Number(r.added) || 0}${transportSourceSuffix(r.source)}`, "ok");
+      if (r.skipped) { toast(`Fetch deferred: ${r.reason || "Action interval has not ended yet"}`, "info", 5000); return; }
+      toast(`Captured ${Number(r.fetched) || 0} items, added ${Number(r.added) || 0}${transportSourceSuffix(r.source)}`, "ok");
     }
-    catch (e) { toast("抓取失败:" + e.message, "err"); }
+    catch (e) { toast("Fetch failed:" + e.message, "err"); }
   });
   await loadWorkComments();
 }
 
-// ── 关注 / 粉丝 ──
-// 小红书网页端不提供关注/粉丝列表(App 专属:实测无接口、无弹层),不做无用的同步
-const XHS_FOLLOW_NA = "小红书网页端不提供关注 / 粉丝列表(仅 App 可见),无法同步。抖音 / 快手可正常同步。";
+// ── Following / Followers ──
+// Xiaohongshu web doesn't offer following/follower lists (App-only: no API or popup found in testing); skip the pointless sync
+const XHS_FOLLOW_NA = "Xiaohongshu web doesn't provide following/follower lists (visible only in the App), so sync isn't possible. Douyin/Kuaishou can sync normally.";
 const FOLLOW_PAGE_SIZE = 50;
 const FOLLOW_STATE = {
   following: { page: 1, pages: 1, total: 0, query: "" },
@@ -6592,12 +6592,12 @@ function renderFollowPager(direction, payload) {
   state.total = Math.max(0, Number(payload.total || 0));
   const pager = $(`${prefix}-pager`), info = $(`${prefix}-page-info`);
   if (!pager || !info) return;
-  info.textContent = `第 ${state.page} / ${state.pages} 页 · 共 ${fmtNum(state.total)} 条`;
+  info.textContent = `No. ${state.page} / ${state.pages} Page · of ${fmtNum(state.total)} items`;
   const buttons = pager.querySelectorAll("button");
   if (buttons[0]) buttons[0].disabled = state.page <= 1;
   if (buttons[1]) buttons[1].disabled = state.page >= state.pages;
   const synced = $(`${prefix}-synced-at`);
-  if (synced) synced.textContent = payload.synced_at ? `同步于 ${fmtTime(payload.synced_at)}` : "";
+  if (synced) synced.textContent = payload.synced_at ? `Synced at ${fmtTime(payload.synced_at)}` : "";
   pager.hidden = state.total <= 0;
 }
 function changeFollowPage(direction, delta) {
@@ -6612,24 +6612,24 @@ function renderFollowSyncStatus(direction, job) {
   }
   FOLLOW_JOB_IDS[direction] = job.id || FOLLOW_JOB_IDS[direction];
   const phase = {
-    queued: "等待同步", fetching: "正在获取", saving: "正在写入",
-    completed: "同步完成", failed: "同步失败", canceled: "已取消",
-    canceling: "正在取消", deferred: "同步暂缓",
-  }[job.phase || job.status] || "同步中";
+    queued: "Waiting to sync", fetching: "Fetching", saving: "Writing",
+    completed: "Sync complete", failed: "Sync failed", canceled: "Canceled",
+    canceling: "Cancelling", deferred: "Sync paused",
+  }[job.phase || job.status] || "Syncing";
   const fetched = Math.max(0, Number(job.fetched || 0));
   const expected = Math.max(0, Number(job.expected_total || 0));
   const saved = Math.max(0, Number(job.saved || 0));
   const cappedNote = job.status === "completed" && (job.capped || (expected > fetched && fetched > 0))
-    ? "（平台仅返回可见用户）" : "";
+    ? "(Platform only returns visible users)" : "";
   const detail = job.phase === "saving"
-    ? `已写入 ${fmtNum(saved)} / ${fmtNum(fetched)} 条`
-    : expected ? `已获取 ${fmtNum(fetched)} / 约 ${fmtNum(expected)} 条${cappedNote} · ${fmtNum(job.pages || 0)} 页`
-      : `已获取 ${fmtNum(fetched)} 条 · ${fmtNum(job.pages || 0)} 页`;
+    ? `Written ${fmtNum(saved)} / ${fmtNum(fetched)} items`
+    : expected ? `Fetched ${fmtNum(fetched)} / Approx. ${fmtNum(expected)} items${cappedNote} · ${fmtNum(job.pages || 0)} Page`
+      : `Fetched ${fmtNum(fetched)} items · ${fmtNum(job.pages || 0)} Page`;
   const percent = job.percent == null ? 0 : Math.max(0, Math.min(100, Number(job.percent)));
   const error = job.error ? `<div class="mut" style="margin-top:6px;color:var(--danger)">${esc(job.error)}</div>` : "";
   box.innerHTML = `<div><div class="follow-sync-copy"><b>${esc(phase)}</b><span>${esc(detail)}</span></div>`
     + `<div class="progress-track" role="progressbar" aria-label="${esc(phase)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><div class="progress-fill" style="width:${percent}%"></div></div>${error}</div>`
-    + (job.cancelable ? `<button class="ghost sm danger" onclick="cancelFollowSync(${jsArg(direction)})">${ic("i-x")}取消</button>` : "");
+    + (job.cancelable ? `<button class="ghost sm danger" onclick="cancelFollowSync(${jsArg(direction)})">${ic("i-x")}Cancel</button>` : "");
   box.hidden = false;
 }
 async function pollFollowSync(direction, jobId) {
@@ -6642,19 +6642,19 @@ async function pollFollowSync(direction, jobId) {
       renderFollowSyncStatus(direction, job);
       if (["completed", "failed", "canceled", "deferred"].includes(job.status)) {
         if (job.status === "completed") {
-          toast(`同步完成:共 ${fmtNum(job.saved || job.fetched || 0)} 条,新增 ${fmtNum(job.added || 0)}${transportSourceSuffix(job.source)}`, "ok", 5000);
+          toast(`Sync complete: total ${fmtNum(job.saved || job.fetched || 0)} items, added ${fmtNum(job.added || 0)}${transportSourceSuffix(job.source)}`, "ok", 5000);
           await refreshFollows(direction, 1);
           refreshHubSummary();
           if (typeof refreshAccounts === "function") refreshAccounts();
           window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
-        } else if (job.status === "failed") toast("同步失败:" + (job.error || "未知错误"), "err");
-        else if (job.status === "deferred") toast("同步暂缓:" + (job.error || "操作间隔尚未结束"), "info", 5000);
+        } else if (job.status === "failed") toast("Sync failed:" + (job.error || "Unknown error"), "err");
+        else if (job.status === "deferred") toast("Sync paused:" + (job.error || "Action interval has not ended yet"), "info", 5000);
         return;
       }
       await new Promise(resolve => setTimeout(resolve, 1200));
     }
   } catch (e) {
-    if (HUB_ACC === accountId) toast("读取同步进度失败:" + e.message, "err");
+    if (HUB_ACC === accountId) toast("Failed to read sync progress:" + e.message, "err");
   } finally {
     if (FOLLOW_JOB_POLLING[direction] === jobId) FOLLOW_JOB_POLLING[direction] = "";
   }
@@ -6674,11 +6674,11 @@ async function refreshFollows(direction, page = null) {
     const badge = $(direction === "fan" ? "hb-fans" : "hb-following");
     if (badge) badge.textContent = "—";
     const pager = $(`${followElementPrefix(direction)}-pager`); if (pager) pager.hidden = true;
-    tbody.innerHTML = empty(3, direction === "fan" ? "粉丝列表网页端不可用" : "关注列表网页端不可用",
+    tbody.innerHTML = empty(3, direction === "fan" ? "Follower list unavailable on web" : "Following list unavailable on web",
       "i-info", XHS_FOLLOW_NA);
     return;
   }
-  if (!HUB_ACC) { tbody.innerHTML = empty(3, "请先选择已登录账号", "i-user"); return; }
+  if (!HUB_ACC) { tbody.innerHTML = empty(3, "Please select a logged-in account first", "i-user"); return; }
   const state = FOLLOW_STATE[direction];
   if (page != null) state.page = Math.max(1, Number(page || 1));
   try {
@@ -6691,21 +6691,21 @@ async function refreshFollows(direction, page = null) {
     const badge = $(direction === "fan" ? "hb-fans" : "hb-following");
     if (badge && !state.query) badge.textContent = payload.total || 0;
     tbody.innerHTML = list.length ? list.map(f => followRow(f, direction)).join("")
-      : empty(3, state.query ? "没有匹配用户" : (direction === "fan" ? "暂无粉丝数据" : "暂无关注数据"), "i-user");
+      : empty(3, state.query ? "No matching users" : (direction === "fan" ? "No follower data" : "No following data"), "i-user");
     renderFollowPager(direction, payload);
     refreshFollowSyncJob(direction);
-  } catch (e) { if (!isCurrent()) return; tbody.innerHTML = empty(3, "加载失败:" + e.message, "i-info"); }
+  } catch (e) { if (!isCurrent()) return; tbody.innerHTML = empty(3, "Failed to load:" + e.message, "i-info"); }
 }
 function followRow(f, direction) {
-  const rel = f.is_mutual ? `<span class="pill active bare">互相关注</span>`
-    : f.is_following ? `<span class="pill bare">已关注</span>`
-      : `<span class="pill bare" style="color:var(--mut)">未关注</span>`;
+  const rel = f.is_mutual ? `<span class="pill active bare">Mutual follow</span>`
+    : f.is_following ? `<span class="pill bare">Followed</span>`
+      : `<span class="pill bare" style="color:var(--mut)">Not followed</span>`;
   const act = f.is_following
-    ? `<button class="ghost sm" onclick="actFollow('unfollow',${f.id})">取关</button>`
-    : `<button class="ghost sm" onclick="actFollow('follow',${f.id})">回关</button>`;
+    ? `<button class="ghost sm" onclick="actFollow('unfollow',${f.id})">Unfollow</button>`
+    : `<button class="ghost sm" onclick="actFollow('follow',${f.id})">Follow back</button>`;
   return `<tr>
     <td><div class="fu-cell">
-      ${f.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(f.avatar))}" referrerpolicy="no-referrer" alt="">` : `<span class="wb-avatar-fallback" style="width:36px;height:36px;flex:0 0 36px;font-size:15px" aria-hidden="true">${esc((f.nickname || "用").slice(0, 1))}</span>`}
+      ${f.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(f.avatar))}" referrerpolicy="no-referrer" alt="">` : `<span class="wb-avatar-fallback" style="width:36px;height:36px;flex:0 0 36px;font-size:15px" aria-hidden="true">${esc((f.nickname || "Use").slice(0, 1))}</span>`}
       <div><div><b>${esc(f.nickname)}</b></div>${f.signature ? `<div class="fu-sign">${esc(f.signature)}</div>` : ""}</div>
     </div></td>
     <td>${rel}</td>
@@ -6714,15 +6714,15 @@ function followRow(f, direction) {
 }
 async function syncFollows(direction) {
   if (PLATFORM === "xhs") { toast(XHS_FOLLOW_NA, "info", 6000); return; }
-  if (!HUB_ACC) { toast("请先选择账号", "err"); return; }
+  if (!HUB_ACC) { toast("Please select an account first", "err"); return; }
   let job = null;
   try {
-    await withBusy(evtBtn(), "启动中", async () => {
+    await withBusy(evtBtn(), "Starting", async () => {
       job = await api(`/api/accounts/${HUB_ACC}/follows/sync-jobs?direction=${direction}`, { method: "POST" });
     });
-  } catch (e) { toast("同步失败:" + e.message, "err"); return; }
+  } catch (e) { toast("Sync failed:" + e.message, "err"); return; }
   renderFollowSyncStatus(direction, job);
-  toast(job.status === "queued" ? "同步任务已创建" : "同步任务正在运行", "info");
+  toast(job.status === "queued" ? "Sync task created" : "Sync task is running", "info");
   pollFollowSync(direction, job.id);
 }
 async function cancelFollowSync(direction) {
@@ -6730,46 +6730,46 @@ async function cancelFollowSync(direction) {
   try {
     const job = await api(`/api/follow-sync-jobs/${encodeURIComponent(jobId)}/cancel`, { method: "POST" });
     renderFollowSyncStatus(direction, job);
-  } catch (e) { toast("取消失败:" + e.message, "err"); }
+  } catch (e) { toast("Cancel failed:" + e.message, "err"); }
 }
 async function actFollow(action, edgeId) {
-  // 取该行 follow 边的目标信息(从已渲染列表里拿)
+  // Get the target info of the row's follow edge (taken from the rendered list)
   const accountId = HUB_ACC;
   const dir = HUB_TAB === "fans" ? "fan" : "following";
   let edge = null;
   try { edge = await api(`/api/follows/${edgeId}?account_id=${accountId}`); } catch (e) {}
   if (HUB_ACC !== accountId) return;
-  if (!edge) { toast("找不到该用户,请重新同步", "err"); return; }
-  const label = action === "unfollow" ? "取关" : "回关";
+  if (!edge) { toast("User not found, please resync", "err"); return; }
+  const label = action === "unfollow" ? "Unfollow" : "Follow back";
   // Keep the confirmation flow usable in lightweight/offline embeds where
   // the optional transport-matrix module has not been loaded yet.
   const route = typeof transportRoute === "function"
     ? transportRoute("douyin", "follow_write") : null;
   const routeHint = route?.effective_mode === "api"
-    ? "将通过该账号的独立 API 会话执行，不会打开浏览器。"
+    ? "Will run via this account's standalone API session without opening a browser."
     : route?.effective_mode === "hybrid"
-      ? "将优先通过该账号的独立 API 会话执行；仅明确拒绝时回退账号浏览器。"
-      : "将打开该账号自己的浏览器 Profile 执行。";
-  if (!await uiConfirm({ title: label + "确认", message: `确认对「${edge.nickname}」${label}?${routeHint}`, danger: action === "unfollow" })) return;
-  if (HUB_ACC !== accountId) { toast("账号已切换，本次操作已取消", "info"); return; }
-  await withBusy(evtBtn(), label + "中", async () => {
+      ? "Will run via the account's dedicated API session first; falls back to the account browser only when explicitly rejected."
+      : "Will run in the account's own browser profile.";
+  if (!await uiConfirm({ title: label + "Confirm", message: `Confirm action on "${edge.nickname}」${label}?${routeHint}`, danger: action === "unfollow" })) return;
+  if (HUB_ACC !== accountId) { toast("Account switched; this operation has been cancelled", "info"); return; }
+  await withBusy(evtBtn(), label + "Medium", async () => {
     try {
       const result = await api("/api/account-actions", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ account_id: +accountId, action, target_uid: edge.uid, target_sec_uid: edge.sec_uid || "", target_nick: edge.nickname, run_now: true })
       });
-      toast(result.ran ? `${label}成功${transportSourceSuffix(result.method)}` : `任务 #${result.id} 已保留：${result.execution_error || "等待队列执行"}`, result.ran ? "ok" : "info", 6000);
-    } catch (e) { toast(label + "失败:" + e.message, "err"); }
+      toast(result.ran ? `${label}Success ${transportSourceSuffix(result.method)}` : `Task #${result.id} Kept: ${result.execution_error || "Waiting for queue execution"}`, result.ran ? "ok" : "info", 6000);
+    } catch (e) { toast(label + "Failed:" + e.message, "err"); }
   });
   if (HUB_ACC === accountId) refreshFollows(dir);
 }
 
-// 08-dm-center.js — 私信会话收件箱、SSE 实时消息流、历史消息拉取与自动回复规则。
-// ── 私信 ──
-// ─── 私信实时接收(SSE):进 DM 面板订阅,新消息即时刷新;离开断开 ───
+// 08-dm-center.js — DM inbox, SSE real-time message stream, history fetching, and auto-reply rules.
+// ── DM ──
+// ─── Real-time DM receiving (SSE): subscribe when entering the DM panel, new messages refresh instantly; disconnect on leave ───
 let DM_SSE = null, DM_SSE_ACC = "", DM_AUTO_TASKS = [], DM_AUTO_RULES = [], DM_REFRESH_TIMER = null;
 function startDmStream() {
-  // 幂等:同账号已连就不重连(避免每次面板刷新/收到消息都断开重来)
+  // Idempotent: don't reconnect if the same account is already connected (avoids tearing down and reconnecting on every panel refresh/incoming message)
   if ((DM_SSE || DM_REFRESH_TIMER) && DM_SSE_ACC === HUB_ACC &&
       (!DM_SSE || DM_SSE.readyState !== 2)) return;
   stopDmStream();
@@ -6781,12 +6781,12 @@ function startDmStream() {
     DM_SSE.onmessage = (e) => {
       let evt; try { evt = JSON.parse(e.data); } catch (_) { return; }
       if (!evt || !evt.conv_id) return;
-      // 当前打开的会话:实时刷新线程 + 标记已读(不让红点冒出来);否则只刷列表(会有红点)
+      // If a conversation is open: refresh the thread live + mark as read (no red dot); otherwise just refresh the list (red dot will show)
       if (evt.conv_id === DM_CONV) { refreshDmMessages(); markDmRead(evt.conv_id); }
       else refreshDmConvs();
       if (PLATFORM === "xhs" && evt.type === "auto_reply") refreshDmAutomation();
     };
-    DM_SSE.onerror = () => { /* EventSource 自带重连 */ };
+    DM_SSE.onerror = () => { /* EventSource has built-in reconnection */ };
   } catch (_) {}
 }
 function stopDmStream() {
@@ -6798,16 +6798,16 @@ function stopDmStream() {
 async function refreshDmConvs() {
   const isCurrent = beginViewRequest("dm-convs", () => String(HUB_ACC));
   const box = $("dm-convs"); if (!box) return;
-  if (!HUB_ACC) { box.innerHTML = `<div class="empty" style="padding:24px"><div class="empty-t">请先选择账号</div></div>`; return; }
+  if (!HUB_ACC) { box.innerHTML = `<div class="empty" style="padding:24px"><div class="empty-t">Please select an account first</div></div>`; return; }
   try {
     const list = await api("/api/dm/conversations?account_id=" + HUB_ACC);
     if (!isCurrent()) return;
     DM_CONVS = list;
     if ($("hb-dm")) $("hb-dm").textContent = list.length;
     box.innerHTML = list.length ? list.map(convRow).join("")
-      : `<div class="empty" style="padding:24px"><div class="empty-ic">${ic("i-send")}</div><div class="empty-t">暂无会话</div><div class="empty-sub">点右上「同步私信」</div></div>`;
+      : `<div class="empty" style="padding:24px"><div class="empty-ic">${ic("i-send")}</div><div class="empty-t">No sessions</div><div class="empty-sub">Click \"Sync DMs\" at the top right</div></div>`;
     if (DM_CONV) { const el = box.querySelector(`.dm-conv[data-conv="${cssAttr(DM_CONV)}"]`); if (el) el.classList.add("active"); }
-  } catch (e) { if (!isCurrent()) return; box.innerHTML = `<div class="empty" style="padding:24px"><div class="empty-t">加载失败:${esc(e.message)}</div></div>`; }
+  } catch (e) { if (!isCurrent()) return; box.innerHTML = `<div class="empty" style="padding:24px"><div class="empty-t">Failed to load: ${esc(e.message)}</div></div>`; }
 }
 function cssAttr(s) { return (s || "").toString().replace(/"/g, '\\"'); }
 function convRow(c) {
@@ -6818,15 +6818,15 @@ function convRow(c) {
   </div>`;
 }
 async function syncDm() {
-  if (!HUB_ACC) { toast("请先选择账号", "err"); return; }
-  await withBusy(evtBtn(), "同步中", async () => {
+  if (!HUB_ACC) { toast("Please select an account first", "err"); return; }
+  await withBusy(evtBtn(), "Syncing", async () => {
     try {
       const r = await api("/api/accounts/" + HUB_ACC + "/dm/sync", { method: "POST" });
-      if (r.skipped && r.cached) toast(`检查间隔保护中，已展示 ${r.fetched} 个现有会话`, "ok");
-      else if (r.skipped) toast(`检查间隔保护中，请稍后再试`, "ok");
-      else toast(`同步完成：${r.fetched} 个会话，新增消息 ${r.added}`, "ok");
+      if (r.skipped && r.cached) toast(`Check-interval protection active; already shown ${r.fetched}  existing conversations`, "ok");
+      else if (r.skipped) toast(`Check-interval protection active, please try again later`, "ok");
+      else toast(`Sync complete: ${r.fetched}  conversations, $ new messages{r.added}`, "ok");
     }
-    catch (e) { toast("同步失败:" + e.message, "err"); }
+    catch (e) { toast("Sync failed:" + e.message, "err"); }
   });
   refreshDmConvs();
   refreshDmAutomation();
@@ -6838,11 +6838,11 @@ async function openDmConv(convId) {
   const accountId = HUB_ACC;
   document.querySelectorAll("#dm-convs .dm-conv").forEach(e => e.classList.toggle("active", e.dataset.conv === convId));
   const thread = $("dm-thread");
-  if (thread) thread.innerHTML = `<div class="empty"><div class="empty-t">加载聊天记录…</div></div>`;
-  // 抖音:点开会话时无头拉历史(imapi get_by_conversation),落库后再渲染
+  if (thread) thread.innerHTML = `<div class="empty"><div class="empty-t">Loading chat history…</div></div>`;
+  // Douyin: when a conversation is opened, headlessly fetch history (imapi get_by_conversation), persist it, then render
   if (PLATFORM === "douyin" || PLATFORM === "xhs") {
     try { await api(`/api/accounts/${accountId}/dm/conversations/${encodeURIComponent(convId)}/fetch-history`, { method: "POST" }); }
-    catch (e) { /* 拉取失败也照常显示库里已有的(最后一条) */ }
+    catch (e) { /* If fetch fails, still show existing (last) record from the store */ }
   }
   if (!isCurrent()) return;
   markDmRead(convId);
@@ -6863,40 +6863,40 @@ function normalizeDmTarget(value) {
 }
 
 async function startNewDm() {
-  if (!HUB_ACC) { toast("请先选择账号", "err"); return; }
+  if (!HUB_ACC) { toast("Please select an account first", "err"); return; }
   if (PLATFORM !== "douyin") return;
   const raw = await uiPrompt({
-    title: "发起新私信",
-    hint: "填写对方抖音号、主页链接或 sec_uid。抖音号会先精确解析为内部 UID。",
-    placeholder: "抖音号 / https://www.douyin.com/user/...",
+    title: "Start new DM",
+    hint: "Enter the target's Douyin ID, profile link, or sec_uid. The Douyin ID is first resolved precisely into an internal UID.",
+    placeholder: "Douyin ID / https://www.douyin.com/user/...",
   });
   if (raw === null) return;
   const target = normalizeDmTarget(raw);
-  if (!target) { toast("目标用户不能为空", "err"); return; }
+  if (!target) { toast("Target user cannot be empty", "err"); return; }
   DM_CONV = null;
   DM_NEW_TARGET = target;
   document.querySelectorAll("#dm-convs .dm-conv").forEach(e => e.classList.remove("active"));
   const thread = $("dm-thread");
-  if (thread) thread.innerHTML = `<div class="empty"><div class="empty-ic">${ic("i-send")}</div><div class="empty-t">新私信</div><div class="empty-sub">目标 ${esc(target)}</div></div>`;
+  if (thread) thread.innerHTML = `<div class="empty"><div class="empty-ic">${ic("i-send")}</div><div class="empty-t">New DM</div><div class="empty-sub">Target ${esc(target)}</div></div>`;
   const input = $("dm-input");
-  if (input) { input.placeholder = "输入第一条私信…"; input.focus(); }
+  if (input) { input.placeholder = "Enter the first DM…"; input.focus(); }
 }
 
 function dmRuleSummary(rule) {
-  const trigger = rule.match_mode === "all" ? "全部文本消息" : (rule.keywords || []).join("、");
-  const mode = rule.review_before_send ? "先审核" : "自动入队";
+  const trigger = rule.match_mode === "all" ? "All text messages" : (rule.keywords || []).join("、");
+  const mode = rule.review_before_send ? "Review first" : "Auto-enqueue";
   return `<div class="dm-auto-row">
-    <div class="grow"><b>${esc(rule.name)}</b>${rule.enabled ? "" : " · 已停用"}<div class="sub">${esc(trigger)} · ${mode} · 延迟 ${rule.min_delay_seconds}-${rule.max_delay_seconds} 秒 · 冷却 ${Math.round(rule.cooldown_seconds / 3600)} 小时</div></div>
-    <button class="ghost sm" onclick="toggleDmRule(${rule.id})">${rule.enabled ? "停用" : "启用"}</button>
-    <button class="ghost sm" onclick="deleteDmRule(${rule.id})">删除</button>
+    <div class="grow"><b>${esc(rule.name)}</b>${rule.enabled ? "" : " · Disabled"}<div class="sub">${esc(trigger)} · ${mode} · Delay ${rule.min_delay_seconds}-${rule.max_delay_seconds} sec · cooldown ${Math.round(rule.cooldown_seconds / 3600)} hours</div></div>
+    <button class="ghost sm" onclick="toggleDmRule(${rule.id})">${rule.enabled ? "Disable" : "Enable"}</button>
+    <button class="ghost sm" onclick="deleteDmRule(${rule.id})">Delete</button>
   </div>`;
 }
 function dmDraftSummary(task) {
   return `<div class="dm-auto-row">
-    <div class="grow"><b>${esc(task.target_nick || "私信会话")}</b><div class="sub">${esc(task.content || "")}</div></div>
-    <button class="ghost sm" onclick="editDmDraft(${task.id})">编辑</button>
-    <button class="sm" onclick="approveDmDraft(${task.id})">通过</button>
-    <button class="ghost sm" onclick="cancelDmDraft(${task.id})">取消</button>
+    <div class="grow"><b>${esc(task.target_nick || "DM conversation")}</b><div class="sub">${esc(task.content || "")}</div></div>
+    <button class="ghost sm" onclick="editDmDraft(${task.id})">Edit</button>
+    <button class="sm" onclick="approveDmDraft(${task.id})">Via</button>
+    <button class="ghost sm" onclick="cancelDmDraft(${task.id})">Cancel</button>
   </div>`;
 }
 async function refreshDmAutomation() {
@@ -6915,23 +6915,23 @@ async function refreshDmAutomation() {
     const statusBox = $("dm-monitor-status");
     if (statusBox) {
       const live = monitor.realtime || {};
-      const state = live.connected ? "实时监听已连接" : (live.state === "reconnecting" ? "实时监听重连中" : "低频补偿监听");
-      statusBox.innerHTML = `<b>${state}</b> · 账号级监控 · 新会话自动纳入 · ${Math.round((monitor.fallback_interval_seconds || 600) / 60)} 分钟完整补偿检查`;
+      const state = live.connected ? "Real-time listener connected" : (live.state === "reconnecting" ? "Real-time listener reconnecting" : "Low-frequency compensation listening");
+      statusBox.innerHTML = `<b>${state}</b> · Account-level monitoring · New sessions auto-included · ${Math.round((monitor.fallback_interval_seconds || 600) / 60)} Full compensation check (minutes)`;
     }
     DM_AUTO_RULES = rules;
-    rulesBox.innerHTML = rules.length ? rules.map(dmRuleSummary).join("") : `<div class="hint">暂无规则。建议先使用“先审核”观察一段时间。</div>`;
+    rulesBox.innerHTML = rules.length ? rules.map(dmRuleSummary).join("") : `<div class="hint">No rules yet. It's recommended to first use“Review first”Observe for a while.</div>`;
     DM_AUTO_TASKS = tasks;
     const drafts = tasks.filter(t => t.action === "send_dm" && t.source_rule_id && t.status === "draft");
-    tasksBox.innerHTML = drafts.length ? drafts.map(dmDraftSummary).join("") : `<div class="hint">暂无待审核回复</div>`;
-  } catch (e) { if (isCurrent()) rulesBox.innerHTML = `<div class="hint">加载失败：${esc(e.message)}</div>`; }
+    tasksBox.innerHTML = drafts.length ? drafts.map(dmDraftSummary).join("") : `<div class="hint">No replies pending review</div>`;
+  } catch (e) { if (isCurrent()) rulesBox.innerHTML = `<div class="hint">Load failed: ${esc(e.message)}</div>`; }
 }
 async function saveDmRule() {
-  if (!HUB_ACC) { toast("请先选择账号", "err"); return; }
+  if (!HUB_ACC) { toast("Please select an account first", "err"); return; }
   const keywords = ($("dm-rule-keywords").value || "").split(/[，,]/).map(x => x.trim()).filter(Boolean);
   const excludes = ($("dm-rule-excludes").value || "").split(/[，,]/).map(x => x.trim()).filter(Boolean);
   const templates = ($("dm-rule-templates").value || "").split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   const body = {
-    account_id: +HUB_ACC, name: ($("dm-rule-name").value || "自动回复").trim(),
+    account_id: +HUB_ACC, name: ($("dm-rule-name").value || "Auto-reply").trim(),
     enabled: true, match_mode: "keywords", keywords, exclude_keywords: excludes,
     reply_templates: templates, review_before_send: !$("dm-rule-auto").checked,
     min_delay_seconds: +$("dm-rule-delay-min").value || 75,
@@ -6941,47 +6941,47 @@ async function saveDmRule() {
   };
   try {
     await api("/api/dm/auto-reply-rules", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body) });
-    toast("自动回复规则已保存", "ok"); refreshDmAutomation();
-  } catch (e) { toast("保存失败：" + e.message, "err"); }
+    toast("Auto-reply rules saved", "ok"); refreshDmAutomation();
+  } catch (e) { toast("Save failed:" + e.message, "err"); }
 }
 async function deleteDmRule(id) {
-  try { await api(`/api/dm/auto-reply-rules/${id}`, {method:"DELETE"}); toast("规则已删除", "ok"); refreshDmAutomation(); }
-  catch (e) { toast("删除失败：" + e.message, "err"); }
+  try { await api(`/api/dm/auto-reply-rules/${id}`, {method:"DELETE"}); toast("Rule deleted", "ok"); refreshDmAutomation(); }
+  catch (e) { toast("Failed to delete:" + e.message, "err"); }
 }
 async function toggleDmRule(id) {
   const rule = DM_AUTO_RULES.find(r => +r.id === +id); if (!rule) return;
   const body = Object.assign({}, rule, {enabled: !rule.enabled});
   try {
     await api(`/api/dm/auto-reply-rules/${id}`, {method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
-    toast(body.enabled ? "规则已启用" : "规则已停用", "ok"); refreshDmAutomation();
-  } catch (e) { toast("更新失败：" + e.message, "err"); }
+    toast(body.enabled ? "Rule enabled" : "Rule disabled", "ok"); refreshDmAutomation();
+  } catch (e) { toast("Update failed:" + e.message, "err"); }
 }
 async function approveDmDraft(id) {
-  try { await api(`/api/account-actions/${id}/approve`, {method:"POST"}); toast("已进入限速发送队列", "ok"); refreshDmAutomation(); }
-  catch (e) { toast("通过失败：" + e.message, "err"); }
+  try { await api(`/api/account-actions/${id}/approve`, {method:"POST"}); toast("Queued for rate-limited sending", "ok"); refreshDmAutomation(); }
+  catch (e) { toast("Via failed:" + e.message, "err"); }
 }
 async function cancelDmDraft(id) {
-  try { await api(`/api/account-actions/${id}/cancel`, {method:"POST"}); toast("草稿已取消", "ok"); refreshDmAutomation(); }
-  catch (e) { toast("取消失败：" + e.message, "err"); }
+  try { await api(`/api/account-actions/${id}/cancel`, {method:"POST"}); toast("Draft canceled", "ok"); refreshDmAutomation(); }
+  catch (e) { toast("Cancel failed:" + e.message, "err"); }
 }
 async function editDmDraft(id) {
   const current = (DM_AUTO_TASKS.find(t => +t.id === +id) || {}).content || "";
-  const content = await uiPrompt({ title: "编辑回复内容", hint: "保存只更新草稿，不会发送消息。", value: current, multiline: true, rows: 4,
+  const content = await uiPrompt({ title: "Edit reply content", hint: "Saving only updates the draft; no messages will be sent.", value: current, multiline: true, rows: 4,
     submit: value => {
-      if (!value.trim()) uiEditorError("回复内容不能为空", "ui-inp");
+      if (!value.trim()) uiEditorError("Reply content cannot be empty", "ui-inp");
       return api(`/api/account-actions/${id}`, {method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({content:value.trim()})});
     },
   });
   if (content === null) return;
-  toast("草稿已更新", "ok"); refreshDmAutomation();
+  toast("Draft updated", "ok"); refreshDmAutomation();
 }
-// 标记已读:清红点,刷新左侧列表
+// Mark as read: clear the red dot and refresh the left list
 function markDmRead(convId) {
   if (!HUB_ACC || !convId) return;
   api(`/api/accounts/${HUB_ACC}/dm/conversations/${convId}/mark-read`, { method: "POST" })
     .then(() => refreshDmConvs()).catch(() => {});
 }
-// 分享视频卡片(msg_type=8):封面+标题+作者,点击跳抖音该视频
+// Shared video card (msg_type=8): cover + title + author; click to open the video in Douyin
 function dmVideoCard(c) {
   const url = c.item_id ? `https://www.douyin.com/video/${encodeURIComponent(c.item_id)}` : "#";
   const cover = c.cover
@@ -6993,7 +6993,7 @@ function dmVideoCard(c) {
   return `<a class="dm-vcard" href="${url}" target="_blank" rel="noopener">
     <div class="cov">${cover}<span class="play">▶</span></div>
     <div class="meta">
-      <div class="ttl">${esc(c.title || "[视频]")}</div>
+      <div class="ttl">${esc(c.title || "[Video]")}</div>
       <div class="au">${avatar}<span>${esc(c.author || "")}</span></div>
     </div>
   </a>`;
@@ -7010,19 +7010,19 @@ async function refreshDmMessages() {
     if (!isCurrent()) return;
     thread.innerHTML = msgs.length
       ? msgs.map(m => `<div class="dm-bubble ${m.direction === "out" ? "out" : "in"}${m.card ? " card" : ""}">${dmBody(m)}<span class="t">${fmtTime(m.create_time)}</span></div>`).join("")
-      : `<div class="empty"><div class="empty-t">暂无消息记录</div><div class="empty-sub">该会话没有可拉取的历史(或对方为系统号)</div></div>`;
+      : `<div class="empty"><div class="empty-t">No message history</div><div class="empty-sub">No history to fetch for this conversation (or the other party is a system account)</div></div>`;
     thread.scrollTop = thread.scrollHeight;
-  } catch (e) { if (!isCurrent()) return; thread.innerHTML = `<div class="empty"><div class="empty-t">加载失败:${esc(e.message)}</div></div>`; }
+  } catch (e) { if (!isCurrent()) return; thread.innerHTML = `<div class="empty"><div class="empty-t">Failed to load: ${esc(e.message)}</div></div>`; }
 }
 async function sendDm() {
   const inp = $("dm-input"); const text = (inp.value || "").trim();
-  if (!HUB_ACC) { toast("请先选择账号", "err"); return; }
-  if (!DM_CONV && !DM_NEW_TARGET) { toast("请选择会话或点“新私信”", "err"); return; }
+  if (!HUB_ACC) { toast("Please select an account first", "err"); return; }
+  if (!DM_CONV && !DM_NEW_TARGET) { toast("Select a session or point“New DM”", "err"); return; }
   if (!text) return;
   const c = DM_CONVS.find(x => x.conv_id === DM_CONV) || {};
   const accountId = HUB_ACC, conversationId = DM_CONV, newTarget = DM_NEW_TARGET;
   const numericTarget = /^\d+$/.test(newTarget);
-  await withBusy(evtBtn(), "发送中", async () => {
+  await withBusy(evtBtn(), "Sending", async () => {
     try {
       const result = await api("/api/account-actions", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -7035,8 +7035,8 @@ async function sendDm() {
         })
       });
       if (HUB_ACC === accountId && DM_CONV === conversationId && inp.value.trim() === text) inp.value = "";
-      toast(result.ran ? "已发送" : `任务 #${result.id} 已保留：${result.execution_error || "等待队列发送"}`, result.ran ? "ok" : "info", 6000);
-      // 发完重拉历史,展示刚发出的消息(imapi 有短暂延迟,稍等再拉)
+      toast(result.ran ? "Sent" : `Task #${result.id} Kept: ${result.execution_error || "Waiting for queue send"}`, result.ran ? "ok" : "info", 6000);
+      // After sending, re-fetch history to show the just-sent message (imapi has a short delay; wait a moment before fetching)
       await new Promise(r => setTimeout(r, 700));
       if (HUB_ACC !== accountId || DM_CONV !== conversationId) return;
       if (conversationId) await openDmConv(conversationId);
@@ -7046,11 +7046,11 @@ async function sendDm() {
           String(row.peer_uid || "") === newTarget || String(row.peer_sec_uid || "") === newTarget);
         if (created) {
           DM_NEW_TARGET = "";
-          inp.placeholder = "输入私信内容…";
+          inp.placeholder = "Enter DM content…";
           await openDmConv(created.conv_id);
         }
       }
-    } catch (e) { toast("发送失败:" + e.message, "err"); }
+    } catch (e) { toast("Send failed:" + e.message, "err"); }
   });
 }
 const MONITOR_ACCOUNT_REQUIRED = ["douyin", "xhs", "rednote", "tiktok", "instagram", "twitter", "facebook", "youtube"];
@@ -7058,8 +7058,8 @@ const WATCH_ACCOUNT_REQUIRED = ["xhs", "rednote", "tiktok", "instagram", "twitte
 
 function _accountRoleTag(a, showCrawlWarn = false) {
   const role = String(a?.account_role || "hybrid").toLowerCase();
-  if (role === "publish") return showCrawlWarn ? " · 发布主号(禁外采)" : " · 发布主号";
-  if (role === "crawler") return " · 仅采集号";
+  if (role === "publish") return showCrawlWarn ? " · Main publishing account (external collection disabled)" : " · Main publishing account";
+  if (role === "crawler") return " · Collection-only account";
   return "";
 }
 function _preferCrawlAccounts(list) {
@@ -7075,23 +7075,23 @@ function _preferCrawlAccounts(list) {
 function accOptions(list, ph, opts = {}) {
   const ordered = opts.preferCrawler ? _preferCrawlAccounts(list) : list;
   return `<option value="">${ph}</option>` +
-    ordered.map(a => `<option value="${a.id}">${esc(a.nickname)}${a.has_creator ? " · 创作号" : ""}${_accountRoleTag(a, !!opts.preferCrawler)}${a.status === "invalid" ? "（登录失效）" : ""}</option>`).join("");
+    ordered.map(a => `<option value="${a.id}">${esc(a.nickname)}${a.has_creator ? " · Creator account" : ""}${_accountRoleTag(a, !!opts.preferCrawler)}${a.status === "invalid" ? "(Login expired)" : ""}</option>`).join("");
 }
 function populateAccountSelect() {
   const sel = $("t-acc"); if (!sel) return;
   const current = sel.value;
   const required = MONITOR_ACCOUNT_REQUIRED.includes(PLATFORM);
   const channels = PLATFORM === "shipinhao";
-  const platformName = PF_NAME[PLATFORM] || "当前平台";
+  const platformName = PF_NAME[PLATFORM] || "Current platform";
   const list = required
     ? _preferCrawlAccounts(ACCOUNTS.filter(a => a.status === "active" && (a.has_storage || a.has_creator)))
     : _preferCrawlAccounts(ACCOUNTS);
   sel.innerHTML = accOptions(
     list,
-    required ? (list.length ? `请选择${platformName}账号(必选)` : `暂无可用${platformName}账号`) : channels ? "默认走本机微信客户端（无需账号）" : "不指定账号（匿名抓取）",
+    required ? (list.length ? `Please select ${platformName}Account (required)` : `No available ${platformName}Account`) : channels ? "Uses the local WeChat client by default (no account needed)" : "No account specified (anonymous scraping)",
     { preferCrawler: true },
   );
-  // 需登录平台默认优先选中非 publish 角色的活跃账号
+  // For login-required platforms, default to prioritizing active accounts with non-publish roles
   if (channels) sel.value = "";
   else if (list.some(a => String(a.id) === current)) sel.value = current;
   else if (required && list.length) sel.value = String(list[0].id);
@@ -7105,13 +7105,13 @@ function collectionRequiresAccount(platform = PLATFORM) {
 function populateCollectionAccount() {
   const sel = $("col-account"); if (!sel) return;
   const current = sel.value;
-  const platformName = PF_NAME[PLATFORM] || "平台";
+  const platformName = PF_NAME[PLATFORM] || "Platform";
   const requiresAccount = collectionRequiresAccount(PLATFORM);
   const channels = PLATFORM === "shipinhao";
   const list = _preferCrawlAccounts(ACCOUNTS.filter(a => a.platform === PLATFORM && a.status !== "invalid" && a.has_storage));
   const placeholder = requiresAccount
-    ? (list.length ? `请选择${platformName}账号` : `暂无可用${platformName}账号`)
-    : "使用本机微信通道（无需网页账号）";
+    ? (list.length ? `Please select ${platformName}Account` : `No available ${platformName}Account`)
+    : "Use local WeChat channel (no web account required)";
   sel.innerHTML = accOptions(list, placeholder, { preferCrawler: true });
   sel.required = requiresAccount;
   if ($("col-account-wrap")) $("col-account-wrap").style.display = (channels && !requiresAccount) ? "none" : "";
@@ -7139,7 +7139,7 @@ function applyWatchForm(resetFeedback = false) {
   const isDouyin = PLATFORM === "douyin";
   if ($("w-recent-wrap")) $("w-recent-wrap").hidden = isVideo;
   if ($("w-days-wrap")) $("w-days-wrap").hidden = isVideo;
-  // 抖音创作中心模式只支持「账号」类型；切为单条视频时自动回退到公开评论区并隐藏来源切换
+  // Douyin Creator Center mode only supports the 'account' type; switching to a single video auto-falls back to the public comment section and hides the source toggle
   if (isDouyin && isVideo && $("w-mode") && $("w-mode").value === "creator") {
     $("w-mode").value = "public";
     $("w-mode")._csSync?.();
@@ -7161,8 +7161,8 @@ function populateWatchAccount() {
     : creatorOnly ? ACCOUNTS.filter(a => a.has_creator) : ACCOUNTS;
   const list = creatorOnly ? baseList : _preferCrawlAccounts(baseList);
   const ph = required
-    ? (list.length ? `请选择${PF_NAME[PLATFORM] || "当前平台"}账号(必选)` : `暂无可用${PF_NAME[PLATFORM] || "当前平台"}账号`)
-    : (creatorOnly ? (list.length ? "请选择创作者账号(必选)" : "无创作者账号,请先创作者登录") : channels ? "默认走本机微信客户端（无需账号）" : "不指定账号");
+    ? (list.length ? `Please select ${PF_NAME[PLATFORM] || "Current platform"}Account (required)` : `No available ${PF_NAME[PLATFORM] || "Current platform"}Account`)
+    : (creatorOnly ? (list.length ? "Select a creator account (required)" : "No creator account; please log in as a creator first") : channels ? "Uses the local WeChat client by default (no account needed)" : "No account specified");
   sel.innerHTML = accOptions(list, ph, { preferCrawler: !creatorOnly });
   if (channels) sel.value = "";
   else if (list.some(a => String(a.id) === current)) sel.value = current;
@@ -7180,7 +7180,7 @@ function populateDanmakuAccount() {
     ? ACCOUNTS.filter(a => a.platform === "douyin" && a.has_creator)
     : ACCOUNTS.filter(a => a.platform === pf);
   const list = creatorOnly ? baseList : _preferCrawlAccounts(baseList);
-  const ph = creatorOnly ? (list.length ? "请选择创作者账号(必选)" : "无创作者账号,请先创作者登录") : "不指定账号";
+  const ph = creatorOnly ? (list.length ? "Select a creator account (required)" : "No creator account; please log in as a creator first") : "No account specified";
   sel.innerHTML = accOptions(list, ph, { preferCrawler: !creatorOnly });
   if (list.some(a => String(a.id) === current)) sel.value = current;
   else if (creatorOnly && list.length) sel.value = String(list[0].id);
@@ -7203,18 +7203,18 @@ function applyDanmakuForm(resetFeedback = false) {
   if (daysWrap) daysWrap.hidden = isVideo;
   const urlLabel = $("d-w-url-label");
   if (urlLabel) urlLabel.textContent = isBili
-    ? (isVideo ? "视频链接 / 完整分享文案 / BV 或 av 号" : kind === "user" ? "UP 主空间主页 / 完整分享文案 / mid" : "视频 BV/av / 空间主页 / 完整分享文案")
-    : (isVideo ? "视频 / 完整分享文案 / aweme_id" : kind === "user" ? "账号主页 / 完整分享文案 / sec_uid" : "视频 / 账号主页 / 完整分享文案 / ID");
+    ? (isVideo ? "Video link / full share text / BV or av number" : kind === "user" ? "Uploader space homepage / full share text / mid" : "Video BV/av / Space page / Full share text")
+    : (isVideo ? "Video / Full share text / aweme_id" : kind === "user" ? "Account profile / full share text / sec_uid" : "Video / Profile page / Full share text / ID");
   if ($("d-w-url")) $("d-w-url").placeholder = isBili
-    ? (isVideo ? "粘贴哔哩哔哩视频分享文案、链接或 BV/av 号" : kind === "user" ? "粘贴空间主页链接或 UP 主 mid" : "直接粘贴整段哔哩哔哩分享文案，将自动识别视频或 UP 主")
-    : (isVideo ? "粘贴视频分享文案、作品链接或 aweme_id" : kind === "user" ? "粘贴主页分享文案、账号主页或 sec_uid" : "直接粘贴整段抖音分享文案，将自动识别视频或账号");
+    ? (isVideo ? "Paste a Bilibili video share text, link, or BV/av ID" : kind === "user" ? "Paste space homepage URL or uploader mid" : "Paste the entire Bilibili share text directly; the video or uploader will be detected automatically")
+    : (isVideo ? "Paste video share text, work link, or aweme_id" : kind === "user" ? "Paste profile share text, account profile link, or sec_uid" : "Paste the entire Douyin share text and the video or account will be detected automatically");
   if (resetFeedback) resetDanmakuTargetState();
   const accLabel = $("d-w-acc-label");
   if (accLabel) accLabel.textContent = mode === "creator"
-    ? "创作中心账号（必选）" : "播放页账号（可选）";
+    ? "Creator Center account (required)" : "Play page account (optional)";
   const depthLabel = $("d-w-depth-label");
   if (depthLabel) depthLabel.textContent = mode === "creator"
-    ? "创作中心翻页深度" : "弹幕加载轮次";
+    ? "Creator Center pagination depth" : "Danmaku loading rounds";
   const probeWrap = $("d-w-probe-wrap");
   if (probeWrap) probeWrap.hidden = mode === "creator" || isBili;
   populateDanmakuAccount();
@@ -7229,15 +7229,15 @@ async function refreshProfile(id) {
         return;
       }
       if (["xhs", "rednote"].includes(r.platform || PLATFORM) && r.login_scope === "creator" && !r.has_read_login) {
-        toast("创作平台登录有效，资料已更新；主站读取登录尚未配置", "info", 8000);
+        toast("Creator platform login valid, profile updated; main site read login not yet configured", "info", 8000);
         return;
       }
       const refreshedPlatform = r.platform || PLATFORM;
-      const idLbl = refreshedPlatform === "xhs" ? " · 小红书号 "
-        : refreshedPlatform === "kuaishou" ? " · 快手号 "
-        : refreshedPlatform === "shipinhao" ? " · 视频号 "
-        : refreshedPlatform === "tiktok" ? " · TikTok号 "
-        : refreshedPlatform === "rednote" ? " · Rednote号 " : refreshedPlatform === "bilibili" ? " · UID " : " · 抖音号 ";
+      const idLbl = refreshedPlatform === "xhs" ? " · Xiaohongshu ID "
+        : refreshedPlatform === "kuaishou" ? " · Kuaishou ID "
+        : refreshedPlatform === "shipinhao" ? " · Channels ID "
+        : refreshedPlatform === "tiktok" ? " · TikTok account "
+        : refreshedPlatform === "rednote" ? " · Rednote account " : refreshedPlatform === "bilibili" ? " · UID " : " · Douyin ID ";
       toast("\u8d44\u6599\u5df2\u66f4\u65b0\uff0c\u767b\u5f55\u72b6\u6001\u5df2\u6062\u590d:" + (r.nickname || "") + (r.douyin_id ? idLbl + r.douyin_id : ""), "ok");
     } catch (e) {
       toast("\u5237\u65b0\u5931\u8d25:" + e.message, "err");
@@ -7251,17 +7251,17 @@ async function setProxy(id) {
   const cur = a && a.has_proxy ? a.proxy : "";
   const curId = a ? a.proxy_id : null;
   const pf = a ? a.platform : PLATFORM;
-  const pfLabel = (typeof PF_NAME !== "undefined" && PF_NAME[pf]) ? PF_NAME[pf] : (pf || "当前平台");
+  const pfLabel = (typeof PF_NAME !== "undefined" && PF_NAME[pf]) ? PF_NAME[pf] : (pf || "Current platform");
   let apiResult = null;
   const choice = await uiProxyPicker({
-    title: `账号代理配置${a && a.nickname ? " · " + a.nickname : ""}`,
-    hint: `所属平台：${pfLabel}。建议尽量保持「一号一独立代理」；切换代理后会自动关闭该账号当前常驻浏览器上下文，下次任务使用新网络出口。`,
+    title: `Account proxy config ${a && a.nickname ? " · " + a.nickname : ""}`,
+    hint: `Platform: ${pfLabel}. Try to keep "one account, one dedicated proxy"; after switching proxies, the account's current persistent browser context will be closed automatically, and the next task will use the new network exit.`,
     platform: pf,
     currentProxy: cur,
     currentProxyId: curId,
     isAccountEdit: true,
-    okText: "保存代理配置",
-    busyText: "保存中",
+    okText: "Save proxy configuration",
+    busyText: "Saving",
     submit: async picked => {
       if (picked.mode === "auto") {
         apiResult = await api("/api/accounts/" + id + "/assign-proxy", { method: "POST" });
@@ -7276,9 +7276,9 @@ async function setProxy(id) {
   });
   if (!choice || !apiResult) return;
   if (choice.mode === "auto") {
-    toast("已从代理池分配：" + apiResult.proxy, "ok");
+    toast("Assigned from proxy pool:" + apiResult.proxy, "ok");
   } else {
-    toast(choice.proxy ? "代理已设置：" + apiResult.proxy : "已清除代理，当前改用本机直连", "ok");
+    toast(choice.proxy ? "Proxy set: " + apiResult.proxy : "Proxy cleared; now using direct local connection", "ok");
   }
   if (apiResult.warning) {
     setTimeout(() => toast("⚠️ " + apiResult.warning, "info", 7000), 280);
@@ -7295,7 +7295,7 @@ async function setBrowserBackend(id) {
   try {
     catalog = await api("/api/browser-backends");
   } catch (e) {
-    toast("读取浏览器环境失败:" + e.message, "err");
+    toast("Failed to read browser environment:" + e.message, "err");
     return;
   }
   const isXhs = account.platform === "xhs";
@@ -7304,10 +7304,10 @@ async function setBrowserBackend(id) {
     ? `fingerprint_chromium::${account.browser_runtime_id}`
     : (account.browser_backend || (isXhs ? "local" : "default"));
   const selected = await uiSelect({
-    title: "账号浏览器环境",
+    title: "Account browser environment",
     hint: isXhs
-      ? `${account.nickname} · 单号推荐系统 Chrome/CDP；同机多小红书号推荐切换至 Fingerprint Chromium 隔离硬件指纹。`
-      : `${account.nickname} · 切换时会关闭该账号当前浏览器，下次任务使用新内核。`,
+      ? `${account.nickname} · Single account: system Chrome/CDP recommended; for multiple Rednote accounts on the same machine, switch to Fingerprint Chromium to isolate hardware fingerprints.`
+      : `${account.nickname} · Switching will close the account's current browser; the next task will use the new kernel.`,
     options,
     value: currentChoice,
   });
@@ -7322,11 +7322,11 @@ async function setBrowserBackend(id) {
         browser_runtime_id: choice.runtimeId,
       }),
     });
-    toast("浏览器环境已切换：" + loginEnvironmentText(result.environment), "ok");
+    toast("Browser environment switched:" + loginEnvironmentText(result.environment), "ok");
     refreshAccounts();
     window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
   } catch (e) {
-    toast("切换失败:" + e.message, "err");
+    toast("Switch failed:" + e.message, "err");
   }
 }
 
@@ -7340,46 +7340,46 @@ async function refreshBrowserRuntimes() {
     try { rememberedRoot = localStorage.getItem("creatorhub-browser-runtime-root") || ""; } catch (e) {}
     BROWSER_RUNTIME_ROOT = rememberedRoot || result.root || "";
     const rootLabel = $("runtime-root");
-    if (rootLabel) rootLabel.textContent = BROWSER_RUNTIME_ROOT || "尚未设置，扫描时输入";
+    if (rootLabel) rootLabel.textContent = BROWSER_RUNTIME_ROOT || "Not set; enter when scanning";
     table.querySelector("tbody").innerHTML = BROWSER_RUNTIMES.map(runtime => {
-      const state = !runtime.enabled ? "已停用" : runtime.available
-        ? (runtime.status === "ok" ? "测试通过" : "可用") : "文件缺失";
+      const state = !runtime.enabled ? "Disabled" : runtime.available
+        ? (runtime.status === "ok" ? "Test passed" : "Available") : "File missing";
       const stateClass = runtime.enabled && runtime.available
         ? "active" : runtime.status === "bad" ? "invalid" : "bare";
       return `<tr>
         <td>
           <div><b>${esc(runtime.name || runtime.runtime_id)}</b>
-            ${runtime.is_default ? '<span class="pill active">默认</span>' : ""}
+            ${runtime.is_default ? '<span class="pill active">Default</span>' : ""}
             <span class="pill ${stateClass}">${esc(state)}</span>
           </div>
-          <div class="mut" style="font-size:11px;margin-top:3px">版本 ${esc(runtime.version || "未知")} · ${esc(runtime.runtime_id)}</div>
+          <div class="mut" style="font-size:11px;margin-top:3px">Version ${esc(runtime.version || "Unknown")} · ${esc(runtime.runtime_id)}</div>
           <div class="mut" style="font-size:11px;margin-top:3px;word-break:break-all"><code>${esc(runtime.executable_path)}</code></div>
           ${runtime.last_error ? `<div style="font-size:11px;margin-top:3px;color:var(--danger)">${esc(runtime.last_error)}</div>` : ""}
         </td>
         <td class="acttd">
-          <button class="ghost sm" onclick="testBrowserRuntime('${esc(runtime.runtime_id)}')">测试启动</button>
-          ${runtime.is_default ? "" : `<button class="ghost sm" onclick="setDefaultBrowserRuntime('${esc(runtime.runtime_id)}')" ${runtime.enabled ? "" : "disabled"}>设为默认</button>`}
-          <button class="ghost sm" onclick="toggleBrowserRuntime('${esc(runtime.runtime_id)}', ${runtime.enabled ? "false" : "true"})">${runtime.enabled ? "停用" : "启用"}</button>
-          <button class="ghost sm danger" onclick="deleteBrowserRuntime('${esc(runtime.runtime_id)}')">${ic("i-trash")}移除</button>
+          <button class="ghost sm" onclick="testBrowserRuntime('${esc(runtime.runtime_id)}')">Test started</button>
+          ${runtime.is_default ? "" : `<button class="ghost sm" onclick="setDefaultBrowserRuntime('${esc(runtime.runtime_id)}')" ${runtime.enabled ? "" : "disabled"}>Set as default</button>`}
+          <button class="ghost sm" onclick="toggleBrowserRuntime('${esc(runtime.runtime_id)}', ${runtime.enabled ? "false" : "true"})">${runtime.enabled ? "Disable" : "Enable"}</button>
+          <button class="ghost sm danger" onclick="deleteBrowserRuntime('${esc(runtime.runtime_id)}')">${ic("i-trash")}Remove</button>
         </td>
       </tr>`;
-    }).join("") || empty(2, "尚未发现指纹内核", "i-inbox", "点击扫描目录，或手动添加 chrome.exe");
+    }).join("") || empty(2, "No fingerprint kernel detected yet", "i-inbox", "Click to scan the directory, or manually add chrome.exe");
   } catch (e) {
-    table.querySelector("tbody").innerHTML = empty(2, "读取内核列表失败", "i-info", e.message);
+    table.querySelector("tbody").innerHTML = empty(2, "Failed to load kernel list", "i-info", e.message);
   }
 }
 
 async function scanBrowserRuntimes() {
   const button = evtBtn();
   const root = await uiPrompt({
-    title: "扫描 Chromium 内核目录",
-    hint: "输入当前机器上存放一个或多个 Chromium 版本的目录。路径按本机配置，不限定盘符或操作系统。",
+    title: "Scan Chromium kernel directories",
+    hint: "Enter the directory containing one or more Chromium versions on this machine. Paths are configured per machine, with no restriction on drive letter or operating system.",
     value: BROWSER_RUNTIME_ROOT,
-    placeholder: "例如：浏览器安装目录或统一内核目录",
+    placeholder: "e.g. browser installation directory or unified kernel directory",
   });
   if (root === null) return;
-  if (!root.trim()) { toast("请输入要扫描的目录", "err"); return; }
-  await withBusy(button, "扫描中", async () => {
+  if (!root.trim()) { toast("Enter the directory to scan", "err"); return; }
+  await withBusy(button, "Scanning", async () => {
     try {
       const result = await api("/api/browser-runtimes/scan", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -7387,18 +7387,18 @@ async function scanBrowserRuntimes() {
       });
       BROWSER_RUNTIME_ROOT = result.root || root.trim();
       try { localStorage.setItem("creatorhub-browser-runtime-root", BROWSER_RUNTIME_ROOT); } catch (e) {}
-      toast(`扫描完成：发现 ${result.found} 个内核，新增 ${result.created} 个`, "ok");
+      toast(`Scan complete: found ${result.found}  kernels, $ added{result.created} `, "ok");
       await refreshBrowserRuntimes();
-    } catch (e) { toast("扫描失败：" + e.message, "err"); }
+    } catch (e) { toast("Scan failed:" + e.message, "err"); }
   });
 }
 
 async function addBrowserRuntime() {
   const path = await uiPrompt({
-    title: "添加 Chromium 内核",
-    hint: "填写当前机器上 chrome/chromium 主程序的完整路径。程序只记录路径，不复制或移动浏览器文件。",
+    title: "Add Chromium kernel",
+    hint: "Enter the full path to the chrome/chromium executable on this machine. The app only records the path and does not copy or move browser files.",
     value: "",
-    placeholder: "chrome.exe、chrome 或 chromium 的完整路径",
+    placeholder: "Full path to chrome.exe, chrome, or chromium",
   });
   if (path === null || !path.trim()) return;
   try {
@@ -7406,18 +7406,18 @@ async function addBrowserRuntime() {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ executable_path: path.trim() }),
     });
-    toast(`${result.created ? "已添加" : "已更新"}：${result.runtime.name}`, "ok");
+    toast(`${result.created ? "Added" : "Updated"}：${result.runtime.name}`, "ok");
     await refreshBrowserRuntimes();
-  } catch (e) { toast("添加失败：" + e.message, "err"); }
+  } catch (e) { toast("Add failed:" + e.message, "err"); }
 }
 
 async function testBrowserRuntime(runtimeId) {
   const button = evtBtn();
-  await withBusy(button, "测试中", async () => {
+  await withBusy(button, "Testing", async () => {
     try {
       const result = await api(`/api/browser-runtimes/${encodeURIComponent(runtimeId)}/test`, { method: "POST" });
-      toast(`内核启动正常：${result.user_agent || runtimeId}`, "ok", 7000);
-    } catch (e) { toast("内核测试失败：" + e.message, "err", 7000); }
+      toast(`Kernel started normally: ${result.user_agent || runtimeId}`, "ok", 7000);
+    } catch (e) { toast("Kernel test failed:" + e.message, "err", 7000); }
     await refreshBrowserRuntimes();
   });
 }
@@ -7428,9 +7428,9 @@ async function setDefaultBrowserRuntime(runtimeId) {
       method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ is_default: true }),
     });
-    toast("默认指纹内核已切换", "ok");
+    toast("Default fingerprint kernel switched", "ok");
     await refreshBrowserRuntimes(); await refreshAccounts();
-  } catch (e) { toast("切换失败：" + e.message, "err"); }
+  } catch (e) { toast("Switch failed:" + e.message, "err"); }
 }
 
 async function toggleBrowserRuntime(runtimeId, enabled) {
@@ -7439,22 +7439,22 @@ async function toggleBrowserRuntime(runtimeId, enabled) {
       method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ enabled }),
     });
-    toast(enabled ? "内核已启用" : "内核已停用", "ok");
+    toast(enabled ? "Kernel enabled" : "Kernel disabled", "ok");
     await refreshBrowserRuntimes(); await refreshAccounts();
-  } catch (e) { toast("操作失败：" + e.message, "err"); }
+  } catch (e) { toast("Operation failed:" + e.message, "err"); }
 }
 
 async function deleteBrowserRuntime(runtimeId) {
   if (!await uiConfirm({
-    title: "移除内核记录",
-    message: "仅移除 CreatorHub 中的内核记录，不会删除原安装目录中的浏览器文件。",
-    okText: "移除",
+    title: "Remove kernel record",
+    message: "Only removes the kernel record in CreatorHub; browser files in the original installation directory are not deleted.",
+    okText: "Remove",
   })) return;
   try {
     await api(`/api/browser-runtimes/${encodeURIComponent(runtimeId)}`, { method: "DELETE" });
-    toast("内核记录已移除", "ok");
+    toast("Kernel record removed", "ok");
     await refreshBrowserRuntimes();
-  } catch (e) { toast("移除失败：" + e.message, "err"); }
+  } catch (e) { toast("Removal failed: " + e.message, "err"); }
 }
 
 function uiFingerprintEditor(account, fp, options = {}) {
@@ -7468,10 +7468,10 @@ function uiFingerprintEditor(account, fp, options = {}) {
   const surfaceMode = (name, label, custom = false) => {
     let current = disabled.has(name) ? "off" : "random";
     if (custom && gpuCustomSupported && (fp.gpu_vendor || fp.gpu_renderer)) current = "custom";
-    const options = [{ value: "random", label: "随机" }];
-    if (custom) options.push({ value: "custom", label: "自定义", disabled: !gpuCustomSupported });
-    options.push({ value: "off", label: "关闭" });
-    return `<div class="fp-config-row"><div><b>${esc(label)}</b><span>每个账号使用稳定且不同的取值</span></div>${modeButtons(name, options, current)}</div>`;
+    const options = [{ value: "random", label: "Random" }];
+    if (custom) options.push({ value: "custom", label: "Custom", disabled: !gpuCustomSupported });
+    options.push({ value: "off", label: "Close" });
+    return `<div class="fp-config-row"><div><b>${esc(label)}</b><span>Each account uses a stable, unique value</span></div>${modeButtons(name, options, current)}</div>`;
   };
   const platformMode = fp.platform ? "custom" : "auto";
   const brandMode = fp.brand ? "custom" : "auto";
@@ -7480,71 +7480,71 @@ function uiFingerprintEditor(account, fp, options = {}) {
     _uiResolve = resolve; _uiCancelVal = null;
     $("ui-body").innerHTML = `
       <div class="hint" style="margin:0 0 14px">${preLogin
-        ? "自动项会在启动前根据所选代理或本机出口 IP 生成；切换为自定义后可在第一次登录前逐项覆盖。登录成功后，此配置会随账号和独立 Profile 一起保存。"
-        : "自动项会跟随来源 IP 生成；切换为自定义后可逐项编辑。保存后关闭该账号当前浏览器，下次启动应用新配置。"}</div>
-      <div class="fp-edit-tabs" role="tablist" aria-label="浏览器指纹设置">
-        <button type="button" class="ghost sm active" role="tab" id="fp-tab-basic" aria-controls="fp-panel-basic" tabindex="0" aria-selected="true" data-fp-tab="basic">基础设置</button>
-        <button type="button" class="ghost sm" role="tab" id="fp-tab-advanced" aria-controls="fp-panel-advanced" tabindex="-1" aria-selected="false" data-fp-tab="advanced">高级设置</button>
+        ? "Auto items are generated before launch based on the selected proxy or the local egress IP; after switching to custom, each item can be overridden before the first login. Once login succeeds, this config is saved along with the account and its dedicated Profile."
+        : "Auto items are generated based on the source IP; after switching to custom, each item can be edited. After saving, close the account's current browser; the new config will apply on next launch."}</div>
+      <div class="fp-edit-tabs" role="tablist" aria-label="Browser fingerprint settings">
+        <button type="button" class="ghost sm active" role="tab" id="fp-tab-basic" aria-controls="fp-panel-basic" tabindex="0" aria-selected="true" data-fp-tab="basic">Basic settings</button>
+        <button type="button" class="ghost sm" role="tab" id="fp-tab-advanced" aria-controls="fp-panel-advanced" tabindex="-1" aria-selected="false" data-fp-tab="advanced">Advanced settings</button>
       </div>
       <div class="fp-edit-panel active" id="fp-panel-basic" role="tabpanel" aria-labelledby="fp-tab-basic" data-fp-panel="basic">
         <div class="fp-runtime-summary">
-          <div><span>浏览器内核</span><b>${esc(runtimeVersion || "跟随所选运行时")}</b></div>
-          <div><span>设备类型</span><b>桌面设备</b></div>
-          <div><span>指纹编号</span><b>${esc(fp.fingerprint_id || "-")}</b></div>
+          <div><span>Browser kernel</span><b>${esc(runtimeVersion || "Follow selected runtime")}</b></div>
+          <div><span>Device type</span><b>Desktop device</b></div>
+          <div><span>Fingerprint ID</span><b>${esc(fp.fingerprint_id || "-")}</b></div>
         </div>
         <div class="fp-settings">
-          <div class="fp-config-row"><div><b>操作系统</b><span>影响 navigator.platform 与 Client Hints</span></div>${modeButtons("platform", [{value:"auto",label:"自动"},{value:"custom",label:"自定义"}], platformMode)}</div>
+          <div class="fp-config-row"><div><b>Operating system</b><span>Affects navigator.platform and Client Hints</span></div>${modeButtons("platform", [{value:"auto",label:"Auto"},{value:"custom",label:"Custom"}], platformMode)}</div>
           <div class="form-grid fp-mode-fields" data-fp-custom="platform">
-            <div class="form-field"><label for="fp-edit-platform">系统类型</label><select id="fp-edit-platform"><option value="windows"${fp.platform === "windows" ? " selected" : ""}>Windows</option><option value="macos"${fp.platform === "macos" ? " selected" : ""}>macOS</option><option value="linux"${fp.platform === "linux" ? " selected" : ""}>Linux</option></select></div>
-            <div class="form-field"><label for="fp-edit-platform-version">系统版本</label><input id="fp-edit-platform-version" value="${esc(fp.platform_version || "")}" placeholder="例如 10.0.19045"></div>
+            <div class="form-field"><label for="fp-edit-platform">System type</label><select id="fp-edit-platform"><option value="windows"${fp.platform === "windows" ? " selected" : ""}>Windows</option><option value="macos"${fp.platform === "macos" ? " selected" : ""}>macOS</option><option value="linux"${fp.platform === "linux" ? " selected" : ""}>Linux</option></select></div>
+            <div class="form-field"><label for="fp-edit-platform-version">System version</label><input id="fp-edit-platform-version" value="${esc(fp.platform_version || "")}" placeholder="e.g. 10.0.19045"></div>
           </div>
-          <div class="fp-config-row"><div><b>浏览器品牌与版本</b><span>影响 User-Agent 与 UA Data</span></div>${modeButtons("brand", [{value:"auto",label:"自动"},{value:"custom",label:"自定义"}], brandMode)}</div>
+          <div class="fp-config-row"><div><b>Browser brand and version</b><span>Affects User-Agent and UA Data</span></div>${modeButtons("brand", [{value:"auto",label:"Auto"},{value:"custom",label:"Custom"}], brandMode)}</div>
           <div class="form-grid fp-mode-fields" data-fp-custom="brand">
-            <div class="form-field"><label for="fp-edit-brand">浏览器品牌</label><input id="fp-edit-brand" value="${esc(fp.brand || "")}" placeholder="Chrome / Edge"></div>
-            <div class="form-field"><label for="fp-edit-brand-version">浏览器版本</label><input id="fp-edit-brand-version" value="${esc(fp.brand_version || "")}" placeholder="例如 148.0.0.0"></div>
+            <div class="form-field"><label for="fp-edit-brand">Browser brand</label><input id="fp-edit-brand" value="${esc(fp.brand || "")}" placeholder="Chrome / Edge"></div>
+            <div class="form-field"><label for="fp-edit-brand-version">Browser version</label><input id="fp-edit-brand-version" value="${esc(fp.brand_version || "")}" placeholder="e.g. 148.0.0.0"></div>
           </div>
           ${fp.actual_ua ? `<div class="fp-readonly"><span>User Agent</span><code>${esc(fp.actual_ua)}</code></div>` : ""}
-          <div class="fp-config-row"><div><b>语言</b><span>可跟随来源 IP 自动匹配</span></div>${modeButtons("language", [{value:"auto",label:"跟随 IP"},{value:"custom",label:"自定义"}], fp.language_mode || "auto")}</div>
+          <div class="fp-config-row"><div><b>Language</b><span>Auto-match based on source IP</span></div>${modeButtons("language", [{value:"auto",label:"Follow IP"},{value:"custom",label:"Custom"}], fp.language_mode || "auto")}</div>
           <div class="form-grid fp-mode-fields" data-fp-custom="language">
-            <div class="form-field"><label for="fp-edit-locale">浏览器语言</label><input id="fp-edit-locale" value="${esc(fp.locale || "zh-CN")}"></div>
-            <div class="form-field"><label for="fp-edit-accept">Accept-Language</label><input id="fp-edit-accept" value="${esc(fp.accept_languages || "")}" placeholder="例如 zh-CN,zh"></div>
+            <div class="form-field"><label for="fp-edit-locale">Browser language</label><input id="fp-edit-locale" value="${esc(fp.locale || "zh-CN")}"></div>
+            <div class="form-field"><label for="fp-edit-accept">Accept-Language</label><input id="fp-edit-accept" value="${esc(fp.accept_languages || "")}" placeholder="e.g. zh-CN,zh"></div>
           </div>
-          <div class="fp-config-row"><div><b>时区</b><span>可跟随来源 IP 匹配 IANA 时区</span></div>${modeButtons("timezone", [{value:"auto",label:"跟随 IP"},{value:"custom",label:"自定义"}], fp.timezone_mode || "auto")}</div>
-          <div class="fp-mode-fields" data-fp-custom="timezone"><div class="form-field"><label for="fp-edit-timezone">IANA 时区</label><input id="fp-edit-timezone" value="${esc(fp.timezone || "Asia/Shanghai")}"></div></div>
-          <div class="fp-config-row"><div><b>WebRTC</b><span>隐藏模式阻止非代理 UDP 暴露本机 IP</span></div>${modeButtons("webrtc", [{value:"conceal",label:"隐藏"},{value:"allow",label:"允许"}], fp.webrtc_mode || "conceal")}</div>
-          <div class="fp-config-row"><div><b>地理位置权限</b><span>控制网站读取浏览器定位的权限</span></div>${modeButtons("geo-permission", [{value:"ask",label:"询问"},{value:"allow",label:"允许"},{value:"deny",label:"禁止"}], fp.geolocation_permission || "allow")}</div>
-          <div class="fp-config-row"><div><b>地理位置数据</b><span>可跟随来源 IP 自动生成坐标</span></div>${modeButtons("location", [{value:"auto",label:"跟随 IP"},{value:"custom",label:"自定义"}], fp.location_mode || "auto")}</div>
+          <div class="fp-config-row"><div><b>Time zone</b><span>Match IANA time zone based on source IP</span></div>${modeButtons("timezone", [{value:"auto",label:"Follow IP"},{value:"custom",label:"Custom"}], fp.timezone_mode || "auto")}</div>
+          <div class="fp-mode-fields" data-fp-custom="timezone"><div class="form-field"><label for="fp-edit-timezone">IANA time zone</label><input id="fp-edit-timezone" value="${esc(fp.timezone || "Asia/Shanghai")}"></div></div>
+          <div class="fp-config-row"><div><b>WebRTC</b><span>Hide mode blocks non-proxied UDP from exposing the local IP</span></div>${modeButtons("webrtc", [{value:"conceal",label:"Hide"},{value:"allow",label:"Allow"}], fp.webrtc_mode || "conceal")}</div>
+          <div class="fp-config-row"><div><b>Geolocation permission</b><span>Controls the website's permission to read browser location</span></div>${modeButtons("geo-permission", [{value:"ask",label:"Ask"},{value:"allow",label:"Allow"},{value:"deny",label:"Forbidden"}], fp.geolocation_permission || "allow")}</div>
+          <div class="fp-config-row"><div><b>Geolocation data</b><span>Auto-generate coordinates based on source IP</span></div>${modeButtons("location", [{value:"auto",label:"Follow IP"},{value:"custom",label:"Custom"}], fp.location_mode || "auto")}</div>
           <div class="form-grid fp-mode-fields" data-fp-custom="location">
-            <div class="form-field"><label for="fp-edit-ip">来源 IP</label><input id="fp-edit-ip" value="${esc(fp.source_ip || "")}"></div>
-            <div class="form-field"><label for="fp-edit-country">国家/地区</label><input id="fp-edit-country" value="${esc(fp.country || "")}"></div>
-            <div class="form-field"><label for="fp-edit-region">区域</label><input id="fp-edit-region" value="${esc(fp.region || "")}"></div>
-            <div class="form-field"><label for="fp-edit-city">城市</label><input id="fp-edit-city" value="${esc(fp.city || "")}"></div>
-            <div class="form-field"><label for="fp-edit-lat">纬度</label><input id="fp-edit-lat" type="number" min="-90" max="90" step="0.000001" value="${Number(fp.geo_lat) || 0}"></div>
-            <div class="form-field"><label for="fp-edit-lon">经度</label><input id="fp-edit-lon" type="number" min="-180" max="180" step="0.000001" value="${Number(fp.geo_lon) || 0}"></div>
+            <div class="form-field"><label for="fp-edit-ip">Source IP</label><input id="fp-edit-ip" value="${esc(fp.source_ip || "")}"></div>
+            <div class="form-field"><label for="fp-edit-country">Country/Region</label><input id="fp-edit-country" value="${esc(fp.country || "")}"></div>
+            <div class="form-field"><label for="fp-edit-region">Region</label><input id="fp-edit-region" value="${esc(fp.region || "")}"></div>
+            <div class="form-field"><label for="fp-edit-city">City</label><input id="fp-edit-city" value="${esc(fp.city || "")}"></div>
+            <div class="form-field"><label for="fp-edit-lat">Dimension</label><input id="fp-edit-lat" type="number" min="-90" max="90" step="0.000001" value="${Number(fp.geo_lat) || 0}"></div>
+            <div class="form-field"><label for="fp-edit-lon">Longitude</label><input id="fp-edit-lon" type="number" min="-180" max="180" step="0.000001" value="${Number(fp.geo_lon) || 0}"></div>
           </div>
-          <div class="fp-config-row"><div><b>窗口尺寸</b><span>设置浏览器窗口打开时的大小</span></div>${modeButtons("viewport", [{value:"auto",label:"自动"},{value:"custom",label:"自定义"}], fp.viewport_mode || "auto")}</div>
+          <div class="fp-config-row"><div><b>Window size</b><span>Set browser window size on open</span></div>${modeButtons("viewport", [{value:"auto",label:"Auto"},{value:"custom",label:"Custom"}], fp.viewport_mode || "auto")}</div>
           <div class="form-grid fp-mode-fields" data-fp-custom="viewport">
-            <div class="form-field"><label for="fp-edit-vw">宽度</label><input id="fp-edit-vw" type="number" min="320" max="7680" value="${Number(fp.viewport_w) || 1280}"></div>
-            <div class="form-field"><label for="fp-edit-vh">高度</label><input id="fp-edit-vh" type="number" min="240" max="4320" value="${Number(fp.viewport_h) || 800}"></div>
+            <div class="form-field"><label for="fp-edit-vw">Width</label><input id="fp-edit-vw" type="number" min="320" max="7680" value="${Number(fp.viewport_w) || 1280}"></div>
+            <div class="form-field"><label for="fp-edit-vh">Height</label><input id="fp-edit-vh" type="number" min="240" max="4320" value="${Number(fp.viewport_h) || 800}"></div>
           </div>
         </div>
       </div>
       <div class="fp-edit-panel" id="fp-panel-advanced" role="tabpanel" aria-labelledby="fp-tab-advanced" data-fp-panel="advanced">
         <div class="fp-settings">
-          <div class="fp-config-row"><div><b>指纹种子</b><span>Canvas、Audio 等随机值由种子稳定派生</span></div><div class="fp-seed-badge">${preLogin ? "内核启动时生成" : `uint32 ${esc(String(fp.engine_seed ?? ""))}`}</div></div>
-          <div class="form-field"><label for="fp-edit-seed">种子值</label><input id="fp-edit-seed" value="${esc(fp.seed || "")}" maxlength="128"></div>
-          ${surfaceMode("font", "字体")}
+          <div class="fp-config-row"><div><b>Fingerprint seed</b><span>Random values such as Canvas and Audio are deterministically derived from the seed</span></div><div class="fp-seed-badge">${preLogin ? "Generated at kernel startup" : `uint32 ${esc(String(fp.engine_seed ?? ""))}`}</div></div>
+          <div class="form-field"><label for="fp-edit-seed">Seed value</label><input id="fp-edit-seed" value="${esc(fp.seed || "")}" maxlength="128"></div>
+          ${surfaceMode("font", "Font")}
           ${surfaceMode("canvas", "Canvas")}
           ${surfaceMode("gpu", "WebGL / GPU", true)}
           <div class="form-grid fp-mode-fields" data-fp-custom="gpu">
-            <div class="form-field"><label for="fp-edit-gpu-vendor">WebGL Vendor</label><input id="fp-edit-gpu-vendor" value="${esc(fp.gpu_vendor || "")}" placeholder="例如 Google Inc. (Intel)"></div>
-            <div class="form-field"><label for="fp-edit-gpu-renderer">WebGL Renderer</label><input id="fp-edit-gpu-renderer" value="${esc(fp.gpu_renderer || "")}" placeholder="仅 139–143 内核支持"></div>
+            <div class="form-field"><label for="fp-edit-gpu-vendor">WebGL Vendor</label><input id="fp-edit-gpu-vendor" value="${esc(fp.gpu_vendor || "")}" placeholder="e.g. Google Inc. (Intel)"></div>
+            <div class="form-field"><label for="fp-edit-gpu-renderer">WebGL Renderer</label><input id="fp-edit-gpu-renderer" value="${esc(fp.gpu_renderer || "")}" placeholder="Only supported by kernels 139–143"></div>
           </div>
           ${surfaceMode("audio", "AudioContext")}
           ${surfaceMode("clientrects", "ClientRects")}
-          <div class="fp-config-row"><div><b>硬件并发数</b><span>navigator.hardwareConcurrency</span></div>${modeButtons("cpu", [{value:"auto",label:"自动"},{value:"custom",label:"自定义"}], cpuMode)}</div>
-          <div class="fp-mode-fields" data-fp-custom="cpu"><div class="form-field"><label for="fp-edit-cpu">CPU 逻辑核心</label><input id="fp-edit-cpu" type="number" min="1" max="256" value="${Number(fp.hardware_concurrency) || 8}"></div></div>
-          <div class="form-field"><label for="fp-edit-extra">附加启动参数</label><textarea id="fp-edit-extra" rows="3" placeholder="每行一个安全参数，例如 --mute-audio">${esc(fp.extra_args || "")}</textarea><div class="mut" style="font-size:11px">仅接受安全的 Chromium 参数；代理、调试端口、用户目录和指纹核心参数由系统统一管理。</div></div>
+          <div class="fp-config-row"><div><b>Hardware Concurrency</b><span>navigator.hardwareConcurrency</span></div>${modeButtons("cpu", [{value:"auto",label:"Auto"},{value:"custom",label:"Custom"}], cpuMode)}</div>
+          <div class="fp-mode-fields" data-fp-custom="cpu"><div class="form-field"><label for="fp-edit-cpu">CPU logical cores</label><input id="fp-edit-cpu" type="number" min="1" max="256" value="${Number(fp.hardware_concurrency) || 8}"></div></div>
+          <div class="form-field"><label for="fp-edit-extra">Additional launch arguments</label><textarea id="fp-edit-extra" rows="3" placeholder="One safety parameter per line, e.g. --mute-audio">${esc(fp.extra_args || "")}</textarea><div class="mut" style="font-size:11px">Only safe Chromium arguments are accepted; proxy, debug port, user data directory, and core fingerprint parameters are managed centrally by the system.</div></div>
         </div>
       </div>
       `;
@@ -7632,15 +7632,15 @@ function uiFingerprintEditor(account, fp, options = {}) {
       }};
     };
     _uiOpen(
-      `${account.nickname} · ${preLogin ? "登录前指纹配置" : "浏览器指纹"}`,
-      preLogin ? "确认后使用这套指纹创建独立登录环境" : `指纹 ${fp.fingerprint_id || "-"}`,
-      { okText: preLogin ? "使用此指纹登录" : "保存配置", wide: true, icon: "i-fingerprint", submit: options.submit || null },
+      `${account.nickname} · ${preLogin ? "Pre-login fingerprint configuration" : "Browser fingerprint"}`,
+      preLogin ? "Once confirmed, this fingerprint will be used to create an isolated login environment." : `Fingerprint ${fp.fingerprint_id || "-"}`,
+      { okText: preLogin ? "Log in with this fingerprint" : "Save configuration", wide: true, icon: "i-fingerprint", submit: options.submit || null },
     );
     const autoButton = document.createElement("button");
     autoButton.id = "ui-extra-action";
     autoButton.type = "button";
     autoButton.className = "ghost";
-    autoButton.textContent = preLogin ? "使用出口 IP 自动配置" : "按 IP 自动生成";
+    autoButton.textContent = preLogin ? "Auto-configure using exit IP" : "Auto-generate by IP";
     autoButton.addEventListener("click", () => _uiClose({ action: "auto" }));
     $("ui-actions").insertBefore(autoButton, $("ui-actions").firstElementChild);
   });
@@ -7651,7 +7651,7 @@ async function manageFingerprint(id) {
   if (!account) return;
   let current;
   try { current = await api(`/api/accounts/${id}/fingerprint`); }
-  catch (e) { toast("读取指纹失败:" + e.message, "err"); return; }
+  catch (e) { toast("Failed to read fingerprint:" + e.message, "err"); return; }
   let savedFingerprint;
   const action = await uiFingerprintEditor(account, current, {
     submit: async action => {
@@ -7663,28 +7663,28 @@ async function manageFingerprint(id) {
   if (!action) return;
   if (action.action === "auto") {
     const confirmed = await uiConfirm({
-      title: "恢复自动指纹",
-      message: "将根据账号当前代理或本机出口 IP 重新计算地域、时区、语言、窗口与种子派生项，并清除手动覆盖。",
-      okText: "恢复自动",
+      title: "Restore auto fingerprint",
+      message: "Region, timezone, language, window, and seed-derived items will be recalculated based on the account's current proxy or local exit IP, and manual overrides will be cleared.",
+      okText: "Restore Auto",
     });
     if (!confirmed) return;
     try {
       const result = await api(`/api/accounts/${id}/fingerprint/from-ip`, { method: "POST" });
-      toast(`已恢复自动指纹：${result.fingerprint.fingerprint_id || "-"}`, "ok", 7000);
+      toast(`Restored automatic fingerprint: ${result.fingerprint.fingerprint_id || "-"}`, "ok", 7000);
       await refreshAccounts();
       window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
-    } catch (e) { toast("自动生成失败:" + e.message, "err", 8000); }
+    } catch (e) { toast("Auto-generation failed:" + e.message, "err", 8000); }
     return;
   }
-  toast(`指纹已保存：${savedFingerprint?.fingerprint?.fingerprint_id || "-"}`, "ok", 7000);
+  toast(`Fingerprint saved: ${savedFingerprint?.fingerprint?.fingerprint_id || "-"}`, "ok", 7000);
   await refreshAccounts();
   window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
 }
 
-// 09-proxies-settings.js — 代理池增删改查、连通性归属地探测、兼容矩阵与全局下载/AI 设置。
-// ─── 代理池 ───
+// 09-proxies-settings.js — Proxy pool CRUD, connectivity & geolocation probing, compatibility matrix, and global download/AI settings.
+// ─── Proxy pool ───
 let PROXIES = [];
-let LAST_DETECT = null;   // {url, geo} 判别结果,加入池时一并带上归属地
+let LAST_DETECT = null;   // {url, geo} Identify the result and include the region when adding to the pool
 let PROXY_FILTER = "all";
 const SELECTED_PROXY_IDS = new Set();
 const PROXY_TESTING_IDS = new Set();
@@ -7727,7 +7727,7 @@ function showProxyDetectBanner(message, tone = "neutral") {
   el.hidden = false;
   if (tone === "ok" || tone === "err") el.dataset.tone = tone;
   else el.removeAttribute("data-tone");
-  el.innerHTML = `<span>${esc(message)}</span><button type="button" class="ghost sm" style="min-height:22px;padding:1px 6px" onclick="showProxyDetectBanner('')">关闭</button>`;
+  el.innerHTML = `<span>${esc(message)}</span><button type="button" class="ghost sm" style="min-height:22px;padding:1px 6px" onclick="showProxyDetectBanner('')">Close</button>`;
 }
 function filteredPoolProxies() {
   return PROXIES.filter(p => {
@@ -7783,9 +7783,9 @@ async function copyPoolProxyUrl(id) {
   if (!text) return;
   try {
     await navigator.clipboard.writeText(text);
-    toast("已复制完整代理地址", "ok", 2200);
+    toast("Copied the full proxy address", "ok", 2200);
   } catch (e) {
-    toast("复制失败，可在「编辑」中查看完整地址", "err");
+    toast("Copy failed; you can view the full address in \"Edit\"", "err");
   }
 }
 function renderProxyPoolView() {
@@ -7803,13 +7803,13 @@ function renderProxyPoolView() {
       issue: PROXIES.filter(p => p.enabled === false || ["bad", "auth_error", "blocked", "unknown"].includes(p.status)).length,
     };
     const specs = [
-      ["all", "全部节点", counts.all],
-      ["ok", "连通正常", counts.ok],
-      ["idle", "空闲未绑", counts.idle],
-      ["bound", "已绑账号", counts.bound],
-      ["mainland", "大陆节点", counts.mainland],
-      ["overseas", "境外节点", counts.overseas],
-      ["issue", "待测 / 异常", counts.issue],
+      ["all", "All nodes", counts.all],
+      ["ok", "Connection OK", counts.ok],
+      ["idle", "Idle · unbound", counts.idle],
+      ["bound", "Account bound", counts.bound],
+      ["mainland", "Mainland node", counts.mainland],
+      ["overseas", "Overseas node", counts.overseas],
+      ["issue", "Untested / Abnormal", counts.issue],
     ];
     kpiEl.innerHTML = specs.map(([key, label, num]) =>
       `<button type="button" class="px-kpi-chip${PROXY_FILTER === key ? " active" : ""}" onclick="setProxyPoolFilter('${key}')"><span>${esc(label)}</span><b>${num}</b></button>`
@@ -7817,23 +7817,23 @@ function renderProxyPoolView() {
   }
 
   const stCls = s => s === "ok" ? "active" : ["bad", "auth_error", "blocked"].includes(s) ? "invalid" : "bare";
-  const stTxt = { ok: "可连接", bad: "连接失败", auth_error: "认证失败", blocked: "检测受限", unknown: "未测" };
+  const stTxt = { ok: "Connectable", bad: "Connection failed", auth_error: "Authentication failed", blocked: "Detection restricted", unknown: "Untested" };
   const geoCell = p => {
     if (!p.geo_checked) {
-      return `<span class="pill bare">尚未检测</span><div class="mut" style="font-size:11px;margin-top:3px">点击右侧「测试」获取出口 IP</div>`;
+      return `<span class="pill bare">Not detected yet</span><div class="mut" style="font-size:11px;margin-top:3px">Click “Test” on the right to get the exit IP</div>`;
     }
     const regionBadge = p.is_mainland
-      ? `<span class="pill active bare">大陆 · ${esc(p.geo_loc || "CN")}</span>`
-      : `<span class="pill downloading bare" title="境外/港澳台出口 IP，适配 TikTok / Instagram / Twitter / Rednote；国内平台登录可能触发异地验证">境外 · ${esc(p.geo_loc || "境外")}</span>`;
+      ? `<span class="pill active bare">Mainland · ${esc(p.geo_loc || "CN")}</span>`
+      : `<span class="pill downloading bare" title="Overseas/HK-Macao-Taiwan exit IP, suitable for TikTok / Instagram / Twitter / Rednote; logging into domestic platforms may trigger remote-location verification">Overseas · ${esc(p.geo_loc || "Overseas")}</span>`;
     return `<div>${regionBadge}</div>` +
       (p.exit_ip ? `<div class="mut" style="font-size:11px;margin-top:3px"><code>${esc(p.exit_ip)}</code>${p.isp ? " · " + esc(p.isp) : ""}</div>` : "");
   };
   const boundCell = p => {
     const accs = Array.isArray(p.bound_accounts) ? p.bound_accounts : [];
     const count = Number(p.used_by || accs.length || 0);
-    if (!count) return `<span class="pill bare">空闲独立</span>`;
+    if (!count) return `<span class="pill bare">Idle · standalone</span>`;
     if (!accs.length) {
-      return `<span class="pill ${count > 1 ? "pending" : "active"}">${count > 1 ? `⚠️ 共用 ${count} 号` : `${count} 个账号`}</span>`;
+      return `<span class="pill ${count > 1 ? "pending" : "active"}">${count > 1 ? `⚠️ Shared ${count} account` : `${count}  accounts`}</span>`;
     }
     const visibleAccs = accs.slice(0, 3);
     const rest = accs.length - visibleAccs.length;
@@ -7841,15 +7841,15 @@ function renderProxyPoolView() {
     return `<div class="px-acc-list" title="${esc(allNames)}">
       ${visibleAccs.map(a => `<span class="px-acc-chip"><small>${esc((typeof PF_NAME !== "undefined" && PF_NAME[a.platform]) || a.platform)}</small>${esc(a.nickname)}</span>`).join("")}
       ${rest > 0 ? `<span class="pill bare">+${rest}</span>` : ""}
-      ${p.same_platform_shared ? `<span class="pill pending bare" title="同平台下有多个账号共用该代理，建议尽量一号一独立代理">⚠️ 同平台共用</span>` : ""}
+      ${p.same_platform_shared ? `<span class="pill pending bare" title="Multiple accounts on the same platform share this proxy; use one dedicated proxy per account whenever possible">⚠️ Shared on same platform</span>` : ""}
     </div>`;
   };
 
   const rows = filteredPoolProxies();
   if (!PROXIES.length) {
-    tb.querySelector("tbody").innerHTML = empty(5, "代理池为空", "i-shield", "在上方粘贴地址快速添加，或点击右上角「批量导入」");
+    tb.querySelector("tbody").innerHTML = empty(5, "Proxy pool is empty", "i-shield", "Paste URLs above to add quickly, or click 'Bulk Import' in the top-right corner");
   } else if (!rows.length) {
-    tb.querySelector("tbody").innerHTML = `<tr><td colspan="5"><div class="empty"><div class="empty-t">当前筛选条件下暂无节点</div><div class="empty-sub"><button type="button" class="ghost sm" onclick="setProxyPoolFilter('all')">查看全部节点 (${PROXIES.length})</button></div></div></td></tr>`;
+    tb.querySelector("tbody").innerHTML = `<tr><td colspan="5"><div class="empty"><div class="empty-t">No nodes under the current filter</div><div class="empty-sub"><button type="button" class="ghost sm" onclick="setProxyPoolFilter('all')">View all nodes (${PROXIES.length})</button></div></div></td></tr>`;
   } else {
     tb.querySelector("tbody").innerHTML = rows.map(p => {
       const testing = PROXY_TESTING_IDS.has(p.id);
@@ -7858,30 +7858,30 @@ function renderProxyPoolView() {
       const autoHint = !p.label && p.geo_checked ? suggestGeoLabel(p) : "";
       const titleHtml = p.label
         ? `<b>${esc(p.label)}</b>`
-        : `<span class="mut"><b>${esc(autoHint || p.host_port || "(未命名)")}</b> <small>(未设备注)</small></span>`;
+        : `<span class="mut"><b>${esc(autoHint || p.host_port || "(Untitled)")}</b> <small>(No note)</small></span>`;
       return `<tr>
-        <td><input type="checkbox" ${checked ? "checked" : ""} onchange="onRowProxySelect(${p.id}, this.checked)" aria-label="选择代理 ${esc(p.label || p.url)}"></td>
+        <td><input type="checkbox" ${checked ? "checked" : ""} onchange="onRowProxySelect(${p.id}, this.checked)" aria-label="Select proxy ${esc(p.label || p.url)}"></td>
         <td>
           <div class="px-node-head">
             ${titleHtml}
             <span class="pxp-proto">${esc(scheme)}</span>
             <span class="pill ${stCls(p.status)}">${stTxt[p.status] || p.status}</span>
-            ${p.enabled === false ? '<span class="pill bare">已停用</span>' : ""}
+            ${p.enabled === false ? '<span class="pill bare">Disabled</span>' : ""}
           </div>
           <div class="px-node-sub">
             <code>${esc(p.url)}</code>
-            ${p.user_hint ? `<span class="px-user-hint" title="认证用户名首尾特征（密码已脱敏），用于区分同一网关下的不同通道">账号 ${esc(p.user_hint)}</span>` : ""}
-            <button type="button" class="ghost sm px-mini-copy" onclick="copyPoolProxyUrl(${p.id})" title="复制含账密的完整代理地址">复制</button>
+            ${p.user_hint ? `<span class="px-user-hint" title="First and last characters of the auth username (password masked), used to distinguish channels under the same gateway">Account ${esc(p.user_hint)}</span>` : ""}
+            <button type="button" class="ghost sm px-mini-copy" onclick="copyPoolProxyUrl(${p.id})" title="Copy the full proxy address including credentials">Copy</button>
           </div>
           ${p.note ? `<div class="mut" style="font-size:11px;margin-top:3px">${esc(p.note)}</div>` : ""}
         </td>
         <td>${geoCell(p)}</td>
         <td>${boundCell(p)}</td>
         <td class="acttd">
-          <button class="ghost sm" ${testing ? "disabled" : ""} onclick="testPoolProxy(${p.id})">${testing ? "测试中…" : "测试"}</button>
-          <button class="ghost sm" onclick="editPoolProxy(${p.id})">编辑</button>
-          <button class="ghost sm" onclick="togglePoolProxy(${p.id},${p.enabled})">${p.enabled ? "停用" : "启用"}</button>
-          <button class="ghost sm danger" onclick="delPoolProxy(${p.id},${p.used_by})">${ic("i-trash")}删除</button>
+          <button class="ghost sm" ${testing ? "disabled" : ""} onclick="testPoolProxy(${p.id})">${testing ? "Testing…" : "Test"}</button>
+          <button class="ghost sm" onclick="editPoolProxy(${p.id})">Edit</button>
+          <button class="ghost sm" onclick="togglePoolProxy(${p.id},${p.enabled})">${p.enabled ? "Disable" : "Enable"}</button>
+          <button class="ghost sm danger" onclick="delPoolProxy(${p.id},${p.used_by})">${ic("i-trash")}Delete</button>
         </td>
       </tr>`;
     }).join("");
@@ -7897,17 +7897,17 @@ async function refreshProxies() {
 }
 async function detectProxy() {
   const raw = $("px-url").value.trim();
-  if (!raw) { toast("请先填写代理地址", "err"); $("px-url").focus(); return; }
+  if (!raw) { toast("Please enter the proxy address first", "err"); $("px-url").focus(); return; }
   const btn = $("px-btn-detect") || (typeof event !== "undefined" && event?.target?.closest?.("button"));
   const oldHtml = btn ? btn.innerHTML : "";
-  if (btn) { btn.disabled = true; btn.textContent = "检测中…"; }
-  showProxyDetectBanner("正在自动探测 HTTP / SOCKS5 协议并查询出口 IP 归属地…");
+  if (btn) { btn.disabled = true; btn.textContent = "Checking…"; }
+  showProxyDetectBanner("Auto-detecting HTTP / SOCKS5 protocol and looking up exit IP location…");
   try {
     const r = await api("/api/proxies/detect", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url: raw, ...proxyInputOptions() }) });
     if (!r.ok) {
-      showProxyDetectBanner("检测未通过：" + (r.error || "连接失败"), "err");
+      showProxyDetectBanner("Check failed: " + (r.error || "Connection failed"), "err");
       return;
     }
     if ($("px-proto") && (r.scheme === "http" || r.scheme === "socks5")) $("px-proto").value = r.scheme;
@@ -7917,20 +7917,20 @@ async function detectProxy() {
     LAST_DETECT = { url: r.recommend, geo: r.geo || null };
     if (r.geo && $("px-label") && !$("px-label").value.trim()) {
       const existing = new Set(PROXIES.map(x => x.label).filter(Boolean));
-      $("px-label").value = suggestGeoLabel(r.geo, existing) || "已验证节点";
+      $("px-label").value = suggestGeoLabel(r.geo, existing) || "Node verified";
     }
-    const tag = r.scheme.toUpperCase() + (r.auth === "required" ? " · 含认证" : " · 免密");
-    showProxyDetectBanner(`✓ 连通正常（${tag}）${r.geo_text ? " · " + r.geo_text : ""} — 点击「加入代理池」即可保存`, "ok");
+    const tag = r.scheme.toUpperCase() + (r.auth === "required" ? " · Includes verification" : " · Password-free");
+    showProxyDetectBanner(`✓ Connection OK (${tag}）${r.geo_text ? " · " + r.geo_text : ""} — Click \"Add to proxy pool\" to save`, "ok");
     if (!r.browser_ok && r.note) toast("⚠️ " + r.note, "err", 8000);
   } catch (e) {
-    showProxyDetectBanner("检测失败：" + e.message, "err");
+    showProxyDetectBanner("Detection failed: " + e.message, "err");
   } finally {
     if (btn) { btn.disabled = false; btn.innerHTML = oldHtml; }
   }
 }
 async function addProxy() {
   const url = $("px-url").value.trim();
-  if (!url) { toast("请先粘贴代理地址", "err"); $("px-url").focus(); return; }
+  if (!url) { toast("Please paste a proxy address first", "err"); $("px-url").focus(); return; }
   const matchedDetect = (LAST_DETECT && LAST_DETECT.url === url) ? LAST_DETECT : null;
   const geo = matchedDetect ? matchedDetect.geo : null;
   const existingLabels = new Set(PROXIES.map(x => x.label).filter(Boolean));
@@ -7946,24 +7946,24 @@ async function addProxy() {
     if ($("px-note")) $("px-note").value = "";
     LAST_DETECT = null;
     showProxyDetectBanner("");
-    toast("已加入代理池" + (!geo ? "，正在后台自动检测出口…" : ""), "ok");
+    toast("Added to proxy pool" + (!geo ? ", auto-detecting exit node in the background…" : ""), "ok");
     await refreshProxies();
-    // 未提前点「检测并识别」时，加入后自动探测一次出口与归属地（若无备注顺手按地区补齐）
+    // If 'Detect & identify' wasn't clicked beforehand, auto-probe exit IP and region once after adding (and fill the region into the note if it's empty)
     if (created && created.id && !geo) {
       runConcurrentProxyTests([created.id], { autoNameUnnamed: !label, quiet: true });
     }
-  } catch (e) { toast("添加失败：" + e.message, "err"); }
+  } catch (e) { toast("Add failed:" + e.message, "err"); }
 }
 async function delPoolProxy(id, used) {
-  if (!await uiConfirm({ title: "删除代理节点", okText: "确认删除", danger: true,
-    message: "确认从代理池删除该节点？" + (used ? `\n⚠️ 当前有 ${used} 个账号正在引用该代理，删除后请及时核对这些账号的代理设置。` : "") })) return;
+  if (!await uiConfirm({ title: "Delete proxy node", okText: "Confirm deletion", danger: true,
+    message: "Are you sure you want to remove this node from the proxy pool?" + (used ? `\n⚠️ There are currently ${used}  accounts are currently using this proxy. After deletion, please promptly check the proxy settings of these accounts.` : "") })) return;
   try {
     const res = await api("/api/proxies/" + id, { method: "DELETE" });
     SELECTED_PROXY_IDS.delete(id);
-    toast("已从代理池删除", "ok");
+    toast("Removed from proxy pool", "ok");
     if (res && res.warning) setTimeout(() => toast("⚠️ " + res.warning, "info", 6500), 260);
     refreshProxies(); refreshAccounts();
-  } catch (e) { toast("删除失败：" + e.message, "err"); }
+  } catch (e) { toast("Failed to delete:" + e.message, "err"); }
 }
 async function editPoolProxy(id) {
   const p = PROXIES.find(x => x.id === id);
@@ -7977,29 +7977,29 @@ async function editPoolProxy(id) {
       <div class="stack" style="gap:12px">
         <div class="form-field">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
-            <label for="pxe-label" style="margin:0;color:var(--mut);font-size:12px;font-weight:550">节点备注</label>
-            ${canSuggest ? `<button type="button" class="ghost sm" id="pxe-auto-lbl" style="min-height:22px;padding:1px 8px;font-size:11px">按当前归属地生成</button>` : ""}
+            <label for="pxe-label" style="margin:0;color:var(--mut);font-size:12px;font-weight:550">Node notes</label>
+            ${canSuggest ? `<button type="button" class="ghost sm" id="pxe-auto-lbl" style="min-height:22px;padding:1px 8px;font-size:11px">Generate based on current location</button>` : ""}
           </div>
-          <input id="pxe-label" value="${esc(p.label || "")}" placeholder="例如：美区静态-01 / 住宅-广东深圳">
+          <input id="pxe-label" value="${esc(p.label || "")}" placeholder="e.g. US static-01 / Residential - Shenzhen, Guangdong">
         </div>
         <div class="form-field">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
-            <label for="pxe-url" style="margin:0;color:var(--mut);font-size:12px;font-weight:550">代理地址（修改后会自动同步给已绑定的账号）</label>
-            <button type="button" class="ghost sm" id="pxe-toggle-eye" style="min-height:22px;padding:1px 8px;font-size:11px">显示完整账密</button>
+            <label for="pxe-url" style="margin:0;color:var(--mut);font-size:12px;font-weight:550">Proxy address (changes auto-sync to bound accounts)</label>
+            <button type="button" class="ghost sm" id="pxe-toggle-eye" style="min-height:22px;padding:1px 8px;font-size:11px">Show full credentials</button>
           </div>
           <div class="pxp-custom-row">
-            <input id="pxe-url" type="password" value="${esc(p.url_full || "")}" placeholder="http://user:pass@host:port 或 socks5://host:port" autocomplete="off" spellcheck="false">
-            <button type="button" class="ghost sm" id="pxe-detect">${ic("i-network")}检测连通性</button>
+            <input id="pxe-url" type="password" value="${esc(p.url_full || "")}" placeholder="http://user:pass@host:port or socks5://host:port" autocomplete="off" spellcheck="false">
+            <button type="button" class="ghost sm" id="pxe-detect">${ic("i-network")}Check connectivity</button>
           </div>
-          <div id="pxe-detect-msg" class="pxp-detect-msg" style="margin-top:8px">${p.geo_checked ? `当前记录出口：${esc(p.exit_ip || "-")} · ${esc(p.geo_loc || "未知")}` : "尚未记录出口 IP，可点击「检测连通性」核验"}</div>
+          <div id="pxe-detect-msg" class="pxp-detect-msg" style="margin-top:8px">${p.geo_checked ? `Current recorded exit: ${esc(p.exit_ip || "-")} · ${esc(p.geo_loc || "Unknown")}` : "Exit IP not recorded yet; click \"Check Connectivity\" to verify"}</div>
         </div>
         <div class="form-field">
-          <label for="pxe-note">补充说明（可选）</label>
-          <input id="pxe-note" value="${esc(p.note || "")}" placeholder="如：独享静态住宅 / 2026-12 到期 / TikTok 主号专用">
+          <label for="pxe-note">Additional notes (optional)</label>
+          <input id="pxe-note" value="${esc(p.note || "")}" placeholder="e.g., dedicated static residential / expires 2026-12 / for TikTok main account">
         </div>
         <label class="pxp-save-chk" style="padding-top:2px">
           <input type="checkbox" id="pxe-enabled" ${p.enabled !== false ? "checked" : ""}>
-          <span>启用该节点（允许参与自动分配与健康调度）</span>
+          <span>Enable this node (allows it to participate in auto-assignment and health scheduling)</span>
         </label>
       </div>`;
 
@@ -8019,19 +8019,19 @@ async function editPoolProxy(id) {
       eyeBtn.onclick = () => {
         const hidden = urlInp.type === "password";
         urlInp.type = hidden ? "text" : "password";
-        eyeBtn.textContent = hidden ? "隐藏账密" : "显示完整账密";
+        eyeBtn.textContent = hidden ? "Hide credentials" : "Show full credentials";
       };
     }
     if (detBtn && urlInp && detMsg) {
       detBtn.onclick = async () => {
         const raw = urlInp.value.trim();
-        if (!raw) { detMsg.dataset.tone = "err"; detMsg.textContent = "请先填写代理地址"; urlInp.focus(); return; }
-        detBtn.disabled = true; const old = detBtn.innerHTML; detBtn.textContent = "检测中…";
-        detMsg.removeAttribute("data-tone"); detMsg.textContent = "正在检测协议连通性与出口归属地…";
+        if (!raw) { detMsg.dataset.tone = "err"; detMsg.textContent = "Please enter the proxy address first"; urlInp.focus(); return; }
+        detBtn.disabled = true; const old = detBtn.innerHTML; detBtn.textContent = "Checking…";
+        detMsg.removeAttribute("data-tone"); detMsg.textContent = "Checking protocol connectivity and exit IP location…";
         try {
           const r = await api("/api/proxies/detect", {
             method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: raw }) });
-          if (!r.ok) { detMsg.dataset.tone = "err"; detMsg.textContent = "检测未通过：" + (r.error || "连接失败"); return; }
+          if (!r.ok) { detMsg.dataset.tone = "err"; detMsg.textContent = "Check failed: " + (r.error || "Connection failed"); return; }
           urlInp.value = r.recommend || raw;
           detectedGeo = r.geo || null;
           if (!lblInp.value.trim() && r.geo) {
@@ -8039,9 +8039,9 @@ async function editPoolProxy(id) {
             lblInp.value = suggestGeoLabel(r.geo, existing);
           }
           detMsg.dataset.tone = "ok";
-          detMsg.textContent = `✓ 连通正常（${String(r.scheme || "").toUpperCase()}）${r.geo_text ? " · " + r.geo_text : ""}`;
+          detMsg.textContent = `✓ Connection OK (${String(r.scheme || "").toUpperCase()}）${r.geo_text ? " · " + r.geo_text : ""}`;
         } catch (e) {
-          detMsg.dataset.tone = "err"; detMsg.textContent = "检测失败：" + e.message;
+          detMsg.dataset.tone = "err"; detMsg.textContent = "Detection failed: " + e.message;
         } finally { detBtn.disabled = false; detBtn.innerHTML = old; }
       };
     }
@@ -8051,12 +8051,12 @@ async function editPoolProxy(id) {
       note: $("pxe-note").value.trim(),
       enabled: $("pxe-enabled").checked,
     });
-    _uiOpen("编辑代理节点", p.used_by ? `当前已关联 ${p.used_by} 个账号，保存后会自动同步最新配置。` : "可同时修改备注、代理地址、账密或启用状态。", {
-      okText: "保存修改",
+    _uiOpen("Edit proxy node", p.used_by ? `Currently linked ${p.used_by}  accounts; the latest configuration will be synced automatically after saving.` : "You can modify the note, proxy address, credentials, or enabled status at the same time.", {
+      okText: "Save changes",
       wide: true,
       icon: "i-edit",
       submit: async val => {
-        if (!val.url) uiEditorError("代理地址不能为空", "pxe-url");
+        if (!val.url) uiEditorError("Proxy address cannot be empty", "pxe-url");
         await api("/api/proxies/" + id, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
@@ -8066,7 +8066,7 @@ async function editPoolProxy(id) {
     });
   });
   if (!saved) return;
-  toast("代理节点已更新", "ok");
+  toast("Proxy nodes updated", "ok");
   refreshProxies();
   refreshAccounts();
   window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
@@ -8077,7 +8077,7 @@ async function togglePoolProxy(id, enabled) {
       method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ enabled: !enabled }) });
     refreshProxies(); refreshAccounts();
-  } catch (e) { toast("操作失败：" + e.message, "err"); }
+  } catch (e) { toast("Operation failed:" + e.message, "err"); }
 }
 async function runConcurrentProxyTests(ids, { autoNameUnnamed = false, quiet = false, triggerBtn = null } = {}) {
   const targetIds = [...new Set(ids.map(Number).filter(Boolean))];
@@ -8088,7 +8088,7 @@ async function runConcurrentProxyTests(ids, { autoNameUnnamed = false, quiet = f
   if (triggerBtn) triggerBtn.disabled = true;
   let done = 0, okCount = 0, failCount = 0;
   const syncProgress = () => {
-    if (triggerBtn) triggerBtn.textContent = `测试中 ${done}/${targetIds.length}…`;
+    if (triggerBtn) triggerBtn.textContent = `Testing ${done}/${targetIds.length}…`;
   };
   syncProgress();
   const queue = [...targetIds];
@@ -8140,7 +8140,7 @@ async function runConcurrentProxyTests(ids, { autoNameUnnamed = false, quiet = f
   if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.innerHTML = oldHtml; }
   await refreshProxies();
   if (!quiet) {
-    toast(`检测完成：可连接 ${okCount} 个${failCount ? ` · 未通过 ${failCount} 个` : ""}`, failCount && !okCount ? "err" : "ok");
+    toast(`Detection complete: can connect to ${okCount}  ${failCount ? ` · Failed ${failCount} ` : ""}`, failCount && !okCount ? "err" : "ok");
   }
   return { okCount, failCount };
 }
@@ -8150,16 +8150,16 @@ async function testPoolProxy(id) {
   renderProxyPoolView();
   try {
     const r = await api("/api/proxies/" + id + "/test", { method: "POST" });
-    toast((r.ok ? "连接可用 ✓ " : "检测未通过 ✗ ") + (r.geo_text || r.detail || ""), r.ok ? "ok" : "err");
+    toast((r.ok ? "Connection available ✓ " : "Check failed ✗ ") + (r.geo_text || r.detail || ""), r.ok ? "ok" : "err");
   } catch (e) {
-    toast("测试失败：" + e.message, "err");
+    toast("Test failed:" + e.message, "err");
   } finally {
     PROXY_TESTING_IDS.delete(id);
     refreshProxies();
   }
 }
 async function testAllProxies() {
-  if (!PROXIES.length) { toast("代理池为空，请先添加节点", "info"); return; }
+  if (!PROXIES.length) { toast("Proxy pool is empty; add nodes first", "info"); return; }
   const targets = filteredPoolProxies();
   const list = targets.length ? targets : PROXIES;
   await runConcurrentProxyTests(list.map(p => p.id), { triggerBtn: $("px-btn-test-all") });
@@ -8172,7 +8172,7 @@ async function batchTestPoolProxies() {
 async function batchAutoNameProxies() {
   const targets = PROXIES.filter(p => SELECTED_PROXY_IDS.has(p.id) && !p.label && p.geo_checked);
   if (!targets.length) {
-    toast("所选节点均已有备注，或尚未检测出归属地（可先执行批量测试）", "info");
+    toast("All selected nodes already have notes, or their locations haven't been detected yet (run a batch test first)", "info");
     return;
   }
   const usedLabels = new Set(PROXIES.map(x => x.label).filter(Boolean));
@@ -8187,7 +8187,7 @@ async function batchAutoNameProxies() {
       updated++;
     } catch (e) {}
   }
-  toast(`已按归属地自动命名 ${updated} 个节点`, "ok");
+  toast(`Automatically named by location ${updated}  nodes`, "ok");
   refreshProxies();
 }
 async function batchTogglePoolProxies(enabled) {
@@ -8201,7 +8201,7 @@ async function batchTogglePoolProxies(enabled) {
       count++;
     } catch (e) {}
   }
-  toast(`已批量${enabled ? "启用" : "停用"} ${count} 个节点`, "ok");
+  toast(`Batch $ completed{enabled ? "Enable" : "Disable"} ${count}  nodes`, "ok");
   refreshProxies(); refreshAccounts();
 }
 async function batchDeletePoolProxies() {
@@ -8209,10 +8209,10 @@ async function batchDeletePoolProxies() {
   if (!rows.length) return;
   const boundTotal = rows.reduce((s, p) => s + Number(p.used_by || 0), 0);
   if (!await uiConfirm({
-    title: `批量删除代理（共 ${rows.length} 个）`,
-    okText: "确认批量删除",
+    title: `Bulk delete proxies (total ${rows.length} items)`,
+    okText: "Confirm batch delete",
     danger: true,
-    message: `确定从代理池删除已选的 ${rows.length} 个节点？` + (boundTotal ? `\n⚠️ 其中关联了 ${boundTotal} 个账号引用，删除后请核对相关账号代理设置。` : ""),
+    message: `Are you sure you want to remove the selected $ from the proxy pool?{rows.length}  nodes?` + (boundTotal ? `\n⚠️ Of which $ are linked{boundTotal}  accounts reference it. After deletion, please check the proxy settings of the related accounts.` : ""),
   })) return;
   let deleted = 0;
   for (const p of rows) {
@@ -8222,7 +8222,7 @@ async function batchDeletePoolProxies() {
       deleted++;
     } catch (e) {}
   }
-  toast(`已删除 ${deleted} 个代理节点`, "ok");
+  toast(`Deleted ${deleted}  proxy nodes`, "ok");
   refreshProxies(); refreshAccounts();
 }
 async function importProxies() {
@@ -8235,35 +8235,35 @@ async function importProxies() {
       <div class="stack" style="gap:12px">
         <div class="form-grid" style="grid-template-columns:1fr 1.3fr;gap:10px">
           <div class="form-field">
-            <label for="pxi-proto">未带协议时默认按</label>
+            <label for="pxi-proto">Defaults to this protocol when no scheme is specified</label>
             <select id="pxi-proto">
               <option value="http"${defaults.default_scheme === "http" ? " selected" : ""}>HTTP</option>
               <option value="socks5"${defaults.default_scheme === "socks5" ? " selected" : ""}>SOCKS5</option>
             </select>
           </div>
           <div class="form-field">
-            <label for="pxi-format">账密分隔格式</label>
+            <label for="pxi-format">Account:password separator format</label>
             <select id="pxi-format">
-              <option value="auto"${defaults.input_format === "auto" ? " selected" : ""}>自动识别（推荐）</option>
-              <option value="host_colon">主机:端口:用户名:密码</option>
-              <option value="host_csv">主机,端口,用户名,密码</option>
-              <option value="host_at">主机:端口@用户名:密码</option>
-              <option value="auth_colon">用户名:密码:主机:端口</option>
-              <option value="auth_at">用户名:密码@主机:端口</option>
-              <option value="host_hash">主机:端口##用户名##密码</option>
+              <option value="auto"${defaults.input_format === "auto" ? " selected" : ""}>Auto-detect (recommended)</option>
+              <option value="host_colon">Host:Port:Username:Password</option>
+              <option value="host_csv">Host,Port,Username,Password</option>
+              <option value="host_at">Host:Port@Username:Password</option>
+              <option value="auth_colon">Username:Password:Host:Port</option>
+              <option value="auth_at">Username:Password@Host:Port</option>
+              <option value="host_hash">Host:Port##Username##Password</option>
             </select>
           </div>
         </div>
         <div class="form-field">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
-            <label for="pxi-text" style="margin:0;color:var(--mut);font-size:12px;font-weight:550">粘贴代理列表（每行一条，可写「备注 | 地址」）</label>
-            <span class="mut" id="pxi-count" style="font-size:11.5px">待粘贴</span>
+            <label for="pxi-text" style="margin:0;color:var(--mut);font-size:12px;font-weight:550">Paste a proxy list (one per line, optionally \"label | address\")</label>
+            <span class="mut" id="pxi-count" style="font-size:11.5px">Pending paste</span>
           </div>
-          <textarea id="pxi-text" rows="7" spellcheck="false" style="font-family:var(--mono);font-size:12px" placeholder="美区静态-01 | socks5://user:pass@us.example.com:1080&#10;proxy.example.com:8080:USER:TOKEN&#10;proxy.example.com,8080,USER,TOKEN"></textarea>
+          <textarea id="pxi-text" rows="7" spellcheck="false" style="font-family:var(--mono);font-size:12px" placeholder="US static-01 | socks5://user:pass@us.example.com:1080&#10;proxy.example.com:8080:USER:TOKEN&#10;proxy.example.com,8080,USER,TOKEN"></textarea>
         </div>
         <label class="pxp-save-chk">
           <input type="checkbox" id="pxi-autotest" checked>
-          <span>导入后自动并发检测连通性与归属地（并为空备注节点自动按地区命名）</span>
+          <span>After import, automatically check connectivity and location concurrently (and auto-name nodes with empty remarks by region)</span>
         </label>
       </div>`;
     enhanceSelect($("pxi-proto"));
@@ -8271,7 +8271,7 @@ async function importProxies() {
     const txt = $("pxi-text"), cnt = $("pxi-count");
     txt.addEventListener("input", () => {
       const n = txt.value.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith("#")).length;
-      cnt.textContent = n ? `已识别 ${n} 行待导入` : "待粘贴";
+      cnt.textContent = n ? `Identified ${n} rows pending import` : "Pending paste";
     });
     _uiGetVal = () => ({
       text: txt.value,
@@ -8279,14 +8279,14 @@ async function importProxies() {
       input_format: $("pxi-format").value,
       autoTest: $("pxi-autotest").checked,
     });
-    _uiOpen("批量导入代理", "自动校验格式并过滤池内重复节点；已带 http:// 或 socks5:// 前缀的行会保留原协议。", {
-      okText: "开始导入",
+    _uiOpen("Bulk import proxies", "Auto-validates format and filters duplicate nodes in the pool; lines already prefixed with http:// or socks5:// keep their original protocol.", {
+      okText: "Start import",
       wide: true,
       icon: "i-plus",
-      busyText: "导入中",
+      busyText: "Importing",
       noticeText: "",
       submit: async payload => {
-        if (!payload.text.trim()) uiEditorError("请先粘贴至少一条代理记录", "pxi-text");
+        if (!payload.text.trim()) uiEditorError("Please paste at least one proxy entry first", "pxi-text");
         importRes = await api("/api/proxies/import", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -8300,9 +8300,9 @@ async function importProxies() {
     });
   });
   if (!result || !importRes) return;
-  let msg = `导入完成：新增 ${importRes.added} 条`;
-  if (importRes.skipped) msg += ` · 重复跳过 ${importRes.skipped} 条`;
-  if (importRes.invalid) msg += ` · 格式无效 ${importRes.invalid} 条`;
+  let msg = `Import complete: added ${importRes.added} items`;
+  if (importRes.skipped) msg += ` · Duplicate skip ${importRes.skipped} items`;
+  if (importRes.invalid) msg += ` · Invalid format ${importRes.invalid} items`;
   toast(msg, importRes.added ? "ok" : "info");
   if (importRes.invalid_samples?.length) toast(importRes.invalid_samples.join("\n"), "err", 10000);
   await refreshProxies();
@@ -8313,42 +8313,42 @@ async function importProxies() {
 async function assignAllProxies() {
   const poolTargets = (ALL_ACCOUNTS && ALL_ACCOUNTS.length) ? ALL_ACCOUNTS : ACCOUNTS;
   const noProxy = poolTargets.filter(a => !a.has_proxy).length;
-  if (!noProxy) { toast("所有账号都已配置代理", "info"); return; }
-  if (!await uiConfirm({ title: "批量分配代理", message: `将为 ${noProxy} 个尚未配置代理的账号从池内自动分配（优先空闲独立且地区匹配的节点，池余量不足时按最少占用复用）。是否继续？` })) return;
+  if (!noProxy) { toast("All accounts have proxies configured", "info"); return; }
+  if (!await uiConfirm({ title: "Batch assign proxies", message: `will be ${noProxy}  accounts without a configured proxy will be auto-assigned from the pool (preferring idle, dedicated, region-matched nodes; when pool capacity is insufficient, the least-occupied ones are reused). Continue?` })) return;
   const btn = typeof event !== "undefined" ? event?.target?.closest?.("button") : null;
   const oldHtml = btn ? btn.innerHTML : "";
-  if (btn) { btn.disabled = true; btn.textContent = "分配中…"; }
+  if (btn) { btn.disabled = true; btn.textContent = "Assigning…"; }
   try {
     const r = await api("/api/accounts/assign-proxies-all", { method: "POST" });
-    let msg = `已为 ${r.assigned} 个账号分配代理`;
-    if (r.unassigned) msg += `，仍有 ${r.unassigned} 个未分到`;
+    let msg = `Done for ${r.assigned}  accounts assigned proxies`;
+    if (r.unassigned) msg += `, $ still remaining{r.unassigned}  not assigned`;
     toast(msg, r.unassigned ? "info" : "ok");
     if (r.warning) setTimeout(() => toast("⚠️ " + r.warning, "info", 7000), 280);
     refreshAccounts(); refreshProxies();
     window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
-  } catch (e) { toast("分配失败：" + e.message, "err"); }
+  } catch (e) { toast("Assignment failed: " + e.message, "err"); }
   finally { if (btn) { btn.disabled = false; btn.innerHTML = oldHtml; } }
 }
 async function testProxy(id) {
   const btn = evtBtn();
-  await withBusy(btn, "测试中", async () => {
+  await withBusy(btn, "Testing", async () => {
     try {
       const r = await api("/api/accounts/" + id + "/test-proxy", { method: "POST" });
-      toast((r.ok ? "代理可用 ✓ " : "代理不可用 ✗ ") + (r.detail || ""), r.ok ? "ok" : "err");
-    } catch (e) { toast("测试失败:" + e.message, "err"); }
+      toast((r.ok ? "Proxy available ✓ " : "Proxy unavailable ✗ ") + (r.detail || ""), r.ok ? "ok" : "err");
+    } catch (e) { toast("Test failed:" + e.message, "err"); }
   });
   refreshAccounts();
   window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
 }
 async function relogin(id, scope = "auto") {
   const btn = evtBtn();
-  await withBusy(btn, "启动中", async () => {
+  await withBusy(btn, "Starting", async () => {
     try {
       const res = await api("/api/accounts/" + id + "/relogin/start?scope=" + encodeURIComponent(scope), { method: "POST" });
-      const label = res.login_scope === "creator" ? "创作平台" : "主站读取";
-      toast("已打开" + label + "浏览器窗口,请扫码登录该账号", "info");
+      const label = res.login_scope === "creator" ? "Creator platform" : "Main site reading";
+      toast("Opened" + label + "Browser window, please scan the QR code to log in to this account", "info");
       pollReloginTask(res.task_id);
-    } catch (e) { toast("启动失败:" + e.message, "err"); }
+    } catch (e) { toast("Failed to start:" + e.message, "err"); }
   });
 }
 function pollReloginTask(tid) {
@@ -8359,16 +8359,16 @@ function pollReloginTask(tid) {
       const r = await api("/api/login/browser/poll?task_id=" + tid);
       if (r.status === "persisted" && !persistedShown) {
         persistedShown = true;
-        toast("扫码已确认，正在校验登录态", "info");
+        toast("QR scan confirmed, verifying login state", "info");
         refreshAccounts();
         window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
       } else if (r.status === "confirmed") {
         clearTimeout(t);
         if (r.profile_status === "invalid") {
-          toast("登录校验未通过，请重新扫码", "err");
+          toast("Login verification failed, please scan the QR code again", "err");
         } else {
-          const suffix = ["error", "deferred"].includes(r.profile_status) ? "（资料可稍后刷新）" : "";
-          toast("重新登录成功 " + (r.nickname || "") + suffix, r.profile_status === "error" ? "info" : "ok");
+          const suffix = ["error", "deferred"].includes(r.profile_status) ? "(Profiles can be refreshed later)" : "";
+          toast("Re-login successful " + (r.nickname || "") + suffix, r.profile_status === "error" ? "info" : "ok");
           const pxWarn = r.warning || r.environment?.proxy_warning || "";
           if (pxWarn) setTimeout(() => toast("⚠️ " + pxWarn, "info", 6500), 320);
         }
@@ -8376,9 +8376,9 @@ function pollReloginTask(tid) {
         window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
         return;
       } else if (r.status === "expired") {
-        clearTimeout(t); toast("超时未登录,请重试", "err"); return;
+        clearTimeout(t); toast("Login timed out, please try again", "err"); return;
       } else if (r.status === "error") {
-        clearTimeout(t); toast("出错:" + (r.error || ""), "err"); return;
+        clearTimeout(t); toast("Error:" + (r.error || ""), "err"); return;
       }
       t = setTimeout(tick, 600);
     } catch (e) { clearTimeout(t); }
@@ -8387,24 +8387,24 @@ function pollReloginTask(tid) {
 }
 async function delAccount(id) {
   const a = findAnyAccount(id);
-  const warn = a && a.monitor_count > 0 ? `\n关联的 ${a.monitor_count} 个主页作品监控也会暂停。` : "";
-  if (!await uiConfirm({ title: "删除账号", message: "删除该账号将取消未执行任务、停用关联规则并清理独占登录环境；历史内容保留。执行中的操作需要先结束。" + warn, okText: "删除并停止关联任务", danger: true })) return;
+  const warn = a && a.monitor_count > 0 ? `\nAssociated ${a.monitor_count}  profile post monitors will also be paused.` : "";
+  if (!await uiConfirm({ title: "Delete account", message: "Deleting this account will cancel pending tasks, disable associated rules, and clean up the dedicated login environment; historical content is retained. Ongoing operations must finish first." + warn, okText: "Delete and stop linked tasks", danger: true })) return;
   try {
     const result = await api("/api/accounts/" + id, { method: "DELETE" });
-    toast(`账号已删除，取消 ${result.canceled_tasks || 0} 个任务，暂停 ${(result.disabled_rules || 0) + (result.disabled_monitors || 0)} 项规则/监控`, "ok", 6000);
+    toast(`Account deleted, cancelled ${result.canceled_tasks || 0}  tasks, pause ${(result.disabled_rules || 0) + (result.disabled_monitors || 0)} rules/monitors`, "ok", 6000);
     if (result.profile_cleanup_error) toast(result.profile_cleanup_error, "info", 7000);
     refreshAccounts(); refreshMonitors(); refreshCommentRules(); refreshCommentTasks(); refreshPublish();
     window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
   }
-  catch (e) { toast("删除失败:" + e.message, "err"); }
+  catch (e) { toast("Failed to delete:" + e.message, "err"); }
 }
 
-// ─── API 兼容矩阵 / 多账号环境隔离 ───
+// ─── API compatibility matrix / multi-account environment isolation ───
 let TRANSPORT_MATRIX = null;
 function transportModeLabel(mode) {
-  return ({ api: "API 直连", browser: "浏览器", hybrid: "API → 浏览器回退",
-    auto: "原生协议优先", protocol: "仅原生协议",
-    manual: "人工草稿", unavailable: "当前不可用", deferred: "已暂缓" })[mode] || mode || "未知";
+  return ({ api: "Direct API connection", browser: "Browser", hybrid: "API → Browser fallback",
+    auto: "Native protocol first", protocol: "Native protocol only",
+    manual: "Manual draft", unavailable: "Currently unavailable", deferred: "Deferred" })[mode] || mode || "Unknown";
 }
 function transportModeTag(mode) {
   const safe = ["api", "browser", "hybrid", "manual", "unavailable", "deferred"].includes(mode) ? mode : "manual";
@@ -8412,41 +8412,41 @@ function transportModeTag(mode) {
 }
 function transportSupportTag(enabled, label) {
   return enabled
-    ? `<span class="pill done bare">${esc(label)}可用</span>`
+    ? `<span class="pill done bare">${esc(label)}Available</span>`
     : `<span class="pill skipped bare">${esc(label)}—</span>`;
 }
 function transportRoute(platform, operation) {
   return TRANSPORT_MATRIX?.rows?.find(row => row.platform === platform && row.operation === operation) || null;
 }
 function transportSourceSuffix(source) {
-  const labels = { api: "API 直连", web_api: "API 直连", browser: "浏览器",
-    browser_fallback: "浏览器回退", api_browser_context: "浏览器上下文 API" };
+  const labels = { api: "Direct API connection", web_api: "Direct API connection", browser: "Browser",
+    browser_fallback: "Browser fallback", api_browser_context: "Browser context API" };
   return labels[source] ? ` · ${labels[source]}` : "";
 }
 function renderTransportMatrix(data) {
   const body = $("transport-matrix-body"), isolation = $("transport-isolation-body");
   if (!body || !isolation) return;
-  const platformNames = { douyin: "抖音", xhs: "小红书", rednote: "海外小红书", kuaishou: "快手", shipinhao: "视频号", tiktok: "TikTok", bilibili: "哔哩哔哩", instagram: "Instagram", twitter: "Twitter", facebook: "Facebook", youtube: "YouTube" };
+  const platformNames = { douyin: "Douyin", xhs: "Xiaohongshu", rednote: "Overseas Rednote", kuaishou: "Kuaishou", shipinhao: "Channels", tiktok: "TikTok", bilibili: "Bilibili", instagram: "Instagram", twitter: "Twitter", facebook: "Facebook", youtube: "YouTube" };
   const rows = Array.isArray(data?.rows) ? data.rows : [];
   body.innerHTML = rows.length ? rows.map(row => `<tr>
     <td><b>${esc(platformNames[row.platform] || row.platform)}</b></td>
     <td>${esc(row.label || row.operation)}</td>
     <td>${transportSupportTag(!!row.api, "API")}</td>
-    <td>${transportSupportTag(!!row.browser, "浏览器")}</td>
-    <td>${transportModeTag(row.effective_mode)}${row.configured_mode !== row.effective_mode ? `<div class="isolation-note">配置：${esc(transportModeLabel(row.configured_mode))}</div>` : ""}</td>
-    <td>${esc(row.reason || row.note || (row.fallback === "browser_on_confirmed_failure" ? "明确失败时回退；不确定写结果不重试" : "—"))}${row.platform === "shipinhao" && row.requires_channels_cdp ? `<div class="isolation-note"><a class="channels-inline-jump" href="#channels-protocol-card" onclick="event.preventDefault();openChannelsProtocolSettings()">${data?.settings?.channels_cdp_ready ? "管理本机微信通道 →" : "去配置本机微信通道 →"}</a></div>` : ""}</td>
-  </tr>`).join("") : empty(6, "尚无兼容矩阵", "i-info");
+    <td>${transportSupportTag(!!row.browser, "Browser")}</td>
+    <td>${transportModeTag(row.effective_mode)}${row.configured_mode !== row.effective_mode ? `<div class="isolation-note">Config: ${esc(transportModeLabel(row.configured_mode))}</div>` : ""}</td>
+    <td>${esc(row.reason || row.note || (row.fallback === "browser_on_confirmed_failure" ? "Roll back on definite failure; if uncertain, write the result and don't retry" : "—"))}${row.platform === "shipinhao" && row.requires_channels_cdp ? `<div class="isolation-note"><a class="channels-inline-jump" href="#channels-protocol-card" onclick="event.preventDefault();openChannelsProtocolSettings()">${data?.settings?.channels_cdp_ready ? "Manage local WeChat channels →" : "Go configure the local WeChat channel →"}</a></div>` : ""}</td>
+  </tr>`).join("") : empty(6, "No compatible matrix yet", "i-info");
   const accounts = Array.isArray(data?.accounts) ? data.accounts : [];
   isolation.innerHTML = accounts.length ? accounts.map(account => {
     const badge = (ok, yes, no) => `<span class="pill ${ok ? "done" : "pending"} bare">${esc(ok ? yes : no)}</span>`;
     return `<tr>
-      <td><b>${esc(account.nickname || `账号 #${account.account_id}`)}</b><div class="isolation-note">${esc(platformNames[account.platform] || account.platform)} · #${Number(account.account_id) || "-"}</div></td>
-      <td>${badge(account.profile_isolated, "独立", "缺失/重复")}</td>
-      <td><div class="isolation-stack">${badge(account.credential_isolated, "登录态独立", "登录态待检查")}${badge(account.api_session_isolated, "会话独立", "会话共享")}${badge(account.api_environment_aligned, "参数对齐", "参数未对齐")}</div></td>
-      <td>${badge(account.network_isolated, "专属代理", account.network_scope || "共享出口")}</td>
+      <td><b>${esc(account.nickname || `Account #${account.account_id}`)}</b><div class="isolation-note">${esc(platformNames[account.platform] || account.platform)} · #${Number(account.account_id) || "-"}</div></td>
+      <td>${badge(account.profile_isolated, "Standalone", "Missing/Duplicate")}</td>
+      <td><div class="isolation-stack">${badge(account.credential_isolated, "Independent login sessions", "Login state pending check")}${badge(account.api_session_isolated, "Independent sessions", "Shared sessions")}${badge(account.api_environment_aligned, "Parameters aligned", "Parameters not aligned")}</div></td>
+      <td>${badge(account.network_isolated, "Dedicated proxy", account.network_scope || "Shared exit")}</td>
       <td><code>${esc(account.environment_id || "-")}</code>${account.warnings?.length ? `<div class="isolation-note">${account.warnings.map(esc).join("；")}</div>` : ""}</td>
     </tr>`;
-  }).join("") : empty(5, "尚未添加账号", "i-user");
+  }).join("") : empty(5, "No accounts added yet", "i-user");
 }
 async function refreshTransportMatrix() {
   const status = $("transport-matrix-status");
@@ -8455,16 +8455,16 @@ async function refreshTransportMatrix() {
     TRANSPORT_MATRIX = data;
     renderTransportMatrix(data);
     globalThis.CreatorHubEngineSettings?.syncPlatforms?.(data?.accounts);
-    if (status) status.textContent = `已核对 ${data.rows?.length || 0} 项能力、${data.accounts?.length || 0} 个账号环境`;
+    if (status) status.textContent = `Checked ${data.rows?.length || 0} capabilities, ${data.accounts?.length || 0}  account environments`;
     return data;
   } catch (error) {
-    if (status) status.textContent = "兼容矩阵读取失败：" + error.message;
+    if (status) status.textContent = "Failed to read compatibility matrix:" + error.message;
     return null;
   }
 }
 globalThis.CreatorHubTransportMatrix = { load: refreshTransportMatrix, route: transportRoute };
 
-// ─── 下载与统一 AI 文案设置 ───
+// ─── Download & unified AI copy settings ───
 let AI_CONFIG_STATE = null;
 let AI_CHANNELS_STATE = { active_channel_id: "default", channels: [] };
 let AI_CUSTOM_PRESETS = [];
@@ -8505,12 +8505,12 @@ function populateAiChannelSelectors(selectedId = "") {
   const channels = AI_CHANNELS_STATE.channels || [];
   const active = channels.find(c => c.id === AI_CHANNELS_STATE.active_channel_id);
   const activeHint = active
-    ? `${active.display_name}${active.model ? `（${active.model}）` : "（未配模型）"}`
-    : "默认渠道";
-  const opts = [`<option value="">跟随 AI 助手当前渠道 · ${esc(activeHint)}</option>`];
+    ? `${active.display_name}${active.model ? `（${active.model}）` : "(No model configured)"}`
+    : "Default channel";
+  const opts = [`<option value="">Follow AI assistant's current channel · ${esc(activeHint)}</option>`];
   channels.forEach(c => {
-    const status = c.configured ? (AI_PROTO_LABELS[c.provider] || c.provider) : "未完成配置";
-    opts.push(`<option value="${esc(c.id)}">${esc(c.display_name)} · ${esc(c.model || "未选模型")}（${esc(status)}）</option>`);
+    const status = c.configured ? (AI_PROTO_LABELS[c.provider] || c.provider) : "Configuration incomplete";
+    opts.push(`<option value="${esc(c.id)}">${esc(c.display_name)} · ${esc(c.model || "No model selected")}（${esc(status)}）</option>`);
   });
   sel.innerHTML = opts.join("");
   if (selectedId && [...sel.options].some(o => o.value === selectedId)) sel.value = selectedId;
@@ -8527,11 +8527,11 @@ function onAiChannelChange() {
   const help = $("ai-channel-help");
   if (help) {
     if (!ch) {
-      help.textContent = "暂无可用共享渠道，请点击右上角「添加/编辑渠道」在 AI 助手中先配置一个模型渠道。";
+      help.textContent = "No available shared channels. Click \"Add/Edit Channel\" in the top right to configure a model channel in the AI assistant first.";
     } else if (!ch.configured) {
-      help.textContent = `当前渠道「${ch.display_name}」尚未配置接口地址或模型 ID，请先到 AI 助手模型设置中补全保存。`;
+      help.textContent = `Current channel "${ch.display_name}" has no API endpoint or model ID configured yet; please complete and save it in AI Assistant model settings first.`;
     } else {
-      help.textContent = `当前指向：${ch.display_name} · ${AI_PROTO_LABELS[ch.provider] || ch.provider} · 默认模型 ${ch.model}。`;
+      help.textContent = `Currently pointing to: ${ch.display_name} · ${AI_PROTO_LABELS[ch.provider] || ch.provider} · Default model ${ch.model}。`;
     }
   }
   syncAiStatusBanner();
@@ -8541,7 +8541,7 @@ function populateAiPresetSelect(selectedId = "") {
   const sel = $("ai-default-preset");
   if (!sel) return;
   sel.innerHTML = (AI_ALL_PRESETS || []).map(p =>
-    `<option value="${esc(p.id)}">${esc(p.name)}${p.builtin ? "" : "（自定义）"}</option>`
+    `<option value="${esc(p.id)}">${esc(p.name)}${p.builtin ? "" : "(Custom)"}</option>`
   ).join("");
   if (selectedId && [...sel.options].some(o => o.value === selectedId)) sel.value = selectedId;
   onAiPresetChange();
@@ -8551,7 +8551,7 @@ function onAiPresetChange() {
   const preset = (AI_ALL_PRESETS || []).find(p => p.id === pid);
   const desc = $("ai-preset-desc");
   if (desc && preset) {
-    desc.textContent = `${preset.description || preset.style_prompt.slice(0, 80)}（建议 ≤${preset.max_chars} 字；单条规则可单独覆盖）`;
+    desc.textContent = `${preset.description || preset.style_prompt.slice(0, 80)}(Suggested ≤${preset.max_chars}  chars; each rule can override individually)`;
   }
 }
 function onAiSourceChange() {
@@ -8588,8 +8588,8 @@ function syncAiStatusBanner() {
     const model = ($("ai-model")?.value || "").trim();
     const proto = AI_PROTO_LABELS[$("ai-provider")?.value || "openai_compatible"] || "OpenAI";
     ready = Boolean(base && model);
-    routeText = ready ? `独立接口 · ${proto} · ${model}` : "独立接口尚未填完地址或模型";
-    reason = ready ? "" : "请填写接口基础地址与模型名称";
+    routeText = ready ? `Standalone endpoint · ${proto} · ${model}` : "Standalone endpoint address or model incomplete";
+    reason = ready ? "" : "Enter the API base URL and model name";
   } else {
     const ch = _aiSelectedChannel();
     const ovModel = ($("ai-channel-model-override")?.value || "").trim();
@@ -8597,21 +8597,21 @@ function syncAiStatusBanner() {
     ready = Boolean(ch?.base_url && model);
     const proto = AI_PROTO_LABELS[ch?.provider || "openai_compatible"] || "";
     routeText = ch
-      ? `复用共享渠道「${ch.display_name}」· ${proto} · ${model || "未选模型"}`
-      : "尚未配置共享模型渠道";
-    reason = ready ? "" : "请先在「管理共享模型渠道」中配置接口地址与模型";
+      ? `Reuse shared channel 「${ch.display_name}」· ${proto} · ${model || "No model selected"}`
+      : "Shared model channel not configured yet";
+    reason = ready ? "" : "Please configure the API endpoint and model in \"Manage Shared Model Channels\" first";
   }
   if (!enabled) {
     strip.dataset.state = "off";
-    title.textContent = "AI 文案生成当前未启用";
-    desc.textContent = `当前路由：${routeText}。开启下方总开关并保存后，勾选 AI 的自动评论规则即可生效。`;
+    title.textContent = "AI copy generation is currently disabled";
+    desc.textContent = `Current route: ${routeText}. After turning on the master switch below and saving, the checked AI auto-comment rules will take effect.`;
   } else if (ready) {
     strip.dataset.state = "ready";
-    title.textContent = `AI 文案已就绪 · ${routeText}`;
-    desc.textContent = "自动评论规则可直接使用此配置，也可按单条规则覆盖人设预设或指定模型。";
+    title.textContent = `AI copywriting ready · ${routeText}`;
+    desc.textContent = "Auto-comment rules can use this configuration directly, or override the persona preset or specify a model per rule.";
   } else {
     strip.dataset.state = "warn";
-    title.textContent = "AI 文案已开启但模型未就绪";
+    title.textContent = "AI copywriting is on but the model isn't ready";
     desc.textContent = `${routeText} — ${reason}。`;
   }
 }
@@ -8686,7 +8686,7 @@ function applyAiSettingsData(s, { force = false } = {}) {
   if ($("ai-key")) {
     $("ai-key").value = "";
     $("ai-key").disabled = false;
-    $("ai-key").placeholder = cfg.api_key_set ? "已保存（留空保留原密钥）" : "输入 API Key；本地无鉴权服务可留空";
+    $("ai-key").placeholder = cfg.api_key_set ? "Saved (leave blank to keep the original key)" : "Enter the API Key; leave empty if the local service requires no authentication";
   }
   if ($("ai-clear-key")) $("ai-clear-key").checked = false;
   if ($("ai-clear-key-wrap")) $("ai-clear-key-wrap").style.display = cfg.api_key_set ? "flex" : "none";
@@ -8700,8 +8700,8 @@ async function refreshAiSharedChannels() {
     const s = await api("/api/settings");
     AI_CHANNELS_STATE = s.ai_channels || AI_CHANNELS_STATE;
     populateAiChannelSelectors($("ai-channel-id")?.value || "");
-    toast("已刷新共享模型渠道列表", "ok", 2200);
-  } catch (e) { toast("刷新渠道失败：" + e.message, "err"); }
+    toast("Refreshed shared model channel list", "ok", 2200);
+  } catch (e) { toast("Failed to refresh channel:" + e.message, "err"); }
 }
 async function loadSettings() {
   globalThis.CreatorHubEngineSettings?.load();
@@ -8722,9 +8722,9 @@ async function loadSettings() {
 }
 async function saveAiSettings() {
   if (!validateAiSettings(false)) return;
-  $("ai-msg").textContent = "保存中…";
+  $("ai-msg").textContent = "Saving…";
   const ai_config = buildAiConfigDraft();
-  await withBusy(evtBtn(), "保存中", async () => {
+  await withBusy(evtBtn(), "Saving", async () => {
     try {
       const s = await api("/api/settings", {
         method: "PUT",
@@ -8732,43 +8732,43 @@ async function saveAiSettings() {
         body: JSON.stringify({ ai_config }),
       });
       applyAiSettingsData(s, { force: true });
-      $("ai-msg").textContent = "已保存 ✓ " + (s.ai_config?.enabled ? "（已生效于自动评论规则）" : "（当前总开关未启用）");
-      toast("AI 文案设置已保存", "ok");
+      $("ai-msg").textContent = "Saved ✓ " + (s.ai_config?.enabled ? "(Applied to auto-comment rules)" : "(Master switch currently off)");
+      toast("AI copy settings saved", "ok");
       window.dispatchEvent(new Event("creatorhub:ai-config:updated"));
     } catch (e) {
-      $("ai-msg").textContent = "保存失败：" + e.message;
-      toast("保存失败：" + e.message, "err", 7000);
+      $("ai-msg").textContent = "Save failed:" + e.message;
+      toast("Save failed:" + e.message, "err", 7000);
     }
   });
 }
 async function migrateAiToChannel() {
   const name = await uiPrompt({
-    title: "转存为共享模型渠道",
-    hint: "将把当前独立接口的地址、协议、密钥和模型保存为一个共享渠道（与 AI 助手互通），并自动切换为「复用共享渠道」模式。",
-    value: "AI 文案渠道",
-    placeholder: "输入渠道显示名称",
+    title: "Save as shared model channel",
+    hint: "The current standalone endpoint's address, protocol, key, and model will be saved as a shared channel (shared with the AI assistant), and the mode will switch to \"Reuse shared channel\" automatically.",
+    value: "AI copywriting channel",
+    placeholder: "Enter channel display name",
   });
   if (name === null) return;
   try {
     const res = await api("/api/settings/ai-migrate-to-channel", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ display_name: name.trim() || "AI 文案渠道" }),
+      body: JSON.stringify({ display_name: name.trim() || "AI copywriting channel" }),
     });
     applyAiSettingsData({ ai_config: res.ai_config, ai_channels: res.ai_channels }, { force: true });
-    toast("已转存为共享渠道并自动切换 ✓", "ok", 5000);
+    toast("Saved to a shared channel and switched automatically ✓", "ok", 5000);
     window.dispatchEvent(new Event("creatorhub:ai-config:updated"));
   } catch (e) {
-    toast("转存失败：" + e.message, "err", 7000);
+    toast("Save failed:" + e.message, "err", 7000);
   }
 }
 async function testAi() {
   const btn = evtBtn();
   if (!validateAiSettings(true)) return;
   if ($("ai-test-drawer")) $("ai-test-drawer").open = true;
-  $("ai-msg").textContent = "实景测试生成中…";
+  $("ai-msg").textContent = "Generating real-scene test…";
   const out = $("ai-test-output");
-  if (out) { out.hidden = false; out.removeAttribute("data-tone"); out.textContent = "正在调用模型生成样例文案…"; }
+  if (out) { out.hidden = false; out.removeAttribute("data-tone"); out.textContent = "Calling the model to generate sample copy…"; }
   const payload = {
     ai_config: buildAiConfigDraft(),
     preset_id: $("ai-default-preset")?.value || "natural_cn",
@@ -8777,7 +8777,7 @@ async function testAi() {
     sample_work_desc: $("ai-test-work")?.value || "",
     sample_source_text: $("ai-test-source")?.value || "",
   };
-  await withBusy(btn, "测试中", async () => {
+  await withBusy(btn, "Testing", async () => {
     try {
       const r = await api("/api/settings/ai-test", {
         method: "POST",
@@ -8786,21 +8786,21 @@ async function testAi() {
       });
       if (r.ok) {
         const meta = [r.source_label, r.model, r.preset_name, r.elapsed_ms ? `${r.elapsed_ms}ms` : ""].filter(Boolean).join(" · ");
-        $("ai-msg").textContent = `测试成功 ✓（${r.elapsed_ms || 0}ms）`;
+        $("ai-msg").textContent = `Test successful ✓（${r.elapsed_ms || 0}ms）`;
         if (out) {
           out.dataset.tone = "ok";
           out.innerHTML = `<div class="mut" style="font-size:11.5px;margin-bottom:4px">${esc(meta)}</div><b>${esc(r.sample || "")}</b>`;
         }
-        toast("AI 实景生成正常 ✓", "ok", 5000);
+        toast("AI real-scene generation working normally ✓", "ok", 5000);
       } else {
-        $("ai-msg").textContent = "生成失败：" + (r.error || "");
-        if (out) { out.dataset.tone = "err"; out.textContent = "测试失败：" + (r.error || ""); }
-        toast("AI 测试失败：" + (r.error || ""), "err", 8000);
+        $("ai-msg").textContent = "Generation failed: " + (r.error || "");
+        if (out) { out.dataset.tone = "err"; out.textContent = "Test failed:" + (r.error || ""); }
+        toast("AI test failed: " + (r.error || ""), "err", 8000);
       }
     } catch (e) {
-      $("ai-msg").textContent = "失败：" + e.message;
-      if (out) { out.dataset.tone = "err"; out.textContent = "测试失败：" + e.message; }
-      toast("测试失败：" + e.message, "err", 8000);
+      $("ai-msg").textContent = "Failed:" + e.message;
+      if (out) { out.dataset.tone = "err"; out.textContent = "Test failed:" + e.message; }
+      toast("Test failed:" + e.message, "err", 8000);
     }
   });
 }
@@ -8815,29 +8815,29 @@ async function manageAiPresets() {
     body.innerHTML = `
       <div class="stack" style="gap:12px">
         <div class="ac-section-box">
-          <div class="ac-section-title"><span>${editingIndex >= 0 ? "编辑自定义人设" : "新建自定义人设"}</span></div>
+          <div class="ac-section-title"><span>${editingIndex >= 0 ? "Edit custom persona" : "New custom persona"}</span></div>
           <div class="form-grid">
-            <div class="form-field"><label for="ap-name">人设名称</label><input id="ap-name" maxlength="60" placeholder="例如：美妆博主闺蜜口吻 / 跨境独立站客服"></div>
-            <div class="form-field"><label for="ap-lang">语种</label><select id="ap-lang"><option value="auto">自动匹配</option><option value="zh">中文</option><option value="en">英文</option></select></div>
-            <div class="form-field"><label for="ap-chars">建议字数上限</label><input id="ap-chars" type="number" min="15" max="300" value="60"></div>
-            <div class="form-field"><label for="ap-desc">简短说明</label><input id="ap-desc" maxlength="200" placeholder="说明适用场景（可选）"></div>
+            <div class="form-field"><label for="ap-name">Persona name</label><input id="ap-name" maxlength="60" placeholder="e.g. beauty blogger bestie tone / cross-border indie-store customer service"></div>
+            <div class="form-field"><label for="ap-lang">Language</label><select id="ap-lang"><option value="auto">Auto-match</option><option value="zh">Chinese</option><option value="en">English</option></select></div>
+            <div class="form-field"><label for="ap-chars">Recommended character limit</label><input id="ap-chars" type="number" min="15" max="300" value="60"></div>
+            <div class="form-field"><label for="ap-desc">Brief description</label><input id="ap-desc" maxlength="200" placeholder="Describe applicable use cases (optional)"></div>
           </div>
-          <div class="form-field"><label for="ap-style">风格与人设要求</label><textarea id="ap-style" rows="3" maxlength="2000" placeholder="描述语气、口吻、禁忌词与互动策略…"></textarea></div>
+          <div class="form-field"><label for="ap-style">Style & persona requirements</label><textarea id="ap-style" rows="3" maxlength="2000" placeholder="Describe tone, style, forbidden words, and engagement strategy…"></textarea></div>
           <div style="display:flex;gap:8px;justify-content:flex-end">
-            ${editingIndex >= 0 ? `<button type="button" class="ghost sm" id="ap-cancel-edit">取消编辑</button>` : ""}
-            <button type="button" class="sm" id="ap-add-btn">${editingIndex >= 0 ? "更新此人设" : "添加到自定义人设"}</button>
+            ${editingIndex >= 0 ? `<button type="button" class="ghost sm" id="ap-cancel-edit">Cancel editing</button>` : ""}
+            <button type="button" class="sm" id="ap-add-btn">${editingIndex >= 0 ? "Update this persona" : "Add to custom persona"}</button>
           </div>
         </div>
         <div class="ac-section-box">
-          <div class="ac-section-title"><span>已保存的自定义人设（${working.length} / 20）</span></div>
+          <div class="ac-section-title"><span>Saved custom persona (${working.length} / 20）</span></div>
           ${working.length ? `<ul class="ai-preset-list">${working.map((p, idx) => `
             <li class="ai-preset-item">
-              <div style="min-width:0;flex:1"><b>${esc(p.name)}</b> <span class="mut" style="font-size:11px">≤${p.max_chars}字 · ${p.language_mode}</span><p>${esc(p.style_prompt || p.description || "")}</p></div>
+              <div style="min-width:0;flex:1"><b>${esc(p.name)}</b> <span class="mut" style="font-size:11px">≤${p.max_chars}chars · ${p.language_mode}</span><p>${esc(p.style_prompt || p.description || "")}</p></div>
               <div style="display:flex;gap:6px;flex:0 0 auto">
-                <button type="button" class="ghost sm" data-ap-edit="${idx}">编辑</button>
-                <button type="button" class="ghost sm danger" data-ap-del="${idx}">删除</button>
+                <button type="button" class="ghost sm" data-ap-edit="${idx}">Edit</button>
+                <button type="button" class="ghost sm danger" data-ap-del="${idx}">Delete</button>
               </div>
-            </li>`).join("")}</ul>` : `<div class="mut" style="font-size:12px">还没有自定义人设；内置的 ${builtins.length} 套常用预设可直接使用。</div>`}
+            </li>`).join("")}</ul>` : `<div class="mut" style="font-size:12px">No custom personas yet; built-in ${builtins.length} sets of common presets ready to use.</div>`}
         </div>
       </div>`;
     if (editingIndex >= 0 && working[editingIndex]) {
@@ -8853,8 +8853,8 @@ async function manageAiPresets() {
     $("ap-add-btn").onclick = () => {
       const name = ($("ap-name").value || "").trim();
       const style = ($("ap-style").value || "").trim();
-      if (!name) { toast("请填写人设名称", "err"); $("ap-name").focus(); return; }
-      if (!style) { toast("请填写风格与人设要求", "err"); $("ap-style").focus(); return; }
+      if (!name) { toast("Please enter a persona name", "err"); $("ap-name").focus(); return; }
+      if (!style) { toast("Please enter style and persona requirements", "err"); $("ap-style").focus(); return; }
       const item = {
         id: editingIndex >= 0 ? working[editingIndex].id : `custom_${Date.now().toString(36)}`,
         name: name.slice(0, 60),
@@ -8867,7 +8867,7 @@ async function manageAiPresets() {
       };
       if (editingIndex >= 0) { working[editingIndex] = item; editingIndex = -1; }
       else {
-        if (working.length >= 20) { toast("最多创建 20 个自定义人设", "err"); return; }
+        if (working.length >= 20) { toast("You can create up to 20 custom personas", "err"); return; }
         working.push(item);
       }
       renderModalBody();
@@ -8889,8 +8889,8 @@ async function manageAiPresets() {
     _uiResolve = resolve; _uiCancelVal = null;
     _uiGetVal = () => working;
     renderModalBody();
-    _uiOpen("管理自定义文案人设", "保存后会立即同步到 AI 文案设置与所有自动评论规则的人设下拉列表。", {
-      okText: "保存人设列表",
+    _uiOpen("Manage custom copywriting personas", "After saving, it syncs immediately to the AI copywriting settings and the persona dropdowns in all auto-comment rules.", {
+      okText: "Save persona list",
       wide: true,
       icon: "i-sparkles",
       submit: async list => {
@@ -8907,7 +8907,7 @@ async function manageAiPresets() {
     });
   });
   if (saved) {
-    toast("自定义人设已保存 ✓", "ok");
+    toast("Custom persona saved ✓", "ok");
     window.dispatchEvent(new Event("creatorhub:ai-config:updated"));
   }
 }
@@ -8918,8 +8918,8 @@ window.addEventListener("creatorhub:ai-channels:updated", () => {
   }).catch(() => {});
 });
 async function saveSettings() {
-  $("dl-msg").textContent = "保存中…";
-  await withBusy(evtBtn(), "保存中", async () => {
+  $("dl-msg").textContent = "Saving…";
+  await withBusy(evtBtn(), "Saving", async () => {
   try {
     const s = await api("/api/settings", {
       method: "PUT", headers: { "Content-Type": "application/json" },
@@ -8928,14 +8928,14 @@ async function saveSettings() {
     $("dl-dir").value = s.download_dir || "";
     $("dl-quality").value = s.video_quality || "highest";
     csSyncAll();
-    $("dl-msg").textContent = "已保存 ✓ 新作品将按此设置下载";
-    toast("下载设置已保存", "ok");
-  } catch (e) { $("dl-msg").textContent = "失败: " + e.message; toast("保存失败:" + e.message, "err"); }
+    $("dl-msg").textContent = "Saved ✓ New posts will be downloaded with these settings";
+    toast("Download settings saved", "ok");
+  } catch (e) { $("dl-msg").textContent = "Failed: " + e.message; toast("Save failed:" + e.message, "err"); }
   });
 }
 
-// 10-channels-bridge.js — 微信视频号本地通道引导、系统代理与证书安装及桌面微信控制。
-// ─── 视频号本机微信通道可视化配置 ───
+// 10-channels-bridge.js — WeChat Channels local channel setup, system proxy & certificate installation, and desktop WeChat control.
+// ─── Visual configuration for the Channels local WeChat channel ───
 function openChannelsProtocolSettings() {
   switchTab("settings");
   globalThis.CreatorHubWorkbench?.showSection?.("settings", "channels");
@@ -9006,8 +9006,8 @@ const CreatorHubChannelsProtocol = (() => {
       applyConfigToForm(data, false);
       renderStatus(data);
       if (wasWaiting && nowReady > 0) {
-        setMsg("已自动检测到微信桥接页面接入 ✓ 现在可直接使用搜索、主页采集、二级评论与视频解密", "success");
-        toast("微信视频号通道已自动连通 ✓", "ok");
+        setMsg("Automatically detected WeChat bridge page connection ✓ Search, profile scraping, second-level comments, and video decryption are now ready to use", "success");
+        toast("WeChat Channels channel connected automatically ✓", "ok");
         globalThis.CreatorHubTransportMatrix?.load?.();
       }
     } catch {
@@ -9065,18 +9065,18 @@ const CreatorHubChannelsProtocol = (() => {
     if (!box) return;
     const c = caps || {};
     const items = [
-      ["account_works", "本账号作品同步"],
-      ["keyword_search", "关键词搜索"],
-      ["creator_works", "任意创作者主页"],
-      ["full_comment_threads", "全量二级评论"],
-      ["encrypted_video_decode", "WxIsaac64 视频解密"],
-      ["share_preview", "公开分享预览"],
+      ["account_works", "Content sync for this account"],
+      ["keyword_search", "Keyword search"],
+      ["creator_works", "Any creator profile"],
+      ["full_comment_threads", "All second-level comments"],
+      ["encrypted_video_decode", "WxIsaac64 video decryption"],
+      ["share_preview", "Public share preview"],
     ];
     box.innerHTML = items.map(([key, label]) => {
       const ok = !!c[key];
       const cls = ok ? "done" : "skipped";
       const suffix = !ok && readMode === "browser" && ["keyword_search", "creator_works", "full_comment_threads"].includes(key)
-        ? " · 浏览器模式禁用"
+        ? " · Browser mode disabled"
         : "";
       return `<span class="pill ${cls} bare">${esc(label)}${esc(suffix)}</span>`;
     }).join("");
@@ -9100,23 +9100,23 @@ const CreatorHubChannelsProtocol = (() => {
           ? rawCaps.map(x => String(x || "").trim()).filter(Boolean)
           : Object.entries(rawCaps || {}).filter(([, v]) => !!v).map(([k]) => k);
         const cleanProbeUrl = cleanFinderUrl(probe.url || "https://channels.weixin.qq.com/web/pages/");
-        box.innerHTML = `<b>握手成功 · 内置微信视频号代理已就绪</b>`
-          + `<div>页面：<code>${esc(cleanProbeUrl)}</code>`
-          + (probe.title ? ` · 标题：<b>${esc(probe.title)}</b>` : "")
-          + ` · 已连接页面数：<b>${Number(probe.connected_pages || 1)}</b></div>`
-          + (capList.length ? `<div>已挂载服务：<code>${esc(capList.join(" / "))}</code></div>` : "");
+        box.innerHTML = `<b>Handshake successful · Built-in WeChat Channels proxy ready</b>`
+          + `<div>Page:<code>${esc(cleanProbeUrl)}</code>`
+          + (probe.title ? ` · Title:<b>${esc(probe.title)}</b>` : "")
+          + ` · Connected pages:<b>${Number(probe.connected_pages || 1)}</b></div>`
+          + (capList.length ? `<div>Mounted services:<code>${esc(capList.join(" / "))}</code></div>` : "");
         return;
       }
       const env = probe.environment || {};
       const methods = Array.isArray(probe.service?.capabilities) ? probe.service.capabilities : [];
-      box.innerHTML = `<b>握手成功 · 微信原生视频号页面就绪</b>`
-        + `<div>页面：<code>${esc((env.host || "channels.weixin.qq.com") + (env.path || ""))}</code>`
-        + ` · WeixinJSBridge：<b>${env.nativeBridge ? "可用" : "缺失"}</b>`
-        + ` · 微信 UA：<b>${env.wechatUA ? "匹配" : "不匹配"}</b></div>`
-        + (methods.length ? `<div>已挂载服务：<code>${esc(methods.join(" / "))}</code></div>` : "");
+      box.innerHTML = `<b>Handshake successful · WeChat native Channels page ready</b>`
+        + `<div>Page:<code>${esc((env.host || "channels.weixin.qq.com") + (env.path || ""))}</code>`
+        + ` · WeixinJSBridge：<b>${env.nativeBridge ? "Available" : "Missing"}</b>`
+        + ` · WeChat UA:<b>${env.wechatUA ? "Match" : "No match"}</b></div>`
+        + (methods.length ? `<div>Mounted services:<code>${esc(methods.join(" / "))}</code></div>` : "");
     } else {
       box.dataset.state = "error";
-      box.innerHTML = `<b>通道未就绪</b><div>${esc(probe.error || "无法连接本地微信 Finder 通道")}</div>`;
+      box.innerHTML = `<b>Channel not ready</b><div>${esc(probe.error || "Cannot connect to local WeChat Finder channel")}</div>`;
     }
   }
 
@@ -9125,13 +9125,13 @@ const CreatorHubChannelsProtocol = (() => {
     if (!box) return;
     const list = Array.isArray(procs) ? procs : [];
     if (!list.length) {
-      box.innerHTML = '<span class="field-help" style="margin:0">当前未检测到运行中的桌面微信（Weixin.exe / WeChat.exe / WeChatAppEx.exe）进程。</span>';
+      box.innerHTML = '<span class="field-help" style="margin:0">No running desktop WeChat (Weixin.exe / WeChat.exe / WeChatAppEx.exe) process detected.</span>';
       return;
     }
     const preview = list.slice(0, 12).map(p =>
       `<span class="pill bare">${esc(p.name)} · PID ${Number(p.pid)}</span>`
     ).join("");
-    const extra = list.length > 12 ? `<span class="field-help" style="margin:0">等共 ${list.length} 个微信相关进程</span>` : "";
+    const extra = list.length > 12 ? `<span class="field-help" style="margin:0">etc., $ in total{list.length}  WeChat-related processes</span>` : "";
     box.innerHTML = preview + extra;
   }
 
@@ -9156,46 +9156,46 @@ const CreatorHubChannelsProtocol = (() => {
     if (badge) {
       if (!running) {
         badge.className = "pill skipped";
-        badge.textContent = "未启动";
+        badge.textContent = "Not started";
       } else if (readyPages > 0) {
         badge.className = "pill done";
-        badge.textContent = "运行中 · 页面就绪";
+        badge.textContent = "Running · Page ready";
       } else if (connectedPages > 0) {
         badge.className = "pill pending";
-        badge.textContent = "运行中 · 加载中";
+        badge.textContent = "Running · Loading";
       } else {
         badge.className = "pill pending";
-        badge.textContent = "运行中 · 待开微信";
+        badge.textContent = "Running · Awaiting WeChat";
       }
     }
     if (statusText) {
       if (running) {
         const sysProxy = proxy.system_proxy || {};
         const sysLabel = proxy.system_proxy_managed && sysProxy.proxy_enable
-          ? `WinINet 系统代理已指向 ${sysProxy.proxy_server || ("127.0.0.1:" + (proxy.proxy_port || 2023))}`
-          : "系统代理未托管（手动模式）";
+          ? `WinINet system proxy now points to ${sysProxy.proxy_server || ("127.0.0.1:" + (proxy.proxy_port || 2023))}`
+          : "System proxy not managed (manual mode)";
         const upProxy = proxy.upstream_proxy || {};
         const upLabel = upProxy.enabled && upProxy.server
-          ? ` · 链式上游 ${upProxy.server}`
+          ? ` · Chained upstream ${upProxy.server}`
           : "";
         const connLabel = readyPages > 0
-          ? `已就绪 ${readyPages} 个视频号页面`
-          : (connectedPages > 0 ? `已接入 ${connectedPages} 页，等待模块加载` : "请在微信内打开桥接链接或视频号网页");
-        statusText.textContent = `监听 127.0.0.1:${proxy.proxy_port || 2023} · ${sysLabel}${upLabel} · ${connLabel} · 已转发 ${Number(proxy.commands_forwarded || 0)} 条请求`;
+          ? `$ is ready{readyPages}  Channels pages`
+          : (connectedPages > 0 ? `Connected ${connectedPages} page, waiting for module to load` : "Open the bridge link or WeChat Channels page in WeChat");
+        statusText.textContent = `Listening on 127.0.0.1:${proxy.proxy_port || 2023} · ${sysLabel}${upLabel} · ${connLabel} · Reposted ${Number(proxy.commands_forwarded || 0)}  requests`;
       } else if (proxy.system_proxy?.low_integrity) {
-        statusText.textContent = "检测到后端处于 Windows 低完整性级别（Low IL），无法自动改写系统代理；建议用外部 Python 启动 uvicorn，或取消勾选下方开关后手动将系统代理指向 127.0.0.1:" + (proxy.proxy_port || 2023) + "。";
+        statusText.textContent = "Detected that the backend is running at Windows Low Integrity Level (Low IL) and cannot automatically rewrite the system proxy; it is recommended to launch uvicorn with an external Python, or uncheck the toggle below and manually point the system proxy to 127.0.0.1:" + (proxy.proxy_port || 2023) + "。";
       } else {
-        statusText.textContent = "仅拦截 channels.weixin.qq.com，其余网站流量原样加密直通（自动链式复用原本地代理），停止或退出软件时自动恢复系统代理。";
+        statusText.textContent = "Only intercepts channels.weixin.qq.com; all other site traffic passes through encrypted as-is (automatically chained to reuse the original local proxy). The system proxy is restored automatically when the software stops or exits.";
       }
     }
     if (startBtn) {
       startBtn.disabled = running;
       if (!running) {
-        startBtn.innerHTML = '<svg aria-hidden="true"><use href="#i-play"/></svg>一键连接本机微信';
+        startBtn.innerHTML = '<svg aria-hidden="true"><use href="#i-play"/></svg>One-click connect to local WeChat';
       } else if (readyPages > 0) {
-        startBtn.innerHTML = '<svg aria-hidden="true"><use href="#i-check"/></svg>已连通（重启自动恢复）';
+        startBtn.innerHTML = '<svg aria-hidden="true"><use href="#i-check"/></svg>Connected (auto-restores after restart)';
       } else {
-        startBtn.innerHTML = '<svg aria-hidden="true"><use href="#i-refresh"/></svg>正在自动等待微信接入…';
+        startBtn.innerHTML = '<svg aria-hidden="true"><use href="#i-refresh"/></svg>Auto-waiting for WeChat to connect…';
       }
     }
     if (stopBtn) {
@@ -9206,20 +9206,20 @@ const CreatorHubChannelsProtocol = (() => {
     if (caBadge) {
       if (caTrusted) {
         caBadge.className = "pill done";
-        caBadge.textContent = "根证书已受信任";
+        caBadge.textContent = "Root certificate is trusted";
       } else if (ca.exists) {
         caBadge.className = "pill pending";
-        caBadge.textContent = "证书已生成 · 未信任";
+        caBadge.textContent = "Certificate generated · Not trusted";
       } else {
         caBadge.className = "pill skipped";
-        caBadge.textContent = "根证书未安装";
+        caBadge.textContent = "Root certificate not installed";
       }
     }
     if (caText) {
       if (caTrusted) {
-        caText.textContent = `已安装到 ${ca.store || "CurrentUser\\Root"}（指纹 ${String(ca.thumbprint || "").slice(0, 12)}…）。`;
+        caText.textContent = `Installed to ${ca.store || "CurrentUser\\Root"}(Fingerprint ${String(ca.thumbprint || "").slice(0, 12)}…）。`;
       } else {
-        caText.textContent = "点击上方「一键连接本机微信」会自动安装本机根证书；安装时请在 Windows 安全弹窗点击「是」。";
+        caText.textContent = "Clicking “One-Click Connect to Local WeChat” above will automatically install the local root certificate; when prompted, click “Yes” in the Windows security pop-up.";
       }
     }
     if (caInstallBtn) caInstallBtn.disabled = caTrusted;
@@ -9234,30 +9234,30 @@ const CreatorHubChannelsProtocol = (() => {
       } else if (!pages.length) {
         pagesBox.hidden = false;
         if (!caTrusted && proxy.system_proxy_managed) {
-          pagesBox.innerHTML = `<div class="channels-proxy-page-row" data-guide="waiting"><div class="channels-proxy-page-copy"><span class="field-help" style="margin:0"><b>需要信任本机证书</b>：点击右侧按钮并在系统弹窗点击「是」，即可让微信信任本地视频号桥接。</span></div><div class="channels-proxy-page-meta"><button type="button" class="sm" onclick="CreatorHubChannelsProtocol.installProxyCert()"><svg aria-hidden="true"><use href="#i-shield"/></svg>安装根证书</button></div></div>`;
+          pagesBox.innerHTML = `<div class="channels-proxy-page-row" data-guide="waiting"><div class="channels-proxy-page-copy"><span class="field-help" style="margin:0"><b>This device's certificate must be trusted</b>: click the button on the right, then click \"Yes\" in the system dialog, to let WeChat trust the local Channels bridge.</span></div><div class="channels-proxy-page-meta"><button type="button" class="sm" onclick="CreatorHubChannelsProtocol.installProxyCert()"><svg aria-hidden="true"><use href="#i-shield"/></svg>Install root certificate</button></div></div>`;
         } else if (proxy.wechat_needs_restart) {
-          const tipHtml = `<b>开启前微信已在运行 · 按顺序点右侧两步即可</b>：先点「<b>① 一键重开微信</b>」让微信加载新代理，登录后点「<b>② 复制桥接链接并打开微信</b>」发到「文件传输助手」点开一次（点开即自动变绿，以后重启自动恢复）。`;
-          pagesBox.innerHTML = `<div class="channels-proxy-page-row" data-guide="waiting"><div class="channels-proxy-page-copy"><span class="field-help" style="margin:0">${tipHtml}</span></div><div class="channels-proxy-page-meta"><button type="button" class="ghost sm" onclick="CreatorHubChannelsProtocol.restartWechat()">① 一键重开微信</button><button type="button" class="sm" onclick="CreatorHubChannelsProtocol.copyAndOpenWechat(${jsArg(bridgeUrl)})"><svg aria-hidden="true"><use href="#i-copy"/></svg>② 复制桥接链接并打开微信</button></div></div>`;
+          const tipHtml = `<b>WeChat already running before enabling · Just click the two steps on the right in order</b>: first click "<b>① One-click restart WeChat</b>」 to let WeChat load the new proxy; after logging in, click 「<b>② Copy bridge link and open WeChat</b>" to "File Transfer Assistant" and open it once (it turns green automatically once opened, and will auto-restore after future restarts).`;
+          pagesBox.innerHTML = `<div class="channels-proxy-page-row" data-guide="waiting"><div class="channels-proxy-page-copy"><span class="field-help" style="margin:0">${tipHtml}</span></div><div class="channels-proxy-page-meta"><button type="button" class="ghost sm" onclick="CreatorHubChannelsProtocol.restartWechat()">① One-click restart WeChat</button><button type="button" class="sm" onclick="CreatorHubChannelsProtocol.copyAndOpenWechat(${jsArg(bridgeUrl)})"><svg aria-hidden="true"><use href="#i-copy"/></svg>② Copy bridge link and open WeChat</button></div></div>`;
         } else {
           const tipHtml = proxy.liteapp_detected
-            ? `<b>已检测到微信 4.2+ LiteApp 流量 · 最后一步</b>：点击右侧按钮自动复制 <code>${esc(bridgeUrl)}</code> 并唤起微信，粘贴到「文件传输助手」发送并点开一次即可（点开后本页自动变绿，保持窗口最小化即可）。`
-            : `<b>最后一步：在电脑微信点开一次桥接链接</b>：点击右侧按钮自动复制 <code>${esc(bridgeUrl)}</code> 并唤起微信，粘贴到「文件传输助手」发送并点开一次即可（点开后本页自动变绿；保留该链接下次点一下即可连）。`;
+            ? `<b>Detected WeChat 4.2+ LiteApp traffic · Final step</b>: click the button on the right to copy automatically <code>${esc(bridgeUrl)}</code> And open WeChat, paste into "File Transfer Assistant", send and open once (the page turns green automatically after opening; just keep the window minimized).`
+            : `<b>Final step: open the bridge link once in desktop WeChat</b>: click the button on the right to copy automatically <code>${esc(bridgeUrl)}</code> And open WeChat, paste into "File Transfer Assistant", send and open once (the page turns green automatically after opening; keep the link and click it next time to connect).`;
           const restartBtn = proxy.wechat_running
-            ? `<button type="button" class="ghost sm" onclick="CreatorHubChannelsProtocol.restartWechat()">重开微信</button>`
+            ? `<button type="button" class="ghost sm" onclick="CreatorHubChannelsProtocol.restartWechat()">Reopen WeChat</button>`
             : "";
-          pagesBox.innerHTML = `<div class="channels-proxy-page-row" data-guide="waiting"><div class="channels-proxy-page-copy"><span class="field-help" style="margin:0">${tipHtml}</span></div><div class="channels-proxy-page-meta"><button type="button" class="sm" onclick="CreatorHubChannelsProtocol.copyAndOpenWechat(${jsArg(bridgeUrl)})"><svg aria-hidden="true"><use href="#i-copy"/></svg>复制桥接链接并打开微信</button>${restartBtn}<button type="button" class="ghost sm" onclick="CreatorHubChannelsProtocol.copyPageUrl(${jsArg(bridgeUrl)})">仅复制链接</button></div></div>`;
+          pagesBox.innerHTML = `<div class="channels-proxy-page-row" data-guide="waiting"><div class="channels-proxy-page-copy"><span class="field-help" style="margin:0">${tipHtml}</span></div><div class="channels-proxy-page-meta"><button type="button" class="sm" onclick="CreatorHubChannelsProtocol.copyAndOpenWechat(${jsArg(bridgeUrl)})"><svg aria-hidden="true"><use href="#i-copy"/></svg>Copy bridge link and open WeChat</button>${restartBtn}<button type="button" class="ghost sm" onclick="CreatorHubChannelsProtocol.copyPageUrl(${jsArg(bridgeUrl)})">Copy link only</button></div></div>`;
         }
       } else {
         pagesBox.hidden = false;
         pagesBox.innerHTML = pages.map(p => {
           const cleanUrl = cleanFinderUrl(p.url);
           const pill = p.ready
-            ? '<span class="pill done bare">协议就绪 · 自动重连</span>'
-            : `<span class="pill pending bare">${esc(p.reason || "等待加载")}</span>`;
+            ? '<span class="pill done bare">Protocol ready · Auto-reconnect</span>'
+            : `<span class="pill pending bare">${esc(p.reason || "Waiting to load")}</span>`;
           const copyBtn = cleanUrl
-            ? `<button type="button" class="ghost sm" onclick="CreatorHubChannelsProtocol.copyPageUrl(${jsArg(cleanUrl)})">复制链接</button>`
+            ? `<button type="button" class="ghost sm" onclick="CreatorHubChannelsProtocol.copyPageUrl(${jsArg(cleanUrl)})">Copy link</button>`
             : "";
-          return `<div class="channels-proxy-page-row" data-guide="${p.ready ? "ready" : "waiting"}"><div class="channels-proxy-page-copy"><b>${esc(p.title || "微信视频号页面")}</b> <code>${esc(cleanUrl)}</code></div><div class="channels-proxy-page-meta">${copyBtn}${pill}</div></div>`;
+          return `<div class="channels-proxy-page-row" data-guide="${p.ready ? "ready" : "waiting"}"><div class="channels-proxy-page-copy"><b>${esc(p.title || "WeChat Channels page")}</b> <code>${esc(cleanUrl)}</code></div><div class="channels-proxy-page-meta">${copyBtn}${pill}</div></div>`;
         }).join("");
       }
     }
@@ -9272,14 +9272,14 @@ const CreatorHubChannelsProtocol = (() => {
     const running = !!bridge.running;
     if (badge) {
       badge.className = `pill ${running ? "done" : "skipped"}`;
-      badge.textContent = running ? "运行中" : "未启动";
+      badge.textContent = running ? "Running" : "Not started";
     }
     if (statusText) {
       if (running) {
-        const nativeState = bridge.native_connected ? "微信已接入" : "等待微信接入";
-        statusText.textContent = `监听 127.0.0.1:${bridge.debug_listening_port || "-"} → CDP :${bridge.cdp_listening_port || "-"} · ${nativeState} · 已转发 ${Number(bridge.commands_forwarded || 0)} 条命令 / ${Number(bridge.results_forwarded || 0)} 条结果`;
+        const nativeState = bridge.native_connected ? "WeChat connected" : "Waiting for WeChat connection";
+        statusText.textContent = `Listening on 127.0.0.1:${bridge.debug_listening_port || "-"} → CDP :${bridge.cdp_listening_port || "-"} · ${nativeState} · Reposted ${Number(bridge.commands_forwarded || 0)} commands / ${Number(bridge.results_forwarded || 0)} results`;
       } else {
-        statusText.textContent = "仅在需要由 CreatorHub 托管本机 127.0.0.1 WMPF 转发桥时启动。";
+        statusText.textContent = "Start only when the local 127.0.0.1 WMPF forwarding bridge needs to be hosted by CreatorHub.";
       }
     }
     if (startBtn) startBtn.disabled = running;
@@ -9301,42 +9301,42 @@ const CreatorHubChannelsProtocol = (() => {
       const proxyReady = cfgState.connection_mode === "proxy" && proxyState.running && Number(proxyState.ready_pages || 0) > 0;
       if ((probe && probe.ok && probe.ready) || proxyReady) {
         badge.className = "pill done";
-        badge.textContent = "已连通微信视频号";
-        summaryText.textContent = "本机桌面微信通道运行正常，可执行搜索、创作者主页采集、全量二级评论与视频解密（下次打开软件自动恢复）。";
+        badge.textContent = "Connected to WeChat Channels";
+        summaryText.textContent = "Local desktop WeChat channel is running normally; search, creator profile collection, full second-level comments, and video decryption are available (auto-restored next time the app opens).";
       } else if (probe && !probe.ok) {
         badge.className = "pill failed";
-        badge.textContent = "连接未就绪";
-        summaryText.textContent = probe.error || "本地微信 Finder 通道暂不可达";
+        badge.textContent = "Connection not ready";
+        summaryText.textContent = probe.error || "Local WeChat Finder channel is currently unreachable";
       } else if (data.configured) {
         if (cfgState.connection_mode === "proxy") {
           if (proxyState.running) {
             badge.className = "pill pending";
-            badge.textContent = "等待微信点开链接";
-            summaryText.textContent = "本地代理已就绪并正在实时监听，请在电脑微信「文件传输助手」点开桥接链接（点开后自动变绿，无需手动检测）。";
+            badge.textContent = "Waiting for WeChat to open the link";
+            summaryText.textContent = "Local proxy is ready and listening in real time. Open the bridge link in WeChat's \"File Transfer\" on your PC (it turns green automatically once opened, no manual check needed).";
           } else {
             badge.className = "pill pending";
-            badge.textContent = "已保存 · 未启动";
-            summaryText.textContent = "点击下方「一键连接本机微信」即可立即开启通道。";
+            badge.textContent = "Saved · Not started";
+            summaryText.textContent = "Click “One-Click Connect to Local WeChat” below to open the channel immediately.";
           }
         } else if (cfgState.connection_mode === "endpoint_file" && epInfo && !epInfo.exists) {
           badge.className = "pill pending";
-          badge.textContent = "口令文件未就绪";
-          summaryText.textContent = "已配置口令文件路径，但文件尚不存在；请先启动对应 WMPF 桥接。";
+          badge.textContent = "Passphrase file not ready";
+          summaryText.textContent = "Credential file path configured, but the file doesn't exist yet; start the corresponding WMPF bridge first.";
         } else if (cfgState.connection_mode === "endpoint_file" && epInfo && !epInfo.valid) {
           badge.className = "pill failed";
-          badge.textContent = "口令文件无效";
-          summaryText.textContent = epInfo.error || "口令文件未通过回环校验";
+          badge.textContent = "Passphrase file invalid";
+          summaryText.textContent = epInfo.error || "Passphrase file failed loopback verification";
         } else {
           badge.className = "pill pending";
-          badge.textContent = "已配置 · 待测试";
+          badge.textContent = "Configured · Pending test";
           summaryText.textContent = cfgState.connection_mode === "endpoint_file"
-            ? "已绑定 WMPF 控制口令文件；点击「测试通道连接」校验桌面微信页面。"
-            : `已配置端点 ${cfgState.cdp_endpoint}；点击「测试通道连接」校验桌面微信页面。`;
+            ? "WMPF control token file bound; click \"Test Channel Connection\" to verify the desktop WeChat page."
+            : `Configured endpoint: ${cfgState.cdp_endpoint}; click "Test Channel Connection" to verify the desktop WeChat page.`;
         }
       } else {
         badge.className = "pill skipped";
-        badge.textContent = "未配置";
-        summaryText.textContent = "点击下方「一键连接本机微信」，一键完成证书检查、本地代理与开机恢复（仅本账号同步与发布可直接使用创作者助手）。";
+        badge.textContent = "Not configured";
+        summaryText.textContent = "Click “One-Click Connect to Local WeChat” below to complete certificate check, local proxy, and startup recovery in one click (Creator Assistant can be used directly only for syncing and publishing this account).";
       }
     }
 
@@ -9344,10 +9344,10 @@ const CreatorHubChannelsProtocol = (() => {
     if (fileHelp) {
       if (epInfo && epInfo.path) {
         fileHelp.textContent = epInfo.exists
-          ? (epInfo.valid ? `口令文件有效（server PID ${epInfo.server_pid || "未知"}${epInfo.server_running === false ? "，进程已退出" : ""}）。` : `口令文件异常：${epInfo.error}`)
-          : "当前路径尚未生成口令文件；可先启动下方 WMPF 托管桥接。";
+          ? (epInfo.valid ? `Passphrase file valid (server PID ${epInfo.server_pid || "Unknown"}${epInfo.server_running === false ? ", the process has exited" : ""}）。` : `Passphrase file error: ${epInfo.error}`)
+          : "No passphrase file generated for the current path yet; you can start the WMPF hosted bridge below first.";
       } else {
-        fileHelp.innerHTML = "指向 <code>wmpf_cdp.LoopbackBridge</code> 生成的 JSON 描述文件；若使用下方托管桥接会自动填入。";
+        fileHelp.innerHTML = "Points to <code>wmpf_cdp.LoopbackBridge</code> The generated JSON description file; auto-filled if you use the hosted bridge below.";
       }
     }
 
@@ -9389,7 +9389,7 @@ const CreatorHubChannelsProtocol = (() => {
       renderStatus(data);
       return data;
     } catch (e) {
-      setMsg("读取通道状态失败：" + e.message, "error");
+      setMsg("Failed to read channel status:" + e.message, "error");
       return null;
     }
   }
@@ -9399,13 +9399,13 @@ const CreatorHubChannelsProtocol = (() => {
     if ($("ch-proto-endpoint")) $("ch-proto-endpoint").value = url;
     onModeChange();
     csSyncAll();
-    setMsg(`已填入端点 ${url}，点击「测试通道连接」或「保存通道配置」`, "warning");
+    setMsg(`Endpoint $ filled in{url}, click "Test Channel Connection" or "Save Channel Configuration"`, "warning");
   }
 
   async function discover() {
     const btn = $("ch-proto-scan-btn");
     const box = $("ch-proto-discovered");
-    await withBusy(btn, "扫描中", async () => {
+    await withBusy(btn, "Scanning", async () => {
       try {
         const res = await api("/api/channels/protocol/discover");
         renderProcesses(res.wechat_processes);
@@ -9414,26 +9414,26 @@ const CreatorHubChannelsProtocol = (() => {
         if (box) {
           box.hidden = false;
           if (!list.length) {
-            box.innerHTML = '<div class="field-help" style="margin:0">未扫描到本机回环 CDP HTTP 端口（已检查 9222/9223/9229/9333）。标准零售版桌面微信默认不开放 CDP 端口，建议直接使用「内置本机微信代理桥接」。</div>';
+            box.innerHTML = '<div class="field-help" style="margin:0">No local loopback CDP HTTP port detected (checked 9222/9223/9229/9333). The standard retail desktop WeChat does not open a CDP port by default; it is recommended to use \"Built-in Local WeChat Proxy Bridge\" directly.</div>';
           } else {
             box.innerHTML = list.map(item => {
               const targets = Array.isArray(item.finder_targets) ? item.finder_targets : [];
               const tag = item.has_finder_page
-                ? `<span class="pill done bare">发现 ${targets.length} 个视频号页</span>`
-                : `<span class="pill skipped bare">${Number(item.total_pages || 0)} 个非视频号页</span>`;
+                ? `<span class="pill done bare">Found ${targets.length}  Channels pages</span>`
+                : `<span class="pill skipped bare">${Number(item.total_pages || 0)}  non-Channels pages</span>`;
               const detail = targets.length
-                ? targets.map(t => `${t.title || "视频号"} (${t.path})`).join("、")
-                : "当前端口暂无 channels.weixin.qq.com/web/pages/* 页面";
+                ? targets.map(t => `${t.title || "Channels"} (${t.path})`).join("、")
+                : "No channels.weixin.qq.com/web/pages/* pages on the current port";
               return `<div class="channels-proto-port">
                 <div class="channels-proto-port-copy"><div><code>${esc(item.endpoint)}</code> ${tag}</div><div class="field-help" style="margin:2px 0 0">${esc(detail)}</div></div>
-                <button type="button" class="ghost sm" onclick="CreatorHubChannelsProtocol.fillEndpoint(${jsArg(item.endpoint)})">选用此端点</button>
+                <button type="button" class="ghost sm" onclick="CreatorHubChannelsProtocol.fillEndpoint(${jsArg(item.endpoint)})">Use this endpoint</button>
               </div>`;
             }).join("");
           }
         }
-        setMsg(list.some(x => x.has_finder_page) ? "已发现本机微信视频号 CDP 端口" : "端口扫描完成", list.some(x => x.has_finder_page) ? "success" : "");
+        setMsg(list.some(x => x.has_finder_page) ? "Detected local WeChat Channels CDP port" : "Port scan complete", list.some(x => x.has_finder_page) ? "success" : "");
       } catch (e) {
-        setMsg("端口扫描失败：" + e.message, "error");
+        setMsg("Port scan failed: " + e.message, "error");
       }
     });
   }
@@ -9446,8 +9446,8 @@ const CreatorHubChannelsProtocol = (() => {
     const mode = useProxyDirect ? "proxy" : ($("ch-proto-mode")?.value || "none");
     const endpoint = $("ch-proto-endpoint")?.value.trim() || "";
     const endpointFile = $("ch-proto-endpoint-file")?.value.trim() || "";
-    setMsg("正在握手探测本机微信 Finder 页面…");
-    await withBusy(btn, "探测中", async () => {
+    setMsg("Handshaking to detect the local WeChat Finder page…");
+    await withBusy(btn, "Probing", async () => {
       try {
         const res = await api("/api/channels/protocol/probe", {
           method: "POST",
@@ -9467,15 +9467,15 @@ const CreatorHubChannelsProtocol = (() => {
           renderProbeBox(probeObj);
         }
         if (probeObj.ok && probeObj.ready) {
-          setMsg("通道握手成功 ✓ 已命中微信原生视频号页面", "success");
-          toast("微信视频号通道连通正常 ✓", "ok");
+          setMsg("Channel handshake successful ✓ Matched native WeChat Channels page", "success");
+          toast("WeChat Channels connection is working normally ✓", "ok");
         } else {
-          setMsg(probeObj.error || "通道未就绪", "error");
-          toast(probeObj.error || "通道未就绪", "err", 6000);
+          setMsg(probeObj.error || "Channel not ready", "error");
+          toast(probeObj.error || "Channel not ready", "err", 6000);
         }
       } catch (e) {
-        setMsg("探测失败：" + e.message, "error");
-        toast("探测失败：" + e.message, "err", 6000);
+        setMsg("Probe failed:" + e.message, "error");
+        toast("Probe failed:" + e.message, "err", 6000);
       }
     });
   }
@@ -9489,23 +9489,23 @@ const CreatorHubChannelsProtocol = (() => {
     const endpointFile = $("ch-proto-endpoint-file")?.value.trim() || "";
 
     if (mode === "proxy" && (!Number.isInteger(proxyPort) || proxyPort < 1024 || proxyPort > 65535)) {
-      setMsg("内置代理端口必须是 1024-65535 之间的整数", "error");
+      setMsg("Built-in proxy port must be an integer between 1024 and 65535", "error");
       $("ch-proto-proxy-port")?.focus();
       return;
     }
     if (mode === "endpoint" && !endpoint) {
-      setMsg("直连模式下请先填写本机回环 CDP 端点地址", "error");
+      setMsg("In direct-connect mode, enter the local loopback CDP endpoint address first", "error");
       $("ch-proto-endpoint")?.focus();
       return;
     }
     if (mode === "endpoint_file" && !endpointFile) {
-      setMsg("口令文件模式下请填写 WMPF 控制口令文件路径", "error");
+      setMsg("In passphrase file mode, please enter the WMPF control passphrase file path", "error");
       $("ch-proto-endpoint-file")?.focus();
       return;
     }
 
-    setMsg("正在保存…");
-    await withBusy(btn, "保存中", async () => {
+    setMsg("Saving…");
+    await withBusy(btn, "Saving", async () => {
       try {
         const payload = {
           channels_read_mode: readMode,
@@ -9523,13 +9523,13 @@ const CreatorHubChannelsProtocol = (() => {
         });
         applyConfigToForm(data, true);
         renderStatus(data);
-        setMsg("已保存 ✓ 后续视频号采集、监控与分享下载将按此配置执行", "success");
-        toast("视频号微信通道配置已保存", "ok");
+        setMsg("Saved ✓ Subsequent Channels collection, monitoring, and share downloads will use this configuration", "success");
+        toast("Channels WeChat channel configuration saved", "ok");
         globalThis.CreatorHubEngineSettings?.load?.();
         globalThis.CreatorHubTransportMatrix?.load?.();
       } catch (e) {
-        setMsg("保存失败：" + e.message, "error");
-        toast("保存失败：" + e.message, "err", 6000);
+        setMsg("Save failed:" + e.message, "error");
+        toast("Save failed:" + e.message, "err", 6000);
       }
     });
     if (lastStatus?.proxy) renderProxy(lastStatus.proxy);
@@ -9538,18 +9538,18 @@ const CreatorHubChannelsProtocol = (() => {
 
   async function reset() {
     const btn = $("ch-proto-reset-btn");
-    setMsg("正在恢复默认配置…");
-    await withBusy(btn, "恢复中", async () => {
+    setMsg("Restoring default configuration…");
+    await withBusy(btn, "Restoring", async () => {
       try {
         const data = await api("/api/channels/protocol/config", { method: "DELETE" });
         applyConfigToForm(data, true);
         renderStatus(data);
-        setMsg("已恢复 config.yaml / 环境变量默认配置", "success");
-        toast("已恢复默认配置", "ok");
+        setMsg("Restored default config.yaml / environment variable configuration", "success");
+        toast("Restored default configuration", "ok");
         globalThis.CreatorHubEngineSettings?.load?.();
         globalThis.CreatorHubTransportMatrix?.load?.();
       } catch (e) {
-        setMsg("恢复失败：" + e.message, "error");
+        setMsg("Restore failed: " + e.message, "error");
       }
     });
     if (lastStatus?.proxy) renderProxy(lastStatus.proxy);
@@ -9574,17 +9574,17 @@ const CreatorHubChannelsProtocol = (() => {
     const sysProxyCheck = $("ch-proxy-manage-sysproxy");
     const manageSysProxy = sysProxyCheck ? !!sysProxyCheck.checked : true;
     if (!Number.isInteger(proxyPort) || proxyPort < 1024 || proxyPort > 65535) {
-      setMsg("内置代理端口必须是 1024-65535 之间的整数", "error");
+      setMsg("Built-in proxy port must be an integer between 1024 and 65535", "error");
       $("ch-proto-proxy-port")?.focus();
       return;
     }
     const caAlreadyTrusted = !!lastStatus?.proxy?.ca?.trusted;
     setMsg(
       manageSysProxy && !caAlreadyTrusted
-        ? "正在自动检查根证书（首次请在系统弹窗点「是」）并开启微信通道…"
-        : (manageSysProxy ? "正在一键开启本地视频号通道并保存自动恢复…" : "正在启动内置本地视频号代理（不修改系统代理）…")
+        ? "Auto-checking the root certificate (click \"Yes\" on the system prompt the first time) and enabling the WeChat channel…"
+        : (manageSysProxy ? "Enabling local Channels tunnel with one click and saving auto-recovery…" : "Starting built-in local WeChat Channels proxy (does not modify system proxy)…")
     );
-    await withBusy(btn, "连接中", async () => {
+    await withBusy(btn, "Connecting", async () => {
       try {
         const data = await api("/api/channels/protocol/proxy/start", {
           method: "POST",
@@ -9601,25 +9601,25 @@ const CreatorHubChannelsProtocol = (() => {
         const readyNow = Number(data?.proxy?.ready_pages || 0) > 0;
         const bridgeUrl = String(data?.proxy?.bridge_entry_url || "https://channels.weixin.qq.com/platform/bridge");
         if (readyNow) {
-          setMsg("微信视频号通道已连通 ✓ 下次打开软件将自动恢复", "success");
-          toast("微信视频号通道已连通 ✓", "ok");
+          setMsg("WeChat Channels channel connected ✓ Auto-restore on next launch", "success");
+          toast("WeChat Channels channel connected ✓", "ok");
         } else {
           const copied = await silentCopyText(bridgeUrl);
-          const copyNote = copied ? "（桥接链接已自动复制）" : "";
+          const copyNote = copied ? "(Bridge link auto-copied)" : "";
           if (!manageSysProxy) {
-            setMsg(`内置视频号代理已监听 127.0.0.1:${proxyPort}${copyNote}，请将 channels.weixin.qq.com 分流至该端口`, "success");
+            setMsg(`Built-in Channels proxy is listening on 127.0.0.1:${proxyPort}${copyNote}, please route channels.weixin.qq.com traffic to this port`, "success");
           } else if (data?.proxy?.wechat_needs_restart) {
-            setMsg(`通道已开启${copyNote} ✓ 请按上方引导点「① 一键重开微信」→「② 复制桥接链接并打开微信」`, "success");
+            setMsg(`Channel enabled ${copyNote} ✓ Follow the guide above and tap "① One-click restart WeChat”→「② Copy bridge link and open WeChat」`, "success");
           } else {
-            setMsg(`通道已开启${copyNote} ✓ 点击上方「复制桥接链接并打开微信」，在「文件传输助手」粘贴点开即自动连通`, "success");
+            setMsg(`Channel enabled ${copyNote} ✓ Click “Copy Bridge Link and Open WeChat” above, then paste and open it in “File Transfer Assistant” to connect automatically`, "success");
           }
-          toast("本地通道已开启，请在微信点开桥接链接", "ok");
+          toast("Local channel is open; open the bridge link in WeChat", "ok");
         }
         globalThis.CreatorHubEngineSettings?.load?.();
         globalThis.CreatorHubTransportMatrix?.load?.();
       } catch (e) {
-        setMsg("一键连接失败：" + e.message, "error");
-        toast("一键连接失败：" + e.message, "err", 7000);
+        setMsg("One-click connect failed:" + e.message, "error");
+        toast("One-click connect failed:" + e.message, "err", 7000);
       }
     });
     if (lastStatus?.proxy) renderProxy(lastStatus.proxy);
@@ -9628,8 +9628,8 @@ const CreatorHubChannelsProtocol = (() => {
   async function stopProxy() {
     const btn = $("ch-proxy-stop-btn");
     stopAutoPoll();
-    setMsg("正在断开通道并恢复 Windows 系统代理…");
-    await withBusy(btn, "断开中", async () => {
+    setMsg("Disconnecting channel and restoring Windows system proxy…");
+    await withBusy(btn, "Disconnecting", async () => {
       try {
         const data = await api("/api/channels/protocol/proxy/stop", {
           method: "POST",
@@ -9638,12 +9638,12 @@ const CreatorHubChannelsProtocol = (() => {
         });
         applyConfigToForm(data, true);
         renderStatus(data);
-        setMsg("已关闭视频号微信通道，系统代理已恢复原状", "");
-        toast("视频号微信通道已关闭", "info");
+        setMsg("Closed WeChat Channels WeChat channel; system proxy restored to original state", "");
+        toast("Channels WeChat channel disabled", "info");
         globalThis.CreatorHubEngineSettings?.load?.();
         globalThis.CreatorHubTransportMatrix?.load?.();
       } catch (e) {
-        setMsg("关闭通道失败：" + e.message, "error");
+        setMsg("Failed to close channel:" + e.message, "error");
       }
     });
     if (lastStatus?.proxy) renderProxy(lastStatus.proxy);
@@ -9660,25 +9660,25 @@ const CreatorHubChannelsProtocol = (() => {
       }
       if (res?.ok) {
         setMsg(
-          (copied ? "桥接链接已复制，已唤起电脑微信 ✓ " : "已唤起电脑微信 ✓ ")
-            + "请在「文件传输助手」粘贴发送并点击打开一次，本页将自动变绿",
+          (copied ? "Bridge link copied; desktop WeChat has been launched ✓ " : "Launched desktop WeChat ✓ ")
+            + "Paste and send via 'File Transfer' and click to open it once; this page will turn green automatically",
           "success"
         );
-        toast("链接已复制并已打开微信，请在「文件传输助手」粘贴点开", "ok", 4500);
+        toast("Link copied and WeChat opened. Please paste it in 'File Transfer' and tap to open", "ok", 4500);
       } else {
         setMsg(
-          (copied ? "桥接链接已复制 ✓ " : "")
-            + (res?.error || "请手动切换到电脑微信，在「文件传输助手」粘贴发送并点开"),
+          (copied ? "Bridge link copied ✓ " : "")
+            + (res?.error || "Please manually switch to WeChat on PC, paste and send it via \"File Transfer\", then open it"),
           copied ? "success" : "warning"
         );
-        toast(copied ? "桥接链接已复制，请切到微信粘贴点开" : (res?.error || "请手动打开电脑微信"), copied ? "ok" : "err", 4500);
+        toast(copied ? "Bridge link copied. Switch to WeChat, paste it, and open it" : (res?.error || "Please open WeChat on PC manually"), copied ? "ok" : "err", 4500);
       }
     } catch (e) {
       if (copied) {
-        setMsg("桥接链接已复制 ✓ 请切换到电脑微信「文件传输助手」粘贴发送并点开", "success");
-        toast("桥接链接已复制，请切到微信粘贴点开", "ok", 4000);
+        setMsg("Bridge link copied ✓ Switch to 'File Transfer' on desktop WeChat, paste and send, then open it", "success");
+        toast("Bridge link copied. Switch to WeChat, paste it, and open it", "ok", 4000);
       } else {
-        setMsg("唤起微信失败：" + e.message, "error");
+        setMsg("Failed to launch WeChat:" + e.message, "error");
       }
     }
   }
@@ -9686,7 +9686,7 @@ const CreatorHubChannelsProtocol = (() => {
   async function restartWechat() {
     const bridgeUrl = String(lastStatus?.proxy?.bridge_entry_url || "https://channels.weixin.qq.com/platform/bridge").trim();
     await silentCopyText(bridgeUrl);
-    setMsg("正在重启电脑微信以应用新代理…");
+    setMsg("Restarting desktop WeChat to apply the new proxy…");
     try {
       const res = await api("/api/channels/protocol/wechat/restart", { method: "POST" });
       if (lastStatus && res?.proxy) {
@@ -9694,22 +9694,22 @@ const CreatorHubChannelsProtocol = (() => {
         renderStatus(lastStatus);
       }
       if (res?.ok) {
-        setMsg(res.message || "已重开电脑微信 ✓ 点击「进入微信」后在「文件传输助手」粘贴并点开桥接链接", "success");
-        toast("电脑微信已重开（桥接链接已复制）✓", "ok", 5000);
+        setMsg(res.message || "Desktop WeChat restarted ✓ After clicking “Open WeChat”, paste and open the bridge link in “File Transfer Assistant”", "success");
+        toast("Desktop WeChat has been restarted (bridge link copied)✓", "ok", 5000);
       } else {
-        setMsg(res?.error || "未能自动重开微信，请手动在右下角托盘退出微信后重新打开", "warning");
-        toast(res?.error || "请手动退出并重开电脑微信", "err", 6000);
+        setMsg(res?.error || "Failed to automatically restart WeChat. Please manually quit WeChat from the bottom-right system tray and reopen it", "warning");
+        toast(res?.error || "Please manually quit and restart WeChat on PC", "err", 6000);
       }
     } catch (e) {
-      setMsg("重启微信失败：" + e.message, "error");
-      toast("重启微信失败：" + e.message, "err", 6000);
+      setMsg("Failed to restart WeChat:" + e.message, "error");
+      toast("Failed to restart WeChat:" + e.message, "err", 6000);
     }
   }
 
   async function installProxyCert() {
     const btn = $("ch-proxy-ca-install-btn");
-    setMsg("正在请求安装本地 CA 根证书（请在 Windows 安全弹窗点击「是」）…");
-    await withBusy(btn, "安装中", async () => {
+    setMsg("Requesting to install the local CA root certificate (please click \"Yes\" in the Windows security prompt)…");
+    await withBusy(btn, "Installing", async () => {
       try {
         const res = await api("/api/channels/protocol/proxy/cert/install", { method: "POST" });
         if (lastStatus && res.proxy) {
@@ -9719,15 +9719,15 @@ const CreatorHubChannelsProtocol = (() => {
           renderProxy(res.proxy);
         }
         if (res.ok) {
-          setMsg(res.message || "本地 CA 根证书已受信任 ✓", "success");
-          toast("根证书安装成功 ✓", "ok");
+          setMsg(res.message || "Local CA root certificate is trusted ✓", "success");
+          toast("Root certificate installed successfully ✓", "ok");
         } else {
-          setMsg(res.error || "根证书未完成安装", "error");
-          toast(res.error || "根证书未完成安装", "err", 7000);
+          setMsg(res.error || "Root certificate installation incomplete", "error");
+          toast(res.error || "Root certificate installation incomplete", "err", 7000);
         }
       } catch (e) {
-        setMsg("安装根证书失败：" + e.message, "error");
-        toast("安装根证书失败：" + e.message, "err", 7000);
+        setMsg("Failed to install root certificate: " + e.message, "error");
+        toast("Failed to install root certificate: " + e.message, "err", 7000);
       }
     });
     if (lastStatus?.proxy) renderProxy(lastStatus.proxy);
@@ -9735,8 +9735,8 @@ const CreatorHubChannelsProtocol = (() => {
 
   async function uninstallProxyCert() {
     const btn = $("ch-proxy-ca-uninstall-btn");
-    setMsg("正在从当前用户受信任根证书卸载…");
-    await withBusy(btn, "卸载中", async () => {
+    setMsg("Uninstalling from the current user's Trusted Root Certificates…");
+    await withBusy(btn, "Uninstalling", async () => {
       try {
         const res = await api("/api/channels/protocol/proxy/cert/uninstall", { method: "POST" });
         if (lastStatus && res.proxy) {
@@ -9746,14 +9746,14 @@ const CreatorHubChannelsProtocol = (() => {
           renderProxy(res.proxy);
         }
         if (res.ok) {
-          setMsg(res.message || "已卸载本地根证书", "");
-          toast("已卸载本地根证书", "info");
+          setMsg(res.message || "Local root certificate uninstalled", "");
+          toast("Local root certificate uninstalled", "info");
         } else {
-          setMsg(res.error || "卸载根证书失败", "error");
-          toast(res.error || "卸载根证书失败", "err", 7000);
+          setMsg(res.error || "Failed to uninstall root certificate", "error");
+          toast(res.error || "Failed to uninstall root certificate", "err", 7000);
         }
       } catch (e) {
-        setMsg("卸载根证书失败：" + e.message, "error");
+        setMsg("Failed to uninstall root certificate:" + e.message, "error");
       }
     });
     if (lastStatus?.proxy) renderProxy(lastStatus.proxy);
@@ -9778,14 +9778,14 @@ const CreatorHubChannelsProtocol = (() => {
       const parts = rawPids.split(/[\s,，]+/).filter(Boolean);
       const parsed = parts.map(Number);
       if (parsed.some(n => !Number.isInteger(n) || n <= 0)) {
-        setMsg("允许的 PID 格式有误，请填写正整数（多个用逗号分隔）", "error");
+        setMsg("Invalid PID format; enter positive integers (separate multiple entries with commas)", "error");
         $("ch-bridge-pids")?.focus();
         return;
       }
       allowedPids = parsed;
     }
-    setMsg("正在启动本地 WMPF 回环桥接…");
-    await withBusy(btn, "启动中", async () => {
+    setMsg("Starting local WMPF loopback bridge…");
+    await withBusy(btn, "Starting", async () => {
       try {
         const data = await api("/api/channels/protocol/bridge/start", {
           method: "POST",
@@ -9799,12 +9799,12 @@ const CreatorHubChannelsProtocol = (() => {
         });
         applyConfigToForm(data, true);
         renderStatus(data);
-        setMsg("WMPF 本地回环桥接已启动并写入当前配置 ✓", "success");
-        toast("WMPF 本地桥接已启动", "ok");
+        setMsg("WMPF local loopback bridge started and current config written ✓", "success");
+        toast("WMPF local bridge started", "ok");
         globalThis.CreatorHubTransportMatrix?.load?.();
       } catch (e) {
-        setMsg("启动桥接失败：" + e.message, "error");
-        toast("启动桥接失败：" + e.message, "err", 7000);
+        setMsg("Failed to start bridge:" + e.message, "error");
+        toast("Failed to start bridge:" + e.message, "err", 7000);
       }
     });
     if (lastStatus?.bridge) renderBridge(lastStatus.bridge);
@@ -9812,17 +9812,17 @@ const CreatorHubChannelsProtocol = (() => {
 
   async function stopBridge() {
     const btn = $("ch-bridge-stop-btn");
-    setMsg("正在停止桥接…");
-    await withBusy(btn, "停止中", async () => {
+    setMsg("Stopping bridge…");
+    await withBusy(btn, "Stopping", async () => {
       try {
         const data = await api("/api/channels/protocol/bridge/stop", { method: "POST" });
         applyConfigToForm(data, true);
         renderStatus(data);
-        setMsg("WMPF 本地回环桥接已停止", "");
-        toast("WMPF 本地桥接已停止", "info");
+        setMsg("WMPF local loopback bridge stopped", "");
+        toast("WMPF local bridge stopped", "info");
         globalThis.CreatorHubTransportMatrix?.load?.();
       } catch (e) {
-        setMsg("停止桥接失败：" + e.message, "error");
+        setMsg("Failed to stop bridging:" + e.message, "error");
       }
     });
     if (lastStatus?.bridge) renderBridge(lastStatus.bridge);
@@ -9832,14 +9832,14 @@ const CreatorHubChannelsProtocol = (() => {
     const text = String(url || "").trim();
     if (!text) return false;
     if (typeof copyTextValue === "function") {
-      return copyTextValue(text, "视频号页面链接已复制", "复制失败，请手动复制链接");
+      return copyTextValue(text, "Channels page link copied", "Copy failed. Please copy the link manually");
     }
     try {
       await navigator.clipboard.writeText(text);
-      toast("视频号页面链接已复制", "ok", 1800);
+      toast("Channels page link copied", "ok", 1800);
       return true;
     } catch (e) {
-      toast("复制失败，请手动复制链接", "err");
+      toast("Copy failed. Please copy the link manually", "err");
       return false;
     }
   }
@@ -9867,9 +9867,9 @@ const CreatorHubChannelsProtocol = (() => {
   };
 })();
 globalThis.CreatorHubChannelsProtocol = CreatorHubChannelsProtocol;
-const QMAP = { "": "默认", highest: "原画", "1080": "1080P", "720": "720P", "540": "540P", lowest: "省流" };
+const QMAP = { "": "Default", highest: "Original", "1080": "1080P", "720": "720P", "540": "540P", lowest: "Data saver" };
 
-// 10b-diagnostics.js — 系统精简日志查看、运行期调试级别切换、一键复制排查摘要与脱敏诊断包导出。
+// 10b-diagnostics.js — Compact system log viewer, runtime debug level switching, one-click copy of troubleshooting summary, and sanitized diagnostic bundle export.
 function openDiagnosticsSettings() {
   switchTab("settings");
   globalThis.CreatorHubWorkbench?.showSection?.("settings", "diagnostics");
@@ -9892,7 +9892,7 @@ const CreatorHubDiagnostics = (() => {
 
   function compactTimestamp(ts) {
     const s = String(ts || "").trim();
-    // 2026-11-23 17:43:13.931 -> 11-23 17:43:13.931 (保留完整时间供悬浮提示)
+    // 2026-11-23 17:43:13.931 -> 11-23 17:43:13.931 (full timestamp kept for hover tooltip)
     return /^\d{4}-\d{2}-\d{2}\s+/.test(s) ? s.slice(5) : (s || "-");
   }
 
@@ -9935,13 +9935,13 @@ const CreatorHubDiagnostics = (() => {
     const warnPlusErr = warns + errs;
     const activeLvl = String(data?.level || "info").toLowerCase();
 
-    // 1. 记录模式卡片与分段开关
+    // 1. Record mode cards and segmented switches
     const lvlPill = $("diag-level-pill");
     if (lvlPill) {
       const modeMap = {
-        info: ["is-info", "INFO 精简"],
-        debug: ["is-debug", "DEBUG 调试"],
-        warning: ["is-warn", "WARN 仅告警"],
+        info: ["is-info", "Concise INFO"],
+        debug: ["is-debug", "DEBUG"],
+        warning: ["is-warn", "WARN: alert only"],
       };
       const [tone, label] = modeMap[activeLvl] || modeMap.info;
       lvlPill.className = "diag-mode-pill " + tone;
@@ -9953,13 +9953,13 @@ const CreatorHubDiagnostics = (() => {
     const modeHint = $("diag-mode-hint");
     if (modeHint) {
       modeHint.textContent = activeLvl === "debug"
-        ? "正在记录详细调试信息，复现后建议切回精简"
+        ? "Logging detailed debug info; switch back to concise after reproducing"
         : activeLvl === "warning"
-          ? "仅记录告警与异常错误，常规操作静默"
-          : "默认静默高频轮询，仅留存关键轨迹与异常";
+          ? "Log only alerts and errors; routine operations stay silent"
+          : "Silent high-frequency polling by default; only key traces and exceptions are kept";
     }
 
-    // 2. 告警与错误指标卡
+    // 2. Alert & error metric cards
     const warnNum = $("diag-warn-num");
     if (warnNum) warnNum.textContent = String(warns);
     const errNum = $("diag-err-num");
@@ -9969,14 +9969,14 @@ const CreatorHubDiagnostics = (() => {
     const errCard = $("diag-card-err");
     if (errCard) errCard.classList.toggle("has-err", errs > 0);
 
-    // 3. 本地存储占用卡
+    // 3. Local storage usage card
     const filesCount = Array.isArray(data?.files) ? data.files.length : 0;
     const fileCntEl = $("diag-file-cnt");
-    if (fileCntEl) fileCntEl.textContent = `${filesCount} 个文件`;
+    if (fileCntEl) fileCntEl.textContent = `${filesCount}  files`;
     const sizeValEl = $("diag-size-val");
     if (sizeValEl) sizeValEl.textContent = fmtBytes(data?.total_bytes || 0);
 
-    // 4. 控制台顶栏计数胶囊
+    // 4. Console top-bar count pills
     const cntWarn = $("diag-cnt-warn");
     if (cntWarn) cntWarn.textContent = String(warnPlusErr);
     const cntErr = $("diag-cnt-err");
@@ -9984,7 +9984,7 @@ const CreatorHubDiagnostics = (() => {
     const cntAll = $("diag-cnt-all");
     if (cntAll) cntAll.textContent = String(total);
 
-    // 5. 底部目录路径展示
+    // 5. Bottom directory path display
     if (data?.log_dir) {
       lastLogDir = String(data.log_dir);
       const dirCode = $("diag-dir-code");
@@ -10005,20 +10005,20 @@ const CreatorHubDiagnostics = (() => {
       if (hasQuery) {
         box.innerHTML = `<div class="diag-empty-state">
           <div class="diag-empty-halo is-neutral"><svg aria-hidden="true"><use href="#i-search"/></svg></div>
-          <div class="diag-empty-title">没有匹配的日志记录</div>
-          <div class="diag-empty-sub">请尝试缩短搜索关键字，或切换日志读取来源后重试。</div>
-          <div class="diag-empty-act"><button type="button" class="ghost sm" onclick="CreatorHubDiagnostics.clearSearch()">清除搜索条件</button></div>
+          <div class="diag-empty-title">No matching log entries</div>
+          <div class="diag-empty-sub">Try shortening the search keyword, or switch the log source and retry.</div>
+          <div class="diag-empty-act"><button type="button" class="ghost sm" onclick="CreatorHubDiagnostics.clearSearch()">Clear Search Criteria</button></div>
         </div>`;
         return;
       }
       const isFiltered = filterLevel !== "all";
       const actionBtn = isFiltered
-        ? `<div class="diag-empty-act"><button type="button" class="ghost sm" onclick="CreatorHubDiagnostics.setFilter('all')">查看全部精简运行记录${totalMemoryCount ? ` (${totalMemoryCount} 条)` : ""}</button></div>`
+        ? `<div class="diag-empty-act"><button type="button" class="ghost sm" onclick="CreatorHubDiagnostics.setFilter('all')">View all compact run logs${totalMemoryCount ? ` (${totalMemoryCount} items)` : ""}</button></div>`
         : "";
       box.innerHTML = `<div class="diag-empty-state">
         <div class="diag-empty-halo"><svg aria-hidden="true"><use href="#i-check"/></svg></div>
-        <div class="diag-empty-title">${filterLevel === "error" ? "当前暂无错误记录" : isFiltered ? "当前运行健康，暂无告警或错误" : "暂无运行日志"}</div>
-        <div class="diag-empty-sub">服务启动、写操作轨迹与后台调度均正常运作；高频页面轮询已自动静默，不会产生冗余刷屏。</div>
+        <div class="diag-empty-title">${filterLevel === "error" ? "No error records yet" : isFiltered ? "Running healthy, no alerts or errors" : "No run logs yet"}</div>
+        <div class="diag-empty-sub">Service startup, write-operation traces, and background scheduling are all running normally; high-frequency page polling has been auto-muted and won't cause redundant spam.</div>
         ${actionBtn}
       </div>`;
       return;
@@ -10027,14 +10027,14 @@ const CreatorHubDiagnostics = (() => {
     box.innerHTML = cachedEntries.map((item, idx) => {
       const reqBadge = item.req_id ? `<span class="diag-log-req">req=${esc(item.req_id)}</span>` : "";
       const excBlock = item.exception
-        ? `<details class="diag-log-exc"><summary>展开异常堆栈详情</summary><pre>${esc(item.exception)}</pre></details>`
+        ? `<details class="diag-log-exc"><summary>Expand exception stack details</summary><pre>${esc(item.exception)}</pre></details>`
         : "";
       return `<div class="diag-log-row${rowToneClass(item.level)}">
         <span class="diag-log-ts" title="${esc(item.timestamp || "")}">${esc(compactTimestamp(item.timestamp))}</span>
         <span>${levelBadge(item.level)}</span>
         <span><span class="diag-log-mod" title="${esc(item.logger || "")}">${esc(item.logger || "app")}</span></span>
         <span class="diag-log-msg">${reqBadge}${esc(item.message || "")}</span>
-        <button type="button" class="diag-row-copy" onclick="CreatorHubDiagnostics.copyEntry(${idx})" title="复制此条日志">复制</button>
+        <button type="button" class="diag-row-copy" onclick="CreatorHubDiagnostics.copyEntry(${idx})" title="Copy this log entry">Copy</button>
         ${excBlock}
       </div>`;
     }).join("");
@@ -10060,7 +10060,7 @@ const CreatorHubDiagnostics = (() => {
       if (box) {
         box.innerHTML = `<div class="diag-empty-state">
           <div class="diag-empty-halo is-neutral"><svg aria-hidden="true"><use href="#i-alert"/></svg></div>
-          <div class="diag-empty-title">读取日志失败</div>
+          <div class="diag-empty-title">Failed to read logs</div>
           <div class="diag-empty-sub">${esc(e.message)}</div>
         </div>`;
       }
@@ -10102,10 +10102,10 @@ const CreatorHubDiagnostics = (() => {
         body: JSON.stringify({ level: nextLevel }),
       });
       if (msgEl) msgEl.textContent = res.note || "";
-      toast(res.note || "日志级别已更新", nextLevel === "debug" ? "info" : "ok", 4200);
+      toast(res.note || "Log level updated", nextLevel === "debug" ? "info" : "ok", 4200);
       await load();
     } catch (e) {
-      toast("切换日志级别失败：" + e.message, "err");
+      toast("Failed to switch log level:" + e.message, "err");
       await load();
     }
   }
@@ -10113,25 +10113,25 @@ const CreatorHubDiagnostics = (() => {
   async function openDir() {
     try {
       await api("/api/diagnostics/open-dir", { method: "POST" });
-      toast("已在文件管理器打开日志目录", "ok", 2200);
+      toast("Log directory opened in file manager", "ok", 2200);
     } catch (e) {
-      toast("打开日志目录失败：" + e.message, "err");
+      toast("Failed to open log directory:" + e.message, "err");
     }
   }
 
   async function clearLogs() {
     if (!await uiConfirm({
-      title: "清理本地历史日志",
-      message: "确认清空当前 app.log、error.log 及历史滚动备份日志？不会影响任何账号资料、数据库或媒体文件。",
-      okText: "确认清理",
+      title: "Clean Up Local History Logs",
+      message: "Confirm clearing current app.log, error.log, and historical rolling backup logs? This will not affect any account profiles, databases, or media files.",
+      okText: "Confirm cleanup",
       danger: true,
     })) return;
     try {
       await api("/api/diagnostics/clear-logs", { method: "POST" });
-      toast("已清理历史日志文件", "ok");
+      toast("Historical log files cleaned", "ok");
       await load();
     } catch (e) {
-      toast("清理日志失败：" + e.message, "err");
+      toast("Failed to clean up logs:" + e.message, "err");
     }
   }
 
@@ -10154,9 +10154,9 @@ const CreatorHubDiagnostics = (() => {
     if (!lastLogDir) return;
     try {
       await copyTextFallback(lastLogDir);
-      toast("已复制日志目录路径", "ok", 2000);
+      toast("Copied the log directory path", "ok", 2000);
     } catch {
-      toast("复制路径失败", "err");
+      toast("Failed to copy path", "err");
     }
   }
 
@@ -10168,16 +10168,16 @@ const CreatorHubDiagnostics = (() => {
       + (item.exception ? `\n${item.exception}` : "");
     try {
       await copyTextFallback(text);
-      toast("已复制该条日志", "ok", 1800);
+      toast("Copied this log entry", "ok", 1800);
     } catch {
-      toast("复制失败", "err");
+      toast("Copy failed", "err");
     }
   }
 
   async function copyReport() {
     const btn = $("diag-copy-report-btn");
     const note = $("diag-issue-note")?.value?.trim() || "";
-    await withBusy(btn, "正在生成", async () => {
+    await withBusy(btn, "Generating", async () => {
       try {
         const res = await api("/api/diagnostics/report-text", {
           method: "POST",
@@ -10185,9 +10185,9 @@ const CreatorHubDiagnostics = (() => {
           body: JSON.stringify({ note }),
         });
         await copyTextFallback(res.text || "");
-        toast("已复制脱敏排查摘要，可直接粘贴发送给开发者", "ok", 4000);
+        toast("Copied the sanitized troubleshooting summary — paste and send it directly to the developer", "ok", 4000);
       } catch (e) {
-        toast("复制排查摘要失败：" + e.message, "err");
+        toast("Failed to copy troubleshooting summary: " + e.message, "err");
       }
     });
   }
@@ -10203,7 +10203,7 @@ const CreatorHubDiagnostics = (() => {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    toast("正在导出脱敏诊断压缩包 (.zip)…", "ok", 3200);
+    toast("Exporting anonymized diagnostic archive (.zip)…", "ok", 3200);
   }
 
   return {
@@ -10224,8 +10224,8 @@ const CreatorHubDiagnostics = (() => {
 
 globalThis.CreatorHubDiagnostics = CreatorHubDiagnostics;
 
-// 11-share-notifications.js — 通用分享链接无水印下载、下载历史管理及通知渠道与 Webhook。
-// ─── 通用分享链接下载 ───
+// 11-share-notifications.js — Universal watermark-free share-link download, download history management, notification channels, and Webhooks.
+// ─── Universal share link download ───
 let SHARE_LINKS = [], SHARE_LINK_INDEX = 0, SHARE_SOURCE = "", SHARE_ACCOUNTS = [];
 let SHARE_HISTORY = [], SHARE_HISTORY_PAGE = 1, SHARE_HISTORY_PAGE_SIZE = 10, SHARE_HISTORY_TOTAL = 0;
 const selShareHistory = new Set();
@@ -10246,7 +10246,7 @@ function setShareLinkIndex(index) {
 
 function shareAccountPlatform() {
   const platform = (SHARE_LINKS[SHARE_LINK_INDEX] || {}).platform || "";
-  // 链接识别名与账号表平台名的少量映射。
+  // A small mapping between link-recognition names and account-table platform names.
   return platform === "wechat" ? "shipinhao" : platform;
 }
 
@@ -10262,20 +10262,20 @@ function filterShareAccounts() {
     : [];
   const platformLabel = PF_NAME[platform] || platform || "";
   const emptyLabel = !hasDetectedLink
-    ? "先识别链接，再选择对应平台账号"
+    ? "Detect the link first, then select the account for that platform"
     : knownAccountPlatform
-      ? `不使用${platformLabel}账号登录态`
-      : "该链接无需或暂无可复用账号";
+      ? `Don't use ${platformLabel}Account login state`
+      : "No reusable account is needed for this link, or none is available yet";
   sel.innerHTML =
     `<option value="">${esc(emptyLabel)}</option>` +
     rows.map(a =>
-      `<option value="${a.id}">${esc(PF_NAME[a.platform] || a.platform || "账号")} · ${esc(a.nickname || ("账号 " + a.id))}${a.status === "invalid" ? "（登录态可能失效）" : ""}</option>`
+      `<option value="${a.id}">${esc(PF_NAME[a.platform] || a.platform || "Account")} · ${esc(a.nickname || ("Account " + a.id))}${a.status === "invalid" ? "(Login session may have expired)" : ""}</option>`
     ).join("");
 
   if (rows.some(a => String(a.id) === old)) {
     sel.value = old;
   } else {
-    // 已识别为具体平台且只有一个可用账号时直接选中，图文下载无需用户再手选。
+    // When a specific platform is identified and only one account is available, auto-select it; no manual pick needed for image-text download.
     const active = rows.filter(a => a.status !== "invalid");
     if (knownAccountPlatform && active.length === 1) sel.value = String(active[0].id);
   }
@@ -10289,18 +10289,18 @@ function renderShareLinks(links) {
   filterShareAccounts();
   if (!SHARE_LINKS.length) {
     box.style.display = "block";
-    box.innerHTML = `<b>未识别到链接。</b> 请检查是否粘贴了完整分享内容。`;
+    box.innerHTML = `<b>No link detected.</b> Please check that the full share content was pasted.`;
     return;
   }
   const labels = SHARE_LINKS.map((link, i) => `
     <label style="display:flex;align-items:flex-start;gap:8px;margin-top:8px;cursor:pointer">
       <input type="radio" name="sd-link" value="${i}" ${i === SHARE_LINK_INDEX ? "checked" : ""}
         onchange="setShareLinkIndex(this.value)" style="width:auto;margin-top:3px">
-      <span><b>${esc(link.platform === "generic" ? "通用站点" : (PF_NAME[link.platform] || link.platform))}</b>
+      <span><b>${esc(link.platform === "generic" ? "General Sites" : (PF_NAME[link.platform] || link.platform))}</b>
       · ${esc(link.host)}<br><code style="word-break:break-all">${esc(link.url)}</code></span>
     </label>`).join("");
   box.style.display = "block";
-  box.innerHTML = `<b>已识别 ${SHARE_LINKS.length} 条候选链接</b>${labels}`;
+  box.innerHTML = `<b>Identified ${SHARE_LINKS.length} candidate links</b>${labels}`;
 }
 
 let _SD_PASTE_TIMER = null;
@@ -10317,9 +10317,9 @@ function handleShareTextPaste() {
 async function parseShareLinks(button = null, options = {}) {
   const quiet = !!options.quiet;
   const text = $("sd-text").value.trim();
-  if (!text) { if (!quiet) toast("请粘贴分享链接或完整分享文案", "err"); return null; }
+  if (!text) { if (!quiet) toast("Please paste the share link or the full share text", "err"); return null; }
   const btn = button || (quiet ? null : evtBtn());
-  $("sd-msg").textContent = "正在清洗文案并识别链接…";
+  $("sd-msg").textContent = "Cleaning up copy and detecting links…";
   const work = async () => {
     try {
       const result = await api("/api/share-download/links", {
@@ -10328,16 +10328,16 @@ async function parseShareLinks(button = null, options = {}) {
       });
       SHARE_SOURCE = text;
       renderShareLinks(result.links);
-      $("sd-msg").textContent = result.count ? `已自动识别 ${result.count} 条链接 ✓` : "未识别到链接";
-      if (!result.count && !quiet) toast("没有识别到 http(s) 链接", "err");
+      $("sd-msg").textContent = result.count ? `Auto-recognized ${result.count}  links ✓` : "No link detected";
+      if (!result.count && !quiet) toast("No http(s) links detected", "err");
       return result;
     } catch (e) {
-      $("sd-msg").textContent = "识别失败：" + e.message;
-      if (!quiet) toast("识别失败：" + e.message, "err");
+      $("sd-msg").textContent = "Detection failed:" + e.message;
+      if (!quiet) toast("Detection failed:" + e.message, "err");
       return null;
     }
   };
-  return btn ? await withBusy(btn, "识别中", work) : await work();
+  return btn ? await withBusy(btn, "Detecting", work) : await work();
 }
 
 function shareRequestBody(download) {
@@ -10371,8 +10371,8 @@ function fmtShareSize(bytes) {
 function copySharePath(button) {
   const value = button.dataset.path || "";
   navigator.clipboard.writeText(value).then(
-    () => toast("本地路径已复制", "ok"),
-    () => toast("复制失败，请手动复制路径", "err")
+    () => toast("Local path copied", "ok"),
+    () => toast("Copy failed, please copy the path manually", "err")
   );
 }
 
@@ -10395,12 +10395,12 @@ function shareHistoryNumber(row, key) {
 function shareHistoryTitle(row) {
   const metadata = shareHistoryMetadata(row);
   return String((row && (row.desc || row.title)) || metadata.title || metadata.description ||
-    ((row && row.status) === "failed" ? "下载失败" : "未命名作品"));
+    ((row && row.status) === "failed" ? "Download failed" : "Untitled post"));
 }
 function shareHistoryType(row) {
   const value = String((row && (row.media_type || row.type)) || shareHistoryMetadata(row).media_type || "").toLowerCase();
-  if (value === "images" || value === "image" || value === "图文") return "images";
-  if (value === "video" || value === "视频") return "video";
+  if (value === "images" || value === "image" || value === "Image-text") return "images";
+  if (value === "video" || value === "Video") return "video";
   const path = shareHistoryFirstPath(row).toLowerCase();
   if (/\.(?:mp4|mov|webm|mkv|m4v|flv|avi)(?:$|[?#])/.test(path) || shareHistoryNumber(row, "duration") > 0) return "video";
   if (/\.(?:jpe?g|png|webp|gif|avif|heic)(?:$|[?#])/.test(path)) return "images";
@@ -10472,9 +10472,9 @@ function shareHistoryPathCell(row) {
   const files = shareHistoryFiles(row);
   const totalSize = files.reduce((sum, file) => sum + Number(file.size || 0), 0);
   const fileHint = files.length > 1
-    ? `${files.length} 个文件${totalSize ? ` · ${fmtShareSize(totalSize)}` : ""}`
+    ? `${files.length}  files${totalSize ? ` · ${fmtShareSize(totalSize)}` : ""}`
     : (totalSize ? fmtShareSize(totalSize) : "");
-  const dirLabel = [p ? (p.dir || "当前目录") : "当前目录", fileHint].filter(Boolean).join(" · ");
+  const dirLabel = [p ? (p.dir || "Current directory") : "Current directory", fileHint].filter(Boolean).join(" · ");
   return `<div class="local-path" title="${esc(path)}">
     <div class="local-path-info">
       <div class="local-path-file"><span class="local-path-name" title="${esc(path)}">${esc(p ? p.name : path)}</span>${p && p.ext ? `<span class="local-path-ext">${esc(p.ext)}</span>` : ""}</div>
@@ -10487,8 +10487,8 @@ function populateShareHistoryFacets() {
   if (!select) return;
   const old = select.value;
   const platforms = [...new Set(SHARE_HISTORY.map(shareHistoryPlatform).filter(Boolean))].sort((a, b) => a.localeCompare(b, "zh-CN"));
-  const sharePf = { wechat: "视频号", channels: "视频号", youtube: "YouTube", weibo: "微博", twitter: "X", x: "X", facebook: "Facebook", generic: "通用站点" };
-  select.innerHTML = `<option value="">全部平台</option>` + platforms.map(platform =>
+  const sharePf = { wechat: "Channels", channels: "Channels", youtube: "YouTube", weibo: "Weibo", twitter: "X", x: "X", facebook: "Facebook", generic: "General Sites" };
+  select.innerHTML = `<option value="">All platforms</option>` + platforms.map(platform =>
     `<option value="${esc(platform)}">${esc(PF_NAME[platform] || sharePf[platform] || platform)}</option>`).join("");
   select.value = GLOBAL_MODE && platforms.includes(old) ? old : "";
   if (select._csSync) select._csSync();
@@ -10516,11 +10516,11 @@ function shareHistoryStatus(row) {
 function shareHistoryRow(row) {
   const metadata = shareHistoryMetadata(row);
   const type = shareHistoryType(row);
-  const typeName = type === "images" ? "图文" : type === "video" ? "视频" : (row.media_type || "媒体");
+  const typeName = type === "images" ? "Image-text" : type === "video" ? "Video" : (row.media_type || "Media");
   const status = shareHistoryStatus(row);
   const platform = shareHistoryPlatform(row);
-  const sharePf = { wechat: "视频号", channels: "视频号", youtube: "YouTube", weibo: "微博", twitter: "X", x: "X", facebook: "Facebook", generic: "通用站点" };
-  const platformName = PF_NAME[platform] || sharePf[platform] || platform || "通用站点";
+  const sharePf = { wechat: "Channels", channels: "Channels", youtube: "YouTube", weibo: "Weibo", twitter: "X", x: "X", facebook: "Facebook", generic: "General Sites" };
+  const platformName = PF_NAME[platform] || sharePf[platform] || platform || "General Sites";
   const cover = row.cover_url || metadata.thumbnail || "";
   const title = shareHistoryTitle(row);
   const author = row.author || metadata.uploader || metadata.channel || "";
@@ -10537,21 +10537,21 @@ function shareHistoryRow(row) {
     <span class="src-chip" title="${esc(platformName)}">${ic("i-link")}${esc(platformName)}</span>
     ${author ? `<span class="share-history-author" title="${esc(author)}">${esc(author)}</span>` : ""}
     ${itemId ? `<span class="share-history-id" title="ID ${esc(itemId)}">ID ${esc(itemId)}</span>` : ""}
-    ${downloadTime ? `<span class="share-history-download-time" title="下载于 ${esc(downloadTime)}">下载于 ${esc(downloadTime)}</span>` : ""}
+    ${downloadTime ? `<span class="share-history-download-time" title="Downloaded at ${esc(downloadTime)}">Downloaded at ${esc(downloadTime)}</span>` : ""}
   </div>`;
   const quality = shareHistoryQuality(row);
   const hasPath = Boolean(shareHistoryFirstPath(row));
   const durBadge = duration ? `<span class="thumb-dur">${esc(fmtDur(duration))}</span>` : "";
-  const specSub = [quality, mediaCount > 1 ? `${mediaCount} 媒体` : (duration ? fmtDur(duration) : "")].filter(Boolean).join(" · ");
+  const specSub = [quality, mediaCount > 1 ? `${mediaCount} Media` : (duration ? fmtDur(duration) : "")].filter(Boolean).join(" · ");
   return `<tr>
-    <td class="content-check-cell"><input type="checkbox" data-id="${Number(row.id)}" onchange="shareHistoryToggleOne(${Number(row.id)},this.checked)" ${selShareHistory.has(row.id) ? "checked" : ""} aria-label="选择下载记录"></td>
-    <td class="content-cover-cell"><span class="content-cover-box" onclick="openShareHistoryPreview(${Number(row.id)})" title="点击站内预览">${cover ? `<img class="thumb" src="${esc(safeMediaUrl(cover))}" alt="${esc(title.slice(0, 20))}" referrerpolicy="no-referrer" loading="lazy">` : `<span class="content-cover-empty">${ic(type === "images" ? "i-image" : "i-film")}</span>`}${durBadge}</span></td>
+    <td class="content-check-cell"><input type="checkbox" data-id="${Number(row.id)}" onchange="shareHistoryToggleOne(${Number(row.id)},this.checked)" ${selShareHistory.has(row.id) ? "checked" : ""} aria-label="Select download records"></td>
+    <td class="content-cover-cell"><span class="content-cover-box" onclick="openShareHistoryPreview(${Number(row.id)})" title="Click to preview in-app">${cover ? `<img class="thumb" src="${esc(safeMediaUrl(cover))}" alt="${esc(title.slice(0, 20))}" referrerpolicy="no-referrer" loading="lazy">` : `<span class="content-cover-empty">${ic(type === "images" ? "i-image" : "i-film")}</span>`}${durBadge}</span></td>
     <td class="content-desc-cell"><div class="content-desc-text clickable" title="${esc(title)}" onclick="openShareHistoryPreview(${Number(row.id)})">${esc(title)}</div>${descriptionMeta}</td>
     <td class="content-type-cell"><span class="content-kind">${esc(typeName)}</span>${specSub ? `<span class="content-quality">${esc(specSub)}</span>` : ""}</td>
     <td class="content-record-time mut num">${contentTimeCell(createTime)}</td>
     <td class="content-metrics num"><span class="metric like">${ic("i-heart")}${fmtNum(likeCount)}</span>${commentCount ? `<span class="metric">${ic("i-msg")}${fmtNum(commentCount)}</span>` : ""}</td>
     <td class="content-status-cell"><div class="content-status-row"><span class="pill ${status}">${contentStatusLabel(status)}</span>${error}</div>${shareHistoryPathCell(row)}${row.error ? `<div class="content-error-preview" data-tip="${esc(row.error)}" title="${esc(row.error)}">${esc(row.error)}</div>` : ""}</td>
-    <td class="content-action-cell acttd"><div class="content-action-buttons"><button type="button" class="ghost sm content-icon-btn" onclick="openShareHistoryPreview(${Number(row.id)})" data-tip="站内预览" title="站内预览" aria-label="预览媒体">${ic("i-eye")}</button>${hasPath ? `<button type="button" class="ghost sm content-icon-btn" onclick="openMediaInHubForTranscript('share',${Number(row.id)})" data-tip="提取文案与AI拆解" title="提取文案与AI拆解" aria-label="提取文案">${ic("i-captions")}</button><button type="button" class="ghost sm content-icon-btn local-path-action reveal" onclick="revealShareHistoryPath(${Number(row.id)},this)" data-tip="在文件夹中显示" title="在文件夹中显示" aria-label="在文件夹中显示">${ic("i-folder")}</button>` : ""}<button type="button" class="ghost sm content-action-delete danger" onclick="deleteShareHistory(${Number(row.id)})" data-tip="删除记录" title="删除记录" aria-label="删除下载记录">${ic("i-trash")}</button></div></td>
+    <td class="content-action-cell acttd"><div class="content-action-buttons"><button type="button" class="ghost sm content-icon-btn" onclick="openShareHistoryPreview(${Number(row.id)})" data-tip="In-App Preview" title="In-App Preview" aria-label="Preview media">${ic("i-eye")}</button>${hasPath ? `<button type="button" class="ghost sm content-icon-btn" onclick="openMediaInHubForTranscript('share',${Number(row.id)})" data-tip="Extract copy & AI breakdown" title="Extract copy & AI breakdown" aria-label="Extract copy">${ic("i-captions")}</button><button type="button" class="ghost sm content-icon-btn local-path-action reveal" onclick="revealShareHistoryPath(${Number(row.id)},this)" data-tip="Show in folder" title="Show in folder" aria-label="Show in folder">${ic("i-folder")}</button>` : ""}<button type="button" class="ghost sm content-action-delete danger" onclick="deleteShareHistory(${Number(row.id)})" data-tip="Delete record" title="Delete record" aria-label="Delete download records">${ic("i-trash")}</button></div></td>
   </tr>`;
 }
 function renderShareHistoryPager(total) {
@@ -10563,7 +10563,7 @@ function renderShareHistoryPager(total) {
     $("sd-history-page-input").value = String(SHARE_HISTORY_PAGE);
     $("sd-history-page-input").max = String(pages);
   }
-  $("sd-history-page-info").textContent = `第 ${SHARE_HISTORY_PAGE} / ${pages} 页 · 共 ${fmtNum(total)} 条`;
+  $("sd-history-page-info").textContent = `No. ${SHARE_HISTORY_PAGE} / ${pages} Page · of ${fmtNum(total)} items`;
   $("sd-history-first").disabled = SHARE_HISTORY_PAGE <= 1;
   $("sd-history-prev").disabled = SHARE_HISTORY_PAGE <= 1;
   $("sd-history-next").disabled = SHARE_HISTORY_PAGE >= pages;
@@ -10572,14 +10572,14 @@ function renderShareHistoryPager(total) {
 }
 function updateShareHistorySelBar() {
   const count = selShareHistory.size;
-  $("sd-history-selcount").textContent = "已选 " + count + " 项";
+  $("sd-history-selcount").textContent = "Selected " + count + " items";
   $("sd-history-selbar").style.display = count ? "inline-flex" : "none";
   const barWrap = $("sd-history-selbar")?.closest?.(".wb-bulk-bar");
   if (barWrap) barWrap.hidden = !count;
   const ids = [...document.querySelectorAll('#sd-history-body input[type="checkbox"]')].map(cb => +cb.dataset.id).filter(Boolean);
   const allSelected = ids.length > 0 && ids.every(id => selShareHistory.has(id));
   const selectedOnPage = ids.filter(id => selShareHistory.has(id)).length;
-  const toggle = $("sd-history-selall-btn"); if (toggle) toggle.textContent = allSelected ? "取消全选" : "全选";
+  const toggle = $("sd-history-selall-btn"); if (toggle) toggle.textContent = allSelected ? "Deselect all" : "Select all";
   const checkbox = $("sd-history-selall"); if (checkbox) { checkbox.checked = allSelected; checkbox.indeterminate = selectedOnPage > 0 && !allSelected; }
 }
 function renderShareHistoryRows(resetPage = false) {
@@ -10594,13 +10594,13 @@ function renderShareHistoryRows(resetPage = false) {
   SHARE_HISTORY_TOTAL = rows.length;
   const start = (SHARE_HISTORY_PAGE - 1) * SHARE_HISTORY_PAGE_SIZE;
   const pageRows = rows.slice(start, start + SHARE_HISTORY_PAGE_SIZE);
-  $("sd-history-count").textContent = `${scoped.length} 条`;
-  if ($("sd-history-filter-count")) $("sd-history-filter-count").textContent = `显示 ${rows.length} / ${scoped.length}`;
+  $("sd-history-count").textContent = `${scoped.length} items`;
+  if ($("sd-history-filter-count")) $("sd-history-filter-count").textContent = `Show ${rows.length} / ${scoped.length}`;
   body.innerHTML = pageRows.map(shareHistoryRow).join("") || empty(
     8,
-    rows.length ? "暂无下载历史" : (scoped.length ? "没有匹配的下载历史" : (GLOBAL_MODE ? "暂无下载历史" : `暂无 ${PF_NAME[PLATFORM] || PLATFORM} 链接下载历史`)),
+    rows.length ? "No download history" : (scoped.length ? "No matching download history" : (GLOBAL_MODE ? "No download history" : `No $ yet{PF_NAME[PLATFORM] || PLATFORM} Link Download History`)),
     "i-download",
-    scoped.length ? "调整筛选条件" : "开始下载后会自动记录；旧下载会从元数据文件补录"
+    scoped.length ? "Adjust filters" : "Recording starts automatically after download begins; older downloads will be backfilled from metadata files"
   );
   updateShareHistorySelBar();
   renderShareHistoryPager(rows.length);
@@ -10617,9 +10617,9 @@ async function refreshShareHistory() {
     [...selShareHistory].forEach(id => { if (!validIds.has(id)) selShareHistory.delete(id); });
     renderShareHistoryRows();
   } catch (e) {
-    $("sd-history-count").textContent = "读取失败";
+    $("sd-history-count").textContent = "Failed to read";
     if ($("sd-history-filter-count")) $("sd-history-filter-count").textContent = "";
-    body.innerHTML = empty(8, "历史记录读取失败", "i-info", e.message);
+    body.innerHTML = empty(8, "Failed to read history", "i-info", e.message);
   }
 }
 
@@ -10646,16 +10646,16 @@ async function exportShareHistoryReport(full = false, explicitBtn = null) {
   const btn = explicitBtn || evtBtn();
   const group = btn && btn.closest(".export-actions");
   const unlock = _lockExportGroup(group, btn);
-  await withBusy(btn, full ? "全量导出" : "筛选导出", async () => {
+  await withBusy(btn, full ? "Full export" : "Filter export", async () => {
     try {
       await _downloadExcelReport(
         "/api/reports/share-download-history.xlsx?" + _shareHistoryReportParams(full).toString(),
         "creatorhub_share_download_history.xlsx",
       );
       const count = $("sd-history-filter-count")?.textContent?.trim();
-      toast(`链接下载历史 ${full ? "全量" : "筛选结果"} Excel 已导出${!full && count ? `（${count}）` : ""}`, "ok");
+      toast(`Link Download History ${full ? "Full" : "Filter results"} Excel exported${!full && count ? `（${count}）` : ""}`, "ok");
     } catch (e) {
-      toast("下载历史导出失败: " + e.message, "err");
+      toast("Failed to export download history: " + e.message, "err");
     } finally {
       unlock();
     }
@@ -10678,16 +10678,16 @@ function shareHistorySelAllToggle() {
 function shareHistorySelClear() { selShareHistory.clear(); renderShareHistoryRows(); }
 async function shareHistoryBatchDelete() {
   if (!selShareHistory.size) return;
-  if (!await uiConfirm({ title: "批量删除下载历史", message: `删除选中的 ${selShareHistory.size} 条历史记录?本地媒体文件会保留。`, okText: "删除记录", danger: true })) return;
+  if (!await uiConfirm({ title: "Batch delete download history", message: `Delete selected ${selShareHistory.size} history records? Local media files will be kept.`, okText: "Delete record", danger: true })) return;
   try {
     const result = await api("/api/share-download/history/batch-delete", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ids: [...selShareHistory] }),
     });
-    toast(`已删除 ${result.deleted || 0} 条历史记录，本地文件未删除`, "ok");
+    toast(`Deleted ${result.deleted || 0} history records, local files not deleted`, "ok");
     selShareHistory.clear();
     refreshShareHistory();
-  } catch (e) { toast("批量删除失败:" + e.message, "err"); }
+  } catch (e) { toast("Bulk delete failed:" + e.message, "err"); }
 }
 function goShareHistoryPage(page) {
   const pages = Math.max(1, Math.ceil(SHARE_HISTORY_TOTAL / SHARE_HISTORY_PAGE_SIZE));
@@ -10713,8 +10713,8 @@ async function revealShareHistoryPath(id, btn) {
   if (btn) { btn.disabled = true; btn.innerHTML = `<span class="spin"></span>`; }
   try {
     await api(`/api/share-download/history/${id}/reveal`, { method: "POST", headers: { "X-CreatorHub-Local-Action": "reveal" } });
-    toast("已在文件夹中显示", "ok", 1800);
-  } catch (e) { toast("打开文件夹失败:" + e.message, "err"); }
+    toast("Shown in folder", "ok", 1800);
+  } catch (e) { toast("Failed to open folder:" + e.message, "err"); }
   finally { if (btn && btn.isConnected) { btn.disabled = false; btn.innerHTML = old; } }
 }
 function openShareHistoryPreview(id, startIdx) {
@@ -10722,19 +10722,19 @@ function openShareHistoryPreview(id, startIdx) {
 }
 async function deleteShareHistory(id) {
   const ok = await uiConfirm({
-    title: "删除下载历史",
-    message: "只删除这条历史记录，本地媒体文件会保留。",
-    okText: "删除记录",
+    title: "Delete download history",
+    message: "Only this history record will be deleted; local media files will be kept.",
+    okText: "Delete record",
     danger: true,
   });
   if (!ok) return;
   try {
     await api(`/api/share-download/history/${id}`, { method: "DELETE" });
-    toast("历史记录已删除，本地文件未删除", "ok");
+    toast("History deleted; local files not deleted", "ok");
     selShareHistory.delete(id);
     refreshShareHistory();
   } catch (e) {
-    toast("删除历史失败：" + e.message, "err");
+    toast("Failed to delete history:" + e.message, "err");
   }
 }
 
@@ -10742,37 +10742,37 @@ function renderShareResult(response, download) {
   const card = $("sd-result-card"), box = $("sd-result");
   const results = response.results || [];
   card.style.display = "block";
-  $("sd-result-summary").textContent = `${results.filter(x => x.ok).length}/${results.length} 成功`;
+  $("sd-result-summary").textContent = `${results.filter(x => x.ok).length}/${results.length} Success`;
   box.innerHTML = results.map((item, index) => {
     if (!item.ok) return `<div class="hint" style="margin-bottom:10px;border-color:var(--danger)">
-      <b>第 ${index + 1} 条处理失败</b><br><span style="color:var(--danger)">${esc(item.error || "未知错误")}</span>
+      <b>No. ${index + 1} failed to process</b><br><span style="color:var(--danger)">${esc(item.error || "Unknown error")}</span>
       <br><code style="word-break:break-all">${esc(item.url || "")}</code></div>`;
     const m = item.metadata || {};
     const files = item.files || [];
     const warnings = item.warnings || [];
     const dataBits = [
-      m.uploader ? `作者：${esc(m.uploader)}` : "",
-      m.duration ? `时长：${esc(fmtDur(Math.round(m.duration)))}` : "",
-      m.width && m.height ? `画面：${m.width}×${m.height}` : "",
-      m.view_count != null ? `播放：${fmtNum(m.view_count)}` : "",
-      m.like_count != null ? `点赞：${fmtNum(m.like_count)}` : "",
+      m.uploader ? `Author: ${esc(m.uploader)}` : "",
+      m.duration ? `Duration: ${esc(fmtDur(Math.round(m.duration)))}` : "",
+      m.width && m.height ? `Display: ${m.width}×${m.height}` : "",
+      m.view_count != null ? `Plays: ${fmtNum(m.view_count)}` : "",
+      m.like_count != null ? `Likes: ${fmtNum(m.like_count)}` : "",
     ].filter(Boolean).join(" · ");
     const fileHtml = files.length ? files.map(file => `
       <div style="display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line-soft)">
         <span class="pill bare">${esc(file.role || "file")}</span>
         <code style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(file.relative_path || file.name)}</code>
         <span class="mut">${fmtShareSize(file.size)}</span>
-        <button class="ghost sm" data-path="${esc(file.path || "")}" onclick="copySharePath(this)">复制路径</button>
+        <button class="ghost sm" data-path="${esc(file.path || "")}" onclick="copySharePath(this)">Copy path</button>
       </div>`).join("") : "";
     return `<div style="margin-bottom:${index + 1 < results.length ? "18px" : "0"}">
-      <div style="font-size:16px;font-weight:700;margin-bottom:5px">${esc(m.title || "作品信息")}</div>
+      <div style="font-size:16px;font-weight:700;margin-bottom:5px">${esc(m.title || "Post info")}</div>
       <div class="mut">${dataBits || esc(item.input_platform || "")}</div>
       ${m.description ? `<div class="hint" style="margin-top:9px;white-space:pre-wrap;max-height:130px;overflow:auto">${esc(m.description)}</div>` : ""}
       ${warnings.length ? `<div class="hint" style="margin-top:9px;color:var(--warn)">${warnings.map(esc).join("<br>")}</div>` : ""}
-      ${download && item.history_id ? `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="ghost sm" onclick="openMediaInHubForTranscript('share',${Number(item.history_id)})">${ic("i-captions")}提取文案与 AI 拆解</button><button type="button" class="ghost sm" onclick="openShareHistoryPreview(${Number(item.history_id)})">${ic("i-eye")}站内预览</button></div>` : ""}
-      ${download ? `<div class="mut" style="margin-top:10px">保存目录：<code>${esc(item.output_dir || "")}</code></div>${fileHtml}` : ""}
+      ${download && item.history_id ? `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="ghost sm" onclick="openMediaInHubForTranscript('share',${Number(item.history_id)})">${ic("i-captions")}Extract copy & AI breakdown</button><button type="button" class="ghost sm" onclick="openShareHistoryPreview(${Number(item.history_id)})">${ic("i-eye")}In-App Preview</button></div>` : ""}
+      ${download ? `<div class="mut" style="margin-top:10px">Save directory:<code>${esc(item.output_dir || "")}</code></div>${fileHtml}` : ""}
     </div>`;
-  }).join("") || `<div class="hint">没有返回处理结果</div>`;
+  }).join("") || `<div class="hint">No processing result returned</div>`;
   card.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
@@ -10793,18 +10793,18 @@ function renderShareLiveJobs() {
   const activeCount = jobs.filter(j => ["queued", "running"].includes(j.status)).length;
   card.style.display = "block";
   if (summaryEl) {
-    summaryEl.textContent = activeCount ? `${activeCount} 项进行中 · 共 ${jobs.length} 项` : `近期 ${jobs.length} 项`;
+    summaryEl.textContent = activeCount ? `${activeCount}  items in progress · $ total{jobs.length} items` : `Recent ${jobs.length} items`;
   }
   const html = jobs.map(task => {
     const items = Array.isArray(task.extra?.items) ? task.extra.items : [];
     const jobId = task.extra?.job_id || "";
     const tone = task.status === "completed" ? "ok" : task.status === "failed" ? "danger" : task.status === "canceled" ? "neutral" : "info";
-    const statusText = { queued: "排队中", running: "下载中", completed: "已完成", failed: "失败", canceled: "已取消" }[task.status] || task.status;
+    const statusText = { queued: "Queued", running: "Downloading", completed: "Completed", failed: "Failed", canceled: "Canceled" }[task.status] || task.status;
     const speedTxt = P.fmtSpeed(task.speed_bps);
     const etaTxt = P.fmtEta(task.eta_seconds);
     const bytesTxt = task.unit === "bytes" && Number(task.total) > 0
       ? `${P.fmtBytes(task.current)} / ${P.fmtBytes(task.total)}`
-      : (task.unit === "bytes" && Number(task.current) > 0 ? `已下载 ${P.fmtBytes(task.current)}` : "");
+      : (task.unit === "bytes" && Number(task.current) > 0 ? `Downloaded ${P.fmtBytes(task.current)}` : "");
     const meta = [bytesTxt, speedTxt, etaTxt].filter(Boolean).join(" · ");
     const subHtml = items.length > 1 ? `<div class="share-live-items">${items.map(it => {
       const itTone = it.status === "completed" ? "ok" : it.status === "failed" ? "danger" : "info";
@@ -10832,9 +10832,9 @@ function renderShareLiveJobs() {
         <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
           <span class="pill ${tone === "ok" ? "done" : tone === "danger" ? "failed" : tone === "info" ? "downloading" : "skipped"} bare">${esc(statusText)}</span>
           ${task.determinate && Number.isFinite(Number(task.percent)) ? `<b class="progress-num" style="font-size:12px">${Math.round(Number(task.percent))}%</b>` : ""}
-          ${task.cancelable ? `<button type="button" class="ghost sm danger" onclick="window.CreatorHubProgress.cancelTask(${jsArg(task.task_key)}, this)">${ic("i-x")}取消</button>` : ""}
-          ${firstHistoryId ? `<button type="button" class="ghost sm" onclick="openShareHistoryPreview(${Number(firstHistoryId)})">${ic("i-eye")}预览</button><button type="button" class="ghost sm" onclick="openMediaInHubForTranscript('share',${Number(firstHistoryId)})">${ic("i-captions")}提文案</button><button type="button" class="ghost sm" onclick="revealShareHistoryPath(${Number(firstHistoryId)}, this)">${ic("i-folder")}文件夹</button>` : ""}
-          ${hasResults ? `<button type="button" class="ghost sm" onclick="showShareJobResult(${jsArg(task.task_key)})">查看结果</button>` : ""}
+          ${task.cancelable ? `<button type="button" class="ghost sm danger" onclick="window.CreatorHubProgress.cancelTask(${jsArg(task.task_key)}, this)">${ic("i-x")}Cancel</button>` : ""}
+          ${firstHistoryId ? `<button type="button" class="ghost sm" onclick="openShareHistoryPreview(${Number(firstHistoryId)})">${ic("i-eye")}Preview</button><button type="button" class="ghost sm" onclick="openMediaInHubForTranscript('share',${Number(firstHistoryId)})">${ic("i-captions")}Extract copy</button><button type="button" class="ghost sm" onclick="revealShareHistoryPath(${Number(firstHistoryId)}, this)">${ic("i-folder")}Folder</button>` : ""}
+          ${hasResults ? `<button type="button" class="ghost sm" onclick="showShareJobResult(${jsArg(task.task_key)})">View results</button>` : ""}
         </div>
       </div>
       <div class="share-live-sub">
@@ -10848,7 +10848,7 @@ function renderShareLiveJobs() {
   }).join("");
   setHtmlIfChanged(box, html);
 
-  // 最新完成且未自动展示过的任务自动刷新结果区与历史列表
+  // The latest finished task not yet auto-shown refreshes the results area and history list
   for (const task of jobs) {
     if (["completed", "failed"].includes(task.status) && Array.isArray(task.extra?.results) && task.extra.results.length && !SHARE_LAST_SHOWN_RESULT.has(task.task_key)) {
       SHARE_LAST_SHOWN_RESULT.add(task.task_key);
@@ -10875,32 +10875,32 @@ if (typeof window !== "undefined") {
 async function runShareDownload(download, button = null) {
   const btn = button || evtBtn();
   const text = $("sd-text").value.trim();
-  if (!text) { toast("请粘贴分享链接或完整分享文案", "err"); return; }
-  // 文案发生变化时先在本地重新识别，确保单选下标对应当前输入。
+  if (!text) { toast("Please paste the share link or the full share text", "err"); return; }
+  // When the text changes, re-detect locally first so the radio index matches the current input.
   if (SHARE_SOURCE !== text || !SHARE_LINKS.length) {
     const parsed = await parseShareLinks(null);
     if (!parsed || !parsed.count) return;
   }
   if (download) {
-    $("sd-msg").textContent = "正在提交后台下载任务…";
-    await withBusy(btn, "提交中", async () => {
+    $("sd-msg").textContent = "Submitting background download task…";
+    await withBusy(btn, "Submitting", async () => {
       try {
         const job = await api("/api/share-download/jobs", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify(shareRequestBody(true)),
         });
-        $("sd-msg").textContent = `已提交后台下载（#${job.id}），可继续添加链接或切换页面 ✓`;
-        toast("已加入后台下载队列，实时进度可在当前页或右上角活动中心查看", "ok", 4500);
+        $("sd-msg").textContent = `Submitted for background download (#${job.id}), you can continue adding links or switch pages ✓`;
+        toast("Added to background download queue; view real-time progress on this page or in the Activity Center at top right", "ok", 4500);
         renderShareLiveJobs();
       } catch (e) {
-        $("sd-msg").textContent = "提交失败：" + e.message;
-        toast("提交失败：" + e.message, "err", 7000);
+        $("sd-msg").textContent = "Submission failed: " + e.message;
+        toast("Submission failed: " + e.message, "err", 7000);
       }
     });
     return;
   }
-  $("sd-msg").textContent = "正在读取远端作品信息…";
-  await withBusy(btn, "读取中", async () => {
+  $("sd-msg").textContent = "Reading remote post info…";
+  await withBusy(btn, "Loading", async () => {
     try {
       const response = await api("/api/share-download", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -10908,16 +10908,16 @@ async function runShareDownload(download, button = null) {
       });
       renderShareResult(response, false);
       if (response.ok) {
-        $("sd-msg").textContent = "作品信息读取完成 ✓";
-        toast("作品信息读取完成", "ok");
+        $("sd-msg").textContent = "Post info reading complete ✓";
+        toast("Post info reading complete", "ok");
       } else {
         const first = (response.results || []).find(x => !x.ok);
-        $("sd-msg").textContent = "处理完成，但有失败项：" + ((first && first.error) || "");
-        toast("有链接处理失败，请查看结果", "err", 7000);
+        $("sd-msg").textContent = "Processing completed, but some items failed: " + ((first && first.error) || "");
+        toast("Some links failed to process; check the results", "err", 7000);
       }
     } catch (e) {
-      $("sd-msg").textContent = "处理失败：" + e.message;
-      toast("处理失败：" + e.message, "err", 7000);
+      $("sd-msg").textContent = "Processing failed: " + e.message;
+      toast("Processing failed: " + e.message, "err", 7000);
     }
   });
 }
@@ -10925,32 +10925,32 @@ async function runShareDownload(download, button = null) {
 function inspectShareLink(button = null) { return runShareDownload(false, button); }
 function downloadShareLink(button = null) { return runShareDownload(true, button); }
 
-// ─── 通知渠道 ───
+// ─── Notification Channel ───
 const N_TEMPLATES = {
-  bark: '{\n  "key": "你的Bark设备key",\n  "server": "https://api.day.app"\n}',
-  dingtalk: '{\n  "webhook": "https://oapi.dingtalk.com/robot/send?access_token=xxx",\n  "secret": "加签密钥(可选)",\n  "keyword": "关键词(可选)"\n}',
-  telegram: '{\n  "bot_token": "123:abc",\n  "chat_id": "你的chat_id"\n}',
+  bark: '{\n  "key": "Your Bark Device Key",\n  "server": "https://api.day.app"\n}',
+  dingtalk: '{\n  "webhook": "https://oapi.dingtalk.com/robot/send?access_token=xxx",\n  "secret": "Signing key (optional)",\n  "keyword": "Keywords (optional)"\n}',
+  telegram: '{\n  "bot_token": "123:abc",\n  "chat_id": "Your chat_id"\n}',
 };
 function onTypeChange() {
   $("n-config").value = N_TEMPLATES[$("n-type").value] || "";
   setFieldError($("n-config"), "");
 }
 async function addChannel() {
-  if (!validateNotificationConfig()) { $("n-msg").textContent = "请先修正渠道配置"; return; }
+  if (!validateNotificationConfig()) { $("n-msg").textContent = "Fix the channel configuration first"; return; }
   let config;
   try { config = JSON.parse($("n-config").value || "{}"); }
-  catch (e) { $("n-msg").textContent = "配置不是合法 JSON"; toast("配置不是合法 JSON", "err"); return; }
-  $("n-msg").textContent = "添加中…";
-  await withBusy(evtBtn(), "添加中", async () => {
+  catch (e) { $("n-msg").textContent = "Configuration is not valid JSON"; toast("Configuration is not valid JSON", "err"); return; }
+  $("n-msg").textContent = "Adding…";
+  await withBusy(evtBtn(), "Adding", async () => {
   try {
     await api("/api/notifications", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: $("n-name").value.trim(), type: $("n-type").value, config }),
     });
-    $("n-name").value = ""; $("n-msg").textContent = "已添加 ✓"; toast("通知渠道已添加", "ok");
+    $("n-name").value = ""; $("n-msg").textContent = "Added ✓"; toast("Notification channel added", "ok");
     globalThis.CreatorHubWorkbench?.completed?.("notifications");
     refreshChannels();
-  } catch (e) { $("n-msg").textContent = "失败: " + e.message; toast("添加失败:" + e.message, "err"); }
+  } catch (e) { $("n-msg").textContent = "Failed: " + e.message; toast("Add failed:" + e.message, "err"); }
   });
 }
 async function refreshChannels() {
@@ -10958,13 +10958,13 @@ async function refreshChannels() {
   CHANNELS = cs;
   $("n-table").querySelector("tbody").innerHTML = cs.map(c => `<tr>
     <td>${esc(c.name)} <span class="mut">${c.type}</span></td>
-    <td><span class="pill ${c.enabled ? "active" : "invalid"}">${c.enabled ? "启用" : "停用"}</span></td>
+    <td><span class="pill ${c.enabled ? "active" : "invalid"}">${c.enabled ? "Enable" : "Disable"}</span></td>
     <td class="acttd">
-      <button class="ghost sm" onclick="editChannel(${c.id})">编辑</button>
-      <button class="ghost sm" onclick="testChannel(${c.id})">测试</button>
-      <button class="ghost sm" onclick="toggleChannel(${c.id}, ${!c.enabled})">${c.enabled ? "停用" : "启用"}</button>
-      <button class="ghost sm danger" onclick="delChannel(${c.id})">${ic("i-trash")}删除</button>
-    </td></tr>`).join("") || empty(3, "还没有通知渠道", "i-bell", "配置 Bark、钉钉或 Telegram，接收新作品与评论提醒。", "notifications");
+      <button class="ghost sm" onclick="editChannel(${c.id})">Edit</button>
+      <button class="ghost sm" onclick="testChannel(${c.id})">Test</button>
+      <button class="ghost sm" onclick="toggleChannel(${c.id}, ${!c.enabled})">${c.enabled ? "Disable" : "Enable"}</button>
+      <button class="ghost sm danger" onclick="delChannel(${c.id})">${ic("i-trash")}Delete</button>
+    </td></tr>`).join("") || empty(3, "No notification channels yet", "i-bell", "Set up Bark, DingTalk, or Telegram to get alerts for new posts and comments.", "notifications");
 }
 async function refreshWebhooks() {
   if (!$("wh-table")) return;
@@ -10974,24 +10974,24 @@ async function refreshWebhooks() {
     ]);
     WEBHOOKS = subscriptions || [];
     $("wh-table").innerHTML = WEBHOOKS.map(row => `<tr>
-      <td><b>${esc(row.name || "Webhook")}</b><div class="mut">${row.secret_configured ? "签名密钥已配置" : "未配置签名密钥"}</div></td>
+      <td><b>${esc(row.name || "Webhook")}</b><div class="mut">${row.secret_configured ? "Signing key configured" : "Signature key not configured"}</div></td>
       <td class="wrap" style="max-width:280px;word-break:break-all"><code title="${esc(row.url)}">${esc(row.url)}</code></td>
       <td>${(row.event_types || []).map(value => `<span class="meta-chip">${esc(value)}</span>`).join("")}</td>
-      <td><span class="pill ${row.enabled ? "active" : "invalid"}">${row.enabled ? "启用" : "停用"}</span></td>
-      <td class="acttd"><button class="ghost sm" onclick="editWebhook(${row.id})">编辑</button><button class="ghost sm" onclick="toggleWebhook(${row.id},${!row.enabled})">${row.enabled ? "停用" : "启用"}</button><button class="ghost sm danger" onclick="deleteWebhook(${row.id})">${ic("i-trash")}删除</button></td></tr>`).join("") || empty(5, "还没有 Webhook 订阅", "i-bolt", "添加订阅后，账号操作和业务变化会进入事件投递队列");
-    const whSt = { delivered: "已投递", failed: "投递失败", pending: "待投递", sending: "投递中" };
+      <td><span class="pill ${row.enabled ? "active" : "invalid"}">${row.enabled ? "Enable" : "Disable"}</span></td>
+      <td class="acttd"><button class="ghost sm" onclick="editWebhook(${row.id})">Edit</button><button class="ghost sm" onclick="toggleWebhook(${row.id},${!row.enabled})">${row.enabled ? "Disable" : "Enable"}</button><button class="ghost sm danger" onclick="deleteWebhook(${row.id})">${ic("i-trash")}Delete</button></td></tr>`).join("") || empty(5, "No Webhook subscriptions yet", "i-bolt", "After adding a subscription, account actions and business changes will enter the event delivery queue");
+    const whSt = { delivered: "Delivered", failed: "Delivery failed", pending: "Pending delivery", sending: "Delivering" };
     $("wh-event-table").innerHTML = (events || []).map(row => `<tr>
       <td><b>${esc(row.event_type)}</b></td><td>${esc([row.aggregate_type, row.aggregate_id].filter(Boolean).join(" / ") || "—")}</td>
       <td><span class="pill ${row.status === "delivered" ? "active" : row.status === "failed" ? "invalid" : "pending"}">${esc(whSt[row.status] || row.status)}</span>${row.last_error ? `<div class="mut" title="${esc(row.last_error)}">${esc(row.last_error.slice(0, 100))}</div>` : ""}</td>
-      <td>${Number(row.delivered_count || 0)} 成功 / ${Number(row.attempts || 0)} 次</td><td>${collectionDate(row.created_at)}</td>
-      <td class="acttd"><button class="ghost sm" onclick="dispatchWebhookEvent(${row.id})">${ic("i-play")}投递</button></td></tr>`).join("") || empty(6, "还没有事件", "i-inbox", "业务事件产生后会显示在这里");
-  } catch (e) { toast("Webhook 事件中心加载失败：" + e.message, "err"); }
+      <td>${Number(row.delivered_count || 0)} Success / ${Number(row.attempts || 0)} times</td><td>${collectionDate(row.created_at)}</td>
+      <td class="acttd"><button class="ghost sm" onclick="dispatchWebhookEvent(${row.id})">${ic("i-play")}Deliver</button></td></tr>`).join("") || empty(6, "No events yet", "i-inbox", "Business events will appear here once they occur");
+  } catch (e) { toast("Failed to load Webhook event center:" + e.message, "err"); }
 }
 function cancelWebhookEdit() {
   WEBHOOK_EDIT_ID = 0;
   ["wh-name", "wh-url", "wh-secret"].forEach(id => { if ($(id)) $(id).value = ""; });
   if ($("wh-events")) $("wh-events").value = "*";
-  $("wh-cancel").hidden = true; $("wh-save").lastChild.textContent = "添加订阅";
+  $("wh-cancel").hidden = true; $("wh-save").lastChild.textContent = "Add Subscription";
   $("wh-msg").textContent = "";
 }
 function editWebhook(id) {
@@ -10999,12 +10999,12 @@ function editWebhook(id) {
   WEBHOOK_EDIT_ID = row.id;
   $("wh-name").value = row.name || ""; $("wh-url").value = row.url || "";
   $("wh-events").value = (row.event_types || ["*"]).join(","); $("wh-secret").value = "";
-  $("wh-cancel").hidden = false; $("wh-save").lastChild.textContent = "保存订阅";
+  $("wh-cancel").hidden = false; $("wh-save").lastChild.textContent = "Save subscription";
   $("wh-url").focus();
 }
 async function saveWebhook() {
   const url = $("wh-url").value.trim();
-  if (!url) { setFieldError($("wh-url"), "请填写接收地址"); return; }
+  if (!url) { setFieldError($("wh-url"), "Please enter the receiving address"); return; }
   setFieldError($("wh-url"), "");
   const payload = { name: $("wh-name").value.trim(), url,
     event_types: parseCollectionKeywords($("wh-events").value) };
@@ -11014,26 +11014,26 @@ async function saveWebhook() {
     await api(WEBHOOK_EDIT_ID ? `/api/webhooks/${WEBHOOK_EDIT_ID}` : "/api/webhooks", {
       method: WEBHOOK_EDIT_ID ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
     });
-    toast(WEBHOOK_EDIT_ID ? "Webhook 订阅已更新" : "Webhook 订阅已添加", "ok");
+    toast(WEBHOOK_EDIT_ID ? "Webhook subscription updated" : "Webhook subscription added", "ok");
     cancelWebhookEdit(); await refreshWebhooks();
-  } catch (e) { $("wh-msg").textContent = "保存失败：" + e.message; }
+  } catch (e) { $("wh-msg").textContent = "Save failed:" + e.message; }
 }
 async function toggleWebhook(id, enabled) {
   try { await api(`/api/webhooks/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }) }); await refreshWebhooks(); }
-  catch (e) { toast("更新订阅失败：" + e.message, "err"); }
+  catch (e) { toast("Failed to update subscription:" + e.message, "err"); }
 }
 async function deleteWebhook(id) {
-  if (!await uiConfirm({ title: "删除 Webhook 订阅", message: "历史事件仍会保留。", okText: "删除", danger: true })) return;
+  if (!await uiConfirm({ title: "Delete Webhook subscription", message: "Historical events will still be kept.", okText: "Delete", danger: true })) return;
   try { await api(`/api/webhooks/${id}`, { method: "DELETE" }); if (WEBHOOK_EDIT_ID === id) cancelWebhookEdit(); await refreshWebhooks(); }
-  catch (e) { toast("删除订阅失败：" + e.message, "err"); }
+  catch (e) { toast("Failed to delete subscription: " + e.message, "err"); }
 }
 async function dispatchWebhookEvent(id) {
-  try { const result = await api(`/api/webhook-events/${id}/dispatch`, { method: "POST" }); toast(result.ok ? "事件已投递" : "事件部分投递失败", result.ok ? "ok" : "err"); await refreshWebhooks(); }
-  catch (e) { toast("事件投递失败：" + e.message, "err"); }
+  try { const result = await api(`/api/webhook-events/${id}/dispatch`, { method: "POST" }); toast(result.ok ? "Event delivered" : "Event delivery partially failed", result.ok ? "ok" : "err"); await refreshWebhooks(); }
+  catch (e) { toast("Event delivery failed: " + e.message, "err"); }
 }
 async function dispatchPendingWebhooks() {
-  try { const result = await api("/api/webhook-events/dispatch-pending", { method: "POST" }); toast(result.ok ? "待处理事件已投递" : "部分事件投递失败", result.ok ? "ok" : "err"); await refreshWebhooks(); }
-  catch (e) { toast("批量投递失败：" + e.message, "err"); }
+  try { const result = await api("/api/webhook-events/dispatch-pending", { method: "POST" }); toast(result.ok ? "Pending event dispatched" : "Some event deliveries failed", result.ok ? "ok" : "err"); await refreshWebhooks(); }
+  catch (e) { toast("Bulk delivery failed:" + e.message, "err"); }
 }
 async function editChannel(id, draft = null) {
   const c = CHANNELS.find(x => x.id === id); if (!c) return;
@@ -11045,18 +11045,18 @@ async function editChannel(id, draft = null) {
       raw: $("ec-config").value.trim(),
     });
     $("ui-body").innerHTML = `
-      <div><label class="field" for="ec-name">渠道名称</label>
+      <div><label class="field" for="ec-name">Channel Name</label>
         <input id="ec-name" value="${esc(initial.name)}" maxlength="60"></div>
-      <div><label class="field" for="ec-config">配置 JSON</label>
+      <div><label class="field" for="ec-config">Configure JSON</label>
         <textarea id="ec-config" rows="9" spellcheck="false" aria-describedby="ec-config-hint">${esc(initial.raw)}</textarea>
-        <p id="ec-config-hint" class="mut">密钥以 ******** 显示。保留占位或省略字段即保留原值；填写新值则替换，填写空字符串或 null 才会清空。</p></div>`;
-    _uiOpen("编辑通知渠道", `类型：${c.type} · 密钥不回传到页面。修改后可发送测试通知。`, {
-      okText: "保存修改", wide: true, icon: "i-bell",
+        <p id="ec-config-hint" class="mut">The key is shown as ********. Keep the placeholder or omit the field to retain the original value; enter a new value to replace it, or enter an empty string or null to clear it.</p></div>`;
+    _uiOpen("Edit notification channel", `Type: ${c.type} · The key is not sent back to the page. You can send a test notification after editing.`, {
+      okText: "Save changes", wide: true, icon: "i-bell",
       submit: value => {
         let config;
         try { config = JSON.parse(value.raw || "{}"); }
-        catch (_) { uiEditorError("配置不是合法 JSON，请修正后再保存", "ec-config"); }
-        if (!config || Array.isArray(config) || typeof config !== "object") uiEditorError("请使用 JSON 对象填写配置", "ec-config");
+        catch (_) { uiEditorError("Configuration is not valid JSON. Fix it before saving", "ec-config"); }
+        if (!config || Array.isArray(config) || typeof config !== "object") uiEditorError("Enter the configuration as a JSON object", "ec-config");
         return api("/api/notifications/" + id, {
           method: "PUT", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: value.name || c.type, config }),
@@ -11065,19 +11065,19 @@ async function editChannel(id, draft = null) {
     });
   });
   if (value === null) return;
-  toast("通知渠道已更新", "ok"); refreshChannels();
+  toast("Notification channel updated", "ok"); refreshChannels();
 }
 async function testChannel(id) {
-  const btn = event.target.closest("button"); btn.disabled = true; btn.textContent = "发送中…";
-  try { const r = await api("/api/notifications/" + id + "/test", { method: "POST" }); btn.textContent = r.ok ? "成功 ✓" : "失败"; toast(r.ok ? "测试推送已发送" : "发送失败:" + (r.detail || ""), r.ok ? "ok" : "err"); }
-  catch (e) { btn.textContent = "失败"; toast("发送失败:" + e.message, "err"); }
-  setTimeout(() => { btn.disabled = false; btn.textContent = "测试"; }, 1500);
+  const btn = event.target.closest("button"); btn.disabled = true; btn.textContent = "Sending…";
+  try { const r = await api("/api/notifications/" + id + "/test", { method: "POST" }); btn.textContent = r.ok ? "Success ✓" : "Failed"; toast(r.ok ? "Test push sent" : "Send failed:" + (r.detail || ""), r.ok ? "ok" : "err"); }
+  catch (e) { btn.textContent = "Failed"; toast("Send failed:" + e.message, "err"); }
+  setTimeout(() => { btn.disabled = false; btn.textContent = "Test"; }, 1500);
 }
-async function toggleChannel(id, enabled) { try { await api("/api/notifications/" + id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }) }); refreshChannels(); } catch (e) { toast("操作失败:" + e.message, "err"); } }
-async function delChannel(id) { if (await uiConfirm({ title: "删除渠道", message: "删除该通知渠道?", okText: "删除", danger: true })) { try { await api("/api/notifications/" + id, { method: "DELETE" }); toast("渠道已删除", "ok"); refreshChannels(); } catch (e) { toast("删除失败:" + e.message, "err"); } } }
+async function toggleChannel(id, enabled) { try { await api("/api/notifications/" + id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }) }); refreshChannels(); } catch (e) { toast("Operation failed:" + e.message, "err"); } }
+async function delChannel(id) { if (await uiConfirm({ title: "Delete channel", message: "Delete this notification channel?", okText: "Delete", danger: true })) { try { await api("/api/notifications/" + id, { method: "DELETE" }); toast("Channel Deleted", "ok"); refreshChannels(); } catch (e) { toast("Failed to delete:" + e.message, "err"); } } }
 
-// 12-collections.js — 十一平台关键词采集任务管理、结果筛选与报表导出。
-// ═══════════ 关键词采集 ═══════════
+// 12-collections.js — Eleven-platform keyword collection task management, result filtering, and report export.
+// ═══════════ Keyword collection ═══════════
 function parseCollectionKeywords(raw) {
   const seen = new Set();
   return String(raw || "")
@@ -11097,7 +11097,7 @@ function applyCollectionForm() {
   const xhs = PLATFORM === "xhs";
   const channels = PLATFORM === "shipinhao";
   const tiktok = PLATFORM === "tiktok";
-  const platformName = PF_NAME[PLATFORM] || "平台";
+  const platformName = PF_NAME[PLATFORM] || "Platform";
   populateCollectionAccount();
   if ($("col-dl-keywords-wrap")) $("col-dl-keywords-wrap").style.display = downloadOn ? "" : "none";
   if ($("col-dir-wrap")) $("col-dir-wrap").style.display = downloadOn ? "" : "none";
@@ -11115,66 +11115,66 @@ function applyCollectionForm() {
   if (repliesRow) repliesRow.style.opacity = commentsOff ? "0.55" : "";
   if ($("col-replies-help")) {
     $("col-replies-help").textContent = commentsOff
-      ? "当前每作品评论上限为 0，已自动跳过二级评论"
-      : `采集${platformName}当前可返回的回复`;
+      ? "Current per-post comment limit is 0; second-level comments are automatically skipped"
+      : `Collect ${platformName}Currently returnable replies`;
   }
   if ($("collection-create-title")) {
-    $("collection-create-title").textContent = `新建${platformName}关键词采集`;
+    $("collection-create-title").textContent = `New ${platformName}Keyword collection`;
   }
   if ($("collection-create-sub")) $("collection-create-sub").textContent = channels
-    ? "通过微信原生 Finder 协议按关键词搜索作品、解密视频并拉取评论线程"
+    ? "Search posts by keyword, decrypt videos, and pull comment threads via WeChat native Finder protocol"
     : xhs || PLATFORM === "rednote"
-    ? "按关键词批量搜索笔记并抓取评论"
+    ? "Batch search notes by keyword and scrape comments"
     : tiktok
-    ? "通过离线签名 API 按关键词批量搜索 TikTok 视频并抓取评论"
+    ? "Bulk search TikTok videos by keyword and scrape comments via offline signing API"
     : PLATFORM === "bilibili"
-    ? "通过离线 WBI 签名接口按关键词批量搜索视频并抓取评论"
+    ? "Bulk search videos by keyword and scrape comments via offline WBI signing API"
     : PLATFORM === "instagram"
-    ? "通过 Instagram 双栈协议按关键词/话题批量搜索帖子并抓取评论"
+    ? "Bulk search posts by keyword/hashtag and scrape comments via Instagram dual-stack protocol"
     : PLATFORM === "twitter"
-    ? "通过 Twitter 混合协议按关键词搜索推文并采集回复线程"
+    ? "Search tweets by keyword and collect reply threads via Twitter hybrid protocol"
     : PLATFORM === "facebook"
-    ? "通过 Facebook 协议/隔离浏览器按关键词搜索帖子并采集评论"
+    ? "Search posts by keyword and collect comments via Facebook protocol/isolated browser"
     : PLATFORM === "youtube"
-    ? "通过 YouTube SSR + Innertube 协议按关键词批量搜索视频并抓取评论，下载自动无损合流"
-    : "按关键词批量搜索视频并抓取评论";
-  if ($("nav-collections-label")) $("nav-collections-label").textContent = "关键词采集";
-  if ($("col-content-limit-label")) $("col-content-limit-label").textContent = "每词作品上限";
-  if ($("col-page-limit-label")) $("col-page-limit-label").innerHTML = '每词采集深度 <span class="field-scope">1–40 页</span>';
+    ? "Bulk search videos by keyword and scrape comments via YouTube SSR + Innertube protocol, with automatic lossless merging for downloads"
+    : "Batch search videos by keyword and scrape comments";
+  if ($("nav-collections-label")) $("nav-collections-label").textContent = "Keyword collection";
+  if ($("col-content-limit-label")) $("col-content-limit-label").textContent = "Max posts per keyword";
+  if ($("col-page-limit-label")) $("col-page-limit-label").innerHTML = 'Scrape depth per keyword <span class="field-scope">Pages 1–40</span>';
   if ($("col-page-help")) $("col-page-help").textContent = channels
-    ? "一页对应一次微信原生 Finder 关键词搜索翻页请求。"
-    : (xhs || PLATFORM === "rednote") ? "一页对应一次搜索结果下滑或接口翻页。"
-    : PLATFORM === "bilibili" ? "一页对应一次 WBI 搜索接口翻页。"
-    : PLATFORM === "instagram" ? "一页对应一次 tags/sections 搜索接口翻页。"
-    : PLATFORM === "twitter" ? "一页对应一次 SearchTimeline 翻页。"
-    : PLATFORM === "facebook" ? "一页对应一次 Facebook 关键词搜索分页。"
-    : PLATFORM === "youtube" ? "一页对应一次 Innertube 搜索翻页请求。"
-    : "一页对应一次搜索结果下滑。";
+    ? "Each page corresponds to one WeChat native Finder keyword search pagination request."
+    : (xhs || PLATFORM === "rednote") ? "Each page corresponds to one scroll-down of search results or one API pagination."
+    : PLATFORM === "bilibili" ? "Each page corresponds to one WBI search API pagination."
+    : PLATFORM === "instagram" ? "Each page corresponds to one tags/sections search API pagination."
+    : PLATFORM === "twitter" ? "Each page corresponds to one SearchTimeline pagination."
+    : PLATFORM === "facebook" ? "Each page corresponds to one Facebook keyword search pagination."
+    : PLATFORM === "youtube" ? "Each page corresponds to one Innertube search pagination request."
+    : "Each page corresponds to one scroll-down of search results.";
   if ($("collection-callout-title")) $("collection-callout-title").textContent = channels
-    ? "连接本机已登录微信即可按关键词搜索、抓评论与解密下载（无需网页账号）"
-    : "作品上限、采集深度和停止条件任一满足即结束";
+    ? "Connect to the WeChat account logged in on this machine to search by keyword, capture comments, and decrypt downloads (no web account needed)"
+    : "Ends when any of the post limit, scrape depth, or stop condition is met";
   if ($("collection-callout-copy")) $("collection-callout-copy").textContent = channels
-    ? "视频号关键词搜索直接走「设置 → 视频号微信通道」一键连接的本机微信，无需登录创作者助手；如需追踪创作者主页请前往「主页作品监控」，查看自有作品请前往「数据与私信」。"
+    ? "Channels keyword search goes directly through the \"Settings → Channels WeChat channel\" one-click connects to the local WeChat, no login to the Creator Assistant required; to track creator profiles, go to \"Profile Content Monitoring\"; to view your own works, go to \"Data & Messages\"."
     : tiktok
-    ? "TikTok 当前默认 native：关键词、评论和二级回复均由离线签名 API 直连，全程不打开浏览器；只有在设置中手动选择 auto/browser 才会使用页面。持续追踪博主请前往「主页作品监控」。"
+    ? "TikTok currently defaults to native: keyword search, comments, and second-level replies all connect directly via the offline signing API without ever opening a browser; pages are only used if you manually select auto/browser in Settings. To keep tracking creators, go to \"Profile Post Monitoring\"."
     : PLATFORM === "bilibili"
-    ? "哔哩哔哩默认使用离线 WBI 签名 API 直连搜索视频、抓取主评论与楼中楼回复，并携带 Referer 下载渐进式 MP4 媒体；持续追踪 UP 主请前往「主页作品监控」。"
+    ? "By default, Bilibili uses the offline WBI signing API to search videos directly, fetch top-level comments and nested replies, and download progressive MP4 media with the Referer header; to keep tracking uploaders, go to 'Profile Works Monitoring'."
     : PLATFORM === "instagram"
-    ? "Instagram 默认使用 Mobile v1 / Web API 直连搜索标签与关键词、抓取评论与回复，并按序号保存单帖或混合轮播原图/视频；持续追踪创作者请前往「主页作品监控」。"
+    ? "By default, Instagram connects directly via Mobile v1 / Web API to search hashtags and keywords, scrape comments and replies, and save original photos/videos of single posts or mixed carousels in sequence; to keep tracking creators, go to \"Page Posts Monitoring\"."
     : PLATFORM === "twitter"
-    ? "Twitter 默认结合轻量 Syndication/REST 与独立浏览器拦截 GraphQL 时间线，支持关键词搜索与回复线程采集，并自动选取最高码率 MP4 与 ?name=orig 原图下载；持续追踪创作者请前往「主页作品监控」。"
+    ? "By default, Twitter combines lightweight Syndication/REST with a standalone browser to intercept the GraphQL timeline, supports keyword search and reply-thread collection, and automatically picks the highest-bitrate MP4 and ?name=orig original images for download; to keep tracking a creator, go to \"Profile post monitoring\"."
     : PLATFORM === "facebook"
-    ? "Facebook 采用 SSR/RelayModern 协议优先与独立隔离浏览器回退，支持关键词帖子搜索与评论抓取；纯文字帖子将自动标记跳过媒体下载。持续追踪主页/群组请前往「主页作品监控」。"
+    ? "Facebook prioritizes the SSR/RelayModern protocol with an isolated standalone browser as fallback, supporting keyword-based post search and comment scraping; text-only posts are automatically flagged to skip media download. To keep tracking Pages/Groups, go to \"Page Posts Monitoring\"."
     : PLATFORM === "youtube"
-    ? "YouTube 优先通过 SSR ytInitialData 与 Innertube Web (/youtubei/v1/*) 协议批量采集关键词视频及评论区，勾选下载后使用 yt-dlp + 内置 FFmpeg 无损合流保存 MP4；持续追踪频道请前往「主页作品监控」。"
+    ? "YouTube prioritizes SSR ytInitialData and the Innertube Web (/youtubei/v1/*) protocol to bulk-collect keyword videos and comment sections; with download checked, yt-dlp + built-in FFmpeg losslessly muxes and saves as MP4. To keep tracking channels, go to 'Home Works Monitoring'."
     : xhs || PLATFORM === "rednote"
-    ? `${platformName}关键词采集复用所选账号的可见浏览器或 API 读取模式；最新、类型、时间和数据门槛会在入库前复核；持续追踪博主请前往「主页作品监控」。`
+    ? `${platformName}Keyword collection reuses the selected account's visible browser or API reading mode; latest, type, time, and data thresholds are re-checked before saving; to keep tracking creators, go to 'Profile Post Monitoring'.`
     : PLATFORM === "kuaishou"
-      ? "快手关键词采集复用所选账号的登录浏览器，拦截页面签名后的搜索和评论响应；类型、时间和数据门槛会在入库前复核；持续追踪博主请前往「主页作品监控」。"
-      : "抖音关键词采集优先按全局读取模式执行，平台筛选后会在本地复核类型、时间和数据门槛；任务串行执行，可随时取消，已入库结果会保留。";
+      ? "Kuaishou keyword collection reuses the selected account's logged-in browser to intercept search and comment responses after page signing; type, time, and data thresholds are re-verified before saving; to keep tracking creators, go to \"Homepage Works Monitoring\"."
+      : "Douyin keyword collection runs in global read mode first; after platform filtering, type, time, and data thresholds are re-verified locally. Tasks run serially and can be canceled anytime; results already saved are retained.";
 }
 function collectionStatus(status) {
-  const labels = { pending: "等待中", running: "采集中", done: "已完成", partial: "部分完成", failed: "失败", canceled: "已取消" };
+  const labels = { pending: "Waiting", running: "Collecting", done: "Completed", partial: "Partially completed", failed: "Failed", canceled: "Canceled" };
   const classes = { pending: "pending", running: "downloading", done: "done", partial: "pending", failed: "failed", canceled: "skipped" };
   return { label: labels[status] || status, cls: classes[status] || "skipped" };
 }
@@ -11198,16 +11198,16 @@ async function createCollection() {
   const minLikes = Number($("col-min-likes").value || 0);
   const minComments = Number($("col-min-comments").value || 0);
   let valid = true;
-  valid = setFieldError($("col-keywords"), !keywords.length ? "请至少填写一个关键词" : keywords.length > 20 ? "单个任务最多 20 个关键词" : "") && valid;
+  valid = setFieldError($("col-keywords"), !keywords.length ? "Enter at least one keyword" : keywords.length > 20 ? "Up to 20 keywords per task" : "") && valid;
   valid = requiresAccount
-    ? setFieldError($("col-account"), !accountId ? "请选择一个已登录账号" : "") && valid
+    ? setFieldError($("col-account"), !accountId ? "Select a logged-in account" : "") && valid
     : setFieldError($("col-account"), "") && valid;
-  valid = setFieldError($("col-content-limit"), contentLimit < 1 || contentLimit > 100 ? "请输入 1–100" : "") && valid;
-  valid = setFieldError($("col-comment-limit"), commentLimit < 0 || commentLimit > 200 ? "请输入 0–200" : "") && valid;
-  valid = setFieldError($("col-page-limit"), pageLimit < 1 || pageLimit > 40 ? "请输入 1–40" : "") && valid;
-  valid = setFieldError($("col-stagnant-pages"), stagnantPages < 1 || stagnantPages > 8 ? "请输入 1–8" : "") && valid;
-  valid = setFieldError($("col-min-likes"), minLikes < 0 ? "请输入非负整数" : "") && valid;
-  valid = setFieldError($("col-min-comments"), minComments < 0 ? "请输入非负整数" : "") && valid;
+  valid = setFieldError($("col-content-limit"), contentLimit < 1 || contentLimit > 100 ? "Enter a value between 1–100" : "") && valid;
+  valid = setFieldError($("col-comment-limit"), commentLimit < 0 || commentLimit > 200 ? "Enter a value between 0–200" : "") && valid;
+  valid = setFieldError($("col-page-limit"), pageLimit < 1 || pageLimit > 40 ? "Enter a value between 1–40" : "") && valid;
+  valid = setFieldError($("col-stagnant-pages"), stagnantPages < 1 || stagnantPages > 8 ? "Enter a value between 1–8" : "") && valid;
+  valid = setFieldError($("col-min-likes"), minLikes < 0 ? "Enter a non-negative integer" : "") && valid;
+  valid = setFieldError($("col-min-comments"), minComments < 0 ? "Enter a non-negative integer" : "") && valid;
   if (!valid) {
     const form = $("col-keywords").closest(".card");
     const first = form?.querySelector('[aria-invalid="true"]');
@@ -11215,7 +11215,7 @@ async function createCollection() {
     return;
   }
   const btn = evtBtn();
-  await withBusy(btn, "创建中", async () => {
+  await withBusy(btn, "Creating…", async () => {
     try {
       const job = await api("/api/collections", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -11238,15 +11238,15 @@ async function createCollection() {
           download_dir: $("col-download").checked ? $("col-download-dir").value.trim() : "",
         }),
       });
-      $("col-create-msg").textContent = `任务 #${job.id} 已进入队列`;
+      $("col-create-msg").textContent = `Task #${job.id} Queued`;
       $("col-keywords").value = "";
       if ($("col-dl-keywords")) $("col-dl-keywords").value = "";
-      toast("关键词采集任务已创建", "ok");
+      toast("Keyword collection task created", "ok");
       globalThis.CreatorHubWorkbench?.completed?.("collections");
       await refreshCollections();
     } catch (e) {
-      $("col-create-msg").textContent = "创建失败：" + e.message;
-      toast("创建失败：" + e.message, "err");
+      $("col-create-msg").textContent = "Failed to create:" + e.message;
+      toast("Failed to create:" + e.message, "err");
     }
   });
 }
@@ -11258,7 +11258,7 @@ function collectionTaskSkeleton(count = 3) {
 }
 function collectionTaskEmpty() {
   return `<div class="empty collection-task-empty"><div class="empty-ic">${ic("i-hash")}</div>
-    <div class="empty-t">还没有关键词采集任务</div><div class="empty-sub">输入搜索关键词即可批量采集作品、评论与媒体。</div><button class="ghost sm" data-open-composer="collections">新建关键词采集</button></div>`;
+    <div class="empty-t">No keyword collection tasks yet</div><div class="empty-sub">Enter search keywords to bulk-collect posts, comments, and media.</div><button class="ghost sm" data-open-composer="collections">New keyword collection</button></div>`;
 }
 function collectionProgress(job) {
   if (job.status === "done") return 100;
@@ -11341,15 +11341,15 @@ function updateCollectionSelBar() {
   const countEl = $("collection-selcount"), bar = $("collection-selbar");
   if (countEl) {
     countEl.textContent = (n && selectedInView !== n)
-      ? `已选 ${n} 项（当前视图 ${selectedInView} 项）`
-      : `已选 ${n} 项`;
+      ? `Selected ${n}  items (current view ${selectedInView}  items)`
+      : `Selected ${n} items`;
   }
   if (bar) bar.style.display = n ? "inline-flex" : "none";
   const barWrap = $("collection-bulk-bar") || bar?.closest?.(".wb-bulk-bar");
   if (barWrap) barWrap.hidden = !n;
   const btn = $("collection-selall-btn");
   if (btn) {
-    btn.textContent = allSel ? "取消全选" : "全选";
+    btn.textContent = allSel ? "Deselect all" : "Select all";
     btn.disabled = ids.length === 0;
   }
 }
@@ -11358,12 +11358,12 @@ async function collectionBatchDelete() {
   const ids = [...selCollection];
   const btn = evtBtn();
   if (!await uiConfirm({
-    title: "批量删除采集任务",
-    message: `确认删除选中的 ${ids.length} 个采集任务及其作品、评论记录吗？本地已下载文件不会被删除。`,
-    okText: "删除",
+    title: "Bulk delete collection tasks",
+    message: `Are you sure you want to delete the selected $?{ids.length}  collection tasks and their posts and comment records? Locally downloaded files will not be deleted.`,
+    okText: "Delete",
     danger: true,
   })) return;
-  await withBusy(btn, "删除中", async () => {
+  await withBusy(btn, "Deleting…", async () => {
     try {
       const r = await api("/api/collections/batch-delete", {
         method: "POST",
@@ -11382,15 +11382,15 @@ async function collectionBatchDelete() {
         closeCollectionResults();
       }
       if (deleted > 0 && skipped > 0) {
-        toast(`已删除 ${deleted} 个采集任务，另有 ${skipped} 个正在执行中已跳过（请先取消）`, "info", 6000);
+        toast(`Deleted ${deleted}  collection tasks, plus ${skipped}  are currently running and were skipped (cancel them first)`, "info", 6000);
       } else if (deleted === 0 && skipped > 0) {
-        toast(`所选 ${skipped} 个任务正在执行中，请先取消后再删除`, "err", 5000);
+        toast(`Selected ${skipped}  tasks are running; cancel them before deleting`, "err", 5000);
       } else {
-        toast(`已删除 ${deleted} 个采集任务，本地文件已保留`, "ok");
+        toast(`Deleted ${deleted}  collection tasks; local files have been kept`, "ok");
       }
       await refreshCollections();
     } catch (e) {
-      toast("批量删除失败：" + e.message, "err");
+      toast("Bulk delete failed:" + e.message, "err");
     }
   });
 }
@@ -11400,11 +11400,11 @@ function renderCollectionJobs() {
     const status = collectionStatus(job.status);
     const percent = collectionProgress(job);
     const isLegacySource = (job.source_type || "keyword") !== "keyword";
-    const sourceLabel = isLegacySource ? "历史来源（已下线）" : "关键词";
-    const keywordProgress = `${Number(job.processed_keyword_count || 0)}/${Number(job.total_keyword_count || 0)} ${isLegacySource ? "来源" : "关键词"}`;
+    const sourceLabel = isLegacySource ? "Historical sources (discontinued)" : "Keywords";
+    const keywordProgress = `${Number(job.processed_keyword_count || 0)}/${Number(job.total_keyword_count || 0)} ${isLegacySource ? "Source" : "Keywords"}`;
     const itemProgress = Number(job.current_item_total || 0) > 0
-      ? ` · 当前作品 ${Number(job.current_item_index || 0)}/${Number(job.current_item_total || 0)}` : "";
-    const sourceValues = !isLegacySource ? (job.keywords || []) : [job.source_name || "历史采集来源"];
+      ? ` · Current post ${Number(job.current_item_index || 0)}/${Number(job.current_item_total || 0)}` : "";
+    const sourceValues = !isLegacySource ? (job.keywords || []) : [job.source_name || "Historical collection sources"];
     const keywords = sourceValues.slice(0, 5).map(k => `<span class="meta-chip">${esc(k)}</span>`).join("") +
       (sourceValues.length > 5 ? `<span class="meta-chip more">+${sourceValues.length - 5}</span>` : "");
     const canCancel = ["pending", "running"].includes(job.status);
@@ -11414,12 +11414,12 @@ function renderCollectionJobs() {
     const isSelected = !isRunning && selCollection.has(job.id);
     const needsManualClear = !!(job.manual_review_required && Number(job.account_id) > 0);
     const errorText = collectionLastError(job);
-    const sortLabel = { general: "综合", latest: "最新", most_liked: "最多点赞" }[job.search_sort] || "综合";
-    const timeLabel = { all: "不限时间", day: "一天内", week: "一周内", half_year: "半年内" }[job.publish_time] || "不限时间";
-    const typeLabel = { all: "全部类型", video: "视频", images: "图文" }[job.content_type] || "全部类型";
-    const threshold = [Number(job.min_likes) > 0 ? `≥${fmtNum(job.min_likes)} 赞` : "", Number(job.min_comments) > 0 ? `≥${fmtNum(job.min_comments)} 评` : ""].filter(Boolean).join(" · ");
+    const sortLabel = { general: "Overall", latest: "Newest", most_liked: "Most likes" }[job.search_sort] || "Overall";
+    const timeLabel = { all: "No time limit", day: "Within a day", week: "Within a week", half_year: "Within 6 months" }[job.publish_time] || "No time limit";
+    const typeLabel = { all: "All types", video: "Video", images: "Image-text" }[job.content_type] || "All types";
+    const threshold = [Number(job.min_likes) > 0 ? `≥${fmtNum(job.min_likes)} Likes` : "", Number(job.min_comments) > 0 ? `≥${fmtNum(job.min_comments)} Comment` : ""].filter(Boolean).join(" · ");
     const dlKwSummary = job.download_media && Array.isArray(job.download_keywords) && job.download_keywords.length
-      ? `（下载词：${esc(job.download_keywords.join("/"))}）` : "";
+      ? `(Download keyword: ${esc(job.download_keywords.join("/"))}）` : "";
     const live = window.CreatorHubProgress?.getTask?.("collection:" + job.id);
     const useLive = live && ["queued", "running", "blocked", "waiting_user"].includes(live.status) && ["pending", "running"].includes(job.status);
     const livePct = useLive && live.determinate && live.percent !== null && live.percent !== undefined && Number.isFinite(Number(live.percent))
@@ -11427,30 +11427,30 @@ function renderCollectionJobs() {
       : null;
     const isIndeterminate = isRunning && (useLive ? !live.determinate : (percent === 0 && !Number(job.current_item_total || 0)));
     const displayPercent = livePct !== null ? livePct : percent;
-    const stepText = (useLive && live.phase_label) ? live.phase_label : (job.current_step || "等待执行");
+    const stepText = (useLive && live.phase_label) ? live.phase_label : (job.current_step || "Waiting to execute");
     const liveEta = useLive && live.eta_seconds ? (window.CreatorHubProgress?.fmtEta?.(live.eta_seconds) || "") : "";
     const dlInfo = (useLive && live.metrics && Number(live.metrics.dl_total || 0) > 0)
-      ? ` · 媒体 ${Number(live.metrics.dl_done || 0)}/${Number(live.metrics.dl_total || 0)}` : "";
+      ? ` · Media ${Number(live.metrics.dl_done || 0)}/${Number(live.metrics.dl_total || 0)}` : "";
     const liveMetaParts = [
       keywordProgress + itemProgress,
-      `已采 ${fmtNum(useLive && live.metrics ? live.metrics.content_count : job.content_count)} 作品 / ${fmtNum(useLive && live.metrics ? live.metrics.comment_count : job.comment_count)} 评论`,
+      `Collected ${fmtNum(useLive && live.metrics ? live.metrics.content_count : job.content_count)} Posts / ${fmtNum(useLive && live.metrics ? live.metrics.comment_count : job.comment_count)} Comment`,
       dlInfo ? dlInfo.slice(3) : "",
       liveEta,
     ].filter(Boolean).join(" · ");
-    return `<article class="collection-task${isSelected ? " is-selected" : ""}" role="listitem" data-job-id="${job.id}" aria-label="任务 ${job.id}，${status.label}">
-      <div class="collection-task-meta"><div class="collection-task-meta-head"><label class="collection-task-check${isRunning ? " is-disabled" : ""}" title="${isRunning ? "正在执行中的任务需先取消后再删除" : `选择采集任务 #${job.id}`}"><input type="checkbox" data-id="${job.id}" aria-label="选择采集任务 #${job.id}" onchange="collectionToggleOne(${job.id}, this.checked)"${isSelected ? " checked" : ""}${isRunning ? " disabled" : ""}></label><div><span class="collection-task-label">任务状态</span><span class="pill ${status.cls}">${status.label}</span></div></div><time class="collection-task-created" datetime="${esc(job.created_at || "")}">${collectionDate(job.created_at)}</time></div>
-      <div class="collection-task-keywords"><span class="collection-task-label">${sourceLabel}</span><div class="keyword-stack">${keywords}</div>${job.current_keyword ? `<div class="collection-step" data-col-kw>当前：${esc(job.current_keyword)}</div>` : ""}</div>
-      <div class="collection-task-config"><span class="collection-task-label">采集配置</span><div class="collection-task-config-main">${job.max_contents_per_keyword} 作品/${job.source_type === "keyword" ? "词" : "来源"} · ${job.max_pages_per_keyword || 12} 深度页${job.source_type === "keyword" ? ` · ${sortLabel}` : ""}</div><div class="collection-task-config-sub">${timeLabel} · ${typeLabel}${threshold ? ` · ${threshold}` : ""} · ${job.max_comments_per_content} 评论/作品<br>${job.include_replies ? "含二级评论 · " : ""}${job.download_media ? "下载媒体" : "仅采数据"}${dlKwSummary} · 连续 ${job.stagnant_pages || 3} 页无新增停止</div></div>
-      <div class="collection-task-progress"><span class="collection-task-label">执行进度</span><div class="job-progress"><div class="job-progress-head"><span data-col-step>${esc(stepText)}</span><b class="progress-num" data-col-pct>${isIndeterminate ? "进行中" : `${displayPercent}%`}</b></div><div class="progress-track${isIndeterminate ? " is-indeterminate" : ""}" data-col-track role="progressbar" aria-label="任务 ${job.id} 进度" aria-valuemin="0" aria-valuemax="100"${isIndeterminate ? "" : ` aria-valuenow="${displayPercent}"`}><div class="progress-fill" data-col-fill style="${isIndeterminate ? "" : `width:${displayPercent}%`}"></div></div><div class="collection-step progress-num" data-col-meta>${esc(liveMetaParts)}</div></div></div>
-      ${job.error_count ? `<button type="button" class="collection-task-error" onclick="openCollectionResults(${job.id})" title="${esc(errorText)}">${ic("i-info")}<span class="collection-task-error-text">${job.error_count} 条异常 · ${esc(errorText)}</span><span class="collection-task-error-link">查看详情</span></button>` : ""}
-      <div class="collection-task-actions" aria-label="任务 ${job.id} 操作">
-        <button type="button" class="sm collection-task-primary" onclick="openCollectionResults(${job.id})">${ic("i-eye")}查看结果</button>
-        ${needsManualClear ? `<button type="button" class="ghost sm" onclick="openCollectionVerifyBrowser(${job.id})" title="直接打开对应搜索/站点页面检查并完成验证">打开验证页</button><button type="button" class="ghost sm" onclick="clearRiskAccount(${job.account_id})" title="确认验证已完成或无需验证后，解除风控并立即恢复任务">解除风控继续</button>` : ""}
-        ${canEdit ? `<button type="button" class="ghost sm" onclick="editCollection(${job.id})">${ic("i-settings")}编辑</button>` : ""}
-        <button type="button" class="ghost sm" onclick="exportCollection(${job.id}, this)"${job.content_count ? "" : " disabled"}>${ic("i-download")}导出</button>
-        ${canCancel ? `<button type="button" class="ghost sm" onclick="cancelCollection(${job.id})">${ic("i-x")}取消任务</button>` : ""}
-        ${canRetry ? `<button type="button" class="ghost sm" onclick="retryCollection(${job.id})">${ic("i-play")}续跑</button>` : ""}
-        ${job.status !== "running" ? `<button type="button" class="ghost sm danger collection-task-delete" onclick="deleteCollection(${job.id})" aria-label="删除任务 ${job.id}">${ic("i-trash")}删除</button>` : ""}
+    return `<article class="collection-task${isSelected ? " is-selected" : ""}" role="listitem" data-job-id="${job.id}" aria-label="Task ${job.id}，${status.label}">
+      <div class="collection-task-meta"><div class="collection-task-meta-head"><label class="collection-task-check${isRunning ? " is-disabled" : ""}" title="${isRunning ? "Running tasks must be canceled before they can be deleted" : `Select collection task #${job.id}`}"><input type="checkbox" data-id="${job.id}" aria-label="Select collection task #${job.id}" onchange="collectionToggleOne(${job.id}, this.checked)"${isSelected ? " checked" : ""}${isRunning ? " disabled" : ""}></label><div><span class="collection-task-label">Task Status</span><span class="pill ${status.cls}">${status.label}</span></div></div><time class="collection-task-created" datetime="${esc(job.created_at || "")}">${collectionDate(job.created_at)}</time></div>
+      <div class="collection-task-keywords"><span class="collection-task-label">${sourceLabel}</span><div class="keyword-stack">${keywords}</div>${job.current_keyword ? `<div class="collection-step" data-col-kw>Current: ${esc(job.current_keyword)}</div>` : ""}</div>
+      <div class="collection-task-config"><span class="collection-task-label">Collection Settings</span><div class="collection-task-config-main">${job.max_contents_per_keyword} Posts/${job.source_type === "keyword" ? "Words" : "Source"} · ${job.max_pages_per_keyword || 12} Deep page ${job.source_type === "keyword" ? ` · ${sortLabel}` : ""}</div><div class="collection-task-config-sub">${timeLabel} · ${typeLabel}${threshold ? ` · ${threshold}` : ""} · ${job.max_comments_per_content} Comments/Posts<br>${job.include_replies ? "Includes replies · " : ""}${job.download_media ? "Download media" : "Data collection only"}${dlKwSummary} · Consecutive ${job.stagnant_pages || 3} Stop when a page has no new items</div></div>
+      <div class="collection-task-progress"><span class="collection-task-label">Execution progress</span><div class="job-progress"><div class="job-progress-head"><span data-col-step>${esc(stepText)}</span><b class="progress-num" data-col-pct>${isIndeterminate ? "In progress" : `${displayPercent}%`}</b></div><div class="progress-track${isIndeterminate ? " is-indeterminate" : ""}" data-col-track role="progressbar" aria-label="Task ${job.id} Progress" aria-valuemin="0" aria-valuemax="100"${isIndeterminate ? "" : ` aria-valuenow="${displayPercent}"`}><div class="progress-fill" data-col-fill style="${isIndeterminate ? "" : `width:${displayPercent}%`}"></div></div><div class="collection-step progress-num" data-col-meta>${esc(liveMetaParts)}</div></div></div>
+      ${job.error_count ? `<button type="button" class="collection-task-error" onclick="openCollectionResults(${job.id})" title="${esc(errorText)}">${ic("i-info")}<span class="collection-task-error-text">${job.error_count} errors · ${esc(errorText)}</span><span class="collection-task-error-link">View details</span></button>` : ""}
+      <div class="collection-task-actions" aria-label="Task ${job.id} Actions">
+        <button type="button" class="sm collection-task-primary" onclick="openCollectionResults(${job.id})">${ic("i-eye")}View results</button>
+        ${needsManualClear ? `<button type="button" class="ghost sm" onclick="openCollectionVerifyBrowser(${job.id})" title="Open the corresponding search/site page directly to check and complete verification">Open verification page</button><button type="button" class="ghost sm" onclick="clearRiskAccount(${job.account_id})" title="After confirming verification is complete or not required, lift risk control and resume tasks immediately">Release risk control to continue</button>` : ""}
+        ${canEdit ? `<button type="button" class="ghost sm" onclick="editCollection(${job.id})">${ic("i-settings")}Edit</button>` : ""}
+        <button type="button" class="ghost sm" onclick="exportCollection(${job.id}, this)"${job.content_count ? "" : " disabled"}>${ic("i-download")}Export</button>
+        ${canCancel ? `<button type="button" class="ghost sm" onclick="cancelCollection(${job.id})">${ic("i-x")}Cancel task</button>` : ""}
+        ${canRetry ? `<button type="button" class="ghost sm" onclick="retryCollection(${job.id})">${ic("i-play")}Resume</button>` : ""}
+        ${job.status !== "running" ? `<button type="button" class="ghost sm danger collection-task-delete" onclick="deleteCollection(${job.id})" aria-label="Delete task ${job.id}">${ic("i-trash")}Delete</button>` : ""}
       </div>
     </article>`;
   }).join("") || collectionTaskEmpty();
@@ -11488,7 +11488,7 @@ window.addEventListener("creatorhub:progress:update", e => {
   const stepEl = card.querySelector("[data-col-step]");
   if (stepEl && task.phase_label) stepEl.textContent = task.phase_label;
   const pctEl = card.querySelector("[data-col-pct]");
-  if (pctEl) pctEl.textContent = indet ? "进行中" : `${pct}%`;
+  if (pctEl) pctEl.textContent = indet ? "In progress" : `${pct}%`;
   const trackEl = card.querySelector("[data-col-track]");
   const fillEl = card.querySelector("[data-col-fill]");
   if (trackEl) {
@@ -11500,21 +11500,21 @@ window.addEventListener("creatorhub:progress:update", e => {
   const metaEl = card.querySelector("[data-col-meta]");
   if (metaEl && task.metrics) {
     const m = task.metrics;
-    const sourceLabel = job?.source_type === "keyword" ? "关键词" : "来源";
+    const sourceLabel = job?.source_type === "keyword" ? "Keywords" : "Source";
     const kwStr = `${Number(m.processed_keyword_count || 0)}/${Number(m.total_keyword_count || 1)} ${sourceLabel}`;
     const itemStr = Number(m.current_item_total || 0) > 0
-      ? ` · 当前作品 ${Number(m.current_item_index || 0)}/${Number(m.current_item_total || 0)}` : "";
-    const dlStr = Number(m.dl_total || 0) > 0 ? `媒体 ${Number(m.dl_done || 0)}/${Number(m.dl_total || 0)}` : "";
+      ? ` · Current post ${Number(m.current_item_index || 0)}/${Number(m.current_item_total || 0)}` : "";
+    const dlStr = Number(m.dl_total || 0) > 0 ? `Media ${Number(m.dl_done || 0)}/${Number(m.dl_total || 0)}` : "";
     const etaStr = task.eta_seconds ? (window.CreatorHubProgress?.fmtEta?.(task.eta_seconds) || "") : "";
     metaEl.textContent = [
       kwStr + itemStr,
-      `已采 ${fmtNum(m.content_count || 0)} 作品 / ${fmtNum(m.comment_count || 0)} 评论`,
+      `Collected ${fmtNum(m.content_count || 0)} Posts / ${fmtNum(m.comment_count || 0)} Comment`,
       dlStr,
       etaStr,
     ].filter(Boolean).join(" · ");
   }
   const kwEl = card.querySelector("[data-col-kw]");
-  if (kwEl && task.extra?.current_keyword) kwEl.textContent = "当前：" + task.extra.current_keyword;
+  if (kwEl && task.extra?.current_keyword) kwEl.textContent = "Current:" + task.extra.current_keyword;
 });
 async function refreshCollections() {
   const isCurrent = beginViewRequest("collections");
@@ -11542,17 +11542,17 @@ async function refreshCollections() {
       else closeCollectionResults();
     }
   } catch (e) {
-    if (isCurrent() && CURRENT_TAB === "collections") toast("采集任务刷新失败：" + e.message, "err");
+    if (isCurrent() && CURRENT_TAB === "collections") toast("Failed to refresh collection tasks:" + e.message, "err");
   }
 }
 async function editCollection(jobId, draft = null) {
   const job = COLLECTION_JOBS.find(item => item.id === Number(jobId));
   if (!job) return;
   if ((job.source_type || "keyword") !== "keyword") {
-    toast("历史非关键词采集任务已下线，请新建关键词采集或前往「主页作品监控」", "info", 4500);
+    toast("Historical non-keyword collection tasks have been discontinued. Please create a new keyword collection or go to 'Profile Posts Monitoring'.", "info", 4500);
     return;
   }
-  const platformName = PF_NAME[job.platform] || "平台";
+  const platformName = PF_NAME[job.platform] || "Platform";
   const accounts = _preferCrawlAccounts(ACCOUNTS.filter(a => a.platform === job.platform && a.status !== "invalid" && a.has_storage));
   const supportsQuality = QUALITY_PLATFORMS.includes(job.platform);
   const initial = draft || {
@@ -11592,36 +11592,36 @@ async function editCollection(jobId, draft = null) {
   const value = await new Promise(resolve => {
     _uiResolve = resolve; _uiCancelVal = null;
     $("ui-body").innerHTML = `
-      <fieldset class="ui-form-group"><legend>关键词与账号</legend>
-      <div class="form-field"><label for="ecol-keywords">关键词 <span class="field-scope">最多 20 个</span></label>
-        <textarea id="ecol-keywords" rows="5" placeholder="每行一个关键词">${esc(initial.keywords)}</textarea></div>
+      <fieldset class="ui-form-group"><legend>Keywords & accounts</legend>
+      <div class="form-field"><label for="ecol-keywords">Keywords <span class="field-scope">Up to 20</span></label>
+        <textarea id="ecol-keywords" rows="5" placeholder="One keyword per line">${esc(initial.keywords)}</textarea></div>
       <div class="form-grid">
         ${collectionRequiresAccount(job.platform)
-          ? `<div class="form-field"><label for="ecol-account">使用账号</label><select id="ecol-account">${accOptions(accounts, accounts.length ? `请选择${platformName}账号` : `暂无可用${platformName}账号`, { preferCrawler: true })}</select></div>`
+          ? `<div class="form-field"><label for="ecol-account">Use account</label><select id="ecol-account">${accOptions(accounts, accounts.length ? `Please select ${platformName}Account` : `No available ${platformName}Account`, { preferCrawler: true })}</select></div>`
           : ""}
-        ${supportsQuality ? '<div class="form-field" id="ecol-quality-wrap"><label for="ecol-quality">视频画质</label><select id="ecol-quality"><option value="highest">原画 / 最高</option><option value="1080">1080P</option><option value="720">720P</option><option value="540">540P</option><option value="lowest">最低省流</option></select></div>' : ""}
-        <div class="form-field"><label for="ecol-content-limit">每词作品上限</label><input id="ecol-content-limit" type="number" min="1" max="100" value="${Number(initial.max_contents_per_keyword) || 20}"></div>
-        <div class="form-field"><label for="ecol-comment-limit">每作品评论上限</label><input id="ecol-comment-limit" type="number" min="0" max="200" value="${Number(initial.max_comments_per_content) || 0}"></div>
+        ${supportsQuality ? '<div class="form-field" id="ecol-quality-wrap"><label for="ecol-quality">Video quality</label><select id="ecol-quality"><option value="highest">Original / Highest</option><option value="1080">1080P</option><option value="720">720P</option><option value="540">540P</option><option value="lowest">Minimum data saving</option></select></div>' : ""}
+        <div class="form-field"><label for="ecol-content-limit">Max posts per keyword</label><input id="ecol-content-limit" type="number" min="1" max="100" value="${Number(initial.max_contents_per_keyword) || 20}"></div>
+        <div class="form-field"><label for="ecol-comment-limit">Max comments per post</label><input id="ecol-comment-limit" type="number" min="0" max="200" value="${Number(initial.max_comments_per_content) || 0}"></div>
       </div>
       </fieldset>
-      <fieldset class="ui-form-group"><legend>搜索与停止条件</legend>
+      <fieldset class="ui-form-group"><legend>Search & stop conditions</legend>
       <div class="form-grid collection-filter-grid">
-        <div class="form-field"><label for="ecol-page-limit">每词采集深度</label><input id="ecol-page-limit" type="number" min="1" max="40" value="${Number(initial.max_pages_per_keyword) || 12}"></div>
-        <div class="form-field"><label for="ecol-sort">搜索排序</label><select id="ecol-sort"><option value="general">综合排序</option><option value="latest">最新发布</option><option value="most_liked">最多点赞</option></select></div>
-        <div class="form-field"><label for="ecol-publish-time">发布时间</label><select id="ecol-publish-time"><option value="all">不限</option><option value="day">一天内</option><option value="week">一周内</option><option value="half_year">半年内</option></select></div>
-        <div class="form-field"><label for="ecol-content-type">内容类型</label><select id="ecol-content-type"><option value="all">全部作品</option><option value="video">视频</option><option value="images">图文 / 图集</option></select></div>
-        <div class="form-field"><label for="ecol-min-likes">最低点赞数</label><input id="ecol-min-likes" type="number" min="0" value="${Number(initial.min_likes) || 0}"></div>
-        <div class="form-field"><label for="ecol-min-comments">最低评论数</label><input id="ecol-min-comments" type="number" min="0" value="${Number(initial.min_comments) || 0}"></div>
-        <div class="form-field"><label for="ecol-stagnant-pages">连续无新增停止</label><input id="ecol-stagnant-pages" type="number" min="1" max="8" value="${Number(initial.stagnant_pages) || 3}"></div>
+        <div class="form-field"><label for="ecol-page-limit">Scrape depth per keyword</label><input id="ecol-page-limit" type="number" min="1" max="40" value="${Number(initial.max_pages_per_keyword) || 12}"></div>
+        <div class="form-field"><label for="ecol-sort">Search & sort</label><select id="ecol-sort"><option value="general">Overall ranking</option><option value="latest">Newest posts</option><option value="most_liked">Most likes</option></select></div>
+        <div class="form-field"><label for="ecol-publish-time">Publish time</label><select id="ecol-publish-time"><option value="all">Unlimited</option><option value="day">Within a day</option><option value="week">Within a week</option><option value="half_year">Within 6 months</option></select></div>
+        <div class="form-field"><label for="ecol-content-type">Content type</label><select id="ecol-content-type"><option value="all">All posts</option><option value="video">Video</option><option value="images">Image-text / Gallery</option></select></div>
+        <div class="form-field"><label for="ecol-min-likes">Minimum like count</label><input id="ecol-min-likes" type="number" min="0" value="${Number(initial.min_likes) || 0}"></div>
+        <div class="form-field"><label for="ecol-min-comments">Minimum comment count</label><input id="ecol-min-comments" type="number" min="0" value="${Number(initial.min_comments) || 0}"></div>
+        <div class="form-field"><label for="ecol-stagnant-pages">Stop after consecutive no-new-items</label><input id="ecol-stagnant-pages" type="number" min="1" max="8" value="${Number(initial.stagnant_pages) || 3}"></div>
       </div>
       </fieldset>
-      <fieldset class="ui-form-group"><legend>评论与下载</legend>
-      <div class="option-grid" aria-label="采集选项">
-        <label class="switch-row"><input type="checkbox" id="ecol-download"${initial.download_media ? " checked" : ""}><span class="switch-copy"><b>下载媒体</b><span>保存视频、图集和封面来源</span></span></label>
-        <label class="switch-row" id="ecol-replies-row"><input type="checkbox" id="ecol-replies"${initial.include_replies ? " checked" : ""}><span class="switch-copy"><b>包含二级评论</b><span>采集${platformName}当前可返回的回复</span></span></label>
+      <fieldset class="ui-form-group"><legend>Comment & download</legend>
+      <div class="option-grid" aria-label="Collection Options">
+        <label class="switch-row"><input type="checkbox" id="ecol-download"${initial.download_media ? " checked" : ""}><span class="switch-copy"><b>Download media</b><span>Save video, gallery, and cover sources</span></span></label>
+        <label class="switch-row" id="ecol-replies-row"><input type="checkbox" id="ecol-replies"${initial.include_replies ? " checked" : ""}><span class="switch-copy"><b>Include second-level comments</b><span>Collect ${platformName}Currently returnable replies</span></span></label>
       </div>
-      <div class="form-field" id="ecol-dl-keywords-wrap" style="display:${initial.download_media ? "" : "none"}"><label for="ecol-dl-keywords">下载关键词过滤（可选） <span class="field-scope">留空下载全部</span></label><input id="ecol-dl-keywords" maxlength="600" value="${esc(initial.download_keywords || "")}" placeholder="多个词用逗号分隔，任一命中即下载，不区分大小写"></div>
-      <div class="form-field" id="ecol-dir-wrap" style="display:${initial.download_media ? "" : "none"}"><label for="ecol-download-dir">下载目录（可选）</label><input id="ecol-download-dir" value="${esc(initial.download_dir)}" placeholder="留空使用默认目录"></div>
+      <div class="form-field" id="ecol-dl-keywords-wrap" style="display:${initial.download_media ? "" : "none"}"><label for="ecol-dl-keywords">Download keyword filter (optional) <span class="field-scope">Leave blank to download all</span></label><input id="ecol-dl-keywords" maxlength="600" value="${esc(initial.download_keywords || "")}" placeholder="Separate multiple terms with commas; downloads on any match, case-insensitive"></div>
+      <div class="form-field" id="ecol-dir-wrap" style="display:${initial.download_media ? "" : "none"}"><label for="ecol-download-dir">Download directory (optional)</label><input id="ecol-download-dir" value="${esc(initial.download_dir)}" placeholder="Leave blank to use the default directory"></div>
       </fieldset>`;
     if ($("ecol-account")) $("ecol-account").value = String(initial.account_id || "");
     if ($("ecol-quality")) $("ecol-quality").value = initial.video_quality || "highest";
@@ -11658,18 +11658,18 @@ async function editCollection(jobId, draft = null) {
         download_dir: dlOn ? $("ecol-download-dir").value.trim() : "",
       };
     };
-    _uiOpen(`编辑关键词采集任务 #${job.id}`, "已有作品和评论会保留。保存后点击「续跑」应用新配置，系统会自动去重。", {
-      okText: "保存配置", wide: true, icon: "i-library",
+    _uiOpen(`Edit keyword scraping task #${job.id}`, "Existing works and comments will be retained. After saving, click \"Resume\" to apply the new configuration; the system will automatically deduplicate.", {
+      okText: "Save configuration", wide: true, icon: "i-library",
       submit: value => {
         const keywords = parseCollectionKeywords(value.keywords);
-        if (!keywords.length) uiEditorError("请至少填写一个关键词", "ecol-keywords");
-        if (keywords.length > 20) uiEditorError("单个任务最多 20 个关键词", "ecol-keywords");
-        if (collectionRequiresAccount(job.platform) && !value.account_id) uiEditorError(`请选择一个可用${platformName}账号`, "ecol-account");
-        if (value.max_contents_per_keyword < 1 || value.max_contents_per_keyword > 100) uiEditorError("每词作品上限须为 1–100", "ecol-content-limit");
-        if (value.max_pages_per_keyword < 1 || value.max_pages_per_keyword > 40) uiEditorError("每词采集深度须为 1–40 页", "ecol-page-limit");
-        if (value.stagnant_pages < 1 || value.stagnant_pages > 8) uiEditorError("连续无新增停止阈值须为 1–8 页", "ecol-stagnant-pages");
-        if (value.min_likes < 0 || value.min_comments < 0) uiEditorError("点赞和评论门槛须为非负整数", "ecol-min-likes");
-        if (value.max_comments_per_content < 0 || value.max_comments_per_content > 200) uiEditorError("每作品评论上限须为 0–200", "ecol-comment-limit");
+        if (!keywords.length) uiEditorError("Enter at least one keyword", "ecol-keywords");
+        if (keywords.length > 20) uiEditorError("Up to 20 keywords per task", "ecol-keywords");
+        if (collectionRequiresAccount(job.platform) && !value.account_id) uiEditorError(`Please select an available ${platformName}Account`, "ecol-account");
+        if (value.max_contents_per_keyword < 1 || value.max_contents_per_keyword > 100) uiEditorError("Max posts per keyword must be 1–100", "ecol-content-limit");
+        if (value.max_pages_per_keyword < 1 || value.max_pages_per_keyword > 40) uiEditorError("Scrape depth per keyword must be 1–40 pages", "ecol-page-limit");
+        if (value.stagnant_pages < 1 || value.stagnant_pages > 8) uiEditorError("The consecutive no-new-item stop threshold must be 1–8 pages", "ecol-stagnant-pages");
+        if (value.min_likes < 0 || value.min_comments < 0) uiEditorError("Like and comment thresholds must be non-negative integers", "ecol-min-likes");
+        if (value.max_comments_per_content < 0 || value.max_comments_per_content > 200) uiEditorError("Max comments per post must be 0–200", "ecol-comment-limit");
         return api(`/api/collections/${job.id}`, {
           method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...value, platform: job.platform, keywords }),
         });
@@ -11677,7 +11677,7 @@ async function editCollection(jobId, draft = null) {
     });
   });
   if (value === null) return;
-  toast("任务配置已保存，点击“续跑”后生效", "ok"); refreshCollections();
+  toast("Task configuration saved. Click“Resume”Take effect after", "ok"); refreshCollections();
 }
 function updateCollectionResultStats(job) {
   if (!job) return;
@@ -11687,9 +11687,9 @@ function updateCollectionResultStats(job) {
   const errorBox = $("collection-results-error");
   const errorText = collectionLastError(job);
   errorBox.style.display = errorText ? "" : "none";
-  errorBox.textContent = errorText ? `最近异常：${errorText}` : "";
-  $("collection-results-title").childNodes[0].nodeValue = `任务 #${job.id} 采集结果 `;
-  $("collection-results-sub").textContent = `${job.source_type === "keyword" ? (job.keywords || []).join("、") : (job.source_name || "收藏来源")} · ${collectionStatus(job.status).label}`;
+  errorBox.textContent = errorText ? `Recent error: ${errorText}` : "";
+  $("collection-results-title").childNodes[0].nodeValue = `Task #${job.id} Collection Results `;
+  $("collection-results-sub").textContent = `${job.source_type === "keyword" ? (job.keywords || []).join("、") : (job.source_name || "Favorite source")} · ${collectionStatus(job.status).label}`;
 }
 async function openCollectionResults(jobId) {
   const btn = evtBtn();
@@ -11714,7 +11714,7 @@ async function openCollectionResults(jobId) {
     $("collection-results-card").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
     return;
   }
-  await withBusy(btn, "加载中", async () => {
+  await withBusy(btn, "Loading", async () => {
     await loadCollectionContents(1, sameRenderedJob);
     const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     $("collection-results-card").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
@@ -11742,60 +11742,60 @@ function collectionFileDisplay(item) {
   const path = String(item.local_path || "").trim();
   const pathMeta = contentPathMeta(item);
   const count = Number(item.media_count || 0);
-  const name = count > 1 ? `${count} 个媒体文件` : (pathMeta ? pathMeta.name + (pathMeta.ext ? `.${pathMeta.ext}` : "") : "本地媒体");
+  const name = count > 1 ? `${count}  media files` : (pathMeta ? pathMeta.name + (pathMeta.ext ? `.${pathMeta.ext}` : "") : "Local media");
   const bits = [item.file_size ? fmtShareSize(item.file_size) : "", pathMeta && pathMeta.dir ? pathMeta.dir : ""].filter(Boolean);
-  return { path, name, meta: bits.join(" · ") || "本地文件可用" };
+  return { path, name, meta: bits.join(" · ") || "Local file available" };
 }
 function collectionResultCard(item) {
-  const title = item.desc || item.aweme_id || "未命名作品";
+  const title = item.desc || item.aweme_id || "Untitled post";
   const isGallery = item.media_type === "images";
   const isTextOnly = (item.platform === "twitter" || item.platform === "facebook") && !item.media_count && !item.cover_url && item.media_type !== "video";
-  const typeLabel = isTextOnly ? "纯文本" : (isGallery ? `图集${item.media_count > 1 ? ` · ${item.media_count} 张` : ""}` : "视频");
+  const typeLabel = isTextOnly ? "Plain text" : (isGallery ? `Gallery${item.media_count > 1 ? ` · ${item.media_count} images` : ""}` : "Video");
   const canPreview = Boolean(item.preview_available);
   const file = collectionFileDisplay(item);
   const fileExists = Boolean(item.local_exists);
   const downloadClass = fileExists ? "done" : (!isTextOnly && item.download_status === "failed") ? "failed" : "skipped";
-  const downloadLabel = fileExists ? "已下载" : isTextOnly ? "纯文字帖" : item.download_status === "failed" ? "下载失败" : item.download_status === "done" ? "文件缺失" : "未下载";
-  const byline = [item.author_name || "未知作者", item.create_time ? fmtTime(item.create_time) : "", item.aweme_id || ""].filter(Boolean);
+  const downloadLabel = fileExists ? "Downloaded" : isTextOnly ? "Text-only post" : item.download_status === "failed" ? "Download failed" : item.download_status === "done" ? "File missing" : "Not downloaded";
+  const byline = [item.author_name || "Unknown author", item.create_time ? fmtTime(item.create_time) : "", item.aweme_id || ""].filter(Boolean);
   const authorId = String(item.author_id || "").trim();
   const authorRow = authorId
-    ? `<div class="collection-author-row"><button type="button" class="collection-author-chip" data-author-id="${esc(authorId)}" onclick="copyCollectionAuthorId(this)" title="点击复制创作者 ID：${esc(authorId)}" aria-label="复制创作者 ID：${esc(authorId)}"><span>创作者 ID: ${esc(authorId)}</span>${ic("i-copy")}</button></div>`
+    ? `<div class="collection-author-row"><button type="button" class="collection-author-chip" data-author-id="${esc(authorId)}" onclick="copyCollectionAuthorId(this)" title="Click to copy Creator ID: ${esc(authorId)}" aria-label="Copy creator ID: ${esc(authorId)}"><span>Creator ID: ${esc(authorId)}</span>${ic("i-copy")}</button></div>`
     : "";
   const cover = item.cover_url
-    ? `<img src="${esc(safeMediaUrl(item.cover_url))}" alt="${esc(title.slice(0, 60))}封面" loading="lazy" referrerpolicy="no-referrer">`
+    ? `<img src="${esc(safeMediaUrl(item.cover_url))}" alt="${esc(title.slice(0, 60))}Cover" loading="lazy" referrerpolicy="no-referrer">`
     : `<span class="collection-cover-empty">${ic(isGallery ? "i-image" : "i-film")}</span>`;
   const filePanel = fileExists ? `<div class="collection-file-panel" title="${esc(file.path)}">
     <div class="collection-file-main">${ic("i-folder")}<div class="collection-file-info">
       <div class="collection-file-name">${esc(file.name)}</div><div class="collection-file-meta">${esc(file.meta)}</div>
     </div></div>
     <div class="collection-file-actions">
-      <button type="button" class="ghost collection-icon-action" onclick="openCollectionFile(${item.job_id},${item.id},this)" data-tip="用本机默认程序打开" aria-label="用本机默认程序打开">${ic("i-external")}</button>
-      <button type="button" class="ghost collection-icon-action" onclick="revealCollectionFile(${item.job_id},${item.id},this)" data-tip="在文件夹中显示" aria-label="在文件夹中显示">${ic("i-folder")}</button>
-      <button type="button" class="ghost collection-icon-action" data-path="${esc(file.path)}" onclick="copyCollectionPath(this)" data-tip="复制本地路径" aria-label="复制本地路径">${ic("i-copy")}</button>
+      <button type="button" class="ghost collection-icon-action" onclick="openCollectionFile(${item.job_id},${item.id},this)" data-tip="Open with default local app" aria-label="Open with default local app">${ic("i-external")}</button>
+      <button type="button" class="ghost collection-icon-action" onclick="revealCollectionFile(${item.job_id},${item.id},this)" data-tip="Show in folder" aria-label="Show in folder">${ic("i-folder")}</button>
+      <button type="button" class="ghost collection-icon-action" data-path="${esc(file.path)}" onclick="copyCollectionPath(this)" data-tip="Copy local path" aria-label="Copy local path">${ic("i-copy")}</button>
     </div>
-  </div>` : `<div class="collection-download-note${(!isTextOnly && item.download_status === "failed") ? " failed" : ""}">${isTextOnly ? "纯文字推文（无图片/视频附件），已完整采集正文与评论" : (item.error ? esc(item.error) : "本地文件尚不可用，可先预览平台媒体或打开原作品")}</div>`;
+  </div>` : `<div class="collection-download-note${(!isTextOnly && item.download_status === "failed") ? " failed" : ""}">${isTextOnly ? "Plain-text tweet (no image/video attachments); body and comments fully collected" : (item.error ? esc(item.error) : "Local file not ready yet; you can preview platform media or open the original post")}</div>`;
   return `<article class="collection-result-item">
-    <button type="button" class="collection-result-cover" onclick="openCollectionPreview(${item.job_id},${item.id})" aria-label="预览：${esc(title.slice(0, 80))}"${canPreview ? "" : " disabled"}>
+    <button type="button" class="collection-result-cover" onclick="openCollectionPreview(${item.job_id},${item.id})" aria-label="Preview: ${esc(title.slice(0, 80))}"${canPreview ? "" : " disabled"}>
       ${cover}<span class="collection-cover-type">${esc(typeLabel)}</span>
-      <span class="collection-cover-preview">${ic("i-play")}${canPreview ? "站内预览" : "暂无预览"}</span>
+      <span class="collection-cover-preview">${ic("i-play")}${canPreview ? "In-App Preview" : "No preview yet"}</span>
     </button>
     <div class="collection-result-body">
       <div class="collection-result-tags"><span class="meta-chip group">#${esc(item.keyword)}</span><span class="pill ${downloadClass}" title="${esc(item.error || "")}">${downloadLabel}</span></div>
       <a class="collection-result-title" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer" title="${esc(title)}">${esc(title)}</a>
       <div class="collection-result-byline">${byline.map((part, index) => `<span${index === byline.length - 1 ? ' class="collection-result-id"' : ""}>${esc(part)}</span>`).join("<span>·</span>")}</div>
       ${authorRow}
-      <div class="collection-result-metrics" aria-label="作品数据">
-        <div class="collection-result-metric"><b>${ic("i-heart")}${fmtNum(item.like_count)}</b><span>点赞</span></div>
-        <div class="collection-result-metric"><b>${ic("i-msg")}${fmtNum(item.comment_count)}</b><span>平台评论</span></div>
-        <div class="collection-result-metric"><b>${ic("i-inbox")}${fmtNum(item.collected_comment_count)}</b><span>已采评论</span></div>
+      <div class="collection-result-metrics" aria-label="Post Data">
+        <div class="collection-result-metric"><b>${ic("i-heart")}${fmtNum(item.like_count)}</b><span>Like</span></div>
+        <div class="collection-result-metric"><b>${ic("i-msg")}${fmtNum(item.comment_count)}</b><span>Platform Comments</span></div>
+        <div class="collection-result-metric"><b>${ic("i-inbox")}${fmtNum(item.collected_comment_count)}</b><span>Comments collected</span></div>
       </div>
       ${filePanel}
       <div class="collection-result-actions">
-        <button type="button" class="sm collection-preview-primary" onclick="openCollectionPreview(${item.job_id},${item.id})"${canPreview ? "" : " disabled"}>${ic("i-eye")}预览</button>
-        ${(fileExists || isTextOnly) ? `<button type="button" class="ghost sm" onclick="openMediaInHubForTranscript('collection',${item.id})">${ic("i-captions")}提文案</button>` : ""}
-        ${fileExists ? `<button type="button" class="ghost sm" onclick="openCollectionFile(${item.job_id},${item.id},this)">${ic("i-external")}打开文件</button>` : (!isTextOnly ? `<button type="button" class="ghost sm" onclick="downloadCollectionContent(${item.job_id},${item.id},this)">${ic("i-download")}${item.download_status === "failed" ? "重试下载" : "下载媒体"}</button>` : "")}
-        <button type="button" class="ghost sm" onclick="showCollectionComments(${item.id})"${item.collected_comment_count ? "" : " disabled"}>${ic("i-msg")}评论 ${item.collected_comment_count}</button>
-        <a class="collection-source-link" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">${ic("i-external")}原作品</a>
+        <button type="button" class="sm collection-preview-primary" onclick="openCollectionPreview(${item.job_id},${item.id})"${canPreview ? "" : " disabled"}>${ic("i-eye")}Preview</button>
+        ${(fileExists || isTextOnly) ? `<button type="button" class="ghost sm" onclick="openMediaInHubForTranscript('collection',${item.id})">${ic("i-captions")}Extract copy</button>` : ""}
+        ${fileExists ? `<button type="button" class="ghost sm" onclick="openCollectionFile(${item.job_id},${item.id},this)">${ic("i-external")}Open file</button>` : (!isTextOnly ? `<button type="button" class="ghost sm" onclick="downloadCollectionContent(${item.job_id},${item.id},this)">${ic("i-download")}${item.download_status === "failed" ? "Retry Download" : "Download media"}</button>` : "")}
+        <button type="button" class="ghost sm" onclick="showCollectionComments(${item.id})"${item.collected_comment_count ? "" : " disabled"}>${ic("i-msg")}Comment ${item.collected_comment_count}</button>
+        <a class="collection-source-link" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">${ic("i-external")}Original post</a>
       </div>
     </div>
   </article>`;
@@ -11810,9 +11810,9 @@ async function collectionLocalAction(jobId, contentId, action, button) {
     await api(`/api/collections/${jobId}/contents/${contentId}/${action}`, {
       method: "POST", headers: { "X-CreatorHub-Local-Action": action },
     });
-    toast(action === "open" ? "已调用本机默认程序打开文件" : "已在文件夹中显示", "ok", 1800);
+    toast(action === "open" ? "Opened the file with the system default program" : "Shown in folder", "ok", 1800);
   } catch (e) {
-    toast((action === "open" ? "打开文件失败：" : "打开文件夹失败：") + e.message, "err");
+    toast((action === "open" ? "Failed to open file:" : "Failed to open folder:") + e.message, "err");
   } finally {
     if (button && button.isConnected) { button.disabled = false; button.innerHTML = old; }
   }
@@ -11822,15 +11822,15 @@ function revealCollectionFile(jobId, contentId, button) { return collectionLocal
 function copyCollectionAuthorId(button) {
   return copyTextValue(
     button?.dataset?.authorId || "",
-    "创作者 ID 已复制，可用于主页作品监控",
-    "复制失败，请手动复制创作者 ID",
+    "Creator ID copied; can be used for profile video monitoring",
+    "Copy failed, please copy the creator ID manually",
   );
 }
 function copyCollectionPath(button) {
   return copyTextValue(
     button?.dataset?.path || "",
-    "本地路径已复制",
-    "复制失败，请手动复制路径",
+    "Local path copied",
+    "Copy failed, please copy the path manually",
   );
 }
 let COLLECTION_PAGE_ITEMS = [];
@@ -11840,15 +11840,15 @@ function scheduleCollectionContentFilter() {
   COLLECTION_RESULT_FILTER_TIMER = setTimeout(() => loadCollectionContents(1), 220);
 }
 async function downloadCollectionContent(jobId, contentId, button) {
-  await withBusy(button, "下载中", async () => {
+  await withBusy(button, "Downloading", async () => {
     try {
       const r = await api(`/api/collections/${jobId}/contents/${contentId}/download`, { method: "POST" });
-      if (!r || !r.ok) throw new Error((r && r.error) || "下载未完成");
-      toast("媒体下载完成", "ok");
+      if (!r || !r.ok) throw new Error((r && r.error) || "Download incomplete");
+      toast("Media download complete", "ok");
       COLLECTION_RENDERED_SIG = "";
       await loadCollectionContents(COLLECTION_PAGE, true);
     } catch (e) {
-      toast("下载失败：" + e.message, "err", 7000);
+      toast("Download failed:" + e.message, "err", 7000);
     }
   });
 }
@@ -11859,10 +11859,10 @@ async function batchDownloadCurrentCollectionPage(button) {
     return !item.local_exists && !isTextOnly && item.download_status !== "downloading";
   });
   if (!targets.length) {
-    toast("当前页没有待下载的媒体作品", "info");
+    toast("No media works pending download on this page", "info");
     return;
   }
-  await withBusy(button, "提交中", async () => {
+  await withBusy(button, "Submitting", async () => {
     try {
       const r = await api(`/api/collections/${COLLECTION_JOB_ID}/contents/batch-download`, {
         method: "POST",
@@ -11871,14 +11871,14 @@ async function batchDownloadCurrentCollectionPage(button) {
       });
       const queued = Number(r.queued || 0);
       if (queued > 0) {
-        toast(`已将 ${queued} 条采集作品加入后台下载队列，可在右上角「活动中心」查看进度`, "ok", 5500);
+        toast(`Moved ${queued}  collected items added to the background download queue. Check progress in "Activity Center" at the top right`, "ok", 5500);
       } else {
-        toast("所选采集作品已在下载队列或已完成", "info");
+        toast("Selected scraped posts are already in the download queue or completed", "info");
       }
       COLLECTION_RENDERED_SIG = "";
       await loadCollectionContents(COLLECTION_PAGE, true);
     } catch (e) {
-      toast("批量下载失败：" + e.message, "err");
+      toast("Batch download failed:" + e.message, "err");
     }
   });
 }
@@ -11906,21 +11906,21 @@ async function loadCollectionContents(page = COLLECTION_PAGE, quiet = false) {
     const batchBtn = $("col-result-batch-dl");
     if (batchBtn) {
       batchBtn.disabled = pendingCount === 0;
-      batchBtn.innerHTML = `${ic("i-download")}批量下载本页未下载${pendingCount ? ` (${pendingCount})` : ""}`;
+      batchBtn.innerHTML = `${ic("i-download")}Batch download undownloaded items on this page${pendingCount ? ` (${pendingCount})` : ""}`;
     }
-    const html = COLLECTION_PAGE_ITEMS.map(collectionResultCard).join("") || collectionEmpty(q || dlStatus ? "没有符合筛选条件的采集作品" : "任务暂时没有作品结果", q || dlStatus ? "调整关键词或下载状态筛选后重试" : "采集中可稍后刷新；失败任务可查看错误并续跑");
+    const html = COLLECTION_PAGE_ITEMS.map(collectionResultCard).join("") || collectionEmpty(q || dlStatus ? "No collected posts match the filter criteria" : "No content results yet for this task", q || dlStatus ? "Adjust keyword or download status filters and try again" : "You can refresh later while collecting; failed tasks show errors and can be resumed");
     setHtmlIfChanged(body, html);
     const job = COLLECTION_JOBS.find(j => j.id === targetJobId);
     COLLECTION_RENDERED_JOB_ID = targetJobId;
     COLLECTION_RENDERED_SIG = collectionJobResultSig(job, COLLECTION_PAGE);
-    $("collection-result-count").textContent = `共 ${fmtNum(result.total)} 个作品`;
+    $("collection-result-count").textContent = `Total ${fmtNum(result.total)}  works`;
     const pager = $("collection-pager");
-    setHtmlIfChanged(pager, `<button class="ghost sm" onclick="loadCollectionContents(${result.page - 1})"${result.page <= 1 ? " disabled" : ""}>${ic("i-prev")}上一页</button><span class="mut">第 ${result.page} / ${result.pages} 页 · 共 ${fmtNum(result.total)} 条</span><button class="ghost sm" onclick="loadCollectionContents(${result.page + 1})"${result.page >= result.pages ? " disabled" : ""}>下一页${ic("i-next")}</button>`);
+    setHtmlIfChanged(pager, `<button class="ghost sm" onclick="loadCollectionContents(${result.page - 1})"${result.page <= 1 ? " disabled" : ""}>${ic("i-prev")}Previous page</button><span class="mut">No. ${result.page} / ${result.pages} Page · of ${fmtNum(result.total)} items</span><button class="ghost sm" onclick="loadCollectionContents(${result.page + 1})"${result.page >= result.pages ? " disabled" : ""}>Next page ${ic("i-next")}</button>`);
     pager.hidden = result.pages <= 1;
   } catch (e) {
     if (!isCurrent()) return;
     COLLECTION_RENDERED_SIG = "";
-    setHtmlIfChanged(body, collectionEmpty("结果加载失败", e.message));
+    setHtmlIfChanged(body, collectionEmpty("Failed to load results", e.message));
     $("collection-result-count").textContent = "";
   }
 }
@@ -11947,7 +11947,7 @@ function collectionCommentParams({ exportMode = false } = {}) {
 function collectionCommentMarkup(comment) {
   const source = [comment.source_keyword ? `#${comment.source_keyword}` : "", comment.source_desc || ""]
     .filter(Boolean).join(" · ");
-  return `<article class="collection-comment"><div class="collection-comment-head"><div><b>${esc(comment.user_nickname || "匿名用户")}</b>${comment.ip_label ? ` · ${esc(comment.ip_label)}` : ""}${comment.user_sec_uid ? `<div class="comment-user-sec" title="${esc(comment.user_sec_uid)}">sec_uid: ${esc(comment.user_sec_uid)}</div>` : ""}${source ? `<div class="collection-comment-source">${esc(source)}</div>` : ""}</div><span>${fmtTime(comment.create_time)} · ${fmtNum(comment.like_count)} 赞${comment.reply_to ? " · 回复" : ""}</span></div><p>${esc(comment.text || "（空评论）")}</p></article>`;
+  return `<article class="collection-comment"><div class="collection-comment-head"><div><b>${esc(comment.user_nickname || "Anonymous user")}</b>${comment.ip_label ? ` · ${esc(comment.ip_label)}` : ""}${comment.user_sec_uid ? `<div class="comment-user-sec" title="${esc(comment.user_sec_uid)}">sec_uid: ${esc(comment.user_sec_uid)}</div>` : ""}${source ? `<div class="collection-comment-source">${esc(source)}</div>` : ""}</div><span>${fmtTime(comment.create_time)} · ${fmtNum(comment.like_count)} Likes ${comment.reply_to ? " · Reply" : ""}</span></div><p>${esc(comment.text || "(Empty comment)")}</p></article>`;
 }
 async function loadCollectionComments(page = COLLECTION_COMMENT_PAGE) {
   const modal = $("collection-comments-modal");
@@ -11955,7 +11955,7 @@ async function loadCollectionComments(page = COLLECTION_COMMENT_PAGE) {
   if (!modal || !list || !COLLECTION_JOB_ID) return;
   COLLECTION_COMMENT_PAGE = Math.max(1, Number(page) || 1);
   const request = ++COLLECTION_COMMENT_REQUEST;
-  list.innerHTML = `<div class="empty"><div class="empty-t">加载中…</div></div>`;
+  list.innerHTML = `<div class="empty"><div class="empty-t">Loading…</div></div>`;
   try {
     const result = await api(`/api/collections/${COLLECTION_JOB_ID}/comments?${collectionCommentParams().toString()}`);
     if (request !== COLLECTION_COMMENT_REQUEST || modal.style.display === "none") return;
@@ -11963,16 +11963,16 @@ async function loadCollectionComments(page = COLLECTION_COMMENT_PAGE) {
       ? { items: result, total: result.length, page: 1, pages: 1, has_prev: false, has_next: false }
       : result;
     COLLECTION_COMMENT_PAGE = Number(payload.page || 1);
-    $("collection-comments-count").textContent = `共 ${fmtNum(payload.total || 0)} 条符合条件的评论`;
-    list.innerHTML = (payload.items || []).map(collectionCommentMarkup).join("") || `<div class="empty"><div class="empty-t">没有符合条件的评论</div><div class="empty-sub">调整筛选条件后重试</div></div>`;
+    $("collection-comments-count").textContent = `Total ${fmtNum(payload.total || 0)} matching comments`;
+    list.innerHTML = (payload.items || []).map(collectionCommentMarkup).join("") || `<div class="empty"><div class="empty-t">No comments match the criteria</div><div class="empty-sub">Adjust filters and try again</div></div>`;
     const pager = $("collection-comments-pager");
     if (pager) {
       pager.hidden = Number(payload.pages || 1) <= 1;
-      pager.innerHTML = `<button type="button" class="ghost sm" onclick="loadCollectionComments(${Math.max(1, Number(payload.page || 1) - 1)})"${payload.has_prev ? "" : " disabled"}>${ic("i-prev")}上一页</button><span class="mut">第 ${payload.page || 1} / ${payload.pages || 1} 页</span><button type="button" class="ghost sm" onclick="loadCollectionComments(${Number(payload.page || 1) + 1})"${payload.has_next ? "" : " disabled"}>下一页${ic("i-next")}</button>`;
+      pager.innerHTML = `<button type="button" class="ghost sm" onclick="loadCollectionComments(${Math.max(1, Number(payload.page || 1) - 1)})"${payload.has_prev ? "" : " disabled"}>${ic("i-prev")}Previous page</button><span class="mut">No. ${payload.page || 1} / ${payload.pages || 1} Page</span><button type="button" class="ghost sm" onclick="loadCollectionComments(${Number(payload.page || 1) + 1})"${payload.has_next ? "" : " disabled"}>Next page ${ic("i-next")}</button>`;
     }
   } catch (e) {
     if (request !== COLLECTION_COMMENT_REQUEST) return;
-    list.innerHTML = `<div class="empty"><div class="empty-t">加载失败</div><div class="empty-sub">${esc(e.message)}</div></div>`;
+    list.innerHTML = `<div class="empty"><div class="empty-t">Failed to load</div><div class="empty-sub">${esc(e.message)}</div></div>`;
   }
 }
 function scheduleCollectionCommentFilter() {
@@ -11996,7 +11996,7 @@ async function showCollectionComments(contentId) {
   const scope = $("collection-comments-scope");
   COLLECTION_COMMENT_CONTENT_ID = Number(contentId) || 0;
   if (scope) {
-    scope.innerHTML = `<option value="">全部作品</option><option value="${COLLECTION_COMMENT_CONTENT_ID}">当前作品 #${COLLECTION_COMMENT_CONTENT_ID}</option>`;
+    scope.innerHTML = `<option value="">All posts</option><option value="${COLLECTION_COMMENT_CONTENT_ID}">Current post #${COLLECTION_COMMENT_CONTENT_ID}</option>`;
     scope.value = String(COLLECTION_COMMENT_CONTENT_ID || "");
   }
   resetCollectionCommentFilters({ reload: false });
@@ -12006,12 +12006,12 @@ async function showCollectionComments(contentId) {
 }
 async function exportFilteredCollectionComments(button) {
   if (!COLLECTION_JOB_ID) return;
-  await withBusy(button, "导出中", async () => {
+  await withBusy(button, "Exporting", async () => {
     try {
       const params = collectionCommentParams({ exportMode: true });
       await _downloadExcelReport(`/api/collections/${COLLECTION_JOB_ID}/export.xlsx?${params.toString()}`, `keyword-collection-${COLLECTION_JOB_ID}-filtered.xlsx`);
-      toast("当前筛选结果已导出", "ok");
-    } catch (e) { toast("导出失败：" + e.message, "err"); }
+      toast("Current filtered results exported", "ok");
+    } catch (e) { toast("Export failed:" + e.message, "err"); }
   });
 }
 function hideCollectionComments() {
@@ -12022,60 +12022,60 @@ function hideCollectionComments() {
 }
 async function cancelCollection(jobId) {
   const btn = evtBtn();
-  if (!await uiConfirm({ title: "取消采集任务", message: "任务会在当前请求完成后安全停止，已经保存的结果会保留。", okText: "取消任务", danger: true })) return;
-  await withBusy(btn, "取消中", async () => {
-    try { await api(`/api/collections/${jobId}/cancel`, { method: "POST" }); toast("已请求停止任务", "ok"); await refreshCollections(); }
-    catch (e) { toast("取消失败：" + e.message, "err"); }
+  if (!await uiConfirm({ title: "Cancel collection task", message: "The task will stop safely after the current request completes; saved results will be preserved.", okText: "Cancel task", danger: true })) return;
+  await withBusy(btn, "Canceling", async () => {
+    try { await api(`/api/collections/${jobId}/cancel`, { method: "POST" }); toast("Task stop requested", "ok"); await refreshCollections(); }
+    catch (e) { toast("Cancel failed:" + e.message, "err"); }
   });
 }
 async function retryCollection(jobId) {
   const btn = evtBtn();
-  await withBusy(btn, "提交中", async () => {
-    try { await api(`/api/collections/${jobId}/retry`, { method: "POST" }); toast("任务已重新进入队列，已有结果会自动去重", "ok"); await refreshCollections(); }
-    catch (e) { toast("续跑失败：" + e.message, "err"); }
+  await withBusy(btn, "Submitting", async () => {
+    try { await api(`/api/collections/${jobId}/retry`, { method: "POST" }); toast("Task re-queued; existing results will be deduplicated automatically", "ok"); await refreshCollections(); }
+    catch (e) { toast("Resume failed:" + e.message, "err"); }
   });
 }
 async function deleteCollection(jobId) {
   const btn = evtBtn();
-  if (!await uiConfirm({ title: "删除采集任务", message: "将删除任务及其作品、评论记录；本地已下载文件不会被删除。", okText: "删除", danger: true })) return;
-  await withBusy(btn, "删除中", async () => {
-    try { await api(`/api/collections/${jobId}`, { method: "DELETE" }); selCollection.delete(Number(jobId)); if (COLLECTION_RENDERED_JOB_ID === Number(jobId)) { COLLECTION_RENDERED_JOB_ID = 0; COLLECTION_RENDERED_SIG = ""; } if (COLLECTION_JOB_ID === jobId) closeCollectionResults(); toast("任务记录已删除，本地文件已保留", "ok"); await refreshCollections(); }
-    catch (e) { toast("删除失败：" + e.message, "err"); }
+  if (!await uiConfirm({ title: "Delete collection task", message: "This will delete the task along with its works and comment records; locally downloaded files will not be deleted.", okText: "Delete", danger: true })) return;
+  await withBusy(btn, "Deleting…", async () => {
+    try { await api(`/api/collections/${jobId}`, { method: "DELETE" }); selCollection.delete(Number(jobId)); if (COLLECTION_RENDERED_JOB_ID === Number(jobId)) { COLLECTION_RENDERED_JOB_ID = 0; COLLECTION_RENDERED_SIG = ""; } if (COLLECTION_JOB_ID === jobId) closeCollectionResults(); toast("Task record deleted; local files retained", "ok"); await refreshCollections(); }
+    catch (e) { toast("Failed to delete:" + e.message, "err"); }
   });
 }
 async function exportCollection(jobId, explicitBtn = null) {
   const btn = explicitBtn || evtBtn();
-  await withBusy(btn, "导出中", async () => {
+  await withBusy(btn, "Exporting", async () => {
     try {
       await _downloadExcelReport(
         `/api/collections/${jobId}/export.xlsx`,
         `keyword-collection-${jobId}.xlsx`,
       );
-      toast("采集报告已导出", "ok");
+      toast("Collection report exported", "ok");
     } catch (e) {
-      toast("导出失败：" + e.message, "err");
+      toast("Export failed:" + e.message, "err");
     }
   });
 }
 
-// 13-monitors-contents.js — 主页作品监控目标管理、已捕获内容库检索、批量操作与本地文件定位。
+// 13-monitors-contents.js — Profile post monitor target management, captured content library search, batch actions, and local file locating.
 async function addMonitor() {
   const btn = evtBtn() || document.querySelector('button[onclick="addMonitor()"]');
   if (btn?.disabled) return;
-  await withBusy(btn, "识别中", async () => {
+  await withBusy(btn, "Detecting", async () => {
   const normalizedTarget = await normalizeMonitorTarget(null, { quiet: true, toastErrors: true });
   if (normalizedTarget === null) return;
   const url_or_secuid = $("t-url").value.trim();
-  if (!url_or_secuid) { toast("请输入创作者主页链接 / 短链 / ID", "err"); return; }
+  if (!url_or_secuid) { toast("Enter creator profile link / short link / ID", "err"); return; }
   if (MONITOR_ACCOUNT_REQUIRED.includes(PLATFORM) && !$("t-acc").value) {
-    const platformName = PF_NAME[PLATFORM] || "当前平台";
+    const platformName = PF_NAME[PLATFORM] || "Current platform";
     const available = ACCOUNTS.filter(a => a.status === "active" && (a.has_storage || a.has_creator));
-    if (!available.length) { toast(`请先在「账号矩阵」里完成${platformName}登录`, "err"); switchTab("accounts"); return; }
-    toast(`${platformName}主页作品监控必须选择一个已登录账号`, "err"); return;
+    if (!available.length) { toast(`Please complete this in "Account Matrix" first${platformName}Log in`, "err"); switchTab("accounts"); return; }
+    toast(`${platformName}Profile posts monitoring requires selecting a logged-in account`, "err"); return;
   }
   const downloadMode = $("t-download").value;
-  $("add-msg").textContent = "解析中…";
-  await withBusy(btn, "解析中", async () => {
+  $("add-msg").textContent = "Parsing…";
+  await withBusy(btn, "Parsing", async () => {
     try {
       await api("/api/monitors", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -12105,10 +12105,10 @@ async function addMonitor() {
       ["t-url", "t-dir", "t-alias", "t-dl-keywords"].forEach(id => { if ($(id)) $(id).value = ""; });
       setMetaValue("t-group", ""); setMetaValue("t-tags", "");
       resetMonitorTargetState();
-      $("add-msg").textContent = "已添加 ✓";
-      toast("已开始主页作品监控", "ok");
+      $("add-msg").textContent = "Added ✓";
+      toast("Started monitoring homepage posts", "ok");
       globalThis.CreatorHubWorkbench?.completed?.("monitors");
-    } catch (e) { $("add-msg").textContent = "失败: " + e.message; toast("添加失败:" + e.message, "err"); }
+    } catch (e) { $("add-msg").textContent = "Failed: " + e.message; toast("Add failed:" + e.message, "err"); }
   });
   refreshMonitors();
   });
@@ -12116,7 +12116,7 @@ async function addMonitor() {
 function numericSelectOptions(current, choices, unit = "") {
   const values = choices.map(([value]) => String(value));
   const rows = values.includes(String(current)) || current == null
-    ? choices : [[current, `${current}${unit}（当前）`], ...choices];
+    ? choices : [[current, `${current}${unit}(Current)`], ...choices];
   return rows.map(([value, label]) =>
     `<option value="${value}">${esc(label)}</option>`).join("");
 }
@@ -12124,20 +12124,20 @@ function monitorIntervalText(seconds) {
   let left = Number(seconds);
   if (!Number.isFinite(left) || left <= 0) return "—";
   const parts = [];
-  for (const [size, unit] of [[86400, "天"], [3600, "小时"], [60, "分钟"]]) {
+  for (const [size, unit] of [[86400, "days"], [3600, "hours"], [60, "minutes"]]) {
     const count = Math.floor(left / size);
     if (count) parts.push(`${count} ${unit}`);
     left %= size;
   }
-  if (left) parts.push(`${left} 秒`);
+  if (left) parts.push(`${left} sec`);
   return parts.join(" ");
 }
 function monitorIntervalOptions(current, allowGlobal = false) {
   const choices = [1, 5, 10, 15, 30, 60, 300, 600, 1800, 3600, 21600, 86400]
-    .map(seconds => [seconds, `每 ${monitorIntervalText(seconds)}`]);
-  if (allowGlobal) choices.unshift([0, "跟随全局设置"]);
+    .map(seconds => [seconds, `Per ${monitorIntervalText(seconds)}`]);
+  if (allowGlobal) choices.unshift([0, "Follow global settings"]);
   const selected = choices.some(([seconds]) => seconds === Number(current)) ? String(current) : "custom";
-  choices.push(["custom", "自定义…"]);
+  choices.push(["custom", "Custom…"]);
   return choices.map(([value, label]) =>
     `<option value="${value}"${String(value) === selected ? " selected" : ""}>${esc(label)}</option>`).join("");
 }
@@ -12146,11 +12146,11 @@ function setupMonitorInterval(id, seconds, allowGlobal = false) {
   select.innerHTML = monitorIntervalOptions(seconds, allowGlobal);
   select.dataset.allowGlobalInterval = String(allowGlobal);
   select.insertAdjacentHTML("afterend", `<div id="${id}-custom" class="monitor-interval-custom" hidden>
-    <div class="form-field"><label for="${id}-amount">间隔数值</label>
+    <div class="form-field"><label for="${id}-amount">Interval value</label>
       <input id="${id}-amount" type="number" inputmode="decimal" required aria-describedby="${id}-custom-help"></div>
-    <div class="form-field"><label for="${id}-unit">时间单位</label>
-      <select id="${id}-unit"><option value="1">秒</option><option value="60">分钟</option></select></div>
-    <p id="${id}-custom-help" class="field-help">范围 1–86400 秒；分钟支持小数，换算后须为整秒。</p>
+    <div class="form-field"><label for="${id}-unit">Time unit</label>
+      <select id="${id}-unit"><option value="1">sec</option><option value="60">minutes</option></select></div>
+    <p id="${id}-custom-help" class="field-help">Range 1–86400 seconds; minutes may use decimals but must convert to a whole number of seconds.</p>
   </div>`);
   const amount = $(id + "-amount"), unit = $(id + "-unit"), custom = $(id + "-custom");
   const initial = seconds > 0 ? seconds : 300;
@@ -12185,7 +12185,7 @@ function monitorIntervalSeconds(id) {
   if (!custom && raw === "0" && select.dataset.allowGlobalInterval === "true") return 0;
   if (!raw || ![1, 60].includes(scale) || !Number.isFinite(seconds)
       || rounded < 1 || rounded > 86400 || Math.abs(seconds - rounded) > 1e-6) {
-    const message = "请输入 1–86400 秒的间隔，换算后须为整秒";
+    const message = "Enter an interval of 1–86400 seconds; the converted value must be a whole number of seconds";
     setFieldError(input, message); input.focus();
     uiEditorError(message, input.id);
   }
@@ -12196,19 +12196,19 @@ async function editMonitor(id) {
   const item = monitorById(id); if (!item) return;
   const accounts = _preferCrawlAccounts(ACCOUNTS.filter(a => a.platform === item.platform && a.status !== "invalid"));
   const supportsQuality = QUALITY_PLATFORMS.includes(item.platform);
-  const accountOptions = accOptions(accounts, item.account_id ? "保持当前绑定" : "不指定账号", { preferCrawler: true });
+  const accountOptions = accOptions(accounts, item.account_id ? "Keep current binding" : "No account specified", { preferCrawler: true });
   const intervalOptions = monitorIntervalOptions(item.interval_seconds || 300);
   const backfillOptions = numericSelectOptions(item.initial_backfill_count ?? 0, [
-    [0, "不回填历史"], [5, "最近 5 条"], [20, "最近 20 条"], [-1, "尽可能全量"],
-  ], " 条");
+    [0, "Don't backfill history"], [5, "Last 5 items"], [20, "Last 20 items"], [-1, "As complete as possible"],
+  ], " items");
   const depthOptions = numericSelectOptions(item.max_scrolls ?? 0, [
-    [0, "平台默认"], [3, "3 次下滑"], [6, "6 次下滑"],
-    [12, "12 次下滑"], [20, "20 次下滑"], [30, "30 次下滑"],
-    [50, "50 次下滑"], [100, "100 次下滑"],
+    [0, "Platform Default"], [3, "3 swipes"], [6, "6 scrolls down"],
+    [12, "12 swipes"], [20, "20 swipes"], [30, "30 swipes"],
+    [50, "50 scrolls down"], [100, "100 swipes"],
   ]);
   const itemLimitOptions = numericSelectOptions(item.max_items_per_scan ?? 0, [
-    [0, "平台默认"], [5, "5 条"], [12, "12 条"], [20, "20 条"],
-    [50, "50 条"], [100, "100 条"], [200, "200 条"], [500, "500 条"], [1000, "1000 条"],
+    [0, "Platform Default"], [5, "5 items"], [12, "12 items"], [20, "20 items"],
+    [50, "50 items"], [100, "100 items"], [200, "200 items"], [500, "500 items"], [1000, "1000 items"],
   ]);
   const syncEditMonitorDownload = () => {
     const dlMode = $("em-download")?.value || "all";
@@ -12221,7 +12221,7 @@ async function editMonitor(id) {
     if (warnEl) {
       const warnings = [];
       if (!isNone && ((recMedia === "video" && dlMode === "images") || (recMedia === "images" && dlMode === "video"))) {
-        warnings.push(`入库类型（${recMedia === "video" ? "仅视频" : "仅图文"}）与自动下载范围（${dlMode === "images" ? "仅图集" : "仅视频"}）互斥，将不会触发媒体下载。`);
+        warnings.push(`Save type (${recMedia === "video" ? "Videos only" : "Image/text only"}) and auto-download range (${dlMode === "images" ? "Gallery only" : "Videos only"}) are mutually exclusive; media downloads will not be triggered.`);
       }
       if (!isNone) {
         const dlTerms = parseDownloadKeywords($("em-dl-keywords")?.value);
@@ -12230,12 +12230,12 @@ async function editMonitor(id) {
           const excSet = new Set(excTerms.map(x => x.toLocaleLowerCase()));
           const overlap = dlTerms.filter(x => excSet.has(x.toLocaleLowerCase()));
           if (overlap.length) {
-            warnings.push(`下载关键词「${overlap.join("、")}」同时位于入库排除关键词中，命中作品将被入库阶段丢弃。`);
+            warnings.push(`Download keyword "${overlap.join("、")}\" is also in the intake exclusion keywords; matching works will be discarded at the intake stage.`);
           }
         }
       }
       warnEl.hidden = !warnings.length;
-      warnEl.textContent = warnings.length ? "提示：" + warnings.join(" ") : "";
+      warnEl.textContent = warnings.length ? "Note: " + warnings.join(" ") : "";
     }
   };
   const value = await new Promise(res => {
@@ -12269,53 +12269,53 @@ async function editMonitor(id) {
     };
     $("ui-body").innerHTML = `
       <fieldset class="monitor-config-group">
-        <legend>标识与归类</legend>
-        <div><label class="field" for="em-alias">管理别名</label>
-          <input id="em-alias" maxlength="60" value="${esc(item.alias || "")}" placeholder="便于快速识别"></div>
+        <legend>Labeling & categorization</legend>
+        <div><label class="field" for="em-alias">Manage aliases</label>
+          <input id="em-alias" maxlength="60" value="${esc(item.alias || "")}" placeholder="For quick identification"></div>
         <div class="row">
-          <div><label class="field" for="em-group">分组</label><input id="em-group" data-meta-combo="group"></div>
-          <div><label class="field" for="em-tags">标签</label><input id="em-tags" data-meta-combo="tags"></div>
+          <div><label class="field" for="em-group">Group</label><input id="em-group" data-meta-combo="group"></div>
+          <div><label class="field" for="em-tags">Tags</label><input id="em-tags" data-meta-combo="tags"></div>
         </div>
       </fieldset>
       <fieldset class="monitor-config-group">
-        <legend>抓取策略</legend>
+        <legend>Fetch strategy</legend>
         <div class="row">
-          <div><label class="field" for="em-interval">抓取频率</label>
+          <div><label class="field" for="em-interval">Fetch frequency</label>
             <select id="em-interval">${intervalOptions}</select></div>
           ${item.platform === "shipinhao"
             ? ""
-            : `<div><label class="field" for="em-account">抓取账号</label><select id="em-account">${accountOptions}</select></div>`}
+            : `<div><label class="field" for="em-account">Fetch account</label><select id="em-account">${accountOptions}</select></div>`}
         </div>
-        ${(!["xhs", "rednote"].includes(item.platform) && (!item.last_scan_at || !(item.content_count > 0))) ? `<div><label class="field" for="em-backfill">首次历史回填</label>
+        ${(!["xhs", "rednote"].includes(item.platform) && (!item.last_scan_at || !(item.content_count > 0))) ? `<div><label class="field" for="em-backfill">First-time history backfill</label>
           <select id="em-backfill">${backfillOptions}</select></div>` : ""}
         <div class="form-grid cols-4">
-          <div><label class="field" for="em-max-scrolls">抓取深度</label><select id="em-max-scrolls">${depthOptions}</select></div>
-          <div><label class="field" for="em-max-items">每轮作品上限</label><select id="em-max-items">${itemLimitOptions}</select></div>
-          <div><label class="field" for="em-record-media">入库作品类型</label><select id="em-record-media"><option value="all">全部入库</option><option value="video">仅视频</option><option value="images">仅图文/图集</option></select></div>
-          <div><label class="field" for="em-recent-days">发布时间范围</label><input id="em-recent-days" type="number" min="0" max="3650" inputmode="numeric"><div class="field-help">最近 N 天；0 表示不限</div></div>
+          <div><label class="field" for="em-max-scrolls">Fetch depth</label><select id="em-max-scrolls">${depthOptions}</select></div>
+          <div><label class="field" for="em-max-items">Max posts per round</label><select id="em-max-items">${itemLimitOptions}</select></div>
+          <div><label class="field" for="em-record-media">Content types to save</label><select id="em-record-media"><option value="all">Add all to library</option><option value="video">Videos only</option><option value="images">Image-text/gallery only</option></select></div>
+          <div><label class="field" for="em-recent-days">Publish time range</label><input id="em-recent-days" type="number" min="0" max="3650" inputmode="numeric"><div class="field-help">Last N days; 0 means unlimited</div></div>
         </div>
         <div class="form-grid cols-4">
-          <div><label class="field" for="em-min-likes">最低点赞数</label><input id="em-min-likes" type="number" min="0" max="1000000000" inputmode="numeric"></div>
-          <div><label class="field" for="em-min-comments">最低评论数</label><input id="em-min-comments" type="number" min="0" max="1000000000" inputmode="numeric"></div>
-          <div><label class="field" for="em-include-keywords">入库必须包含</label><input id="em-include-keywords" maxlength="320" placeholder="多个词用逗号分隔"></div>
-          <div><label class="field" for="em-exclude-keywords">入库排除关键词</label><input id="em-exclude-keywords" maxlength="320" placeholder="多个词用逗号分隔"></div>
+          <div><label class="field" for="em-min-likes">Minimum like count</label><input id="em-min-likes" type="number" min="0" max="1000000000" inputmode="numeric"></div>
+          <div><label class="field" for="em-min-comments">Minimum comment count</label><input id="em-min-comments" type="number" min="0" max="1000000000" inputmode="numeric"></div>
+          <div><label class="field" for="em-include-keywords">Must include to save</label><input id="em-include-keywords" maxlength="320" placeholder="Separate multiple terms with commas"></div>
+          <div><label class="field" for="em-exclude-keywords">Exclusion keywords for saving</label><input id="em-exclude-keywords" maxlength="320" placeholder="Separate multiple terms with commas"></div>
         </div>
-        <div class="field-help">此处筛选决定是否入库；抓取深度越高，单轮耗时和账号访问频率越高。</div>
+        <div class="field-help">The filter here determines whether items are saved to the database; the higher the crawl depth, the longer each round takes and the more frequently the account is accessed.</div>
       </fieldset>
       <fieldset class="monitor-config-group">
-        <legend>记录与下载</legend>
+        <legend>Records & downloads</legend>
         <div class="row">
-          <div><label class="field" for="em-download">自动下载范围</label>
-            <select id="em-download"><option value="all">全部作品</option><option value="video">仅视频</option><option value="images">仅图集</option><option value="none">仅记录，不下载</option></select>
+          <div><label class="field" for="em-download">Auto-download scope</label>
+            <select id="em-download"><option value="all">All posts</option><option value="video">Videos only</option><option value="images">Gallery only</option><option value="none">Log only, no downloads</option></select>
             <div class="field-help" id="em-download-conflict" style="color:var(--warn)" hidden></div></div>
-          ${supportsQuality ? `<div id="em-quality-wrap"><label class="field" for="em-quality">视频画质</label>
-            <select id="em-quality"><option value="">跟随全局默认</option><option value="highest">原画/最高</option><option value="1080">1080P</option><option value="720">720P</option><option value="540">540P</option><option value="lowest">最低省流</option></select></div>` : ""}
+          ${supportsQuality ? `<div id="em-quality-wrap"><label class="field" for="em-quality">Video quality</label>
+            <select id="em-quality"><option value="">Follow global default</option><option value="highest">Original/Highest</option><option value="1080">1080P</option><option value="720">720P</option><option value="540">540P</option><option value="lowest">Minimum data saving</option></select></div>` : ""}
         </div>
-        <div id="em-dl-keywords-wrap"><label class="field" for="em-dl-keywords">下载关键词过滤(可选) <span class="field-scope">留空下载全部</span></label>
-          <input id="em-dl-keywords" maxlength="600" placeholder="多个词用逗号分隔，任一命中即下载，不区分大小写">
-          <div class="field-help">未命中关键词的作品照常入库元数据（仅记录），不下载媒体。</div></div>
-        <div id="em-dir-wrap"><label class="field" for="em-dir">下载目录</label>
-          <input id="em-dir" value="${esc(item.download_dir || "")}" placeholder="留空跟随全局默认"></div>
+        <div id="em-dl-keywords-wrap"><label class="field" for="em-dl-keywords">Download keyword filter (optional) <span class="field-scope">Leave blank to download all</span></label>
+          <input id="em-dl-keywords" maxlength="600" placeholder="Separate multiple terms with commas; downloads on any match, case-insensitive">
+          <div class="field-help">Posts that don't match keywords are still saved as metadata (record only), without downloading media.</div></div>
+        <div id="em-dir-wrap"><label class="field" for="em-dir">Download directory</label>
+          <input id="em-dir" value="${esc(item.download_dir || "")}" placeholder="Leave blank to follow the global default"></div>
       </fieldset>`;
     enhanceMetaControl($("em-group"), "group"); enhanceMetaControl($("em-tags"), "tags");
     setMetaValue("em-group", item.group_name || ""); setMetaValue("em-tags", itemTags(item).join(","));
@@ -12341,15 +12341,15 @@ async function editMonitor(id) {
       "em-max-scrolls", "em-max-items", "em-record-media"]
       .forEach(key => { const el = $(key); if (el) enhanceSelect(el); });
     syncEditMonitorDownload();
-    _uiOpen("编辑主页作品监控", "监控对象保持不变。更换创作者主页，请新建主页作品监控。", {
-      okText: "保存修改", wide: true, icon: "i-eye",
+    _uiOpen("Edit profile post monitoring", "The monitor target stays the same. To monitor a different creator profile, please create a new profile works monitor.", {
+      okText: "Save changes", wide: true, icon: "i-eye",
       submit: value => api("/api/monitors/" + id, {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(value),
       }),
     });
   });
   if (value === null) return;
-  toast("主页作品监控配置已更新", "ok"); refreshMonitors(); refreshContents();
+  toast("Profile posts monitor configuration updated", "ok"); refreshMonitors(); refreshContents();
 }
 function monitorStrategySummary(t) {
   const defaultDepthByPlatform = {
@@ -12359,16 +12359,16 @@ function monitorStrategySummary(t) {
   const depth = t.max_scrolls || defaultDepthByPlatform[t.platform] || 12;
   const limit = t.max_items_per_scan || (["xhs", "rednote"].includes(t.platform) ? 12 : 0);
   const filters = [];
-  if (t.record_media_filter && t.record_media_filter !== "all") filters.push(t.record_media_filter === "video" ? "视频" : "图文");
-  if (t.recent_days) filters.push(`${t.recent_days}天内`);
-  if (t.min_like_count) filters.push(`赞≥${fmtNum(t.min_like_count)}`);
-  if (t.min_comment_count) filters.push(`评≥${fmtNum(t.min_comment_count)}`);
-  if ((t.include_keywords || []).length) filters.push(`含 ${t.include_keywords.join("/")}`);
-  if ((t.exclude_keywords || []).length) filters.push(`排除 ${t.exclude_keywords.join("/")}`);
+  if (t.record_media_filter && t.record_media_filter !== "all") filters.push(t.record_media_filter === "video" ? "Video" : "Image-text");
+  if (t.recent_days) filters.push(`${t.recent_days}within days`);
+  if (t.min_like_count) filters.push(`Likes≥${fmtNum(t.min_like_count)}`);
+  if (t.min_comment_count) filters.push(`Comment≥${fmtNum(t.min_comment_count)}`);
+  if ((t.include_keywords || []).length) filters.push(`Includes ${t.include_keywords.join("/")}`);
+  if ((t.exclude_keywords || []).length) filters.push(`Exclude ${t.exclude_keywords.join("/")}`);
   const dlKw = t.download_enabled !== false && Array.isArray(t.download_keywords) ? t.download_keywords : [];
-  const dlKwText = dlKw.length ? `下载词 ${dlKw.join("/")}` : "";
-  const filterLabel = filters.length ? filters.join(" · ") : "无入库筛选";
-  return `${dlKwText ? `<span class="pill q bare" title="${esc(dlKwText)}">${esc(dlKwText)}</span>` : ""}<span class="pill q bare" title="${esc(filterLabel)}">深度 ${depth}</span><span class="pill q bare" title="${esc(filterLabel)}">上限 ${limit || "不限"}</span>${filters.length ? `<span class="pill q bare" title="${esc(filterLabel)}">${esc(filterLabel)}</span>` : ""}`;
+  const dlKwText = dlKw.length ? `Download keyword ${dlKw.join("/")}` : "";
+  const filterLabel = filters.length ? filters.join(" · ") : "No import filter";
+  return `${dlKwText ? `<span class="pill q bare" title="${esc(dlKwText)}">${esc(dlKwText)}</span>` : ""}<span class="pill q bare" title="${esc(filterLabel)}">Deep ${depth}</span><span class="pill q bare" title="${esc(filterLabel)}">Max ${limit || "Unlimited"}</span>${filters.length ? `<span class="pill q bare" title="${esc(filterLabel)}">${esc(filterLabel)}</span>` : ""}`;
 }
 const selMon = new Set();
 const MON_CBS = '#mon-table input[type="checkbox"][data-id]';
@@ -12408,14 +12408,14 @@ function updateMonSelBar() {
   const countEl = $("mon-selcount"), bar = $("mon-selbar");
   if (countEl) {
     countEl.textContent = (n && selectedInView !== n)
-      ? `已选 ${n} 项（当前视图 ${selectedInView} 项）`
-      : `已选 ${n} 项`;
+      ? `Selected ${n}  items (current view ${selectedInView}  items)`
+      : `Selected ${n} items`;
   }
   if (bar) bar.style.display = n ? "inline-flex" : "none";
   const barWrap = bar?.closest?.(".wb-bulk-bar");
   if (barWrap) barWrap.hidden = !n;
   const btn = $("mon-selall-btn");
-  if (btn) { btn.textContent = allSel ? "取消全选" : "全选"; btn.disabled = ids.length === 0; }
+  if (btn) { btn.textContent = allSel ? "Deselect all" : "Select all"; btn.disabled = ids.length === 0; }
   const sa = $("mon-selall");
   if (sa) { sa.checked = allSel; sa.indeterminate = selectedInView > 0 && !allSel; sa.disabled = ids.length === 0; }
 }
@@ -12424,22 +12424,22 @@ async function monBatchDelete() {
   const ids = [...selMon];
   const btn = evtBtn();
   if (!await uiConfirm({
-    title: "批量删除主页作品监控",
-    message: `确认删除选中的 ${ids.length} 个主页作品监控任务吗？已抓取的作品记录与本地文件会保留。`,
-    okText: "删除",
+    title: "Bulk delete profile post monitoring",
+    message: `Are you sure you want to delete the selected $?{ids.length}  profile post monitor tasks? Scraped post records and local files will be kept.`,
+    okText: "Delete",
     danger: true,
   })) return;
-  await withBusy(btn, "删除中", async () => {
+  await withBusy(btn, "Deleting…", async () => {
     try {
       const r = await api("/api/monitors/batch-delete", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids }),
       });
-      toast(`已删除 ${r.deleted || 0} 个主页作品监控`, "ok");
+      toast(`Deleted ${r.deleted || 0}  profile post monitors`, "ok");
       selMon.clear();
       await refreshMonitors();
       refreshContents();
-    } catch (e) { toast("批量删除失败:" + e.message, "err"); }
+    } catch (e) { toast("Bulk delete failed:" + e.message, "err"); }
   });
 }
 function monRow(t) {
@@ -12447,37 +12447,37 @@ function monRow(t) {
   const plainLabel = isLegacyKeyword
     ? `#${t.keyword || ""}` : (t.nickname || (t.sec_uid || "").slice(0, 12));
   const label = isLegacyKeyword
-    ? `<span class="ic-text">${ic("i-hash")}${esc(t.keyword)}</span> <span class="pill q bare" title="关键词监控已下线，仅保留历史记录查看与删除；按词搜索请使用关键词采集">历史关键词(已下线)</span>`
+    ? `<span class="ic-text">${ic("i-hash")}${esc(t.keyword)}</span> <span class="pill q bare" title="Keyword monitoring has been discontinued; only viewing and deleting historical records is available. For keyword-based search, use Keyword Collection.">Historical keywords (discontinued)</span>`
     : esc(t.nickname || (t.sec_uid || "").slice(0, 12));
   const acc = ACCOUNTS.find(a => a.id === t.account_id);
   const accRequired = MONITOR_ACCOUNT_REQUIRED.includes(t.platform);
   const accTag = t.platform === "shipinhao"
-    ? `<div class="mut" style="font-size:11px;margin-top:2px">${acc ? `通道：本机微信客户端（附账号:${esc(acc.nickname)}）` : "通道：本机微信客户端"}</div>`
+    ? `<div class="mut" style="font-size:11px;margin-top:2px">${acc ? `Channel: Local WeChat client (account: ${esc(acc.nickname)}）` : "Channel: Local WeChat client"}</div>`
     : acc
-    ? `<div class="mut" style="font-size:11px;margin-top:2px">账号:${esc(acc.nickname)}</div>`
+    ? `<div class="mut" style="font-size:11px;margin-top:2px">Account: ${esc(acc.nickname)}</div>`
     : accRequired
-    ? `<div class="ic-text" style="font-size:11px;margin-top:2px;color:var(--danger)">${ic("i-info")}未绑定账号</div>`
-    : `<div class="mut" style="font-size:11px;margin-top:2px">匿名抓取（未绑号）</div>`;
-  const downloadLabel = t.download_enabled === false ? "仅记录"
-    : ({ all: "全部下载", video: "仅视频", images: "仅图集" }[t.media_filter] || "全部下载");
+    ? `<div class="ic-text" style="font-size:11px;margin-top:2px;color:var(--danger)">${ic("i-info")}No account bound</div>`
+    : `<div class="mut" style="font-size:11px;margin-top:2px">Anonymous scraping (no linked account)</div>`;
+  const downloadLabel = t.download_enabled === false ? "Log only"
+    : ({ all: "Download all", video: "Videos only", images: "Gallery only" }[t.media_filter] || "Download all");
   const showQualityPill = QUALITY_PLATFORMS.includes(t.platform) && t.download_enabled !== false && t.media_filter !== "images";
   const selected = selMon.has(t.id);
   return `<tr${selected ? ' class="is-selected"' : ""}>
-    <td class="task-check-cell"><label class="task-selection" title="选择此主页作品监控"><input type="checkbox" data-id="${t.id}" aria-label="选择主页作品监控 ${esc(plainLabel)}" onchange="monToggleOne(${t.id}, this.checked)"${selected ? " checked" : ""}></label></td>
-    <td><div class="user-cell">${t.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(t.avatar))}" alt="" referrerpolicy="no-referrer">` : `<span class="wb-avatar-fallback" style="width:30px;height:30px;flex:0 0 30px;font-size:13px;border-radius:50%" aria-hidden="true">${esc((plainLabel || "监").replace(/^#/, "").slice(0, 1))}</span>`}<div><span title="${esc(plainLabel)}">${label}</span>${t.alias ? `<div class="alias-line" title="${esc(t.alias)}">${esc(t.alias)}</div>` : ""}${accTag}</div></div></td>
+    <td class="task-check-cell"><label class="task-selection" title="Select this profile's post monitor"><input type="checkbox" data-id="${t.id}" aria-label="Select profile post monitoring ${esc(plainLabel)}" onchange="monToggleOne(${t.id}, this.checked)"${selected ? " checked" : ""}></label></td>
+    <td><div class="user-cell">${t.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(t.avatar))}" alt="" referrerpolicy="no-referrer">` : `<span class="wb-avatar-fallback" style="width:30px;height:30px;flex:0 0 30px;font-size:13px;border-radius:50%" aria-hidden="true">${esc((plainLabel || "Monitor").replace(/^#/, "").slice(0, 1))}</span>`}<div><span title="${esc(plainLabel)}">${label}</span>${t.alias ? `<div class="alias-line" title="${esc(t.alias)}">${esc(t.alias)}</div>` : ""}${accTag}</div></div></td>
     <td>${metaChips(t)}</td>
-    <td class="num"><button type="button" class="ghost sm monitor-record-link" data-monitor-records="${t.id}" onclick="showMonitorRecords(${t.id})">查看记录 <span>${t.content_count || 0}</span></button></td>
+    <td class="num"><button type="button" class="ghost sm monitor-record-link" data-monitor-records="${t.id}" onclick="showMonitorRecords(${t.id})">View logs <span>${t.content_count || 0}</span></button></td>
     <td class="num">${monitorIntervalText(t.interval_seconds)}</td>
     <td class="wrap" style="max-width:240px">
-      <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center"><span class="pill q bare">${downloadLabel}</span>${showQualityPill ? `<span class="pill q bare">${QMAP[t.video_quality] || "默认画质"}</span>` : ""}${monitorStrategySummary(t)}</div>
-      ${t.download_dir ? `<div class="mut" title="${esc(t.download_dir)}" style="font-size:11px;margin-top:3px;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">目录：${esc(t.download_dir)}</div>` : ""}</td>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center"><span class="pill q bare">${downloadLabel}</span>${showQualityPill ? `<span class="pill q bare">${QMAP[t.video_quality] || "Default quality"}</span>` : ""}${monitorStrategySummary(t)}</div>
+      ${t.download_dir ? `<div class="mut" title="${esc(t.download_dir)}" style="font-size:11px;margin-top:3px;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Directory: ${esc(t.download_dir)}</div>` : ""}</td>
     <td class="mut">${t.last_scan_at ? new Date(t.last_scan_at + "Z").toLocaleString() : "—"}${t.last_error ? ` <span class="warn-ic" title="${esc(t.last_error)}">${ic("i-info")}</span>` : ""}${isLegacyKeyword ? "" : autoRunHint(t.next_auto_run_at)}</td>
-    <td><span class="pill ${isLegacyKeyword ? "paused" : (t.enabled ? "active" : "paused")}">${isLegacyKeyword ? "已下线" : (t.enabled ? "监控中" : "已暂停")}</span></td>
+    <td><span class="pill ${isLegacyKeyword ? "paused" : (t.enabled ? "active" : "paused")}">${isLegacyKeyword ? "Offline" : (t.enabled ? "Monitoring" : "Paused")}</span></td>
     <td class="acttd">
-      ${isLegacyKeyword ? "" : `<button class="ghost sm" onclick="runNow(${t.id})">立即抓取</button>
-      <button class="ghost sm" onclick="editMonitor(${t.id})">编辑</button>
-      <button class="ghost sm" onclick="toggleMon(${t.id})">${t.enabled ? "暂停" : "启用"}</button>`}
-      <button class="ghost sm danger" onclick="delMon(${t.id})">${ic("i-trash")}删除</button>
+      ${isLegacyKeyword ? "" : `<button class="ghost sm" onclick="runNow(${t.id})">Fetch Now</button>
+      <button class="ghost sm" onclick="editMonitor(${t.id})">Edit</button>
+      <button class="ghost sm" onclick="toggleMon(${t.id})">${t.enabled ? "Pause" : "Enable"}</button>`}
+      <button class="ghost sm danger" onclick="delMon(${t.id})">${ic("i-trash")}Delete</button>
     </td></tr>`;
 }
 function renderMonitorRows() {
@@ -12494,9 +12494,9 @@ function renderMonitorRows() {
     return [monitorBaseName(t), t.alias, t.group_name, ...itemTags(t)]
       .join(" ").toLocaleLowerCase().includes(query);
   });
-  if ($("mon-filter-count")) $("mon-filter-count").textContent = `显示 ${rows.length} / ${MONITORS.length}`;
+  if ($("mon-filter-count")) $("mon-filter-count").textContent = `Show ${rows.length} / ${MONITORS.length}`;
   $("mon-table").innerHTML = rows.map(monRow).join("")
-    || empty(9, "没有匹配的监控", "i-target", MONITORS.length ? "调整分组、标签或搜索条件" : "添加目标后，在这里查看采集进度。", MONITORS.length ? "" : "monitors");
+    || empty(9, "No matching monitors", "i-target", MONITORS.length ? "Adjust groups, tags, or search criteria" : "After adding a target, view collection progress here.", MONITORS.length ? "" : "monitors");
   updateMonSelBar();
 }
 async function refreshMonitors() {
@@ -12504,7 +12504,7 @@ async function refreshMonitors() {
   let ts;
   try { ts = await api("/api/monitors?platform=" + PLATFORM); }
   catch (e) {
-    if (isCurrent() && !MONITORS.length) $("mon-table").innerHTML = empty(9, "监控暂未加载", "i-info", "请检查连接并重新加载。");
+    if (isCurrent() && !MONITORS.length) $("mon-table").innerHTML = empty(9, "Monitors not loaded yet", "i-info", "Please check the connection and reload.");
     return;
   }
   if (!isCurrent()) return;
@@ -12522,7 +12522,7 @@ function renderInlineDownloadProgHtml(recordId, downloadStatus = "", liveTask = 
   const det = !!(task && task.determinate && task.percent !== null && task.percent !== undefined && Number.isFinite(Number(task.percent)));
   const pct = det ? Math.max(0, Math.min(100, Math.round(Number(task.percent)))) : null;
   const bar = prog?.renderProgressBar
-    ? prog.renderProgressBar({ determinate: det, percent: pct, tone: "info", label: "媒体下载进度", compact: true })
+    ? prog.renderProgressBar({ determinate: det, percent: pct, tone: "info", label: "Media download progress", compact: true })
     : `<div class="progress-track is-compact${det ? "" : " is-indeterminate"}"><div class="progress-fill" style="${det ? `width:${pct}%` : ""}"></div></div>`;
   const parts = [];
   if (task?.phase_label) parts.push(task.phase_label);
@@ -12536,7 +12536,7 @@ function renderInlineDownloadProgHtml(recordId, downloadStatus = "", liveTask = 
   if (spd) parts.push(spd);
   const eta = task?.eta_seconds ? (prog?.fmtEta?.(task.eta_seconds) || "") : "";
   if (eta) parts.push(eta);
-  return `<div class="dl-inline-prog">${bar}<div class="dl-inline-prog-meta progress-num">${esc(parts.join(" · ") || "正在下载…")}</div></div>`;
+  return `<div class="dl-inline-prog">${bar}<div class="dl-inline-prog-meta progress-num">${esc(parts.join(" · ") || "Downloading…")}</div></div>`;
 }
 let _CONTENT_DL_REFRESH_TIMER = null;
 window.addEventListener("creatorhub:progress:update", e => {
@@ -12548,16 +12548,16 @@ window.addEventListener("creatorhub:progress:update", e => {
       const r = task.extra?.result;
       const tid = Number(task.extra?.target_id || 0);
       if (task.status === "failed") {
-        toast("抓取未成功:" + (task.error || task.phase_label || "未知错误"), "err", 10000);
+        toast("Fetch unsuccessful:" + (task.error || task.phase_label || "Unknown error"), "err", 10000);
       } else if (r) {
-        if (r.skipped) toast(r.reason || "本轮已跳过，请查看监控状态", "info", 6000);
-        else if (r.partial) toast(`部分完成：已获取 ${r.captured ?? r.new} 条作品，${r.failed || 0} 条详情失败。${r.error || ""}`, "info", 10000);
-        else if (r.error) toast("抓取未成功:" + r.error, "err", 10000);
-        else if (r.refreshed) toast(`抓取完成，新增 ${r.new} 条记录；已刷新 ${r.refreshed} 条失败记录的访问参数，可在作品记录中手动重试。`, "info", 10000);
+        if (r.skipped) toast(r.reason || "Skipped this round, please check the monitoring status", "info", 6000);
+        else if (r.partial) toast(`Partially completed: fetched ${r.captured ?? r.new} posts, ${r.failed || 0}  details failed. ${r.error || ""}`, "info", 10000);
+        else if (r.error) toast("Fetch unsuccessful:" + r.error, "err", 10000);
+        else if (r.refreshed) toast(`Fetch complete, added ${r.new} records; refreshed ${r.refreshed} access parameters of failed records; you can manually retry them in the post records.`, "info", 10000);
         else if ((r.scanned ?? 0) === 0 && (r.new ?? 0) === 0 && !r.filtered && (r.backfill_count === 0 || monitorById(tid)?.initial_backfill_count === 0)) {
-          toast("未抓取到作品：当前「首次历史回填」为“不回填历史(0 条)”，仅监控新建之后的新发布；可在「编辑」中改为“最近 5 条”后重抓。", "info", 8000);
+          toast("No works captured: current \"First-time History Backfill\" is \"Don't backfill history (0 items)\"; only new posts published after creation are monitored. Change it in \"Edit\" to \"Last 5 items\" and re-fetch.", "info", 8000);
         }
-        else toast(`抓取完成,检查 ${r.scanned ?? r.new} 条，筛除 ${r.filtered || 0} 条，新增 ${r.new} 条`, "ok");
+        else toast(`Fetch complete, check ${r.scanned ?? r.new}  items, $ filtered out{r.filtered || 0}  items, $ new{r.new} items`, "ok");
       }
     }
     return;
@@ -12578,30 +12578,30 @@ window.addEventListener("creatorhub:progress:update", e => {
 });
 async function runNow(id) {
   const btn = evtBtn();
-  await withBusy(btn, "发起中", async () => {
+  await withBusy(btn, "Initiating", async () => {
     try {
       const r = await api("/api/monitors/" + id + "/run-now?async_mode=true", { method: "POST" });
       if (r.async && r.queued) {
         if (r.task_key) _WATCHED_MONITOR_SCANS.add(r.task_key);
-        toast(r.already_running ? "该监控正在后台抓取中，可在右上角「活动中心」查看进度" : "已开始后台抓取，可在右上角「活动中心」查看实时进度", "info", 4500);
+        toast(r.already_running ? "This monitor is fetching in the background. Check progress in 'Activity Center' at the top right." : "Background scraping started; check real-time progress in Activity Center at the top right", "info", 4500);
         return;
       }
-      if (r.skipped) toast(r.reason || "本轮已跳过，请查看监控状态", "info", 6000);
-      else if (r.partial) toast(`部分完成：已获取 ${r.captured ?? r.new} 条作品，${r.failed || 0} 条详情失败。${r.error || ""}`, "info", 10000);
-      else if (r.error) toast("抓取未成功:" + r.error, "err", 10000);
-      else if (r.refreshed) toast(`抓取完成，新增 ${r.new} 条记录；已刷新 ${r.refreshed} 条失败记录的访问参数，可在作品记录中手动重试。`, "info", 10000);
+      if (r.skipped) toast(r.reason || "Skipped this round, please check the monitoring status", "info", 6000);
+      else if (r.partial) toast(`Partially completed: fetched ${r.captured ?? r.new} posts, ${r.failed || 0}  details failed. ${r.error || ""}`, "info", 10000);
+      else if (r.error) toast("Fetch unsuccessful:" + r.error, "err", 10000);
+      else if (r.refreshed) toast(`Fetch complete, added ${r.new} records; refreshed ${r.refreshed} access parameters of failed records; you can manually retry them in the post records.`, "info", 10000);
       else if ((r.scanned ?? 0) === 0 && (r.new ?? 0) === 0 && !r.filtered && (r.backfill_count === 0 || monitorById(id)?.initial_backfill_count === 0)) {
-        toast("未抓取到作品：当前「首次历史回填」为“不回填历史(0 条)”，仅监控新建之后的新发布；可在「编辑」中改为“最近 5 条”后重抓。", "info", 8000);
+        toast("No works captured: current \"First-time History Backfill\" is \"Don't backfill history (0 items)\"; only new posts published after creation are monitored. Change it in \"Edit\" to \"Last 5 items\" and re-fetch.", "info", 8000);
       }
-      else toast(`抓取完成,检查 ${r.scanned ?? r.new} 条，筛除 ${r.filtered || 0} 条，新增 ${r.new} 条`, "ok");
+      else toast(`Fetch complete, check ${r.scanned ?? r.new}  items, $ filtered out{r.filtered || 0}  items, $ new{r.new} items`, "ok");
       refreshMonitors(); refreshContents();
-    } catch (e) { toast("抓取失败:" + e.message, "err"); }
+    } catch (e) { toast("Fetch failed:" + e.message, "err"); }
   });
 }
-async function toggleMon(id) { try { await api("/api/monitors/" + id + "/toggle", { method: "POST" }); refreshMonitors(); } catch (e) { toast("操作失败:" + e.message, "err"); } }
-async function delMon(id) { if (await uiConfirm({ title: "删除监控", message: "删除该监控?", okText: "删除", danger: true })) { try { await api("/api/monitors/" + id, { method: "DELETE" }); selMon.delete(id); toast("监控已删除", "ok"); refreshMonitors(); } catch (e) { toast("删除失败:" + e.message, "err"); } } }
+async function toggleMon(id) { try { await api("/api/monitors/" + id + "/toggle", { method: "POST" }); refreshMonitors(); } catch (e) { toast("Operation failed:" + e.message, "err"); } }
+async function delMon(id) { if (await uiConfirm({ title: "Delete monitor", message: "Delete this monitor?", okText: "Delete", danger: true })) { try { await api("/api/monitors/" + id, { method: "DELETE" }); selMon.delete(id); toast("Monitor deleted", "ok"); refreshMonitors(); } catch (e) { toast("Failed to delete:" + e.message, "err"); } } }
 
-// ─── 内容 ───
+// ─── Content ───
 function fmtTime(unix) { return unix ? new Date(unix * 1000).toLocaleString() : "—"; }
 function fmtDur(sec) { if (!sec) return ""; const m = Math.floor(sec / 60), s = sec % 60; return `${m}:${String(s).padStart(2, "0")}`; }
 function fmtNum(n) { return n >= 10000 ? (n / 10000).toFixed(1) + "w" : (n || 0); }
@@ -12613,7 +12613,7 @@ function contentTimeCell(unix) {
   return `<div class="content-time"><span>${esc(day)}</span><span>${esc(time)}</span></div>`;
 }
 function contentStatusLabel(status) {
-  return ({ pending: "等待中", downloading: "下载中", done: "已下载", failed: "失败", skipped: "仅记录" })[status] || status || "未知";
+  return ({ pending: "Waiting", downloading: "Downloading", done: "Downloaded", failed: "Failed", skipped: "Log only" })[status] || status || "Unknown";
 }
 
 function contentPathMeta(r) {
@@ -12638,7 +12638,7 @@ function contentPathCell(r) {
   return `<div class="local-path" title="${esc(rawPath)}">
     <div class="local-path-info">
       <div class="local-path-file"><span class="local-path-name" title="${esc(rawPath)}">${esc(p.name)}</span>${p.ext ? `<span class="local-path-ext">${esc(p.ext)}</span>` : ""}</div>
-      <div class="local-path-dir" title="${esc(p.dir || "当前目录")}">${esc(p.dir || "当前目录")}</div>
+      <div class="local-path-dir" title="${esc(p.dir || "Current directory")}">${esc(p.dir || "Current directory")}</div>
     </div>
   </div>`;
 }
@@ -12649,15 +12649,15 @@ async function revealContentPath(id, btn) {
     await api(`/api/contents/${id}/reveal`, {
       method: "POST", headers: { "X-CreatorHub-Local-Action": "reveal" },
     });
-    toast("已在文件夹中显示", "ok", 1800);
+    toast("Shown in folder", "ok", 1800);
   } catch (e) {
-    toast("打开文件夹失败:" + e.message, "err");
+    toast("Failed to open folder:" + e.message, "err");
   } finally {
     if (btn && btn.isConnected) { btn.disabled = false; btn.innerHTML = old; }
   }
 }
 
-// ─── 批量选择 ───
+// ─── Bulk select ───
 const selContent = new Set(), selComment = new Set();
 function pruneSel(set, ids) { const p = new Set(ids); [...set].forEach(id => { if (!p.has(id)) set.delete(id); }); }
 const CONTENT_CBS = '#content-table input[type="checkbox"], #content-cards input[type="checkbox"]';
@@ -12671,21 +12671,21 @@ function contentSelAllToggle() {
 function contentSelClear() { selContent.clear(); const sa = $("content-selall"); if (sa) sa.checked = false; refreshContents(); }
 function updateContentSelBar() {
   const n = selContent.size;
-  $("content-selcount").textContent = "已选 " + n + " 项";
+  $("content-selcount").textContent = "Selected " + n + " items";
   $("content-selbar").style.display = n ? "inline-flex" : "none";
   const barWrap = $("content-selbar")?.closest?.(".wb-bulk-bar");
   if (barWrap) barWrap.hidden = !n;
   const ids = [...document.querySelectorAll(CONTENT_CBS)].map(cb => +cb.dataset.id).filter(Boolean);
   const allSel = ids.length > 0 && ids.every(id => selContent.has(id));
   const selectedOnPage = ids.filter(id => selContent.has(id)).length;
-  const btn = $("content-selall-btn"); if (btn) btn.textContent = allSel ? "取消全选" : "全选";
+  const btn = $("content-selall-btn"); if (btn) btn.textContent = allSel ? "Deselect all" : "Select all";
   const sa = $("content-selall"); if (sa) { sa.checked = allSel; sa.indeterminate = selectedOnPage > 0 && !allSel; }
 }
 async function contentBatchDownload() {
   if (!selContent.size) return;
   const ids = [...selContent];
   const btn = evtBtn() || $("content-batch-dl-btn");
-  await withBusy(btn, "提交中", async () => {
+  await withBusy(btn, "Submitting", async () => {
     try {
       const r = await api("/api/contents/batch-download", {
         method: "POST",
@@ -12696,23 +12696,23 @@ async function contentBatchDownload() {
       const skipDone = Number(r.skipped_done || 0);
       const skipRun = Number(r.skipped_running || 0);
       const extras = [];
-      if (skipDone) extras.push(`跳过已下载 ${skipDone} 条`);
-      if (skipRun) extras.push(`下载中 ${skipRun} 条`);
+      if (skipDone) extras.push(`Skip already downloaded ${skipDone} items`);
+      if (skipRun) extras.push(`Downloading ${skipRun} items`);
       if (queued > 0) {
-        toast(`已将 ${queued} 条作品加入后台下载队列${extras.length ? `（${extras.join("，")}）` : ""}，可在右上角「活动中心」查看进度`, "ok", 6000);
+        toast(`Moved ${queued} posts added to the background download queue${extras.length ? `（${extras.join("，")}）` : ""}, you can check progress in the \"Activity Center\" at the top right`, "ok", 6000);
       } else {
-        toast(`所选作品无需重复下载${extras.length ? `（${extras.join("，")}）` : ""}`, "info", 4500);
+        toast(`Selected posts don't need to be re-downloaded${extras.length ? `（${extras.join("，")}）` : ""}`, "info", 4500);
       }
       selContent.clear();
       refreshContents(false);
-    } catch (e) { toast("批量下载失败:" + e.message, "err"); }
+    } catch (e) { toast("Batch download failed:" + e.message, "err"); }
   });
 }
 async function contentBatchDelete() {
   if (!selContent.size) return;
-  if (!await uiConfirm({ title: "批量删除作品", message: `删除选中的 ${selContent.size} 条作品及其本地文件?`, okText: "删除", danger: true })) return;
-  try { const r = await api("/api/contents/batch-delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [...selContent], with_file: true }) }); toast(`已删除 ${r.deleted} 条(清理 ${r.files_removed} 个文件)`, "ok"); selContent.clear(); refreshContents(); }
-  catch (e) { toast("批量删除失败:" + e.message, "err"); }
+  if (!await uiConfirm({ title: "Bulk delete posts", message: `Delete selected ${selContent.size} posts and their local files?`, okText: "Delete", danger: true })) return;
+  try { const r = await api("/api/contents/batch-delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [...selContent], with_file: true }) }); toast(`Deleted ${r.deleted} items (cleaning ${r.files_removed}  files)`, "ok"); selContent.clear(); refreshContents(); }
+  catch (e) { toast("Bulk delete failed:" + e.message, "err"); }
 }
 const COMMENT_CBS = '#comment-table input[type="checkbox"]';
 function commentToggleOne(id, on) { on ? selComment.add(id) : selComment.delete(id); updateCommentSelBar(); }
@@ -12725,21 +12725,21 @@ function commentSelAllToggle() {
 function commentSelClear() { selComment.clear(); const sa = $("comment-selall"); if (sa) sa.checked = false; refreshComments(); }
 function updateCommentSelBar() {
   const n = selComment.size; const c = $("comment-selcount"), bar = $("comment-selbar");
-  if (c) c.textContent = "已选 " + n + " 项";
+  if (c) c.textContent = "Selected " + n + " items";
   if (bar) bar.style.display = n ? "inline-flex" : "none";
   const barWrap = bar?.closest?.(".wb-bulk-bar");
   if (barWrap) barWrap.hidden = !n;
   const ids = [...document.querySelectorAll(COMMENT_CBS)].map(cb => +cb.dataset.id).filter(Boolean);
   const allSel = ids.length > 0 && ids.every(id => selComment.has(id));
   const selectedOnPage = ids.filter(id => selComment.has(id)).length;
-  const btn = $("comment-selall-btn"); if (btn) btn.textContent = allSel ? "取消全选" : "全选";
+  const btn = $("comment-selall-btn"); if (btn) btn.textContent = allSel ? "Deselect all" : "Select all";
   const sa = $("comment-selall"); if (sa) { sa.checked = allSel; sa.indeterminate = selectedOnPage > 0 && !allSel; }
 }
 async function commentBatchDelete() {
   if (!selComment.size) return;
-  if (!await uiConfirm({ title: "批量删除评论", message: `删除选中的 ${selComment.size} 条评论?`, okText: "删除", danger: true })) return;
-  try { const r = await api("/api/comments/batch-delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [...selComment] }) }); toast(`已删除 ${r.deleted} 条评论`, "ok"); selComment.clear(); refreshComments(); }
-  catch (e) { toast("批量删除失败:" + e.message, "err"); }
+  if (!await uiConfirm({ title: "Bulk delete comments", message: `Delete selected ${selComment.size}  comments?`, okText: "Delete", danger: true })) return;
+  try { const r = await api("/api/comments/batch-delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [...selComment] }) }); toast(`Deleted ${r.deleted}  comments`, "ok"); selComment.clear(); refreshComments(); }
+  catch (e) { toast("Bulk delete failed:" + e.message, "err"); }
 }
 
 function srcOf(r) {
@@ -12760,20 +12760,20 @@ function setContentViewMode(mode) {
 function noteCard(r) {
   const typeIc = r.media_type === "images" ? "i-image" : "i-play";
   const durText = r.duration ? (typeof fmtDur === "function" ? " " + fmtDur(r.duration) : "") : "";
-  const typeLabel = (r.media_type === "images" ? "图文" : "视频") + durText;
+  const typeLabel = (r.media_type === "images" ? "Image-text" : "Video") + durText;
   const cover = r.cover_url
-    ? `<img class="ncard-cover" src="${esc(safeMediaUrl(r.cover_url))}" alt="${esc((r.desc || "作品").slice(0, 20))}" referrerpolicy="no-referrer" loading="lazy" onclick="openPreview(${r.id})">`
+    ? `<img class="ncard-cover" src="${esc(safeMediaUrl(r.cover_url))}" alt="${esc((r.desc || "Posts").slice(0, 20))}" referrerpolicy="no-referrer" loading="lazy" onclick="openPreview(${r.id})">`
     : `<div class="ncard-cover ph" onclick="openPreview(${r.id})">${ic(r.media_type === "images" ? "i-image" : "i-film")}</div>`;
   const hasLocal = Boolean(String(r.local_path || "").trim());
   const canPickRepost = ["douyin", "bilibili", "instagram", "twitter", "facebook", "youtube"].includes(PLATFORM) && r.download_status === "done";
   return `<div class="ncard">
     ${cover}
     <span class="ncard-type">${ic(typeIc)}${esc(typeLabel)}</span>
-    <label class="ncard-selection" title="选择这条作品"><input type="checkbox" class="ncard-sel" data-id="${r.id}" aria-label="选择这条作品" onchange="contentToggleOne(${r.id}, this.checked)" ${selContent.has(r.id) ? "checked" : ""}></label>
+    <label class="ncard-selection" title="Select this post"><input type="checkbox" class="ncard-sel" data-id="${r.id}" aria-label="Select this post" onchange="contentToggleOne(${r.id}, this.checked)" ${selContent.has(r.id) ? "checked" : ""}></label>
     <div class="ncard-body">
-      <p class="ncard-title" style="cursor:pointer" onclick="openPreview(${r.id})">${esc(r.desc || "(无标题)")}</p>
+      <p class="ncard-title" style="cursor:pointer" onclick="openPreview(${r.id})">${esc(r.desc || "(No title)")}</p>
       ${srcOf(r)}
-      <div class="ncard-captured"><span class="content-origin-label">抓取入库</span>${contentCapturedTime(r.captured_at)}</div>
+      <div class="ncard-captured"><span class="content-origin-label">Fetched & stored</span>${contentCapturedTime(r.captured_at)}</div>
       <div class="ncard-foot">
         <span>${fmtTime(r.create_time)}</span>
         <span class="like">${ic("i-heart")}${fmtNum(r.like_count)} · 💬${fmtNum(r.comment_count)}</span>
@@ -12781,12 +12781,12 @@ function noteCard(r) {
       <div data-dl-prog="${r.id}">${renderInlineDownloadProgHtml(r.id, r.download_status)}</div>
       <div class="ncard-actions">
         <span class="pill ${r.download_status}" title="${esc(r.error || "")}">${contentStatusLabel(r.download_status)}${r.error ? " ⓘ" : ""}</span>
-        ${(hasLocal || ((PLATFORM === "twitter" || PLATFORM === "facebook") && r.desc)) ? `<button type="button" class="ghost sm ncard-icon-btn" onclick="openMediaInHubForTranscript('monitor',${r.id})" title="提取文案与AI拆解" aria-label="提取文案">${ic("i-captions")}</button>` : ""}
-        ${hasLocal ? `<button type="button" class="ghost sm ncard-icon-btn" onclick="revealContentPath(${r.id},this)" title="打开文件夹" aria-label="打开文件夹">${ic("i-folder")}</button>` : ""}
-        ${["failed", "skipped"].includes(r.download_status) ? `<button type="button" class="ghost sm" onclick="retryDl(${r.id})">${r.download_status === "skipped" ? "下载" : "重试"}</button>` : ""}
-        ${canPickRepost ? `<button type="button" class="ghost sm" onclick="pickRepostTarget(${r.id})">转发</button>` : ""}
-        ${(PLATFORM === "xhs" && r.download_status === "done") ? `<button type="button" class="ghost sm" onclick="repostDouyin(${r.id})">发抖音</button>` : ""}
-        <button type="button" class="ghost sm danger ncard-icon-btn" onclick="delContent(${r.id})" title="删除" aria-label="删除">${ic("i-trash")}</button>
+        ${(hasLocal || ((PLATFORM === "twitter" || PLATFORM === "facebook") && r.desc)) ? `<button type="button" class="ghost sm ncard-icon-btn" onclick="openMediaInHubForTranscript('monitor',${r.id})" title="Extract copy & AI breakdown" aria-label="Extract copy">${ic("i-captions")}</button>` : ""}
+        ${hasLocal ? `<button type="button" class="ghost sm ncard-icon-btn" onclick="revealContentPath(${r.id},this)" title="Open folder" aria-label="Open folder">${ic("i-folder")}</button>` : ""}
+        ${["failed", "skipped"].includes(r.download_status) ? `<button type="button" class="ghost sm" onclick="retryDl(${r.id})">${r.download_status === "skipped" ? "Download" : "Retry"}</button>` : ""}
+        ${canPickRepost ? `<button type="button" class="ghost sm" onclick="pickRepostTarget(${r.id})">Share</button>` : ""}
+        ${(PLATFORM === "xhs" && r.download_status === "done") ? `<button type="button" class="ghost sm" onclick="repostDouyin(${r.id})">Post to Douyin</button>` : ""}
+        <button type="button" class="ghost sm danger ncard-icon-btn" onclick="delContent(${r.id})" title="Delete" aria-label="Delete">${ic("i-trash")}</button>
       </div>
     </div>
   </div>`;
@@ -12807,7 +12807,7 @@ function renderContentPager(meta) {
     $("content-page-input").max = String(pages);
   }
   if ($("content-page-info")) $("content-page-info").textContent =
-    "第 " + page + " / " + pages + " 页 · 共 " + fmtNum(total) + " 条";
+    "No. " + page + " / " + pages + " Page · of " + fmtNum(total) + " items";
   if ($("content-first")) $("content-first").disabled = page <= 1;
   if ($("content-prev")) $("content-prev").disabled = page <= 1;
   if ($("content-next")) $("content-next").disabled = page >= pages;
@@ -12851,10 +12851,10 @@ async function refreshContents(resetPage = false) {
   if (clearResults) {
     CONTENT_PAGE = 1;
     CONTENTS = []; selContent.clear();
-    $("content-cards").innerHTML = `<div class="empty" role="status">正在读取当前任务的记录…</div>`;
-    $("content-table").innerHTML = empty(8, "正在读取当前任务的记录…", "i-clock");
+    $("content-cards").innerHTML = `<div class="empty" role="status">Reading records for the current task…</div>`;
+    $("content-table").innerHTML = empty(8, "Reading records for the current task…", "i-clock");
     renderContentPager({total:0, page:1, page_size:CONTENT_PAGE_SIZE});
-    if ($("content-filter-count")) $("content-filter-count").textContent = "正在读取…";
+    if ($("content-filter-count")) $("content-filter-count").textContent = "Reading…";
     updateContentSelBar();
   }
   let captureBounds;
@@ -12866,12 +12866,12 @@ async function refreshContents(resetPage = false) {
     if (clearResults) {
       $("content-cards").innerHTML = `<div class="empty" role="status">${esc(e.message)}</div>`;
       $("content-table").innerHTML = empty(8, e.message, "i-info");
-      if ($("content-filter-count")) $("content-filter-count").textContent = "请检查日期范围";
+      if ($("content-filter-count")) $("content-filter-count").textContent = "Please check the date range";
     }
     toast(e.message, "err"); return;
   }
   if (dateHint) {
-    dateHint.textContent = "按当前设备时区筛选，包含结束当天；抓取时间为首次入库时间。";
+    dateHint.textContent = "Filtered by device's current timezone, including the end day; capture time is the first time stored.";
     delete dateHint.dataset.error;
   }
   ["content-captured-from", "content-captured-to"].forEach(id => $(id)?.removeAttribute("aria-invalid"));
@@ -12899,11 +12899,11 @@ async function refreshContents(resetPage = false) {
   catch (e) {
     if (isCurrent()) {
       if (clearResults) {
-        $("content-cards").innerHTML = `<div class="empty" role="status">记录加载失败，请重新加载。</div>`;
-        $("content-table").innerHTML = empty(8, "记录加载失败，请重新加载", "i-info");
-        if ($("content-filter-count")) $("content-filter-count").textContent = "加载失败";
+        $("content-cards").innerHTML = `<div class="empty" role="status">Failed to load records, please reload.</div>`;
+        $("content-table").innerHTML = empty(8, "Failed to load records, please reload", "i-info");
+        if ($("content-filter-count")) $("content-filter-count").textContent = "Failed to load";
       }
-      toast("记录加载失败：" + e.message, "err");
+      toast("Failed to load records:" + e.message, "err");
     }
     return;
   }
@@ -12924,35 +12924,35 @@ async function refreshContents(resetPage = false) {
   populateContentSrc();
   CONTENTS = rows;
   if ($("content-filter-count")) $("content-filter-count").textContent =
-    `显示 ${rows.length} / ${Number(meta.total || rows.length)}`;
+    `Show ${rows.length} / ${Number(meta.total || rows.length)}`;
   const xhs = PLATFORM === "xhs";
   const useCards = effectiveContentViewMode() === "cards";
-  $("content-title").textContent = xhs ? "笔记记录" : "作品记录";
+  $("content-title").textContent = xhs ? "Note records" : "Post Records";
   if ($("content-view-cards")) $("content-view-cards").classList.toggle("active", useCards);
   if ($("content-view-table")) $("content-view-table").classList.toggle("active", !useCards);
   $("content-table-wrap").style.display = useCards ? "none" : "";
   $("content-cards").style.display = useCards ? "" : "none";
   if (useCards) {
     setHtmlIfChanged($("content-cards"), rows.map(noteCard).join("")
-      || `<div class="empty" style="columns:1">${ic("i-image")}<div class="empty-t">暂无作品记录</div></div>`);
+      || `<div class="empty" style="columns:1">${ic("i-image")}<div class="empty-t">No post records</div></div>`);
     updateContentSelBar(); renderContentPager(meta);
     return;
   }
   const tableHtml = rows.map(r => {
-    const description = esc(r.desc || "（未填写作品文案）");
+    const description = esc(r.desc || "(No post caption entered)");
     const durText = r.duration ? (typeof fmtDur === "function" ? fmtDur(r.duration) : String(r.duration)) : "";
     const durBadge = durText ? `<span class="thumb-dur">${esc(durText)}</span>` : "";
     const specSub = [r.quality, durText].filter(Boolean).join(" · ");
     const hasLocal = Boolean(String(r.local_path || "").trim());
     return `<tr>
-      <td class="content-check-cell"><label class="content-selection" title="选择这条作品"><input type="checkbox" data-id="${r.id}" aria-label="选择这条作品" onchange="contentToggleOne(${r.id}, this.checked)" ${selContent.has(r.id) ? "checked" : ""}></label></td>
-      <td class="content-cover-cell"><span class="content-cover-box" onclick="openPreview(${r.id})" title="点击站内预览">${r.cover_url ? `<img class="thumb" src="${esc(safeMediaUrl(r.cover_url))}" alt="封面" loading="lazy" referrerpolicy="no-referrer">` : `<span class="content-cover-empty">${ic(r.media_type === "images" ? "i-image" : "i-film")}</span>`}${durBadge}</span></td>
+      <td class="content-check-cell"><label class="content-selection" title="Select this post"><input type="checkbox" data-id="${r.id}" aria-label="Select this post" onchange="contentToggleOne(${r.id}, this.checked)" ${selContent.has(r.id) ? "checked" : ""}></label></td>
+      <td class="content-cover-cell"><span class="content-cover-box" onclick="openPreview(${r.id})" title="Click to preview in-app">${r.cover_url ? `<img class="thumb" src="${esc(safeMediaUrl(r.cover_url))}" alt="Cover" loading="lazy" referrerpolicy="no-referrer">` : `<span class="content-cover-empty">${ic(r.media_type === "images" ? "i-image" : "i-film")}</span>`}${durBadge}</span></td>
       <td class="content-desc-cell">
         <div class="content-desc-text clickable" title="${description}" onclick="openPreview(${r.id})">${description}</div>
         ${contentSourceMarkup(r)}
       </td>
-      <td class="content-type-cell"><span class="content-kind">${((PLATFORM === "twitter" || PLATFORM === "facebook") && r.media_type === "images" && !r.cover_url && !hasLocal && !r.quality) ? "纯文本" : (r.media_type === "images" ? "图集" : "视频")}</span>${specSub ? `<span class="content-quality">${esc(specSub)}</span>` : ""}</td>
-      <td class="content-record-time"><span class="content-origin-label">抓取入库</span>${contentCapturedTime(r.captured_at)}<div class="content-published-time">发布 · ${fmtTime(r.create_time)}</div></td>
+      <td class="content-type-cell"><span class="content-kind">${((PLATFORM === "twitter" || PLATFORM === "facebook") && r.media_type === "images" && !r.cover_url && !hasLocal && !r.quality) ? "Plain text" : (r.media_type === "images" ? "Gallery" : "Video")}</span>${specSub ? `<span class="content-quality">${esc(specSub)}</span>` : ""}</td>
+      <td class="content-record-time"><span class="content-origin-label">Fetched & stored</span>${contentCapturedTime(r.captured_at)}<div class="content-published-time">Publish · ${fmtTime(r.create_time)}</div></td>
       <td class="content-metrics num"><span class="metric like">${ic("i-heart")}${fmtNum(r.like_count)}</span><span class="metric">${ic("i-msg")}${fmtNum(r.comment_count)}</span></td>
       <td class="content-status-cell">
         <div class="content-status-row"><span class="pill ${r.download_status}">${contentStatusLabel(r.download_status)}</span>${r.error ? `<span class="warn-ic" data-tip="${esc(r.error)}" title="${esc(r.error)}">${ic("i-info")}</span>` : ""}</div>
@@ -12961,38 +12961,38 @@ async function refreshContents(resetPage = false) {
       </td>
       <td class="content-action-cell acttd">
         <div class="content-action-buttons">
-          <button type="button" class="ghost sm content-icon-btn" onclick="openPreview(${r.id})" data-tip="站内预览" title="站内预览" aria-label="预览作品">${ic("i-eye")}</button>
-          ${(hasLocal || ((PLATFORM === "twitter" || PLATFORM === "facebook") && r.desc)) ? `<button type="button" class="ghost sm content-icon-btn" onclick="openMediaInHubForTranscript('monitor',${r.id})" data-tip="提取文案与AI拆解" title="提取文案与AI拆解" aria-label="提取文案">${ic("i-captions")}</button>` : ""}
-          ${hasLocal ? `<button type="button" class="ghost sm content-icon-btn local-path-action reveal" onclick="revealContentPath(${r.id},this)" data-tip="在文件夹中显示" title="在文件夹中显示" aria-label="在文件夹中显示">${ic("i-folder")}</button>` : ""}
-          ${["failed", "skipped"].includes(r.download_status) ? `<button type="button" class="ghost sm" onclick="retryDl(${r.id})">${r.download_status === "skipped" ? "下载" : "重试"}</button>` : ""}
-          ${(["douyin", "bilibili", "instagram", "twitter", "facebook", "youtube"].includes(PLATFORM) && r.download_status === "done") ? `<button type="button" class="ghost sm content-action-primary" onclick="pickRepostTarget(${r.id})">${ic("i-send")}转发</button>` : ""}
-          ${(PLATFORM === "xhs" && r.download_status === "done") ? `<button class="ghost sm content-action-primary" onclick="repostDouyin(${r.id})">${ic("i-send")}发抖音</button>` : ""}
-          <button type="button" class="ghost sm content-action-delete danger" onclick="delContent(${r.id})" data-tip="删除作品" title="删除作品" aria-label="删除作品">${ic("i-trash")}</button>
+          <button type="button" class="ghost sm content-icon-btn" onclick="openPreview(${r.id})" data-tip="In-App Preview" title="In-App Preview" aria-label="Preview post">${ic("i-eye")}</button>
+          ${(hasLocal || ((PLATFORM === "twitter" || PLATFORM === "facebook") && r.desc)) ? `<button type="button" class="ghost sm content-icon-btn" onclick="openMediaInHubForTranscript('monitor',${r.id})" data-tip="Extract copy & AI breakdown" title="Extract copy & AI breakdown" aria-label="Extract copy">${ic("i-captions")}</button>` : ""}
+          ${hasLocal ? `<button type="button" class="ghost sm content-icon-btn local-path-action reveal" onclick="revealContentPath(${r.id},this)" data-tip="Show in folder" title="Show in folder" aria-label="Show in folder">${ic("i-folder")}</button>` : ""}
+          ${["failed", "skipped"].includes(r.download_status) ? `<button type="button" class="ghost sm" onclick="retryDl(${r.id})">${r.download_status === "skipped" ? "Download" : "Retry"}</button>` : ""}
+          ${(["douyin", "bilibili", "instagram", "twitter", "facebook", "youtube"].includes(PLATFORM) && r.download_status === "done") ? `<button type="button" class="ghost sm content-action-primary" onclick="pickRepostTarget(${r.id})">${ic("i-send")}Share</button>` : ""}
+          ${(PLATFORM === "xhs" && r.download_status === "done") ? `<button class="ghost sm content-action-primary" onclick="repostDouyin(${r.id})">${ic("i-send")}Post to Douyin</button>` : ""}
+          <button type="button" class="ghost sm content-action-delete danger" onclick="delContent(${r.id})" data-tip="Delete post" title="Delete post" aria-label="Delete post">${ic("i-trash")}</button>
         </div>
       </td>
     </tr>`;
-  }).join("") || empty(8, "暂无作品", "i-film", "监控目标有新作品时会自动抓取并下载,显示在这里");
+  }).join("") || empty(8, "No posts", "i-film", "New works from monitored targets are automatically scraped and downloaded, and shown here");
   setHtmlIfChanged($("content-table"), tableHtml);
   updateContentSelBar(); renderContentPager(meta);
 }
 async function retryDl(id) {
   const btn = evtBtn();
-  await withBusy(btn, "重试中", async () => {
+  await withBusy(btn, "Retrying", async () => {
     try {
       const result = await api("/api/contents/" + id + "/retry-download", { method: "POST" });
-      if (!result.ok) throw new Error(result.error || "下载未完成");
-      toast("重试成功，作品已下载", "ok");
-    } catch (e) { toast("重试失败:" + e.message, "err", 7000); }
+      if (!result.ok) throw new Error(result.error || "Download incomplete");
+      toast("Retry succeeded, post downloaded", "ok");
+    } catch (e) { toast("Retry failed:" + e.message, "err", 7000); }
   });
   await refreshContents();
 }
 async function delContent(id) {
-  if (!await uiConfirm({ title: "删除作品", message: "删除这条作品记录及其已下载的本地文件?", okText: "删除", danger: true })) return;
-  try { const r = await api("/api/contents/" + id + "?with_file=true", { method: "DELETE" }); toast(`已删除(清理 ${r.files_removed} 个文件)`, "ok"); refreshContents(); }
-  catch (e) { toast("删除失败:" + e.message, "err"); }
+  if (!await uiConfirm({ title: "Delete post", message: "Delete this post record and its downloaded local files?", okText: "Delete", danger: true })) return;
+  try { const r = await api("/api/contents/" + id + "?with_file=true", { method: "DELETE" }); toast(`Deleted (cleaned ${r.files_removed}  files)`, "ok"); refreshContents(); }
+  catch (e) { toast("Failed to delete:" + e.message, "err"); }
 }
 
-// 13b-transcripts.js — 全平台视频/图文内容文案提取极简配置向导与跨页面一键提取联动。
+// 13b-transcripts.js — Minimal config wizard for all-platform video/image-text transcript extraction and cross-page one-click extraction.
 let TR_SETTINGS_STATE = null;
 let TR_ALL_PRESETS = [];
 let TR_CUSTOM_PRESETS = [];
@@ -13003,22 +13003,22 @@ const TR_ASR_QUICK_PRESETS = {
   siliconflow: {
     base_url: "https://api.siliconflow.cn/v1",
     model: "FunAudioLLM/SenseVoiceSmall",
-    hint: "已选「硅基流动 SenseVoice」，粘贴硅基流动 API Key 保存即可",
+    hint: "Selected \"SiliconFlow SenseVoice\" — just paste your SiliconFlow API key and save",
   },
   groq: {
     base_url: "https://api.groq.com/openai/v1",
     model: "whisper-large-v3-turbo",
-    hint: "已填入 Groq Whisper（如在国内网络环境，已在高级选项自动切为跟随系统代理）",
+    hint: "Groq Whisper filled in (if on a mainland China network, the advanced option has been auto-switched to follow the system proxy)",
   },
   openai: {
     base_url: "https://api.openai.com/v1",
     model: "gpt-4o-mini-transcribe",
-    hint: "已填入 OpenAI 官方语音转写接口，请填写 OpenAI API Key",
+    hint: "OpenAI official speech-to-text API filled in. Please enter your OpenAI API Key",
   },
   local: {
     base_url: "http://127.0.0.1:8000/v1",
     model: "Systran/faster-whisper-small",
-    hint: "已切为本地离线服务模式（无需填写 API Key）",
+    hint: "Switched to local offline service mode (no API Key required)",
   },
 };
 
@@ -13050,7 +13050,7 @@ window.openMediaInHubForTranscript = openMediaInHubForTranscript;
 async function batchExtractFromModule(sourceKind, idsIterable) {
   const ids = [...(idsIterable || [])].map(Number).filter(n => n > 0);
   if (!ids.length) {
-    toast("请先勾选至少 1 条记录", "info");
+    toast("Select at least 1 record first", "info");
     return;
   }
   if (!TR_ALL_PRESETS.length) {
@@ -13059,21 +13059,21 @@ async function batchExtractFromModule(sourceKind, idsIterable) {
   const presets = TR_ALL_PRESETS.length
     ? TR_ALL_PRESETS
     : [
-        { id: "clean_copy", name: "口播精校纯文案" },
-        { id: "viral_breakdown", name: "爆款结构拆解" },
-        { id: "storyboard_script", name: "分镜逐字脚本表" },
-        { id: "cross_platform_rewrite", name: "跨平台二创改写" },
+        { id: "clean_copy", name: "Voiceover-polished pure copy" },
+        { id: "viral_breakdown", name: "Viral structure breakdown" },
+        { id: "storyboard_script", name: "Shot-by-shot verbatim script table" },
+        { id: "cross_platform_rewrite", name: "Cross-platform derivative rewrite" },
       ];
   const chosenPreset = await uiSelect({
-    title: `批量提取文案与 AI 拆解（共 ${ids.length} 条）`,
-    hint: "系统优先直读原生字幕（0成本），相同视频自动复用缓存；提交后可在右上角「活动中心」查看实时进度。",
+    title: `Bulk extract copy and AI breakdown (total ${ids.length} )`,
+    hint: "The system reads native subtitles directly first (zero cost) and automatically reuses the cache for the same video; after submission, check real-time progress in “Activity Center” at the top right.",
     value: TR_SETTINGS_STATE?.default_preset_id || "clean_copy",
     options: presets.map(p => ({ value: p.id, label: p.name })),
   });
   if (!chosenPreset) return;
 
   const btn = evtBtn();
-  await withBusy(btn, "入队中", async () => {
+  await withBusy(btn, "Queuing", async () => {
     try {
       const res = await api("/api/transcripts/batch", {
         method: "POST",
@@ -13084,18 +13084,18 @@ async function batchExtractFromModule(sourceKind, idsIterable) {
         }),
       });
       toast(
-        `已加入批量文案提取队列（共 ${res.batch?.total_count || ids.length} 条），可在顶栏「活动中心」查看进度或前往「汇总预览库」审阅`,
+        `Added to batch caption extraction queue (total ${res.batch?.total_count || ids.length} ), check progress in "Activity Center" in the top bar or go to "Summary Preview Library" to review`,
         "ok",
         5500
       );
     } catch (e) {
-      toast("批量提取提交失败：" + e.message, "err", 6500);
+      toast("Bulk extraction submission failed:" + e.message, "err", 6500);
     }
   });
 }
 window.batchExtractFromModule = batchExtractFromModule;
 
-// ─────────────────── 场景卡片判定与极简联动 ───────────────────
+// ─────────────────── Scenario card detection with minimal linkage ───────────────────
 
 function inferTrSceneFromSettings(s) {
   if (!s) return "no_asr";
@@ -13206,7 +13206,7 @@ function applyTrAutoAsrChannel() {
   renderTrSceneCards();
   onTrAsrModeChange();
   csSyncAll();
-  toast(`已复用共享渠道「${cand.channel_name}」的语音模型 ${cand.model}，点底部「保存设置」即可`, "ok", 4500);
+  toast(`Reused shared channel "$"{cand.channel_name}」's voice model ${cand.model}, just tap "Save Settings" at the bottom`, "ok", 4500);
 }
 window.applyTrAutoAsrChannel = applyTrAutoAsrChannel;
 
@@ -13219,7 +13219,7 @@ function applyTrAsrQuickPreset(key) {
     renderTrSceneCards();
     onTrAsrModeChange();
     csSyncAll();
-    toast("已切为复用共享模型渠道，请确认该渠道服务商支持 /audio/transcriptions", "info", 4200);
+    toast("Switched to reusing shared model channel; ensure the channel provider supports /audio/transcriptions", "info", 4200);
     return;
   }
   const spec = TR_ASR_QUICK_PRESETS[key];
@@ -13240,7 +13240,7 @@ function applyTrAsrQuickPreset(key) {
   toast(spec.hint, "info", 4500);
 }
 
-// ─────────────────── 共享渠道与智能过滤模型选择器 ───────────────────
+// ─────────────────── Shared channel and smart filter model selector ───────────────────
 
 function getSelectedTrLlmChannel() {
   const channels = TR_CHANNELS_STATE.channels || [];
@@ -13254,22 +13254,22 @@ function populateTrChannelSelectors(asrChId = "", llmChId = "") {
   const activeRecModel = active?.recommended_llm_model || active?.model || "";
   const activeHint = active
     ? `${active.display_name}${activeRecModel ? `（${activeRecModel}）` : ""}`
-    : "默认渠道";
+    : "Default channel";
 
   const llmOptsHtml =
-    `<option value="">跟随当前激活渠道 · ${esc(activeHint)}</option>` +
+    `<option value="">Follow currently active channel · ${esc(activeHint)}</option>` +
     channels
       .map(c => {
-        const mLabel = c.recommended_llm_model || c.model || "未选模型";
+        const mLabel = c.recommended_llm_model || c.model || "No model selected";
         return `<option value="${esc(c.id)}">${esc(c.display_name)} · ${esc(mLabel)}</option>`;
       })
       .join("");
 
   const asrOptsHtml =
-    `<option value="">跟随当前激活渠道 · ${esc(active?.display_name || "默认渠道")}</option>` +
+    `<option value="">Follow currently active channel · ${esc(active?.display_name || "Default channel")}</option>` +
     channels
       .map(c => {
-        const asrTag = c.asr_models?.length ? `（含语音模型 ${c.asr_models[0].id}）` : "";
+        const asrTag = c.asr_models?.length ? `(Incl. voice model ${c.asr_models[0].id}）` : "";
         return `<option value="${esc(c.id)}">${esc(c.display_name)}${esc(asrTag)}</option>`;
       })
       .join("");
@@ -13298,12 +13298,12 @@ function populateTrLlmModelPicker(preferredModelOverride = "") {
   const excludedModels = Array.isArray(ch?.excluded_models) ? ch.excluded_models : [];
   const recModel = ch?.recommended_llm_model || ch?.model || "";
 
-  let html = `<option value="">自动使用渠道推荐模型${recModel ? `（${esc(recModel)}）` : ""}</option>`;
+  let html = `<option value="">Auto-use channel-recommended model${recModel ? `（${esc(recModel)}）` : ""}</option>`;
   for (const m of llmModels) {
-    const vBadge = m.vision_likely ? " · 支持图文/画面字幕识别" : "";
+    const vBadge = m.vision_likely ? " · Supports image-text/on-screen subtitle recognition" : "";
     html += `<option value="${esc(m.id)}">${esc(m.id)}${esc(vBadge)}</option>`;
   }
-  html += `<option value="__custom__">手动输入其他模型 ID…</option>`;
+  html += `<option value="__custom__">Manually enter another model ID…</option>`;
   picker.innerHTML = html;
 
   const overrideVal = String(preferredModelOverride || "").trim();
@@ -13323,17 +13323,17 @@ function populateTrLlmModelPicker(preferredModelOverride = "") {
 
   if (hintEl) {
     if (!ch || !ch.base_url) {
-      hintEl.textContent = "提示：所选共享渠道尚未配置接口地址，可点击右上角「管理共享模型渠道」添加。";
+      hintEl.textContent = "Note: The selected shared channel has no API endpoint configured. Click \"Manage shared model channels\" in the top right to add one.";
     } else if (llmModels.length > 0) {
       const exNames = excludedModels.slice(0, 3).map(x => x.id).join("、");
       const exNote = excludedModels.length > 0
-        ? `（已自动隐藏 ${excludedModels.length} 个画图/专用模型：${exNames}${excludedModels.length > 3 ? " 等" : ""}）`
+        ? `(Auto-hidden ${excludedModels.length}  image-generation/dedicated models: ${exNames}${excludedModels.length > 3 ? " etc." : ""}）`
         : "";
-      hintEl.textContent = `✓ 已从「${ch.display_name}」识别出 ${llmModels.length} 个可用拆解模型${exNote}，点选即可使用。`;
+      hintEl.textContent = `✓ Removed from "${ch.display_name}」 detected ${llmModels.length}  available breakdown models${exNote}, just select it to use.`;
     } else if (recModel) {
-      hintEl.textContent = `当前将使用渠道模型「${recModel}」；如需从列表点选，可在「管理共享模型渠道」中拉取模型目录。`;
+      hintEl.textContent = `Currently will use channel model "${recModel}」; to pick from a list, you can pull the model catalog in 「Manage Shared Model Channels」.`;
     } else {
-      hintEl.textContent = "该渠道暂未拉取模型列表，可选择「手动输入其他模型 ID」填写模型名称。";
+      hintEl.textContent = "The model list hasn't been fetched for this channel yet. You can select 'Manually enter another model ID' to enter the model name.";
     }
   }
   csSyncAll();
@@ -13374,7 +13374,7 @@ window.onTrAsrChannelChange = onTrAsrChannelChange;
 
 async function refreshTrSharedChannels() {
   await loadTranscriptSettings();
-  toast("已刷新共享渠道与可用模型列表", "ok", 2200);
+  toast("Refreshed shared channels and available models list", "ok", 2200);
 }
 window.refreshTrSharedChannels = refreshTrSharedChannels;
 
@@ -13382,7 +13382,7 @@ function populateTrPresetSelector(selectedId = "") {
   const sel = $("tr-default-preset");
   if (!sel) return;
   sel.innerHTML = (TR_ALL_PRESETS || [])
-    .map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.builtin ? "" : "（自定义）"}</option>`)
+    .map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.builtin ? "" : "(Custom)"}</option>`)
     .join("");
   if (selectedId && [...sel.options].some(o => o.value === selectedId)) sel.value = selectedId;
   onTrPresetSelectChange();
@@ -13446,7 +13446,7 @@ function syncTrStatusBanner() {
   if (reuseBtn && reuseLbl) {
     if (autoCand && TR_ACTIVE_SCENE === "no_asr") {
       reuseBtn.hidden = false;
-      reuseLbl.textContent = `一键复用「${autoCand.channel_name}」语音能力`;
+      reuseLbl.textContent = `One-click reuse of 「${autoCand.channel_name}」 voice capability`;
     } else {
       reuseBtn.hidden = true;
     }
@@ -13458,45 +13458,45 @@ function syncTrStatusBanner() {
 
   if (TR_ACTIVE_SCENE === "no_asr" || $("tr-asr-mode")?.value === "subtitle_only") {
     asrReady = true;
-    asrLabel = autoCand ? `自动复用 ${autoCand.channel_name}` : "原生字幕 + 画面字幕视觉兜底（免语音 Key）";
+    asrLabel = autoCand ? `Auto-reuse ${autoCand.channel_name}` : "Native subtitles + burned-in caption visual fallback (no speech key required)";
   } else if (TR_ACTIVE_SCENE === "siliconflow") {
     const hasKey = Boolean(($("tr-sf-key")?.value || $("tr-asr-key")?.value || "").trim()) ||
       (TR_SETTINGS_STATE?.asr_api_key_set && String(TR_SETTINGS_STATE?.asr_base_url || "").includes("siliconflow.cn"));
     asrReady = hasKey;
-    asrLabel = hasKey ? "硅基流动 SenseVoice" : "请粘贴硅基流动 API Key";
+    asrLabel = hasKey ? "SiliconFlow SenseVoice" : "Paste your SiliconFlow API Key";
   } else if (TR_ACTIVE_SCENE === "local") {
     const lb = ($("tr-local-base")?.value || $("tr-asr-base")?.value || "").trim();
     asrReady = Boolean(lb);
-    asrLabel = asrReady ? "本机离线语音服务" : "请填写本机服务地址";
+    asrLabel = asrReady ? "Local offline voice service" : "Please enter the local service address";
   } else {
     const asrMode = $("tr-asr-mode")?.value || "openai_whisper";
     const asrSrc = $("tr-asr-source")?.value || "custom";
     if (asrMode === "multimodal_audio") {
       asrReady = true;
-      asrLabel = "多模态原生音频直出";
+      asrLabel = "Multimodal native audio direct output";
     } else if (asrSrc === "channel") {
       const cid = $("tr-asr-channel-id")?.value || TR_CHANNELS_STATE.active_channel_id || "default";
       const ch = channels.find(c => c.id === cid);
       const m = ($("tr-asr-model-ch")?.value || $("tr-asr-model")?.value || "").trim();
       asrReady = Boolean(ch?.base_url && m);
-      asrLabel = asrReady ? `${ch.display_name} · ${m}` : "请选择渠道并填写语音模型";
+      asrLabel = asrReady ? `${ch.display_name} · ${m}` : "Select a channel and enter the voice model";
     } else {
       const b = ($("tr-asr-base")?.value || "").trim();
       const m = ($("tr-asr-model")?.value || "").trim();
       asrReady = Boolean(b && m);
-      asrLabel = asrReady ? `ASR · ${m}` : "请补全语音接口地址与模型";
+      asrLabel = asrReady ? `ASR · ${m}` : "Complete the voice API endpoint and model";
     }
   }
 
   const llmOn = $("tr-llm-enabled") ? Boolean($("tr-llm-enabled").checked) : true;
   let llmReady = !llmOn;
-  let llmLabel = "AI 拆解已关闭";
+  let llmLabel = "AI breakdown is off";
   if (llmOn) {
     if (($("tr-llm-source")?.value || "channel") === "custom") {
       const lb = ($("tr-llm-base")?.value || "").trim();
       const lm = ($("tr-llm-model")?.value || "").trim();
       llmReady = Boolean(lb && lm);
-      llmLabel = llmReady ? `独立解析 · ${lm}` : "独立解析接口未填完";
+      llmLabel = llmReady ? `Standalone parsing · ${lm}` : "Standalone parsing endpoint incomplete";
     } else {
       const lch = getSelectedTrLlmChannel();
       const pickerVal = $("tr-llm-model-select")?.value || "";
@@ -13504,20 +13504,20 @@ function syncTrStatusBanner() {
         ? ($("tr-llm-model-override")?.value || "").trim()
         : (pickerVal || lch?.recommended_llm_model || lch?.model || "").trim();
       llmReady = Boolean(lch?.base_url && chosenModel);
-      llmLabel = llmReady ? `AI 拆解 · ${lch.display_name} (${chosenModel})` : "请先在共享渠道配好对话模型";
+      llmLabel = llmReady ? `AI breakdown · ${lch.display_name} (${chosenModel})` : "Please configure a chat model in the shared channel first";
     }
   }
 
   if (asrReady && llmReady) {
     strip.dataset.state = "ready";
-    title.textContent = `已就绪 · ${asrLabel} ＋ ${llmLabel}`;
-    desc.textContent = "保存设置后，即可在「汇总预览库 / 链接下载 / 作品监控 / 关键词采集」中一键提文案与爆款拆解。";
+    title.textContent = `Ready · ${asrLabel} ＋ ${llmLabel}`;
+    desc.textContent = "After saving settings, you can extract copy and viral-post breakdowns with one click in \"Summary Preview Library / Link Download / Post Monitoring / Keyword Collection\".";
   } else {
     strip.dataset.state = "warn";
-    title.textContent = `待完成最后一步 · ${asrLabel} / ${llmLabel}`;
+    title.textContent = `Last step pending · ${asrLabel} / ${llmLabel}`;
     desc.textContent = !llmReady
-      ? "请先点击右上角「管理共享模型渠道」配置一个对话大模型，或在第二步点选可用模型。"
-      : "补全上方提示的密钥，或直接点击第一张卡片「✨ 仅用现有 AI 渠道（免语音 Key）」立即可用。";
+      ? "First click 'Manage Shared Model Channels' in the top right to configure a chat LLM, or select an available model in step 2."
+      : "Complete the key indicated above, or click the first card \"✨ 「Use existing AI channels only (no voice key required)」 is available immediately.";
   }
 }
 
@@ -13637,16 +13637,16 @@ function applyTranscriptSettingsData(s, { force = false } = {}) {
   if ($("tr-sf-key")) {
     $("tr-sf-key").value = "";
     $("tr-sf-key").placeholder = sfSaved
-      ? "✓ 已保存硅基流动密钥（留空不修改，直接可用）"
-      : "粘贴硅基流动 sk-... API Key";
+      ? "✓ SiliconFlow key saved (leave blank to keep unchanged, ready to use)"
+      : "Paste SiliconFlow sk-... API Key";
   }
 
   if ($("tr-asr-key")) {
     $("tr-asr-key").value = "";
     $("tr-asr-key").disabled = false;
     $("tr-asr-key").placeholder = s.asr_api_key_set
-      ? "已保存（留空保留原密钥）"
-      : "输入 ASR API Key；本地离线服务可留空";
+      ? "Saved (leave blank to keep the original key)"
+      : "Enter the ASR API Key; leave empty for local offline services";
   }
   if ($("tr-clear-asr-key")) $("tr-clear-asr-key").checked = false;
   if ($("tr-clear-asr-key-wrap")) $("tr-clear-asr-key-wrap").style.display = s.asr_api_key_set ? "flex" : "none";
@@ -13662,7 +13662,7 @@ function applyTranscriptSettingsData(s, { force = false } = {}) {
   if ($("tr-llm-key")) {
     $("tr-llm-key").value = "";
     $("tr-llm-key").disabled = false;
-    $("tr-llm-key").placeholder = s.llm_api_key_set ? "已保存（留空保留原密钥）" : "输入解析接口 API Key";
+    $("tr-llm-key").placeholder = s.llm_api_key_set ? "Saved (leave blank to keep the original key)" : "Enter the parsing API Key";
   }
   if ($("tr-clear-llm-key")) $("tr-clear-llm-key").checked = false;
   if ($("tr-clear-llm-key-wrap")) $("tr-clear-llm-key-wrap").style.display = s.llm_api_key_set ? "flex" : "none";
@@ -13675,8 +13675,8 @@ function applyTranscriptSettingsData(s, { force = false } = {}) {
   assign("tr-sidecar-srt", "checked", s.auto_sidecar_srt !== false);
   if ($("tr-proxy-sys-opt")) {
     $("tr-proxy-sys-opt").textContent = s.system_proxy_detected
-      ? `跟随本机系统代理（已检测到 ${s.system_proxy_detected}，推荐）`
-      : "跟随本机系统代理（开启代理软件时必选）";
+      ? `Follow local system proxy (detected ${s.system_proxy_detected}, recommended)`
+      : "Follow local system proxy (required when proxy software is running)";
   }
   assign("tr-proxy-mode", "value", s.proxy_mode || "direct");
   assign("tr-proxy-url", "value", s.proxy_url || "");
@@ -13703,8 +13703,8 @@ window.loadTranscriptSettings = loadTranscriptSettings;
 
 async function saveTranscriptSettings() {
   const draft = buildTranscriptSettingsDraft();
-  if ($("tr-msg")) $("tr-msg").textContent = "保存中…";
-  await withBusy(evtBtn(), "保存中", async () => {
+  if ($("tr-msg")) $("tr-msg").textContent = "Saving…";
+  await withBusy(evtBtn(), "Saving", async () => {
     try {
       const saved = await api("/api/transcripts/settings", {
         method: "PUT",
@@ -13712,12 +13712,12 @@ async function saveTranscriptSettings() {
         body: JSON.stringify(draft),
       });
       applyTranscriptSettingsData(saved, { force: true });
-      if ($("tr-msg")) $("tr-msg").textContent = "已保存 ✓ 新提取任务立即生效";
-      toast("文案提取设置已保存 ✓", "ok");
+      if ($("tr-msg")) $("tr-msg").textContent = "Saved ✓ New extraction tasks take effect immediately";
+      toast("Caption extraction settings saved ✓", "ok");
       window.dispatchEvent(new Event("creatorhub:transcript-settings:updated"));
     } catch (e) {
-      if ($("tr-msg")) $("tr-msg").textContent = "保存失败：" + e.message;
-      toast("保存失败：" + e.message, "err", 6500);
+      if ($("tr-msg")) $("tr-msg").textContent = "Save failed:" + e.message;
+      toast("Save failed:" + e.message, "err", 6500);
     }
   });
 }
@@ -13728,9 +13728,9 @@ async function testTranscriptSetup() {
   if (out) {
     out.hidden = false;
     out.removeAttribute("data-tone");
-    out.textContent = "正在同时检测语音提取模式与 AI 拆解模型连通性…";
+    out.textContent = "Checking voice extraction mode and AI breakdown model connectivity…";
   }
-  await withBusy(btn, "检测中", async () => {
+  await withBusy(btn, "Checking", async () => {
     const draft = buildTranscriptSettingsDraft();
     try {
       let res;
@@ -13747,7 +13747,7 @@ async function testTranscriptSetup() {
           if (draft.asr_mode === "subtitle_only" || !draft.asr_base_url) {
             res = {
               ok: true,
-              detail: "免语音接口模式无需测 ASR（提示：检测到 Python 后端尚未重启，请重启 CreatorHub 进程以加载最新双链路自检与长视频极速采样）",
+              detail: "Voice-interface-free mode requires no ASR test (Tip: Python backend restart detected as pending; restart the CreatorHub process to load the latest dual-path self-check and long-video fast sampling)",
             };
           } else {
             res = await api("/api/transcripts/test-asr", {
@@ -13760,26 +13760,26 @@ async function testTranscriptSetup() {
           throw firstErr;
         }
       }
-      const restartHint = needBackendRestart ? "（请顺便重启一次 CreatorHub 后端进程以加载最新长视频优化与模型列表）" : "";
+      const restartHint = needBackendRestart ? "(Please also restart the CreatorHub backend process to load the latest long-video optimizations and model list)" : "";
       if (res.ok) {
         if (out) {
           out.dataset.tone = "ok";
-          out.textContent = "✓ " + (res.detail || "配置检测通过") + restartHint;
+          out.textContent = "✓ " + (res.detail || "Configuration check passed") + restartHint;
         }
-        toast("配置连通检测通过 ✓" + restartHint, "ok", 5500);
+        toast("Config connectivity check passed ✓" + restartHint, "ok", 5500);
       } else {
         if (out) {
           out.dataset.tone = "err";
-          out.textContent = "✗ " + (res.error || res.detail || "配置检测未通过") + restartHint;
+          out.textContent = "✗ " + (res.error || res.detail || "Configuration check failed") + restartHint;
         }
-        toast("检测未通过：" + (res.error || ""), "err", 7000);
+        toast("Check failed: " + (res.error || ""), "err", 7000);
       }
     } catch (e) {
       if (out) {
         out.dataset.tone = "err";
         out.textContent = "✗ " + e.message;
       }
-      toast("检测失败：" + e.message, "err", 7000);
+      toast("Detection failed: " + e.message, "err", 7000);
     }
   });
 }
@@ -13797,27 +13797,27 @@ async function manageTranscriptPresets() {
     body.innerHTML = `
       <div class="stack" style="gap:12px">
         <div class="ac-section-box">
-          <div class="ac-section-title"><span>${editingIndex >= 0 ? "编辑自定义拆解预设" : "新建自定义拆解预设"}</span></div>
+          <div class="ac-section-title"><span>${editingIndex >= 0 ? "Edit custom breakdown preset" : "New custom breakdown preset"}</span></div>
           <div class="form-grid">
-            <div class="form-field"><label for="tp-name">预设名称</label><input id="tp-name" maxlength="60" placeholder="例如：知识口播思维导图 / 带货话术提炼"></div>
-            <div class="form-field"><label for="tp-desc">简短说明</label><input id="tp-desc" maxlength="200" placeholder="说明该预设输出侧重点（可选）"></div>
+            <div class="form-field"><label for="tp-name">Preset name</label><input id="tp-name" maxlength="60" placeholder="e.g. mind maps for knowledge voiceovers / sales script extraction"></div>
+            <div class="form-field"><label for="tp-desc">Brief description</label><input id="tp-desc" maxlength="200" placeholder="Describe this preset's output focus (optional)"></div>
           </div>
-          <div class="form-field"><label for="tp-prompt">系统分析指令</label><textarea id="tp-prompt" rows="4" maxlength="3500" placeholder="详细描述需要大模型如何精校文案、拆解哪些维度或如何改写…"></textarea></div>
+          <div class="form-field"><label for="tp-prompt">System analysis instruction</label><textarea id="tp-prompt" rows="4" maxlength="3500" placeholder="Describe in detail how the LLM should polish the copy, which dimensions to break down, or how to rewrite it…"></textarea></div>
           <div style="display:flex;gap:8px;justify-content:flex-end">
-            ${editingIndex >= 0 ? `<button type="button" class="ghost sm" id="tp-cancel">取消编辑</button>` : ""}
-            <button type="button" class="sm" id="tp-add">${editingIndex >= 0 ? "更新此预设" : "添加到自定义预设"}</button>
+            ${editingIndex >= 0 ? `<button type="button" class="ghost sm" id="tp-cancel">Cancel editing</button>` : ""}
+            <button type="button" class="sm" id="tp-add">${editingIndex >= 0 ? "Update this preset" : "Add to custom preset"}</button>
           </div>
         </div>
         <div class="ac-section-box">
-          <div class="ac-section-title"><span>已保存的自定义预设（${working.length} / 20）</span></div>
+          <div class="ac-section-title"><span>Saved custom preset (${working.length} / 20）</span></div>
           ${working.length ? `<ul class="ai-preset-list">${working.map((p, idx) => `
             <li class="ai-preset-item">
               <div style="min-width:0;flex:1"><b>${esc(p.name)}</b><p>${esc(p.description || p.system_prompt || "")}</p></div>
               <div style="display:flex;gap:6px;flex:0 0 auto">
-                <button type="button" class="ghost sm" data-tp-edit="${idx}">编辑</button>
-                <button type="button" class="ghost sm danger" data-tp-del="${idx}">删除</button>
+                <button type="button" class="ghost sm" data-tp-edit="${idx}">Edit</button>
+                <button type="button" class="ghost sm danger" data-tp-del="${idx}">Delete</button>
               </div>
-            </li>`).join("")}</ul>` : `<div class="mut" style="font-size:12px">还没有自定义预设；内置的 ${builtins.length} 套预设（精校文案 / 爆款拆解 / 分镜脚本 / 二创改写）可直接选用。</div>`}
+            </li>`).join("")}</ul>` : `<div class="mut" style="font-size:12px">No custom presets yet; built-in ${builtins.length} sets of presets (polished copy / viral hit breakdown / storyboard script / remix rewrite) ready to use.</div>`}
         </div>
       </div>`;
     if (editingIndex >= 0 && working[editingIndex]) {
@@ -13830,8 +13830,8 @@ async function manageTranscriptPresets() {
     $("tp-add").onclick = () => {
       const name = ($("tp-name").value || "").trim();
       const prompt = ($("tp-prompt").value || "").trim();
-      if (!name) { toast("请填写预设名称", "err"); $("tp-name").focus(); return; }
-      if (!prompt) { toast("请填写系统分析指令", "err"); $("tp-prompt").focus(); return; }
+      if (!name) { toast("Please enter a preset name", "err"); $("tp-name").focus(); return; }
+      if (!prompt) { toast("Please enter the system analysis prompt", "err"); $("tp-prompt").focus(); return; }
       const item = {
         id: editingIndex >= 0 ? working[editingIndex].id : `tr_${Date.now().toString(36)}`,
         name: name.slice(0, 60),
@@ -13842,7 +13842,7 @@ async function manageTranscriptPresets() {
       };
       if (editingIndex >= 0) { working[editingIndex] = item; editingIndex = -1; }
       else {
-        if (working.length >= 20) { toast("最多创建 20 个自定义预设", "err"); return; }
+        if (working.length >= 20) { toast("You can create up to 20 custom presets", "err"); return; }
         working.push(item);
       }
       renderModalBody();
@@ -13864,8 +13864,8 @@ async function manageTranscriptPresets() {
     _uiResolve = resolve; _uiCancelVal = null;
     _uiGetVal = () => working;
     renderModalBody();
-    _uiOpen("管理自定义拆解预设", "保存后会立即同步到「设置 → 文案提取」与「汇总预览库」的模板选择器中。", {
-      okText: "保存预设列表",
+    _uiOpen("Manage custom breakdown presets", "After saving, it syncs immediately to \"Settings\" → in the template selectors of \"Copy Extraction\" and \"Summary Preview Library\".", {
+      okText: "Save preset list",
       wide: true,
       icon: "i-captions",
       submit: async list => {
@@ -13882,7 +13882,7 @@ async function manageTranscriptPresets() {
     });
   });
   if (saved) {
-    toast("自定义拆解预设已保存 ✓", "ok");
+    toast("Custom breakdown preset saved ✓", "ok");
     window.dispatchEvent(new Event("creatorhub:transcript-settings:updated"));
   }
 }
@@ -13894,14 +13894,14 @@ window.addEventListener("creatorhub:transcript-settings:updated", e => {
   if (e?.detail?.from === "quick") loadTranscriptSettings();
 });
 
-// 14-watches-lightbox.js — 独立弹幕监控、独立评论监控及作品图集/视频预览灯箱。
-// ─── 短视频弹幕监控(独立) ───
+// 14-watches-lightbox.js — Standalone danmaku monitor, standalone comment monitor, and post gallery/video preview lightbox.
+// ─── Short-video danmaku monitor (standalone) ───
 function danmakuWatchBaseName(w) {
   return w.title || w.aweme_id || (w.sec_uid || "").slice(0, 12);
 }
 function populateDanmakuFacets() {
-  setFacetOptions("danmaku-watch-group", "全部分组", DANMAKU_WATCHES.map(x => x.group_name));
-  setFacetOptions("danmaku-watch-tag", "全部标签", DANMAKU_WATCHES.flatMap(itemTags));
+  setFacetOptions("danmaku-watch-group", "All groups", DANMAKU_WATCHES.map(x => x.group_name));
+  setFacetOptions("danmaku-watch-tag", "All tags", DANMAKU_WATCHES.flatMap(itemTags));
   populateWatchRecordSource("danmaku");
 }
 const selDanmakuWatch = new Set();
@@ -13942,14 +13942,14 @@ function updateDanmakuWatchSelBar() {
   const countEl = $("danmaku-watch-selcount"), bar = $("danmaku-watch-selbar");
   if (countEl) {
     countEl.textContent = (n && selectedInView !== n)
-      ? `已选 ${n} 项（当前视图 ${selectedInView} 项）`
-      : `已选 ${n} 项`;
+      ? `Selected ${n}  items (current view ${selectedInView}  items)`
+      : `Selected ${n} items`;
   }
   if (bar) bar.style.display = n ? "inline-flex" : "none";
   const barWrap = bar?.closest?.(".wb-bulk-bar");
   if (barWrap) barWrap.hidden = !n;
   const btn = $("danmaku-watch-selall-btn");
-  if (btn) { btn.textContent = allSel ? "取消全选" : "全选"; btn.disabled = ids.length === 0; }
+  if (btn) { btn.textContent = allSel ? "Deselect all" : "Select all"; btn.disabled = ids.length === 0; }
   const sa = $("danmaku-watch-selall");
   if (sa) { sa.checked = allSel; sa.indeterminate = selectedInView > 0 && !allSel; sa.disabled = ids.length === 0; }
 }
@@ -13958,27 +13958,27 @@ async function danmakuWatchBatchDelete() {
   const ids = [...selDanmakuWatch];
   const btn = evtBtn();
   if (!await uiConfirm({
-    title: "批量删除弹幕监控",
-    message: `确认删除选中的 ${ids.length} 个弹幕监控配置吗？已抓取的弹幕记录会保留，并标注原任务已删除。`,
-    okText: "删除",
+    title: "Bulk delete danmaku monitoring",
+    message: `Are you sure you want to delete the selected $?{ids.length}  danmaku monitoring configs? Collected danmaku records will be kept and marked that the original task has been deleted.`,
+    okText: "Delete",
     danger: true,
   })) return;
-  await withBusy(btn, "删除中", async () => {
+  await withBusy(btn, "Deleting…", async () => {
     try {
       const r = await api("/api/danmaku-watches/batch-delete", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids, with_records: false }),
       });
-      toast(`已删除 ${r.deleted || 0} 个弹幕监控，弹幕记录已保留`, "ok");
+      toast(`Deleted ${r.deleted || 0}  danmaku monitors; danmaku records retained`, "ok");
       selDanmakuWatch.clear();
       await refreshDanmakuWatches();
       await refreshDanmaku(true);
-    } catch (e) { toast("批量删除失败:" + e.message, "err"); }
+    } catch (e) { toast("Bulk delete failed:" + e.message, "err"); }
   });
 }
 function danmakuWatchRow(w) {
   const base = esc(danmakuWatchBaseName(w));
-  const source = w.mode === "creator" ? "创作中心" : "公开视频";
+  const source = w.mode === "creator" ? "Creator Center" : "Public videos";
   const error = w.last_error
     ? ' <span class="warn-ic" title="' + esc(w.last_error) + '">' + ic("i-info") + "</span>" : "";
   const avatar = w.avatar
@@ -13986,30 +13986,30 @@ function danmakuWatchRow(w) {
   const alias = w.alias ? '<div class="alias-line">' + esc(w.alias) + "</div>" : "";
   const interval = w.interval_seconds
     ? monitorIntervalText(w.interval_seconds)
-    : "跟随全局" + (w.effective_interval_seconds ? "（" + monitorIntervalText(w.effective_interval_seconds) + "）" : "");
+    : "Follow global" + (w.effective_interval_seconds ? "（" + monitorIntervalText(w.effective_interval_seconds) + "）" : "");
   const scope = w.kind === "user"
     ? '<div class="mut" style="font-size:11px;margin-top:2px">' +
-      (w.recent_works ? "近 " + w.recent_works + " 个" : "全局 " + (w.effective_recent_works || "") + " 个") +
-      " · " + (w.recent_days ? "近 " + w.recent_days + " 天" : "全局 " + (w.effective_recent_days || "") + " 天") +
+      (w.recent_works ? "Last " + w.recent_works + " " : "Global " + (w.effective_recent_works || "") + " ") +
+      " · " + (w.recent_days ? "Last " + w.recent_days + " days" : "Global " + (w.effective_recent_days || "") + " days") +
       "</div>" : "";
   const selected = selDanmakuWatch.has(w.id);
   return '<tr' + (selected ? ' class="is-selected"' : '') + '>' +
-    '<td class="task-check-cell"><label class="task-selection" title="选择此弹幕监控"><input type="checkbox" data-id="' + w.id + '" aria-label="选择弹幕监控 ' + base + '" onchange="danmakuWatchToggleOne(' + w.id + ', this.checked)"' + (selected ? ' checked' : '') + '></label></td>' +
+    '<td class="task-check-cell"><label class="task-selection" title="Select this danmaku monitor"><input type="checkbox" data-id="' + w.id + '" aria-label="Select danmaku monitor ' + base + '" onchange="danmakuWatchToggleOne(' + w.id + ', this.checked)"' + (selected ? ' checked' : '') + '></label></td>' +
     '<td><div class="user-cell">' + avatar + '<div><span title="' + base + '">' + base + "</span>" + alias + scope + "</div></div></td>" +
     "<td>" + metaChips(w) + "</td>" +
-    "<td>" + (w.kind === "video" ? "单条视频" : "账号作品") + ' · <span class="mut">' + source + "</span></td>" +
-    `<td class="num"><button type="button" class="ghost sm monitor-record-link" data-danmaku-records="${w.id}" onclick="showWatchRecords('danmaku',${w.id})">查看记录 <span>${fmtNum(w.danmaku_count || 0)}</span></button></td>` +
+    "<td>" + (w.kind === "video" ? "Per video" : "Account posts") + ' · <span class="mut">' + source + "</span></td>" +
+    `<td class="num"><button type="button" class="ghost sm monitor-record-link" data-danmaku-records="${w.id}" onclick="showWatchRecords('danmaku',${w.id})">View logs <span>${fmtNum(w.danmaku_count || 0)}</span></button></td>` +
     '<td class="num">' + interval + "</td>" +
     '<td class="mut">' + (w.last_scan_at ? new Date(w.last_scan_at + "Z").toLocaleString() : "—") + error + autoRunHint(w.next_auto_run_at) + "</td>" +
     '<td><span class="pill ' + (w.enabled ? "active" : "paused") + '">' +
-      (w.enabled ? "监控中" : "已暂停") + "</span></td>" +
+      (w.enabled ? "Monitoring" : "Paused") + "</span></td>" +
     '<td class="acttd">' +
-      '<button class="ghost sm" onclick="scanDanmakuWatch(' + w.id + ')">立即抓取</button>' +
-      '<button class="ghost sm" onclick="editDanmakuWatch(' + w.id + ')">编辑</button>' +
+      '<button class="ghost sm" onclick="scanDanmakuWatch(' + w.id + ')">Fetch Now</button>' +
+      '<button class="ghost sm" onclick="editDanmakuWatch(' + w.id + ')">Edit</button>' +
       '<button class="ghost sm" onclick="toggleDanmakuWatch(' + w.id + ", " + (!w.enabled) + ')">' +
-        (w.enabled ? "暂停" : "启用") + "</button>" +
+        (w.enabled ? "Pause" : "Enable") + "</button>" +
       '<button class="ghost sm danger" onclick="delDanmakuWatch(' + w.id + ')">' +
-        ic("i-trash") + "删除</button></td></tr>";
+        ic("i-trash") + "Delete</button></td></tr>";
 }
 function renderDanmakuWatchRows() {
   const group = $("danmaku-watch-group") ? $("danmaku-watch-group").value : "";
@@ -14027,27 +14027,27 @@ function renderDanmakuWatchRows() {
   });
   if ($("danmaku-watch-filter-count")) {
     $("danmaku-watch-filter-count").textContent =
-      "显示 " + rows.length + " / " + DANMAKU_WATCHES.length;
+      "Show " + rows.length + " / " + DANMAKU_WATCHES.length;
   }
   $("danmaku-watch-table").innerHTML = rows.map(danmakuWatchRow).join("") ||
-    empty(9, "没有匹配的弹幕监控", "i-msg",
-          DANMAKU_WATCHES.length ? "调整筛选条件" : "添加目标后，在这里查看弹幕监控状态。", DANMAKU_WATCHES.length ? "" : "danmaku");
+    empty(9, "No matching danmaku monitors", "i-msg",
+          DANMAKU_WATCHES.length ? "Adjust filters" : "After adding a target, view danmaku monitor status here.", DANMAKU_WATCHES.length ? "" : "danmaku");
   updateDanmakuWatchSelBar();
 }
 async function addDanmakuWatch() {
   const btn = evtBtn() || document.querySelector('button[onclick="addDanmakuWatch()"]');
   if (btn?.disabled) return;
-  await withBusy(btn, "识别中", async () => {
+  await withBusy(btn, "Detecting", async () => {
   const normalizedTarget = await normalizeDanmakuTarget(null, { quiet: true, toastErrors: true });
   if (normalizedTarget === null) return;
   const url = $("d-w-url").value.trim();
-  if (!url) { toast("请粘贴视频链接 / 账号主页 / aweme_id", "err"); return; }
+  if (!url) { toast("Paste a video link / account profile / aweme_id", "err"); return; }
   const mode = $("d-w-mode").value;
   if (mode === "creator" && !$("d-w-acc").value) {
-    toast("创作中心模式需要选择创作者账号", "err"); return;
+    toast("Creator Center mode requires selecting a creator account", "err"); return;
   }
-  $("d-w-msg").textContent = "解析中…";
-  await withBusy(btn, "解析中", async () => {
+  $("d-w-msg").textContent = "Parsing…";
+  await withBusy(btn, "Parsing", async () => {
     try {
       await api("/api/danmaku-watches", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -14075,12 +14075,12 @@ async function addDanmakuWatch() {
       ["d-w-time-start", "d-w-time-end", "d-w-min-len", "d-w-max-len", "d-w-min-like", "d-w-scan-cap", "d-w-total-cap"].forEach(id => $(id).value = "0");
       setMetaValue("d-w-group", ""); setMetaValue("d-w-tags", "");
       resetDanmakuTargetState();
-      $("d-w-msg").textContent = "已添加 ✓";
-      toast("已开始监控弹幕", "ok");
+      $("d-w-msg").textContent = "Added ✓";
+      toast("Started monitoring bullet comments", "ok");
       globalThis.CreatorHubWorkbench?.completed?.("danmaku");
     } catch (e) {
-      $("d-w-msg").textContent = "失败: " + e.message;
-      toast("添加失败:" + e.message, "err");
+      $("d-w-msg").textContent = "Failed: " + e.message;
+      toast("Add failed:" + e.message, "err");
     }
   });
   refreshDanmakuWatches();
@@ -14106,19 +14106,19 @@ async function editDanmakuWatch(id) {
   if (!item) return;
   const intervalOptions = monitorIntervalOptions(item.interval_seconds || 0, true);
   const recentOptions = numericSelectOptions(item.recent_works || 0, [
-    [0, "跟随全局设置"], [3, "最近 3 个作品"], [5, "最近 5 个作品"],
-    [10, "最近 10 个作品"], [20, "最近 20 个作品"], [50, "最近 50 个作品"],
+    [0, "Follow global settings"], [3, "Last 3 posts"], [5, "Last 5 posts"],
+    [10, "Last 10 posts"], [20, "Last 20 posts"], [50, "Last 50 posts"],
   ]);
   const dayOptions = numericSelectOptions(item.recent_days || 0, [
-    [0, "跟随全局设置"], [3, "最近 3 天"], [7, "最近 7 天"],
-    [14, "最近 14 天"], [30, "最近 30 天"], [90, "最近 90 天"],
+    [0, "Follow global settings"], [3, "Last 3 days"], [7, "Last 7 days"],
+    [14, "Last 14 days"], [30, "Last 30 days"], [90, "Last 90 days"],
   ]);
   const depthOptions = numericSelectOptions(item.max_scrolls || 0, [
-    [0, "跟随全局设置"], [3, "浅层"], [6, "标准"], [12, "深度"], [20, "最大"],
+    [0, "Follow global settings"], [3, "Shallow"], [6, "Standard"], [12, "Deep"], [20, "Max"],
   ]);
   const probeOptions = numericSelectOptions(item.probe_step_seconds || 0, [
-    [0, "跟随全局设置"], [0.5, "每 0.5 秒"], [1, "每 1 秒"], [2, "每 2 秒"], [5, "每 5 秒"],
-  ], " 秒");
+    [0, "Follow global settings"], [0.5, "Every 0.5 seconds"], [1, "Every 1 second"], [2, "Every 2 seconds"], [5, "Every 5 seconds"],
+  ], " sec");
   const isUserKind = item.kind === "user";
   const showProbe = item.platform === "douyin" && item.mode !== "creator";
   const value = await new Promise(res => {
@@ -14140,33 +14140,33 @@ async function editDanmakuWatch(id) {
       max_records_total: Math.max(0, +$("edw-total-cap").value || 0),
     });
     $("ui-body").innerHTML = `
-      <fieldset class="monitor-config-group"><legend>扫描范围</legend>
+      <fieldset class="monitor-config-group"><legend>Scan range</legend>
         <div class="row">
-          <div><label class="field" for="edw-start">视频内起点(秒)</label><input id="edw-start" type="number" min="0" step="0.1" value="${(item.time_start_ms || 0) / 1000}"></div>
-          <div><label class="field" for="edw-end">视频内终点(秒)</label><input id="edw-end" type="number" min="0" step="0.1" value="${(item.time_end_ms || 0) / 1000}"></div>
-          ${showProbe ? `<div><label class="field" for="edw-probe">时间轴扫描步长</label><select id="edw-probe">${probeOptions}</select></div>` : ""}
-          <div><label class="field" for="edw-interval">检查频率</label><select id="edw-interval">${intervalOptions}</select></div>
+          <div><label class="field" for="edw-start">In-video start (sec)</label><input id="edw-start" type="number" min="0" step="0.1" value="${(item.time_start_ms || 0) / 1000}"></div>
+          <div><label class="field" for="edw-end">In-video end (sec)</label><input id="edw-end" type="number" min="0" step="0.1" value="${(item.time_end_ms || 0) / 1000}"></div>
+          ${showProbe ? `<div><label class="field" for="edw-probe">Timeline scan step size</label><select id="edw-probe">${probeOptions}</select></div>` : ""}
+          <div><label class="field" for="edw-interval">Check frequency</label><select id="edw-interval">${intervalOptions}</select></div>
         </div>
       </fieldset>
-      <fieldset class="monitor-config-group"><legend>${isUserKind ? "账号模式与容量" : "抓取深度与容量"}</legend>
+      <fieldset class="monitor-config-group"><legend>${isUserKind ? "Account mode & capacity" : "Fetch depth & capacity"}</legend>
         <div class="row">
-          ${isUserKind ? `<div><label class="field" for="edw-recent">近期作品数</label><select id="edw-recent">${recentOptions}</select></div>
-          <div><label class="field" for="edw-days">作品时间范围</label><select id="edw-days">${dayOptions}</select></div>` : ""}
-          <div><label class="field" for="edw-depth">${item.mode === "creator" ? "创作中心翻页深度" : "弹幕加载轮次"}</label><select id="edw-depth">${depthOptions}</select></div>
+          ${isUserKind ? `<div><label class="field" for="edw-recent">Recent post count</label><select id="edw-recent">${recentOptions}</select></div>
+          <div><label class="field" for="edw-days">Post Time Range</label><select id="edw-days">${dayOptions}</select></div>` : ""}
+          <div><label class="field" for="edw-depth">${item.mode === "creator" ? "Creator Center pagination depth" : "Danmaku loading rounds"}</label><select id="edw-depth">${depthOptions}</select></div>
         </div>
         <div class="row">
-          <div><label class="field" for="edw-scan-cap">单轮入库上限</label><input id="edw-scan-cap" type="number" min="0" value="${item.max_records_per_scan || 0}"></div>
-          <div><label class="field" for="edw-total-cap">总保留上限</label><input id="edw-total-cap" type="number" min="0" value="${item.max_records_total || 0}"></div>
-          <div><label class="field" for="edw-min-like">最少点赞数</label><input id="edw-min-like" type="number" min="0" value="${item.min_like_count || 0}"></div>
+          <div><label class="field" for="edw-scan-cap">Max items stored per round</label><input id="edw-scan-cap" type="number" min="0" value="${item.max_records_per_scan || 0}"></div>
+          <div><label class="field" for="edw-total-cap">Total retention cap</label><input id="edw-total-cap" type="number" min="0" value="${item.max_records_total || 0}"></div>
+          <div><label class="field" for="edw-min-like">Min likes</label><input id="edw-min-like" type="number" min="0" value="${item.min_like_count || 0}"></div>
         </div>
       </fieldset>
-      <fieldset class="monitor-config-group"><legend>内容过滤</legend>
+      <fieldset class="monitor-config-group"><legend>Content filtering</legend>
         <div class="row">
-          <div><label class="field" for="edw-min-len">最短文本长度</label><input id="edw-min-len" type="number" min="0" max="200" value="${item.min_text_length || 0}"></div>
-          <div><label class="field" for="edw-max-len">最长文本长度</label><input id="edw-max-len" type="number" min="0" max="200" value="${item.max_text_length || 0}"></div>
+          <div><label class="field" for="edw-min-len">Min text length</label><input id="edw-min-len" type="number" min="0" max="200" value="${item.min_text_length || 0}"></div>
+          <div><label class="field" for="edw-max-len">Max text length</label><input id="edw-max-len" type="number" min="0" max="200" value="${item.max_text_length || 0}"></div>
         </div>
-        <div><label class="field" for="edw-include">包含关键词</label><input id="edw-include" value="${esc((item.include_keywords || []).join(","))}" placeholder="逗号分隔，命中任一项才保留"></div>
-        <div><label class="field" for="edw-exclude">排除关键词</label><input id="edw-exclude" value="${esc((item.exclude_keywords || []).join(","))}" placeholder="逗号分隔，命中任一项则丢弃"></div>
+        <div><label class="field" for="edw-include">Contains keywords</label><input id="edw-include" value="${esc((item.include_keywords || []).join(","))}" placeholder="Comma-separated; keep only if any item matches"></div>
+        <div><label class="field" for="edw-exclude">Excluded keywords</label><input id="edw-exclude" value="${esc((item.exclude_keywords || []).join(","))}" placeholder="Comma-separated; discard if any item matches"></div>
       </fieldset>`;
     setupMonitorInterval("edw-interval", item.interval_seconds || 0, true);
     ["edw-interval", "edw-recent", "edw-days", "edw-depth", "edw-probe"].forEach(key => {
@@ -14179,24 +14179,24 @@ async function editDanmakuWatch(id) {
     ["edw-interval", "edw-recent", "edw-days", "edw-depth", "edw-probe"].forEach(key => {
       const el = $(key); if (el && el._csSync) el._csSync();
     });
-    _uiOpen("编辑弹幕监控", "监控对象保持不变。调整抓取范围、过滤条件和容量上限。", {
-      okText: "保存修改", wide: true, icon: "i-captions",
+    _uiOpen("Edit danmaku monitoring", "The monitor target stays the same. Adjust the scrape scope, filter conditions, and capacity limit.", {
+      okText: "Save changes", wide: true, icon: "i-captions",
       submit: value => api("/api/danmaku-watches/" + id, {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(value),
       }),
     });
   });
   if (value === null) return;
-  toast("弹幕监控配置已更新", "ok"); refreshDanmakuWatches(); refreshDanmaku();
+  toast("Danmaku monitoring configuration updated", "ok"); refreshDanmakuWatches(); refreshDanmaku();
 }
 async function scanDanmakuWatch(id) {
   const btn = evtBtn();
-  toast("抓取中…正在加载视频弹幕", "info", 7000);
-  await withBusy(btn, "抓取中", async () => {
+  toast("Fetching… loading video danmaku", "info", 7000);
+  await withBusy(btn, "Fetching", async () => {
     try {
       const result = await api("/api/danmaku-watches/" + id + "/scan-now", { method: "POST" });
-      toast("弹幕抓取完成,新增 " + (result.new_danmaku ?? 0) + " 条", "ok");
-    } catch (e) { toast("抓取失败:" + e.message, "err"); }
+      toast("Danmaku scraping completed, added " + (result.new_danmaku ?? 0) + " items", "ok");
+    } catch (e) { toast("Fetch failed:" + e.message, "err"); }
   });
   refreshDanmakuWatches(); refreshDanmaku();
 }
@@ -14207,16 +14207,16 @@ async function toggleDanmakuWatch(id, on) {
       body: JSON.stringify({ enabled: on }),
     });
     refreshDanmakuWatches();
-  } catch (e) { toast("操作失败:" + e.message, "err"); }
+  } catch (e) { toast("Operation failed:" + e.message, "err"); }
 }
 async function delDanmakuWatch(id) {
-  if (!await uiConfirm({ title: "删除弹幕监控", message: "仅删除该监控配置，已抓取的弹幕记录会保留，并标注原任务已删除。",
-                         okText: "删除", danger: true })) return;
+  if (!await uiConfirm({ title: "Delete danmaku monitor", message: "Delete only this monitoring config; captured danmaku records will be kept and marked as from a deleted task.",
+                         okText: "Delete", danger: true })) return;
   try {
     await api("/api/danmaku-watches/" + id + "?with_records=false", { method: "DELETE" });
     selDanmakuWatch.delete(id);
-    toast("监控已删除，弹幕记录已保留", "ok"); await refreshDanmakuWatches(); await refreshDanmaku(true);
-  } catch (e) { toast("删除失败:" + e.message, "err"); }
+    toast("Monitor deleted, danmaku records retained", "ok"); await refreshDanmakuWatches(); await refreshDanmaku(true);
+  } catch (e) { toast("Failed to delete:" + e.message, "err"); }
 }
 function danmakuTime(ms) {
   const value = Math.max(0, Math.floor(ms || 0));
@@ -14247,7 +14247,7 @@ function renderDanmakuPager(meta) {
     $("danmaku-page-input").value = String(page);
     $("danmaku-page-input").max = String(pages);
   }
-  $("danmaku-page-info").textContent = "第 " + page + " / " + pages + " 页 · 共 " + fmtNum(total) + " 条";
+  $("danmaku-page-info").textContent = "No. " + page + " / " + pages + " Page · of " + fmtNum(total) + " items";
   if ($("danmaku-first")) $("danmaku-first").disabled = page <= 1;
   $("danmaku-prev").disabled = page <= 1;
   $("danmaku-next").disabled = page >= pages;
@@ -14287,18 +14287,18 @@ async function refreshDanmaku(resetPage = false) {
   const rows = Array.isArray(meta.items) ? meta.items : [];
   cacheWatchRecordSources("danmaku", meta, rows);
   if ($("danmaku-filter-count")) {
-    $("danmaku-filter-count").textContent = `显示 ${rows.length} / ${Number(meta.total || rows.length)}`;
+    $("danmaku-filter-count").textContent = `Show ${rows.length} / ${Number(meta.total || rows.length)}`;
   }
   $("danmaku-table").innerHTML = rows.map(r => '<tr>' +
     '<td class="watch-record-main"><div class="watch-record-text">' + esc(r.text || "") + "</div>" + watchRecordSourceMarkup("danmaku", r) + "</td>" +
-    '<td class="mut watch-record-user" data-label="用户" title="' + esc(r.user_id || "") + '">' +
-      esc(r.user_nickname || (r.user_id ? "用户 ID " + r.user_id : "用户")) + "</td>" +
-    '<td class="num watch-record-point" data-label="视频内时间"><code>' + danmakuTime(r.video_time_ms) + "</code></td>" +
-    '<td class="watch-record-channel" data-label="获取渠道">' + (r.source === "creator" ? "创作中心" : r.source === "public" ? "播放页" : "未记录") + "</td>" +
+    '<td class="mut watch-record-user" data-label="Users" title="' + esc(r.user_id || "") + '">' +
+      esc(r.user_nickname || (r.user_id ? "User ID " + r.user_id : "Users")) + "</td>" +
+    '<td class="num watch-record-point" data-label="In-video time"><code>' + danmakuTime(r.video_time_ms) + "</code></td>" +
+    '<td class="watch-record-channel" data-label="Acquisition channel">' + (r.source === "creator" ? "Creator Center" : r.source === "public" ? "Play page" : "Not recorded") + "</td>" +
     '<td class="watch-record-time">' + watchRecordTimeMarkup("danmaku", r) + "</td>" +
-    '<td class="acttd watch-record-actions"><button class="ghost sm danger" onclick="deleteDanmaku(' + r.id + ')" aria-label="删除这条弹幕">' +
-      ic("i-trash") + "删除</button></td></tr>").join("") ||
-    empty(6, "暂无弹幕", "i-msg", "添加弹幕监控后，带视频时间点的弹幕会显示在这里");
+    '<td class="acttd watch-record-actions"><button class="ghost sm danger" onclick="deleteDanmaku(' + r.id + ')" aria-label="Delete this danmaku">' +
+      ic("i-trash") + "Delete</button></td></tr>").join("") ||
+    empty(6, "No danmaku", "i-msg", "After adding a danmaku monitor, danmaku with video timestamps will appear here");
   renderDanmakuPager(meta);
 }
 function danmakuPageCount() {
@@ -14336,43 +14336,43 @@ function setDanmakuPageSize() {
   refreshDanmaku();
 }
 async function deleteDanmaku(id) {
-  if (!await uiConfirm({ title: "删除弹幕记录", message: "确认删除这条弹幕记录吗？", okText: "删除", danger: true })) return;
-  try { await api("/api/danmaku/" + id, { method: "DELETE" }); toast("弹幕记录已删除", "ok"); refreshDanmaku(); }
-  catch (e) { toast("删除失败:" + e.message, "err"); }
+  if (!await uiConfirm({ title: "Delete danmaku records", message: "Are you sure you want to delete this bullet comment record?", okText: "Delete", danger: true })) return;
+  try { await api("/api/danmaku/" + id, { method: "DELETE" }); toast("Danmaku record deleted", "ok"); refreshDanmaku(); }
+  catch (e) { toast("Failed to delete:" + e.message, "err"); }
 }
 async function clearDanmaku() {
-  if (!await uiConfirm({ title: "清空弹幕", message: "清空所有弹幕记录?",
-                         okText: "清空", danger: true })) return;
+  if (!await uiConfirm({ title: "Clear Danmaku", message: "Clear all danmaku records?",
+                         okText: "Clear All", danger: true })) return;
   try {
     const result = await api("/api/danmaku?platform=" + encodeURIComponent(PLATFORM), { method: "DELETE" });
-    toast("已清空 " + result.deleted + " 条弹幕", "ok");
+    toast("Cleared " + result.deleted + " danmaku comments", "ok");
     refreshDanmaku(); refreshDanmakuWatches();
-  } catch (e) { toast("清空失败:" + e.message, "err"); }
+  } catch (e) { toast("Failed to clear:" + e.message, "err"); }
 }
 
-// ─── 评论监控(独立) ───
-const SRC = { public: "公开", creator: "创作中心" };
+// ─── Comment monitoring (standalone) ───
+const SRC = { public: "Public", creator: "Creator Center" };
 async function addWatch() {
   const btn = evtBtn() || document.querySelector('button[onclick="addWatch()"]');
   if (btn?.disabled) return;
-  await withBusy(btn, "识别中", async () => {
+  await withBusy(btn, "Detecting", async () => {
   const normalizedTarget = await normalizeWatchTarget(null, { quiet: true, toastErrors: true });
   if (normalizedTarget === null) return;
   const url_or_id = $("w-url").value.trim();
-  if (!url_or_id) { toast("请粘贴作品链接 / 账号主页 / ID", "err"); return; }
+  if (!url_or_id) { toast("Please paste a post link / account profile / ID", "err"); return; }
   const kind = $("w-kind").value;
   const mode = PLATFORM === "douyin" && kind !== "video" ? $("w-mode").value : "public";
   if (mode === "creator" && !$("w-acc").value) {
-    toast("创作中心模式必须选择一个已完成创作者登录的抖音账号", "err"); return;
+    toast("Creator Center mode requires a Douyin account that has completed creator login", "err"); return;
   }
   if (WATCH_ACCOUNT_REQUIRED.includes(PLATFORM) && !$("w-acc").value) {
-    const platformName = PF_NAME[PLATFORM] || "当前平台";
+    const platformName = PF_NAME[PLATFORM] || "Current platform";
     const available = ACCOUNTS.filter(a => a.status === "active" && (a.has_storage || a.has_creator));
-    if (!available.length) { toast("请先在「账号矩阵」里完成" + platformName + "登录", "err"); switchTab("accounts"); return; }
-    toast(platformName + "评论监控必须选择一个已登录账号", "err"); return;
+    if (!available.length) { toast("Please complete this in \"Account Matrix\" first" + platformName + "Log in", "err"); switchTab("accounts"); return; }
+    toast(platformName + "Comment monitoring requires a logged-in account", "err"); return;
   }
-  $("w-msg").textContent = "解析中…";
-  await withBusy(btn, "解析中", async () => {
+  $("w-msg").textContent = "Parsing…";
+  await withBusy(btn, "Parsing", async () => {
     try {
       await api("/api/comment-watches", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -14391,9 +14391,9 @@ async function addWatch() {
       ["w-url", "w-alias"].forEach(id => $(id).value = "");
       setMetaValue("w-group", ""); setMetaValue("w-tags", "");
       resetWatchTargetState();
-      $("w-msg").textContent = "已添加 ✓"; toast("已开始监控评论", "ok");
+      $("w-msg").textContent = "Added ✓"; toast("Started monitoring comments", "ok");
       globalThis.CreatorHubWorkbench?.completed?.("comments");
-    } catch (e) { $("w-msg").textContent = "失败: " + e.message; toast("添加失败:" + e.message, "err"); }
+    } catch (e) { $("w-msg").textContent = "Failed: " + e.message; toast("Add failed:" + e.message, "err"); }
   });
   refreshWatches();
   });
@@ -14436,14 +14436,14 @@ function updateWatchSelBar() {
   const countEl = $("watch-selcount"), bar = $("watch-selbar");
   if (countEl) {
     countEl.textContent = (n && selectedInView !== n)
-      ? `已选 ${n} 项（当前视图 ${selectedInView} 项）`
-      : `已选 ${n} 项`;
+      ? `Selected ${n}  items (current view ${selectedInView}  items)`
+      : `Selected ${n} items`;
   }
   if (bar) bar.style.display = n ? "inline-flex" : "none";
   const barWrap = bar?.closest?.(".wb-bulk-bar");
   if (barWrap) barWrap.hidden = !n;
   const btn = $("watch-selall-btn");
-  if (btn) { btn.textContent = allSel ? "取消全选" : "全选"; btn.disabled = ids.length === 0; }
+  if (btn) { btn.textContent = allSel ? "Deselect all" : "Select all"; btn.disabled = ids.length === 0; }
   const sa = $("watch-selall");
   if (sa) { sa.checked = allSel; sa.indeterminate = selectedInView > 0 && !allSel; sa.disabled = ids.length === 0; }
 }
@@ -14452,45 +14452,45 @@ async function watchBatchDelete() {
   const ids = [...selWatch];
   const btn = evtBtn();
   if (!await uiConfirm({
-    title: "批量删除评论监控",
-    message: `确认删除选中的 ${ids.length} 个评论监控配置吗？已抓取的评论记录会保留，并标注原任务已删除。`,
-    okText: "删除",
+    title: "Bulk delete comment monitoring",
+    message: `Are you sure you want to delete the selected $?{ids.length}  comment monitoring configurations? Fetched comment records will be kept and marked that the original task has been deleted.`,
+    okText: "Delete",
     danger: true,
   })) return;
-  await withBusy(btn, "删除中", async () => {
+  await withBusy(btn, "Deleting…", async () => {
     try {
       const r = await api("/api/comment-watches/batch-delete", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids, with_comments: false }),
       });
-      toast(`已删除 ${r.deleted || 0} 个评论监控，评论记录已保留`, "ok");
+      toast(`Deleted ${r.deleted || 0}  comment monitors; comment records kept`, "ok");
       selWatch.clear();
       await refreshWatches();
       await refreshComments(true);
-    } catch (e) { toast("批量删除失败:" + e.message, "err"); }
+    } catch (e) { toast("Bulk delete failed:" + e.message, "err"); }
   });
 }
 function watchRow(w) {
   const base = esc(watchBaseName(w));
   const isNotePlatform = w.platform === "xhs" || w.platform === "rednote";
-  const kindLabel = w.kind === "video" ? (isNotePlatform ? "笔记" : "视频") : (isNotePlatform ? "创作者" : "账号");
-  const srcLabel = isNotePlatform ? "公开" : (SRC[w.mode] || w.mode);
+  const kindLabel = w.kind === "video" ? (isNotePlatform ? "Note" : "Video") : (isNotePlatform ? "Creator" : "Account");
+  const srcLabel = isNotePlatform ? "Public" : (SRC[w.mode] || w.mode);
   const selected = selWatch.has(w.id);
   return `<tr${selected ? ' class="is-selected"' : ""}>
-    <td class="task-check-cell"><label class="task-selection" title="选择此评论监控"><input type="checkbox" data-id="${w.id}" aria-label="选择评论监控 ${base}" onchange="watchToggleOne(${w.id}, this.checked)"${selected ? " checked" : ""}></label></td>
-    <td><div class="user-cell">${w.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(w.avatar))}" referrerpolicy="no-referrer">` : `<span class="wb-avatar-fallback" style="width:30px;height:30px;flex:0 0 30px;font-size:13px;border-radius:50%" aria-hidden="true">${esc((watchBaseName(w) || "评").slice(0, 1))}</span>`}<div><span title="${base}">${base}</span>${w.alias ? `<div class="alias-line" title="${esc(w.alias)}">${esc(w.alias)}</div>` : ""}</div></div></td>
+    <td class="task-check-cell"><label class="task-selection" title="Select this comment monitor"><input type="checkbox" data-id="${w.id}" aria-label="Select comment monitor ${base}" onchange="watchToggleOne(${w.id}, this.checked)"${selected ? " checked" : ""}></label></td>
+    <td><div class="user-cell">${w.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(w.avatar))}" referrerpolicy="no-referrer">` : `<span class="wb-avatar-fallback" style="width:30px;height:30px;flex:0 0 30px;font-size:13px;border-radius:50%" aria-hidden="true">${esc((watchBaseName(w) || "Comment").slice(0, 1))}</span>`}<div><span title="${base}">${base}</span>${w.alias ? `<div class="alias-line" title="${esc(w.alias)}">${esc(w.alias)}</div>` : ""}</div></div></td>
     <td>${metaChips(w)}</td>
     <td>${kindLabel} · <span class="mut">${srcLabel}</span></td>
-    <td class="num"><button type="button" class="ghost sm monitor-record-link" data-comment-records="${w.id}" onclick="showWatchRecords('comment',${w.id})">查看记录 <span>${fmtNum(w.comment_count || 0)}</span></button></td>
+    <td class="num"><button type="button" class="ghost sm monitor-record-link" data-comment-records="${w.id}" onclick="showWatchRecords('comment',${w.id})">View logs <span>${fmtNum(w.comment_count || 0)}</span></button></td>
     <td class="num">${monitorIntervalText(w.interval_seconds)}
-      ${w.kind === "user" && (w.recent_works || w.recent_days) ? `<div class="mut" style="font-size:11px">${w.recent_works ? `近 ${w.recent_works} 个` : "全局作品数"} · ${w.recent_days ? `${w.recent_days} 天` : "全局天数"}</div>` : ""}</td>
+      ${w.kind === "user" && (w.recent_works || w.recent_days) ? `<div class="mut" style="font-size:11px">${w.recent_works ? `Last ${w.recent_works} ` : "Global content count"} · ${w.recent_days ? `${w.recent_days} days` : "Global days"}</div>` : ""}</td>
     <td class="mut">${w.last_scan_at ? new Date(w.last_scan_at + "Z").toLocaleString() : "—"}${w.last_error ? ` <span class="warn-ic" title="${esc(w.last_error)}">${ic("i-info")}</span>` : ""}${autoRunHint(w.next_auto_run_at)}</td>
-    <td><span class="pill ${w.enabled ? "active" : "paused"}">${w.enabled ? "监控中" : "已暂停"}</span></td>
+    <td><span class="pill ${w.enabled ? "active" : "paused"}">${w.enabled ? "Monitoring" : "Paused"}</span></td>
     <td class="acttd">
-      <button class="ghost sm" onclick="scanWatch(${w.id})">立即抓取</button>
-      <button class="ghost sm" onclick="editWatchMeta(${w.id})">编辑</button>
-      <button class="ghost sm" onclick="toggleWatch(${w.id}, ${!w.enabled})">${w.enabled ? "暂停" : "启用"}</button>
-      <button class="ghost sm danger" onclick="delWatch(${w.id})">${ic("i-trash")}删除</button>
+      <button class="ghost sm" onclick="scanWatch(${w.id})">Fetch Now</button>
+      <button class="ghost sm" onclick="editWatchMeta(${w.id})">Edit</button>
+      <button class="ghost sm" onclick="toggleWatch(${w.id}, ${!w.enabled})">${w.enabled ? "Pause" : "Enable"}</button>
+      <button class="ghost sm danger" onclick="delWatch(${w.id})">${ic("i-trash")}Delete</button>
     </td></tr>`;
 }
 function renderWatchRows() {
@@ -14507,9 +14507,9 @@ function renderWatchRows() {
     return [watchBaseName(w), w.alias, w.group_name, ...itemTags(w)]
       .join(" ").toLocaleLowerCase().includes(query);
   });
-  if ($("watch-filter-count")) $("watch-filter-count").textContent = `显示 ${rows.length} / ${WATCHES.length}`;
+  if ($("watch-filter-count")) $("watch-filter-count").textContent = `Show ${rows.length} / ${WATCHES.length}`;
   $("watch-table").innerHTML = rows.map(watchRow).join("")
-    || empty(9, "没有匹配的评论监控", "i-msg", WATCHES.length ? "调整分组、标签或搜索条件" : "添加作品或账号，开始收集新评论。", WATCHES.length ? "" : "comments");
+    || empty(9, "No matching comment monitors", "i-msg", WATCHES.length ? "Adjust groups, tags, or search criteria" : "Add posts or accounts to start collecting new comments.", WATCHES.length ? "" : "comments");
   updateWatchSelBar();
 }
 async function refreshWatches() {
@@ -14528,23 +14528,23 @@ async function editWatchMeta(id) {
     const creatorOnly = canCreator && modeVal === "creator";
     const list = creatorOnly ? allAccounts.filter(a => a.has_creator) : _preferCrawlAccounts(allAccounts);
     const ph = creatorOnly
-      ? (list.length ? "请选择创作者账号(必选)" : "无创作者账号，请先创作者登录")
-      : (item.account_id ? "保持当前绑定" : "不指定账号");
+      ? (list.length ? "Select a creator account (required)" : "No creator account; please log in as a creator first")
+      : (item.account_id ? "Keep current binding" : "No account specified");
     return accOptions(list, ph, { preferCrawler: !creatorOnly });
   };
   const initialMode = canCreator ? (item.mode || "public") : "public";
   const intervalOptions = monitorIntervalOptions(item.interval_seconds || 600);
   const recentOptions = numericSelectOptions(item.recent_works || 0, [
-    [0, "跟随全局设置"], [3, "最近 3 个作品"], [5, "最近 5 个作品"],
-    [10, "最近 10 个作品"], [20, "最近 20 个作品"], [50, "最近 50 个作品"],
+    [0, "Follow global settings"], [3, "Last 3 posts"], [5, "Last 5 posts"],
+    [10, "Last 10 posts"], [20, "Last 20 posts"], [50, "Last 50 posts"],
   ]);
   const dayOptions = numericSelectOptions(item.recent_days || 0, [
-    [0, "跟随全局设置"], [3, "最近 3 天"], [7, "最近 7 天"],
-    [14, "最近 14 天"], [30, "最近 30 天"], [90, "最近 90 天"],
+    [0, "Follow global settings"], [3, "Last 3 days"], [7, "Last 7 days"],
+    [14, "Last 14 days"], [30, "Last 30 days"], [90, "Last 90 days"],
   ]);
   const depthOptions = numericSelectOptions(item.max_scrolls || 0, [
-    [0, "跟随全局设置"], [3, "浅层抓取"], [6, "标准抓取"],
-    [12, "深度抓取"], [20, "最大抓取"],
+    [0, "Follow global settings"], [3, "Shallow crawl"], [6, "Standard scraping"],
+    [12, "Deep scraping"], [20, "Max scrape"],
   ]);
   const value = await new Promise(res => {
     _uiResolve = res; _uiCancelVal = null;
@@ -14563,30 +14563,30 @@ async function editWatchMeta(id) {
     });
     $("ui-body").innerHTML = `
       <fieldset class="monitor-config-group">
-        <legend>标识与归类</legend>
-        <div><label class="field" for="ew-alias">管理别名</label>
-          <input id="ew-alias" maxlength="60" value="${esc(item.alias || "")}" placeholder="便于快速识别"></div>
+        <legend>Labeling & categorization</legend>
+        <div><label class="field" for="ew-alias">Manage aliases</label>
+          <input id="ew-alias" maxlength="60" value="${esc(item.alias || "")}" placeholder="For quick identification"></div>
         <div class="row">
-          <div><label class="field" for="ew-group">分组</label><input id="ew-group" data-meta-combo="group"></div>
-          <div><label class="field" for="ew-tags">标签</label><input id="ew-tags" data-meta-combo="tags"></div>
+          <div><label class="field" for="ew-group">Group</label><input id="ew-group" data-meta-combo="group"></div>
+          <div><label class="field" for="ew-tags">Tags</label><input id="ew-tags" data-meta-combo="tags"></div>
         </div>
       </fieldset>
       <fieldset class="monitor-config-group">
-        <legend>抓取策略</legend>
+        <legend>Fetch strategy</legend>
         <div class="row">
-          <div><label class="field" for="ew-interval">抓取频率</label>
+          <div><label class="field" for="ew-interval">Fetch frequency</label>
             <select id="ew-interval">${intervalOptions}</select></div>
           ${item.platform === "shipinhao"
             ? ""
-            : `<div><label class="field" for="ew-account">抓取账号</label><select id="ew-account">${buildWatchAccountOptions(initialMode)}</select></div>`}
+            : `<div><label class="field" for="ew-account">Fetch account</label><select id="ew-account">${buildWatchAccountOptions(initialMode)}</select></div>`}
         </div>
-        ${canCreator ? `<div><label class="field" for="ew-mode">评论来源</label>
-          <select id="ew-mode"><option value="public">公开评论区</option><option value="creator">创作中心（仅自有账号）</option></select></div>` : ""}
+        ${canCreator ? `<div><label class="field" for="ew-mode">Comment source</label>
+          <select id="ew-mode"><option value="public">Public comment section</option><option value="creator">Creator Center (own accounts only)</option></select></div>` : ""}
         ${item.kind === "user" ? `<div class="row">
-          <div><label class="field" for="ew-recent">检查近期作品数</label><select id="ew-recent">${recentOptions}</select></div>
-          <div><label class="field" for="ew-days">作品时间范围</label><select id="ew-days">${dayOptions}</select></div>
+          <div><label class="field" for="ew-recent">Check recent post count</label><select id="ew-recent">${recentOptions}</select></div>
+          <div><label class="field" for="ew-days">Post Time Range</label><select id="ew-days">${dayOptions}</select></div>
         </div>` : ""}
-        ${item.platform === "xhs" ? "" : `<div><label class="field" for="ew-depth">评论区抓取深度</label>
+        ${item.platform === "xhs" ? "" : `<div><label class="field" for="ew-depth">Comment section crawl depth</label>
           <select id="ew-depth">${depthOptions}</select></div>`}
       </fieldset>`;
     enhanceMetaControl($("ew-group"), "group"); enhanceMetaControl($("ew-tags"), "tags");
@@ -14611,33 +14611,33 @@ async function editWatchMeta(id) {
     if ($("ew-depth")) $("ew-depth").value = String(item.max_scrolls || 0);
     ["ew-interval", "ew-account", "ew-mode", "ew-recent", "ew-days", "ew-depth"]
       .forEach(key => { const el = $(key); if (el) enhanceSelect(el); });
-    _uiOpen("编辑评论监控", "监控对象保持不变。更换作品或创作者，请新建评论监控。", {
-      okText: "保存修改", wide: true, icon: "i-msg",
+    _uiOpen("Edit comment monitoring", "The monitor target stays the same. To monitor a different work or creator, please create a new comment monitor.", {
+      okText: "Save changes", wide: true, icon: "i-msg",
       submit: value => api("/api/comment-watches/" + id, {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(value),
       }),
     });
   });
   if (value === null) return;
-  toast("评论监控配置已更新", "ok"); refreshWatches(); refreshComments();
+  toast("Comment monitoring settings updated", "ok"); refreshWatches(); refreshComments();
 }
 async function scanWatch(id) {
   const btn = evtBtn();
-  toast("抓取中…正在拉取评论区", "info", 7000);
-  await withBusy(btn, "抓取中", async () => {
-    try { const r = await api("/api/comment-watches/" + id + "/scan-now", { method: "POST" }); toast(`评论抓取完成,新增 ${r.new_comments ?? 0} 条`, "ok"); }
-    catch (e) { toast("抓取失败:" + e.message, "err"); }
+  toast("Fetching… pulling comment section", "info", 7000);
+  await withBusy(btn, "Fetching", async () => {
+    try { const r = await api("/api/comment-watches/" + id + "/scan-now", { method: "POST" }); toast(`Comment scraping complete, added ${r.new_comments ?? 0} items`, "ok"); }
+    catch (e) { toast("Fetch failed:" + e.message, "err"); }
   });
   refreshWatches(); refreshComments();
 }
-async function toggleWatch(id, on) { try { await api("/api/comment-watches/" + id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: on }) }); refreshWatches(); } catch (e) { toast("操作失败:" + e.message, "err"); } }
+async function toggleWatch(id, on) { try { await api("/api/comment-watches/" + id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: on }) }); refreshWatches(); } catch (e) { toast("Operation failed:" + e.message, "err"); } }
 async function delWatch(id) {
-  if (!await uiConfirm({ title: "删除评论监控", message: "仅删除该监控配置，已抓取的评论记录会保留，并标注原任务已删除。", okText: "删除", danger: true })) return;
+  if (!await uiConfirm({ title: "Delete comment monitor", message: "Delete only this monitoring config; captured comment records will be kept and marked as from a deleted task.", okText: "Delete", danger: true })) return;
   try {
     await api("/api/comment-watches/" + id + "?with_comments=false", { method: "DELETE" });
     selWatch.delete(id);
-    toast("监控已删除，评论记录已保留", "ok"); await refreshWatches(); await refreshComments(true);
-  } catch (e) { toast("删除失败:" + e.message, "err"); }
+    toast("Monitor deleted, comment records retained", "ok"); await refreshWatches(); await refreshComments(true);
+  } catch (e) { toast("Failed to delete:" + e.message, "err"); }
 }
 
 function renderCommentPager(meta) {
@@ -14656,7 +14656,7 @@ function renderCommentPager(meta) {
     $("comment-page-input").max = String(pages);
   }
   if ($("comment-page-info")) $("comment-page-info").textContent =
-    "第 " + page + " / " + pages + " 页 · 共 " + fmtNum(total) + " 条";
+    "No. " + page + " / " + pages + " Page · of " + fmtNum(total) + " items";
   if ($("comment-first")) $("comment-first").disabled = page <= 1;
   if ($("comment-prev")) $("comment-prev").disabled = page <= 1;
   if ($("comment-next")) $("comment-next").disabled = page >= pages;
@@ -14725,31 +14725,31 @@ async function refreshComments(resetPage = false) {
   const rows = Array.isArray(meta.items) ? meta.items : [];
   cacheWatchRecordSources("comment", meta, rows);
   if ($("comment-filter-count")) $("comment-filter-count").textContent =
-    `显示 ${rows.length} / ${Number(meta.total || rows.length)}`;
+    `Show ${rows.length} / ${Number(meta.total || rows.length)}`;
   $("comment-table").innerHTML = rows.map(r => {
     return `<tr>
-    <td class="watch-record-check"><label class="watch-record-selection" title="选择这条评论"><input type="checkbox" data-id="${r.id}" aria-label="选择这条评论" onchange="commentToggleOne(${r.id}, this.checked)" ${selComment.has(r.id) ? "checked" : ""}></label></td>
-    <td class="watch-record-main"><div class="watch-record-text">${r.is_reply ? '<span class="mut">回复 · </span>' : ""}${esc(r.text || "")}</div>${watchRecordSourceMarkup("comment", r)}</td>
-    <td class="mut comment-user watch-record-user" data-label="用户"><div>${esc(r.user_nickname || "")}${r.ip_label ? ` · ${esc(r.ip_label)}` : ""}</div>${r.user_sec_uid ? `<div class="comment-user-sec" title="${esc(r.user_sec_uid)}">sec_uid: ${esc(r.user_sec_uid)}</div>` : ""}</td>
-    <td class="mut num watch-record-likes" data-label="赞">${fmtNum(r.like_count)}</td>
+    <td class="watch-record-check"><label class="watch-record-selection" title="Select this comment"><input type="checkbox" data-id="${r.id}" aria-label="Select this comment" onchange="commentToggleOne(${r.id}, this.checked)" ${selComment.has(r.id) ? "checked" : ""}></label></td>
+    <td class="watch-record-main"><div class="watch-record-text">${r.is_reply ? '<span class="mut">Reply · </span>' : ""}${esc(r.text || "")}</div>${watchRecordSourceMarkup("comment", r)}</td>
+    <td class="mut comment-user watch-record-user" data-label="Users"><div>${esc(r.user_nickname || "")}${r.ip_label ? ` · ${esc(r.ip_label)}` : ""}</div>${r.user_sec_uid ? `<div class="comment-user-sec" title="${esc(r.user_sec_uid)}">sec_uid: ${esc(r.user_sec_uid)}</div>` : ""}</td>
+    <td class="mut num watch-record-likes" data-label="Likes">${fmtNum(r.like_count)}</td>
     <td class="watch-record-time">${watchRecordTimeMarkup("comment", r)}</td>
-    <td class="acttd watch-record-actions"><button class="ghost sm danger" onclick="delComment(${r.id})">${ic("i-trash")}删除</button></td>
+    <td class="acttd watch-record-actions"><button class="ghost sm danger" onclick="delComment(${r.id})">${ic("i-trash")}Delete</button></td>
   </tr>`;
-  }).join("") || empty(6, "暂无评论", "i-msg", "添加评论监控后,抓到的新评论会显示在这里,并可推送通知");
+  }).join("") || empty(6, "No comments", "i-msg", "After adding a comment monitor, newly captured comments will appear here and can trigger notifications");
   updateCommentSelBar(); renderCommentPager(meta);
 }
 async function delComment(id) {
-  if (!await uiConfirm({ title: "删除评论记录", message: "确认删除这条评论记录吗？", okText: "删除", danger: true })) return;
-  try { await api("/api/comments/" + id, { method: "DELETE" }); toast("评论记录已删除", "ok"); selComment.delete(id); refreshComments(); }
-  catch (e) { toast("删除失败:" + e.message, "err"); }
+  if (!await uiConfirm({ title: "Delete comment record", message: "Are you sure you want to delete this comment record?", okText: "Delete", danger: true })) return;
+  try { await api("/api/comments/" + id, { method: "DELETE" }); toast("Comment history deleted", "ok"); selComment.delete(id); refreshComments(); }
+  catch (e) { toast("Failed to delete:" + e.message, "err"); }
 }
 async function clearComments() {
-  if (!await uiConfirm({ title: "清空评论", message: "清空所有评论记录?", okText: "清空", danger: true })) return;
-  try { const r = await api("/api/comments", { method: "DELETE" }); toast(`已清空 ${r.deleted} 条评论`, "ok"); refreshComments(); }
-  catch (e) { toast("清空失败:" + e.message, "err"); }
+  if (!await uiConfirm({ title: "Clear Comments", message: "Clear all comment records?", okText: "Clear All", danger: true })) return;
+  try { const r = await api("/api/comments", { method: "DELETE" }); toast(`Cleared ${r.deleted}  comments`, "ok"); refreshComments(); }
+  catch (e) { toast("Failed to clear:" + e.message, "err"); }
 }
 
-// ─── 预览 lightbox(图集左右翻动)───
+// ─── Preview lightbox (swipe left/right for gallery)───
 let PV_N = 0, PV_I = 0, PV_REQ = 0;
 function _pvRender(d) {
   const box = $("pv-media"), cap = $("pv-cap");
@@ -14768,21 +14768,21 @@ function _pvRender(d) {
         return;
       }
       const reason = d.local_url && vid && vid.url
-        ? "本地文件和原始链接均不可用"
-        : (d.local_url ? "请检查本地文件是否完整" : "原始视频链接可能已失效");
-      box.innerHTML = `<div class="pv-loading">视频加载失败,${reason}</div>`;
+        ? "Neither local file nor original link is available"
+        : (d.local_url ? "Please check that the local file is complete" : "The original video link may have expired");
+      box.innerHTML = `<div class="pv-loading">Failed to load video,${reason}</div>`;
     });
   } else {
     const imgs = (d.medias || []).filter(m => m.kind === "image");
     const list = imgs.length ? imgs : (d.cover_url ? [{ url: d.cover_url }] : []);
     if (!list.length) {
-      box.innerHTML = `<div class="pv-loading">暂无可预览的媒体</div>`;
+      box.innerHTML = `<div class="pv-loading">No media to preview</div>`;
     } else {
       PV_N = list.length; PV_I = 0;
       const slides = list.map(m => `<div class="pv-slide"><img src="${esc(safeMediaUrl(m.url))}" referrerpolicy="no-referrer" alt=""></div>`).join("");
       const nav = PV_N > 1 ? `
-        <button class="pv-arrow left" id="pv-prev" onclick="pvNav(-1)" aria-label="上一张">${ic("i-prev")}</button>
-        <button class="pv-arrow right" id="pv-next" onclick="pvNav(1)" aria-label="下一张">${ic("i-next")}</button>
+        <button class="pv-arrow left" id="pv-prev" onclick="pvNav(-1)" aria-label="Previous image">${ic("i-prev")}</button>
+        <button class="pv-arrow right" id="pv-next" onclick="pvNav(1)" aria-label="Next image">${ic("i-next")}</button>
         <div class="pv-counter" id="pv-counter"></div>` : "";
       box.innerHTML = `<div class="pv-carousel"><div class="pv-track" id="pv-track">${slides}</div>${nav}</div>`;
       _pvBindSwipe();
@@ -14795,7 +14795,7 @@ async function _pvOpen(fetcher, startIdx) {
   const ov = $("preview"), box = $("pv-media");
   const req = ++PV_REQ;
   PV_N = 0; PV_I = 0;
-  box.innerHTML = `<div class="pv-loading">加载中…</div>`; $("pv-cap").textContent = "";
+  box.innerHTML = `<div class="pv-loading">Loading…</div>`; $("pv-cap").textContent = "";
   ov.style.display = "flex";
   modalOpened(ov);
   setTimeout(() => ov.querySelector(".pv-close").focus(), 0);
@@ -14806,7 +14806,7 @@ async function _pvOpen(fetcher, startIdx) {
     if (startIdx && PV_N > 1) { PV_I = Math.max(0, Math.min(startIdx, PV_N - 1)); pvUpdate(); }
   }
   catch (e) {
-    if (req === PV_REQ) box.innerHTML = `<div class="pv-loading">预览失败:${esc(e.message)}</div>`;
+    if (req === PV_REQ) box.innerHTML = `<div class="pv-loading">Preview failed: ${esc(e.message)}</div>`;
   }
 }
 function openPreview(id, startIdx) {
@@ -14819,21 +14819,21 @@ async function openPubComments(accId, noteId, tok, src) {
   const ov = $("preview"), box = $("pv-media"), cap = $("pv-cap");
   const req = ++PV_REQ;
   PV_N = 0; PV_I = 0;
-  box.innerHTML = `<div class="pv-loading">加载评论…</div>`; cap.textContent = ""; ov.style.display = "flex";
+  box.innerHTML = `<div class="pv-loading">Loading comments…</div>`; cap.textContent = ""; ov.style.display = "flex";
   modalOpened(ov);
   setTimeout(() => ov.querySelector(".pv-close").focus(), 0);
   try {
     const d = await api(`/api/publish/note-comments?account_id=${accId}&note_id=${encodeURIComponent(noteId)}&xsec_token=${encodeURIComponent(tok || "")}&xsec_source=${encodeURIComponent(src || "")}`);
     if (req !== PV_REQ) return;
-    cap.textContent = `共 ${d.total} 条评论` + (d.has_more ? "(仅首页)" : "");
+    cap.textContent = `Total ${d.total}  comments` + (d.has_more ? "(Home page only)" : "");
     box.innerHTML = `<div class="cmt-wrap">` + ((d.comments || []).map(c => `
       <div class="cmt-item">
-        <div class="cmt-head"><b>${esc(c.user_nickname || "用户")}</b><span class="like">${ic("i-heart")}${fmtNum(c.like_count)}</span></div>
+        <div class="cmt-head"><b>${esc(c.user_nickname || "Users")}</b><span class="like">${ic("i-heart")}${fmtNum(c.like_count)}</span></div>
         <div class="cmt-text">${c.is_reply ? '<span class="mut">↳ </span>' : ""}${esc(c.text || "")}</div>
         <div class="cmt-time">${fmtTime(c.create_time)}</div>
-      </div>`).join("") || `<div class="pv-loading">暂无评论</div>`) + `</div>`;
+      </div>`).join("") || `<div class="pv-loading">No comments</div>`) + `</div>`;
   } catch (e) {
-    if (req === PV_REQ) box.innerHTML = `<div class="pv-loading">加载失败:${esc(e.message)}</div>`;
+    if (req === PV_REQ) box.innerHTML = `<div class="pv-loading">Failed to load: ${esc(e.message)}</div>`;
   }
 }
 function pvUpdate() {
@@ -14878,7 +14878,7 @@ document.addEventListener("keydown", e => {
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     return;
   }
-  if (modal === $("uimodal")) return; // 通用模态由 _uiKey 处理确认与取消
+  if (modal === $("uimodal")) return; // Generic modal handles confirm/cancel via _uiKey
   if (e.key === "Escape") {
     e.preventDefault();
     if (modal === $("repost")) hideRepost();
@@ -14892,8 +14892,8 @@ document.addEventListener("keydown", e => {
   else if (modal === $("preview") && e.key === "ArrowRight") pvNav(1);
 });
 
-// 15-publish-repost.js — 多平台图文/视频发布编辑器、已发布作品管理与跨平台转发。
-// ─── 多平台发布 ───
+// 15-publish-repost.js — Multi-platform image-text/video publishing editor, published-works management, and cross-platform reposting.
+// ─── Multi-platform publishing ───
 const BILI_PARTITION_CACHE = new Map();
 function onBiliCopyrightChange() {
   const wrap = $("pub-bili-source-wrap");
@@ -14902,7 +14902,7 @@ function onBiliCopyrightChange() {
 }
 function syncPublishPlatformFields() {
   const mediaType = $("pub-type")?.value || "images";
-  // B站：图文动态隐藏仅视频投稿适用的分区/自制转载/二创/弹幕项
+  // Bilibili: for image-text posts, hide the section / self-made/repost / derivative-work / danmaku options that only apply to video uploads
   if (PLATFORM === "bilibili") {
     const isVideo = mediaType === "video";
     ["pub-bili-tid-wrap", "pub-bili-copyright-wrap", "pub-bili-statement-wrap", "pub-bili-recreate-wrap", "pub-bili-close-danmu-wrap"].forEach(id => {
@@ -14910,7 +14910,7 @@ function syncPublishPlatformFields() {
     });
     onBiliCopyrightChange();
   }
-  // Facebook：按发布目标（个人动态/公共主页/群组/快拍）联动 Page ID、群组链接、可见范围与首评
+  // Facebook: depending on the publish target (personal post/Page/Group/Story), sync Page ID, group link, visibility, and first comment
   if (PLATFORM === "facebook") {
     const target = $("pub-fb-target")?.value || "profile";
     if ($("pub-fb-page-wrap")) $("pub-fb-page-wrap").style.display = target === "profile" ? "none" : "";
@@ -14918,7 +14918,7 @@ function syncPublishPlatformFields() {
     if ($("pub-fb-privacy-wrap")) $("pub-fb-privacy-wrap").style.display = target === "profile" ? "" : "none";
     if ($("pub-fb-first-comment-wrap")) $("pub-fb-first-comment-wrap").style.display = target === "story" ? "none" : "";
   }
-  // YouTube：即时首映仅公开常规视频有效；切为 Shorts 或非公开时自动重置并隐藏
+  // YouTube: instant premiere only applies to public regular videos; auto-resets and hides when switched to Shorts or non-public
   if (PLATFORM === "youtube") {
     const ytKind = $("pub-yt-kind")?.value || "video";
     const ytVis = $("pub-yt-visibility")?.value || "public";
@@ -14929,7 +14929,7 @@ function syncPublishPlatformFields() {
       $("pub-yt-premiere")._csSync?.();
     }
   }
-  // Instagram：Reels 同步主页仅 auto/reels 显示；Story 快拍隐藏评论开关
+  // Instagram: the Reels "sync to profile" option only shows for auto/reels; Story hides the comment toggle
   if (PLATFORM === "instagram") {
     const igKind = $("pub-ig-kind")?.value || "auto";
     if ($("pub-ig-share-feed-wrap")) $("pub-ig-share-feed-wrap").style.display = (igKind === "auto" || igKind === "reels") ? "" : "none";
@@ -14969,19 +14969,19 @@ async function loadBiliPartitions(accountId) {
 }
 function populatePubAcc() {
   const sel = $("pub-acc"); if (!sel) return;
-  // 小红书发布需创作者号;其余平台有登录态即可(走浏览器自动化)
+  // Xiaohongshu publishing requires a creator account; other platforms only need a login session (via browser automation)
   const list = PLATFORM === "xhs" ? ACCOUNTS.filter(a => a.has_creator) : ACCOUNTS;
-  const ph = list.length ? "选择发布账号"
-    : (PLATFORM === "kuaishou" ? "请先完成「快手扫码登录」"
-      : PLATFORM === "douyin" ? "请先完成「抖音扫码/创作者登录」"
-      : PLATFORM === "tiktok" ? "请先完成「TikTok 登录」"
-      : PLATFORM === "bilibili" ? "请先完成「哔哩哔哩扫码登录」"
-      : PLATFORM === "instagram" ? "请先完成「Instagram 登录」"
-      : PLATFORM === "twitter" ? "请先完成「Twitter 登录」"
-      : PLATFORM === "facebook" ? "请先完成「Facebook 登录」"
-      : PLATFORM === "youtube" ? "请先完成「YouTube 登录」"
-      : PLATFORM === "rednote" ? "请先完成「海外小红书创作者登录」"
-      : "请先完成「小红书创作者登录」");
+  const ph = list.length ? "Select publishing account"
+    : (PLATFORM === "kuaishou" ? "Please complete \"Kuaishou QR code login\" first"
+      : PLATFORM === "douyin" ? "Please complete \"Douyin QR code/Creator login\" first"
+      : PLATFORM === "tiktok" ? "Please complete \"TikTok Login\" first"
+      : PLATFORM === "bilibili" ? "Please complete \"Bilibili QR code login\" first"
+      : PLATFORM === "instagram" ? "Please complete \"Instagram Login\" first"
+      : PLATFORM === "twitter" ? "Please complete \"Twitter Login\" first"
+      : PLATFORM === "facebook" ? "Please complete \"Facebook Login\" first"
+      : PLATFORM === "youtube" ? "Please complete \"YouTube Login\" first"
+      : PLATFORM === "rednote" ? "Please complete 'Overseas Xiaohongshu Creator Login' first"
+      : "Please complete \"Xiaohongshu Creator Login\" first");
   sel.innerHTML = accOptions(list, ph);
   if (list.length) sel.value = String(list[0].id);
   if (!sel._biliBound) {
@@ -15001,42 +15001,42 @@ function updatePubCoverHelp() {
   const mediaType = $("pub-type")?.value || "images";
   if (mediaType === "images") {
     help.textContent = ["xhs", "rednote"].includes(PLATFORM)
-      ? "图文默认以首图为封面；如额外上传自定义封面，小红书/海外小红书将尝试设为封面图。"
-      : "图文发布默认以首图为封面；视频发布时自动上传为自定义封面（留空使用平台默认）。";
+      ? "Image-text posts use the first image as the cover by default; if a custom cover is also uploaded, Xiaohongshu/Overseas Xiaohongshu will try to set it as the cover image."
+      : "Image-text posts use the first image as the cover by default; for video posts it is automatically uploaded as a custom cover (leave blank to use the platform default).";
     return;
   }
   if (PLATFORM === "twitter") {
-    help.textContent = "提示：X / Twitter 标准网页发推页通常不支持单独修改视频缩略图；若当前账号支持媒体编辑将自动尝试设置，否则沿用默认首帧。";
+    help.textContent = "Note: The standard X / Twitter web tweet page usually does not support changing the video thumbnail separately. If the current account supports media editing, it will be set automatically; otherwise the default first frame is used.";
   } else if (PLATFORM === "youtube") {
-    help.textContent = "YouTube Studio 将自动上传为自定义缩略图（与下方本地路径二选一，优先使用此处上传的封面）。";
+    help.textContent = "YouTube Studio will automatically upload it as a custom thumbnail (choose either this or the local path below; the cover uploaded here takes priority).";
   } else if (PLATFORM === "bilibili") {
-    help.textContent = "哔哩哔哩创作中心将自动上传自定义封面并覆盖默认视频帧。";
+    help.textContent = "Bilibili Creator Center will automatically upload the custom cover and override the default video frame.";
   } else {
-    help.textContent = "视频发布时自动上传为自定义封面（全平台适用，留空则使用平台默认/视频首帧）。";
+    help.textContent = "Automatically uploaded as a custom cover when publishing the video (works on all platforms; leave empty to use the platform default/first video frame).";
   }
 }
 
 function onPubActionChange() {
   const action = $("pub-action")?.value || "publish";
   const lbl = $("pub-submit-label");
-  if (lbl) lbl.textContent = action === "draft" ? "加入平台草稿队列" : "加入发布队列";
+  if (lbl) lbl.textContent = action === "draft" ? "Add to platform draft queue" : "Add to publish queue";
   const help = $("pub-action-help");
   if (!help) return;
   const mediaType = $("pub-type")?.value || "images";
   if (action === "draft") {
     if (PLATFORM === "bilibili" && mediaType === "images") {
-      help.textContent = "提示：哔哩哔哩图文动态无官方草稿箱，仅视频稿件支持「暂存到平台草稿箱」；如需本地暂存请点下方「存为本地草稿」。";
+      help.textContent = "Note: Bilibili image-text posts have no official draft box; only video submissions support \"Save to platform draft box\". For local saving, click \"Save as local draft\" below.";
     } else if (PLATFORM === "facebook" && ($("pub-fb-target")?.value || "profile") === "story") {
-      help.textContent = "提示：Facebook Story 快拍不支持平台草稿箱，请改选帖子形态或使用下方「存为本地草稿」。";
+      help.textContent = "Note: Facebook Story does not support the platform draft box. Please choose a post format instead, or use \"Save as local draft\" below.";
     } else if (PLATFORM === "youtube") {
-      help.textContent = "将在 YouTube Studio 上传视频、自定义封面并填完元数据后关闭弹窗，自动保存为 YouTube 草稿（不公开发布）。";
+      help.textContent = "Will upload the video to YouTube Studio, set a custom cover, fill in the metadata, then close the dialog and automatically save it as a YouTube draft (not published publicly).";
     } else if (["xhs", "rednote", "instagram"].includes(PLATFORM)) {
-      help.textContent = "将自动切换独立浏览器模式，上传素材与封面并填好文案后点击平台存草稿按钮，不公开发布。";
+      help.textContent = "Will automatically switch to isolated browser mode, upload media and cover, fill in the copy, then click the platform's save-draft button without publishing publicly.";
     } else {
-      help.textContent = "将自动上传素材与封面、填好文案后点击目标平台存草稿按钮，不会公开发布。";
+      help.textContent = "Media and cover will be uploaded automatically, copy filled in, then the target platform's save-draft button clicked; nothing will be published publicly.";
     }
   } else {
-    help.textContent = "按计划时间自动上传素材与封面并直接发布；若只想先保存在 CreatorHub 本地稍后编辑，请点下方「存为本地草稿」。";
+    help.textContent = "Automatically upload media and cover at the scheduled time and publish directly; if you only want to save it locally in CreatorHub for later editing, click \"Save as Local Draft\" below.";
   }
 }
 
@@ -15044,7 +15044,7 @@ function pubSetCover(file) {
   if (!file) { pubCoverClear(); return; }
   const ext = (file.name || "").split(".").pop().toLowerCase();
   if (!["jpg", "jpeg", "png", "webp"].includes(ext) && !(file.type || "").startsWith("image/")) {
-    toast("自定义封面仅支持 JPG / PNG / WEBP 图片", "err");
+    toast("Custom cover supports only JPG / PNG / WEBP images", "err");
     return;
   }
   pubCoverFile = file;
@@ -15066,7 +15066,7 @@ function renderPubCover() {
   if (pubCoverPreviewUrl) { URL.revokeObjectURL(pubCoverPreviewUrl); pubCoverPreviewUrl = ""; }
   if (!pubCoverFile) { box.innerHTML = ""; return; }
   pubCoverPreviewUrl = URL.createObjectURL(pubCoverFile);
-  box.innerHTML = `<span class="fp-chip"><img src="${pubCoverPreviewUrl}" alt="自定义封面"><span title="${esc(pubCoverFile.name)}">${esc(pubCoverFile.name)}</span><button type="button" onclick="pubCoverClear()" aria-label="移除封面">${ic("i-x")}</button></span>`;
+  box.innerHTML = `<span class="fp-chip"><img src="${pubCoverPreviewUrl}" alt="Custom cover"><span title="${esc(pubCoverFile.name)}">${esc(pubCoverFile.name)}</span><button type="button" onclick="pubCoverClear()" aria-label="Remove cover">${ic("i-x")}</button></span>`;
 }
 
 function bindPubCoverPicker() {
@@ -15103,7 +15103,7 @@ async function uploadSingleCoverFile(file) {
   fd.append("files", file);
   const up = await api("/api/publish/upload", { method: "POST", body: fd });
   const path = (up.files && up.files[0] && up.files[0].path) || "";
-  if (!path) throw new Error("自定义封面上传失败，未返回有效路径");
+  if (!path) throw new Error("Custom cover upload failed: no valid path returned");
   PUB_COVER_UPLOAD_CACHE = { file, path };
   return path;
 }
@@ -15115,11 +15115,11 @@ function onPubType() {
   if (v === "video") {
     inp.accept = ig ? "video/*,image/*" : "video/*";
     inp.multiple = ig;
-    lbl.textContent = ig ? "选择视频文件（单个 Reels/Story，或多选最多 10 项混合轮播）" : tw ? "选择视频或 GIF（单个，留空可发纯文本推文）" : fb ? "选择视频文件（单个，留空可发纯文本帖子）" : "选择视频文件(单个)";
+    lbl.textContent = ig ? "Select video files (single Reels/Story, or multi-select up to 10 items for a mixed carousel)" : tw ? "Select video or GIF (single; leave empty to post a text-only tweet)" : fb ? "Select video file (single; leave empty to post a text-only post)" : "Select video file (single)";
   } else {
     inp.accept = ig ? "image/*,video/*" : "image/*";
     inp.multiple = true;
-    lbl.textContent = ig ? "选择图片/视频（可多选，最多 10 项轮播）" : tw ? "选择图片（可多选，最多 4 张；留空可发纯文本推文）" : fb ? "选择图片（可多选，最多 20 张；留空可发纯文本帖子）" : "选择图片(可多选,最多 18 张)";
+    lbl.textContent = ig ? "Select images/videos (multiple allowed, up to 10 items for carousel)" : tw ? "Select images (multiple allowed, up to 4; leave empty to post text-only tweet)" : fb ? "Select images (multiple allowed, up to 20; leave empty to post text-only)" : "Select images (multiple allowed, up to 18)";
   }
   pubFilesClear();
   updatePubCoverHelp();
@@ -15154,7 +15154,7 @@ function renderPubFiles() {
     const thumb = f.type.startsWith("image/")
       ? `<img src="${url}" alt="">`
       : `<span class="fp-ph">${ic("i-play")}</span>`;
-    return `<span class="fp-chip">${thumb}<span title="${esc(f.name)}">${esc(f.name)}</span><button type="button" onclick="pubRemoveFile(${i})" aria-label="移除">${ic("i-x")}</button></span>`;
+    return `<span class="fp-chip">${thumb}<span title="${esc(f.name)}">${esc(f.name)}</span><button type="button" onclick="pubRemoveFile(${i})" aria-label="Remove">${ic("i-x")}</button></span>`;
   }).join("");
   globalThis.CreatorHubWorkbench?.previewUpdated?.();
 }
@@ -15178,20 +15178,20 @@ function renderPubUploadProgress(info) {
   if (!box) return;
   if (!info) { box.hidden = true; box.innerHTML = ""; return; }
   const P = window.CreatorHubProgress;
-  const pct = info.percent != null ? `${Math.round(info.percent)}%` : "上传中";
+  const pct = info.percent != null ? `${Math.round(info.percent)}%` : "Uploading";
   const bytes = info.total > 0 && P ? `${P.fmtBytes(info.loaded)} / ${P.fmtBytes(info.total)}` : "";
   const spd = info.speedBps > 0 && P ? P.fmtSpeed(info.speedBps) : "";
   const eta = info.etaSeconds > 0 && P ? P.fmtEta(info.etaSeconds) : "";
   const meta = [bytes, spd, eta].filter(Boolean).join(" · ");
   box.innerHTML = `
     <div class="pub-upload-progress-head">
-      <span>正在上传素材${meta ? ` · <span class="mut progress-num">${esc(meta)}</span>` : ""}</span>
+      <span>Uploading assets ${meta ? ` · <span class="mut progress-num">${esc(meta)}</span>` : ""}</span>
       <span style="display:inline-flex;align-items:center;gap:8px">
         <b class="progress-num">${esc(pct)}</b>
-        ${info.percent < 100 ? `<button type="button" class="ghost sm danger" style="min-height:22px;padding:1px 7px" onclick="cancelPubUpload()">取消</button>` : ""}
+        ${info.percent < 100 ? `<button type="button" class="ghost sm danger" style="min-height:22px;padding:1px 7px" onclick="cancelPubUpload()">Cancel</button>` : ""}
       </span>
     </div>
-    ${P ? P.renderProgressBar({ determinate: info.percent != null, percent: info.percent, tone: info.percent === 100 ? "ok" : "info", label: "素材上传进度", compact: true }) : ""}`;
+    ${P ? P.renderProgressBar({ determinate: info.percent != null, percent: info.percent, tone: info.percent === 100 ? "ok" : "info", label: "Asset upload progress", compact: true }) : ""}`;
   box.hidden = false;
 }
 function cancelPubUpload() {
@@ -15207,7 +15207,7 @@ function publishFormPayload(opts = {}) {
     const copyright = +($("pub-bili-copyright")?.value || 1);
     const source = ($("pub-bili-source")?.value || "").trim();
     if (!saveAsDraft && mediaType === "video" && copyright === 2 && !source) {
-      throw new Error("转载稿件请填写转载来源");
+      throw new Error("Please specify the repost source for reposted articles");
     }
     const stmtVal = +($("pub-bili-statement")?.value || -1);
     biliOptions = {
@@ -15235,7 +15235,7 @@ function publishFormPayload(opts = {}) {
     const groupUrl = ($("pub-fb-group-url")?.value || "").trim();
     const pageId = ($("pub-fb-page-id")?.value || "").trim();
     if (!saveAsDraft && targetType === "group" && !groupUrl) {
-      throw new Error("发布到 Facebook 群组时请填写目标群组链接或群组 ID");
+      throw new Error("When publishing to a Facebook group, please enter the target group link or group ID");
     }
     fbOptions = {
       target_type: targetType,
@@ -15286,27 +15286,27 @@ async function addPublish(opts = {}) {
   if (PUB_SUBMITTING) return;
   const saveAsDraft = Boolean(opts && opts.saveAsDraft);
   const acc = $("pub-acc").value;
-  if (!acc) { toast("请选择" + (PF_NAME[PLATFORM] || "发布") + "账号", "err"); return; }
+  if (!acc) { toast("Please select" + (PF_NAME[PLATFORM] || "Publish") + "Account", "err"); return; }
   const files = Array.from($("pub-files").files);
   const coverSnap = pubCoverFile;
   const hasText = Boolean($("pub-title").value.trim() || $("pub-desc").value.trim() || $("pub-topics").value.trim());
   const ytThumbText = PLATFORM === "youtube" ? ($("pub-yt-thumbnail")?.value || "").trim() : "";
   if (saveAsDraft) {
     if (!files.length && !coverSnap && !ytThumbText && !hasText) {
-      toast("暂存本地草稿请至少填写标题/正文，或选择媒体/封面文件", "err");
+      toast("To save a local draft, fill in at least the title/body or select media/cover files", "err");
       return;
     }
   } else {
-    if (!files.length && PLATFORM !== "twitter" && PLATFORM !== "facebook") { toast("请先选择要发布的文件", "err"); return; }
-    if (!files.length && (PLATFORM === "twitter" || PLATFORM === "facebook") && !hasText) { toast(PLATFORM === "facebook" ? "请填写帖子文案或选择媒体文件" : "请填写推文文案或选择媒体文件", "err"); return; }
+    if (!files.length && PLATFORM !== "twitter" && PLATFORM !== "facebook") { toast("Please select the files to publish first", "err"); return; }
+    if (!files.length && (PLATFORM === "twitter" || PLATFORM === "facebook") && !hasText) { toast(PLATFORM === "facebook" ? "Enter the post text or select media files" : "Please enter the tweet text or select media files", "err"); return; }
   }
   let body;
   try { body = publishFormPayload({ saveAsDraft }); }
   catch (e) { $("pub-msg").textContent = e.message; toast(e.message, "err"); return; }
   const btn = evtBtn() || (saveAsDraft ? $("pub-draft-btn") : $("pub-submit-btn"));
   PUB_SUBMITTING = true;
-  $("pub-msg").textContent = files.length || coverSnap ? "上传中…" : "保存中…";
-  try { await withBusy(btn, saveAsDraft ? "暂存中" : "提交中", async () => {
+  $("pub-msg").textContent = files.length || coverSnap ? "Uploading…" : "Saving…";
+  try { await withBusy(btn, saveAsDraft ? "Staging" : "Submitting", async () => {
     try {
       if (!files.length) {
         PUB_UPLOAD_CACHE = { files: [], paths: [] };
@@ -15320,7 +15320,7 @@ async function addPublish(opts = {}) {
             signal: PUB_UPLOAD_ABORT.signal,
             onProgress: prog => {
               renderPubUploadProgress(prog);
-              if (prog.percent != null) $("pub-msg").textContent = `上传素材中 ${prog.percent}%…`;
+              if (prog.percent != null) $("pub-msg").textContent = `Uploading assets ${prog.percent}%…`;
             },
           });
           PUB_UPLOAD_CACHE = { files, paths: (up.files || []).map(f => f.path) };
@@ -15331,7 +15331,7 @@ async function addPublish(opts = {}) {
       }
       let coverPath = ytThumbText;
       if (coverSnap) {
-        $("pub-msg").textContent = "上传自定义封面…";
+        $("pub-msg").textContent = "Uploading custom cover…";
         coverPath = await uploadSingleCoverFile(coverSnap);
       }
       const paths = PUB_UPLOAD_CACHE.paths;
@@ -15358,20 +15358,20 @@ async function addPublish(opts = {}) {
         PUB_COVER_UPLOAD_CACHE = null;
       }
       if (saveAsDraft) {
-        $("pub-msg").textContent = "已存为本地草稿 ✓";
-        toast("已存为本地草稿（可随时编辑或入队执行）", "ok");
+        $("pub-msg").textContent = "Saved as a local draft ✓";
+        toast("Saved as a local draft (edit or queue it for execution anytime)", "ok");
       } else if (body.publish_action === "draft") {
-        $("pub-msg").textContent = body.scheduled_at ? "已加入定时平台草稿队列 ✓" : "已加入平台草稿队列 ✓";
-        toast("已加入平台草稿队列", "ok");
+        $("pub-msg").textContent = body.scheduled_at ? "Added to scheduled platform draft queue ✓" : "Added to platform draft queue ✓";
+        toast("Added to platform draft queue", "ok");
       } else {
-        $("pub-msg").textContent = body.scheduled_at ? "已加入定时队列 ✓" : "已加入发布队列 ✓";
-        toast("已加入发布队列", "ok");
+        $("pub-msg").textContent = body.scheduled_at ? "Added to scheduled queue ✓" : "Added to publish queue ✓";
+        toast("Added to publish queue", "ok");
       }
-    } catch (e) { $("pub-msg").textContent = "提交未确认: " + e.message + "；重试相同内容会沿用原提交编号。"; toast("提交未确认:" + e.message, "err"); }
+    } catch (e) { $("pub-msg").textContent = "Submission unconfirmed:  " + e.message + "; retrying the same content reuses the original submission ID."; toast("Submission unconfirmed: " + e.message, "err"); }
   }); } finally { PUB_SUBMITTING = false; }
   refreshPublish();
 }
-const PUB_ST = { draft: "本地草稿", pending: "排队中", publishing: "发布中", uncertain: "结果待确认", done: "已发布", failed: "失败", canceled: "已取消" };
+const PUB_ST = { draft: "Local drafts", pending: "Queued", publishing: "Publishing", uncertain: "Result pending confirmation", done: "Published", failed: "Failed", canceled: "Canceled" };
 const PUB_PILL = { draft: "draft", pending: "pending", publishing: "downloading", uncertain: "downloading", done: "done", failed: "failed", canceled: "invalid" };
 const PUB_SELECTED_TASKS = new Set();
 function pubIsRemovableTask(t) {
@@ -15397,8 +15397,8 @@ function syncPubSelectionBar() {
   for (const id of [...PUB_SELECTED_TASKS]) { if (!validIds.has(id)) PUB_SELECTED_TASKS.delete(id); }
   const bar = $("pub-sel-bar"), info = $("pub-sel-info"), delBtn = $("pub-sel-delete-btn");
   if (bar) bar.hidden = PUB_SELECTED_TASKS.size === 0;
-  if (info) info.textContent = `已选择 ${PUB_SELECTED_TASKS.size} 条发布记录`;
-  if (delBtn) delBtn.innerHTML = `${ic("i-trash")}批量删除${PUB_SELECTED_TASKS.size ? `（${PUB_SELECTED_TASKS.size}）` : ""}`;
+  if (info) info.textContent = `Selected ${PUB_SELECTED_TASKS.size} publish records`;
+  if (delBtn) delBtn.innerHTML = `${ic("i-trash")}Batch delete${PUB_SELECTED_TASKS.size ? `（${PUB_SELECTED_TASKS.size}）` : ""}`;
   const clearBtn = $("pub-clear-btn");
   if (clearBtn) clearBtn.disabled = validIds.size === 0;
   const allChk = $("pub-check-all");
@@ -15429,9 +15429,9 @@ function clearPubSelection() {
 }
 function pubStatusLabel(t) {
   if (!t) return "";
-  if (t.status === "draft") return t.schedule_needs_confirmation ? "待确认预约" : "本地草稿";
-  if (t.status === "done" && t.publish_action === "draft") return "已存平台草稿";
-  if (t.status === "publishing" && t.publish_action === "draft") return "存草稿中";
+  if (t.status === "draft") return t.schedule_needs_confirmation ? "Reservation pending confirmation" : "Local drafts";
+  if (t.status === "done" && t.publish_action === "draft") return "Saved as a platform draft";
+  if (t.status === "publishing" && t.publish_action === "draft") return "Saving draft";
   return PUB_ST[t.status] || t.status;
 }
 function pubStatusPill(t) {
@@ -15439,21 +15439,21 @@ function pubStatusPill(t) {
   if (t.status === "draft") return t.schedule_needs_confirmation ? "pending" : "draft";
   return PUB_PILL[t.status] || "pending";
 }
-function openPubCoverPreview(taskId, title = "自定义封面") {
+function openPubCoverPreview(taskId, title = "Custom cover") {
   return _pvOpen(async () => ({
     media_type: "images",
-    desc: title || "自定义封面",
+    desc: title || "Custom cover",
     medias: [{ url: `/api/publish/${taskId}/cover?t=${Date.now()}`, kind: "image", ext: "jpg", index: 0 }],
   }));
 }
 async function enqueuePublish(id) {
   const btn = evtBtn();
-  await withBusy(btn, "入队中", async () => {
+  await withBusy(btn, "Queuing", async () => {
     try {
       await api("/api/publish/" + id + "/enqueue", { method: "POST" });
-      toast("草稿已加入执行队列 ✓", "ok");
+      toast("Draft added to execution queue ✓", "ok");
     } catch (e) {
-      toast("入队失败:" + e.message, "err");
+      toast("Failed to queue:" + e.message, "err");
     }
   });
   refreshPublish();
@@ -15462,7 +15462,7 @@ async function editPublish(id) {
   const task = PUBLISH_TASKS.find(x => x.id === id); if (!task) return;
   const accounts = (ALL_ACCOUNTS.length ? ALL_ACCOUNTS : ACCOUNTS).filter(a => a.platform === task.platform);
   const accountOptions = accounts.map(a =>
-    `<option value="${a.id}">${esc(a.nickname)}${a.has_creator ? " · 创作号" : ""}</option>`
+    `<option value="${a.id}">${esc(a.nickname)}${a.has_creator ? " · Creator account" : ""}</option>`
   ).join("");
   const isLocalDraft = task.status === "draft" && !task.schedule_needs_confirmation;
   let epCoverRemoved = false;
@@ -15501,77 +15501,77 @@ async function editPublish(id) {
       : (task.platform === "instagram" ? "image/*,video/*" : "image/*");
     const mediaMulti = task.media_type !== "video" || task.platform === "instagram";
     $("ui-body").innerHTML = `
-      <div><label class="field" for="ep-account">发布账号</label>
+      <div><label class="field" for="ep-account">Publishing accounts</label>
         <select id="ep-account">${accountOptions}</select></div>
-      <div><label class="field" for="ep-title">标题（≤${editCap} 字）</label>
+      <div><label class="field" for="ep-title">Title (≤${editCap}  chars)</label>
         <input id="ep-title" maxlength="${editCap}" value="${esc(task.title || "")}"></div>
-      <div><label class="field" for="ep-desc">正文</label>
+      <div><label class="field" for="ep-desc">Body text</label>
         <textarea id="ep-desc" rows="4">${esc(task.desc || "")}</textarea></div>
-      <div><label class="field" for="ep-topics">话题</label>
-        <input id="ep-topics" value="${esc(task.topics || "")}" placeholder="逗号分隔，不用带 #"></div>
+      <div><label class="field" for="ep-topics">Topic</label>
+        <input id="ep-topics" value="${esc(task.topics || "")}" placeholder="Comma-separated, no # needed"></div>
       <div class="form-grid">
-        <div><label class="field" for="ep-when">定时发布</label>
-          <input type="datetime-local" id="ep-when" aria-label="定时发布（留空=尽快发）"></div>
-        <div><label class="field" for="ep-action">提交模式</label>
+        <div><label class="field" for="ep-when">Scheduled publish</label>
+          <input type="datetime-local" id="ep-when" aria-label="Scheduled publish (leave empty = publish ASAP)"></div>
+        <div><label class="field" for="ep-action">Submission mode</label>
           <select id="ep-action">
-            <option value="publish">直接发布作品</option>
-            <option value="draft">暂存到平台草稿箱</option>
+            <option value="publish">Publish post directly</option>
+            <option value="draft">Save to platform drafts</option>
           </select></div>
       </div>
       <div>
-        <label class="field" for="ep-save-mode">保存后的队列状态</label>
+        <label class="field" for="ep-save-mode">Queue status after saving</label>
         <select id="ep-save-mode">
-          <option value="enqueue">保存并加入执行队列（排队等待执行）</option>
-          <option value="draft">保存为 CreatorHub 本地草稿（暂不自动执行）</option>
+          <option value="enqueue">Save and add to execution queue (queued for execution)</option>
+          <option value="draft">Save as CreatorHub local draft (won't auto-run yet)</option>
         </select>
       </div>
       <div>
-        <label class="field" for="ep-cover-file">自定义封面（JPG / PNG / WEBP，可选）</label>
+        <label class="field" for="ep-cover-file">Custom cover (JPG / PNG / WEBP, optional)</label>
         <div class="ep-cover-row">
-          ${task.has_cover ? `<img id="ep-cover-img" class="ep-cover-preview" src="${esc(task.cover_url || (`/api/publish/${task.id}/cover`))}?t=${Date.now()}" alt="当前封面" title="点击预览" onclick="openPubCoverPreview(${task.id}, ${jsArg(task.title || '自定义封面')})">` : `<img id="ep-cover-img" class="ep-cover-preview" style="display:none" alt="封面预览">`}
+          ${task.has_cover ? `<img id="ep-cover-img" class="ep-cover-preview" src="${esc(task.cover_url || (`/api/publish/${task.id}/cover`))}?t=${Date.now()}" alt="Current cover" title="Click to preview" onclick="openPubCoverPreview(${task.id}, ${jsArg(task.title || 'Custom cover')})">` : `<img id="ep-cover-img" class="ep-cover-preview" style="display:none" alt="Cover preview">`}
           <div class="ep-cover-meta">
-            <b id="ep-cover-name">${task.has_cover ? esc(task.cover_name || "已设置自定义封面") : "未设置自定义封面（使用平台默认）"}</b>
+            <b id="ep-cover-name">${task.has_cover ? esc(task.cover_name || "Custom cover set") : "No custom cover set (using platform default)"}</b>
             <div class="row" style="gap:8px;flex-wrap:wrap">
               <input type="file" id="ep-cover-file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" style="max-width:220px;font-size:12px">
-              <button type="button" class="ghost sm danger" id="ep-cover-clear" style="${task.has_cover ? "" : "display:none"}">移除封面</button>
+              <button type="button" class="ghost sm danger" id="ep-cover-clear" style="${task.has_cover ? "" : "display:none"}">Remove cover</button>
             </div>
           </div>
         </div>
       </div>
       <div>
-        <label class="field" for="ep-media-files">${task.media_count ? `替换媒体附件（当前已附 ${task.media_count} 个；留空则保持不变）` : "补充媒体附件（当前无附件，入队发布前请先上传）"}</label>
+        <label class="field" for="ep-media-files">${task.media_count ? `Replace media attachment (currently attached ${task.media_count} items; leave blank to keep unchanged)` : "Add media attachments (none currently; upload before queuing for publishing)"}</label>
         <input type="file" id="ep-media-files" accept="${mediaAccept}" ${mediaMulti ? "multiple" : ""}>
       </div>
-      ${task.platform === "shipinhao" ? `<div><label class="field" for="ep-location">位置</label>
-        <input id="ep-location" value="${esc(task.location || "")}" placeholder="城市或地点名"></div>` : ""}
+      ${task.platform === "shipinhao" ? `<div><label class="field" for="ep-location">Location</label>
+        <input id="ep-location" value="${esc(task.location || "")}" placeholder="City or place name"></div>` : ""}
       ${showVisOpts ? `<fieldset class="publish-permissions">
-        <legend>互动与权限</legend>
-        <div class="publish-permission"><label class="field" for="ep-visibility">谁可以看</label>
-          <select id="ep-visibility"><option value="public">公开</option><option value="friends">好友可见</option><option value="private">仅自己可见</option></select></div>
-        ${task.platform === "douyin" ? `<div class="publish-permission"><label class="field" for="ep-allowsave">保存权限</label>
-          <select id="ep-allowsave"><option value="1">允许他人保存</option><option value="0">不允许</option></select></div>` : ""}
+        <legend>Interaction & Permissions</legend>
+        <div class="publish-permission"><label class="field" for="ep-visibility">Who can view</label>
+          <select id="ep-visibility"><option value="public">Public</option><option value="friends">Visible to friends</option><option value="private">Visible to me only</option></select></div>
+        ${task.platform === "douyin" ? `<div class="publish-permission"><label class="field" for="ep-allowsave">Save permission</label>
+          <select id="ep-allowsave"><option value="1">Allow others to save</option><option value="0">Not allowed</option></select></div>` : ""}
       </fieldset>` : ""}
       ${task.platform === "tiktok" ? `<fieldset class="publish-permissions">
-        <legend>TikTok 可见范围与互动</legend>
-        <div class="publish-permission"><label class="field" for="ep-visibility">谁可以看</label>
-          <select id="ep-visibility"><option value="public">所有人</option><option value="friends">好友</option><option value="private">仅自己</option></select></div>
-        <div class="publish-permission"><label class="field" for="ep-tk-comment">评论</label>
-          <select id="ep-tk-comment"><option value="1">允许</option><option value="0">关闭</option></select></div>
+        <legend>TikTok visibility & engagement</legend>
+        <div class="publish-permission"><label class="field" for="ep-visibility">Who can view</label>
+          <select id="ep-visibility"><option value="public">Everyone</option><option value="friends">Friends</option><option value="private">Only me</option></select></div>
+        <div class="publish-permission"><label class="field" for="ep-tk-comment">Comment</label>
+          <select id="ep-tk-comment"><option value="1">Allow</option><option value="0">Close</option></select></div>
         <div class="publish-permission"><label class="field" for="ep-tk-duet">Duet</label>
-          <select id="ep-tk-duet"><option value="1">允许</option><option value="0">关闭</option></select></div>
+          <select id="ep-tk-duet"><option value="1">Allow</option><option value="0">Close</option></select></div>
         <div class="publish-permission"><label class="field" for="ep-tk-stitch">Stitch</label>
-          <select id="ep-tk-stitch"><option value="1">允许</option><option value="0">关闭</option></select></div>
+          <select id="ep-tk-stitch"><option value="1">Allow</option><option value="0">Close</option></select></div>
       </fieldset>` : ""}
       ${task.platform === "bilibili" ? `<fieldset class="publish-permissions">
-        <legend>哔哩哔哩投稿设置</legend>
-        <div class="publish-permission"><label class="field" for="ep-bili-tid">分区 tid</label>
+        <legend>Bilibili upload settings</legend>
+        <div class="publish-permission"><label class="field" for="ep-bili-tid">Category tid</label>
           <input id="ep-bili-tid" type="number" min="1" value="${Number(curBili.tid || 21)}"></div>
-        <div class="publish-permission"><label class="field" for="ep-bili-copyright">稿件类型</label>
-          <select id="ep-bili-copyright"><option value="1">自制</option><option value="2">转载</option></select></div>
-        <div class="publish-permission"><label class="field" for="ep-bili-source">转载来源</label>
-          <input id="ep-bili-source" value="${esc(curBili.source || "")}" placeholder="转载时填写出处"></div>
-        <div class="publish-permission"><label class="field" for="ep-visibility">可见范围</label>
-          <select id="ep-visibility"><option value="public">公开可见</option><option value="private">仅自己可见</option></select></div>
+        <div class="publish-permission"><label class="field" for="ep-bili-copyright">Submission type</label>
+          <select id="ep-bili-copyright"><option value="1">Self-made</option><option value="2">Repost</option></select></div>
+        <div class="publish-permission"><label class="field" for="ep-bili-source">Repost source</label>
+          <input id="ep-bili-source" value="${esc(curBili.source || "")}" placeholder="Fill in the source when reposting"></div>
+        <div class="publish-permission"><label class="field" for="ep-visibility">Visibility</label>
+          <select id="ep-visibility"><option value="public">Publicly visible</option><option value="private">Visible to me only</option></select></div>
       </fieldset>` : ""}`;
     $("ep-account").value = task.account_id ? String(task.account_id) : "";
     $("ep-when").value = localDateTimeValue(task.scheduled_at);
@@ -15595,7 +15595,7 @@ async function editPublish(id) {
         if (epPreviewBlobUrl) URL.revokeObjectURL(epPreviewBlobUrl);
         epPreviewBlobUrl = URL.createObjectURL(f);
         if (epCoverImg) { epCoverImg.src = epPreviewBlobUrl; epCoverImg.style.display = ""; epCoverImg.onclick = null; }
-        if (epCoverName) epCoverName.textContent = `新封面：${f.name}`;
+        if (epCoverName) epCoverName.textContent = `New cover: ${f.name}`;
         if (epCoverClear) epCoverClear.style.display = "";
       });
     }
@@ -15604,16 +15604,16 @@ async function editPublish(id) {
         epCoverRemoved = true;
         if (epCoverInput) epCoverInput.value = "";
         if (epCoverImg) epCoverImg.style.display = "none";
-        if (epCoverName) epCoverName.textContent = "已移除自定义封面（保存后生效）";
+        if (epCoverName) epCoverName.textContent = "Custom cover removed (takes effect after saving)";
         epCoverClear.style.display = "none";
       });
     }
     ["ep-account", "ep-action", "ep-save-mode", "ep-visibility", "ep-allowsave", "ep-tk-comment", "ep-tk-duet", "ep-tk-stitch", "ep-bili-copyright"].forEach(key => { const el = $(key); if (el) enhanceSelect(el); });
     enhanceDateTime($("ep-when"));
-    _uiOpen(isLocalDraft ? "编辑本地草稿" : "编辑发布任务", `当前已附 ${task.media_count || 0} 个媒体文件。可调整文案、自定义封面、草稿/发布模式与附件。`, {
-      okText: "保存修改", wide: true, icon: "i-send",
+    _uiOpen(isLocalDraft ? "Edit local draft" : "Edit publishing task", `Currently attached ${task.media_count || 0}  media files. You can adjust the caption, custom cover, draft/publish mode, and attachments.`, {
+      okText: "Save changes", wide: true, icon: "i-send",
       submit: async value => {
-        if (!value.account_id) uiEditorError("请选择发布账号", "ep-account");
+        if (!value.account_id) uiEditorError("Select a publishing account", "ep-account");
         const payload = { ...value, scheduled_at: scheduleToApi(value.scheduled_at) };
         const newCoverFile = epCoverInput && epCoverInput.files && epCoverInput.files[0];
         if (newCoverFile) {
@@ -15636,7 +15636,7 @@ async function editPublish(id) {
   });
   if (epPreviewBlobUrl) { URL.revokeObjectURL(epPreviewBlobUrl); epPreviewBlobUrl = ""; }
   if (value === null) return;
-  toast(value.keep_draft ? "本地草稿已保存" : "发布任务已更新", "ok"); refreshPublish();
+  toast(value.keep_draft ? "Local draft saved" : "Publish task updated", "ok"); refreshPublish();
 }
 function renderPublishStepsHtml(steps = []) {
   if (!Array.isArray(steps) || !steps.length) return "";
@@ -15646,14 +15646,14 @@ function renderPublishStepsHtml(steps = []) {
   }).join("")}</div>`;
 }
 function inferPublishStepsClient(stage) {
-  const labels = ["准备环境", "上传媒体", "填写文案", "校验/验证", "提交确认"];
+  const labels = ["Preparing environment", "Upload media", "Enter the caption", "Validate / Verify", "Submission confirmation"];
   const text = String(stage || "");
   let idx = 0;
-  if (/提交|点击发布|确认发布|完成发布|等待结果/.test(text)) idx = 4;
-  else if (/验证|滑块|扫码|验证码|校验|风控/.test(text)) idx = 3;
-  else if (/标题|正文|文案|话题|分区|标签|填写/.test(text)) idx = 2;
-  else if (/上传|素材|视频|图片|封面|转码/.test(text)) idx = 1;
-  const warn = /安全验证|验证码|滑块|扫码/.test(text);
+  if (/提交|点击Publish|确认Publish|完成Publish|等待结果/.test(text)) idx = 4;
+  else if (/verification|slider|QR scan|captcha|validation|risk control/.test(text)) idx = 3;
+  else if (/title|body|caption|topic|category|tag|fill in/.test(text)) idx = 2;
+  else if (/upload|asset|video|image|cover|transcode/.test(text)) idx = 1;
+  const warn = /security verification|captcha|slider|QR scan/.test(text);
   return labels.map((label, i) => ({
     label,
     state: i < idx ? "done" : i === idx ? (warn ? "warn" : "active") : "pending",
@@ -15678,9 +15678,9 @@ if (typeof window !== "undefined") {
       toast(stageText, "info", 10000);
     }
     if (["completed", "failed", "canceled"].includes(task.status)) {
-      const isDraftTask = task.extra?.publish_action === "draft" || /草稿/.test(stageText);
-      if (task.status === "completed") toast(`「${task.title}」${isDraftTask ? "已存平台草稿 ✓" : "发布成功 ✓"}`, "ok", 5500);
-      else if (task.status === "failed" && task.error) toast(`${isDraftTask ? "平台草稿保存" : "发布"}未成功：${task.error}`, "err", 7000);
+      const isDraftTask = task.extra?.publish_action === "draft" || /Draft/.test(stageText);
+      if (task.status === "completed") toast(`「${task.title}」${isDraftTask ? "Saved as a platform draft ✓" : "Published successfully ✓"}`, "ok", 5500);
+      else if (task.status === "failed" && task.error) toast(`${isDraftTask ? "Save Platform Drafts" : "Publish"}Failed: ${task.error}`, "err", 7000);
       if (typeof CURRENT_TAB !== "undefined" && CURRENT_TAB === "publish") refreshPublish();
     }
   });
@@ -15698,15 +15698,15 @@ function renderPublishRows() {
     $("pub-task-count").textContent = !allRows.length
       ? ""
       : (query || filter)
-        ? `显示 ${fmtNum(rows.length)} / ${fmtNum(allRows.length)} 条`
-        : `共 ${fmtNum(allRows.length)} 条`;
+        ? `Show ${fmtNum(rows.length)} / ${fmtNum(allRows.length)} items`
+        : `Total ${fmtNum(allRows.length)} items`;
   }
   tbody.innerHTML = rows.map(t => {
     const accObj = (typeof findAnyAccount === "function" && findAnyAccount(t.account_id)) || ACCOUNTS.find(a => a.id === t.account_id);
-    const pubAcc = accObj ? (accObj.alias || accObj.nickname || `账号 #${t.account_id}`) : (t.account_id ? `账号 #${t.account_id}` : "—");
+    const pubAcc = accObj ? (accObj.alias || accObj.nickname || `Account #${t.account_id}`) : (t.account_id ? `Account #${t.account_id}` : "—");
     const pfBadge = GLOBAL_MODE ? `<span class="mx-mini-pf inline" style="margin-right:6px">${esc(PF_NAME[t.platform] || t.platform)}</span>` : "";
     const liveTask = window.CreatorHubProgress?.getTask?.(`publish:${t.id}`);
-    const stageText = String(liveTask?.phase_label || t.live_stage || "执行中，请等待结果");
+    const stageText = String(liveTask?.phase_label || t.live_stage || "Running, please wait for the result");
     const stepsHtml = t.status === "publishing"
       ? `<div id="pub-stepper-${t.id}">${renderPublishStepsHtml(liveTask?.steps?.length ? liveTask.steps : inferPublishStepsClient(stageText))}</div>`
       : "";
@@ -15714,18 +15714,18 @@ function renderPublishRows() {
     const isPlatformDraft = t.publish_action === "draft";
     const metaBadges = [];
     if (isPlatformDraft) {
-      metaBadges.push(`<span class="pub-badge-mini draft" title="执行后保存到目标平台草稿箱，不公开发布">平台草稿</span>`);
+      metaBadges.push(`<span class="pub-badge-mini draft" title="After execution, save to the target platform's drafts; not published publicly">Platform Drafts</span>`);
     }
     if (t.has_cover) {
       const coverSrc = esc(t.cover_url || `/api/publish/${t.id}/cover`);
-      metaBadges.push(`<img class="pub-cover-thumb" src="${coverSrc}" alt="自定义封面" title="点击预览自定义封面" onclick="openPubCoverPreview(${t.id}, ${jsArg(t.title || '自定义封面')})">`);
-      metaBadges.push(`<span class="pub-badge-mini cover" title="${esc(t.cover_name || '已设置自定义封面')}">自定义封面</span>`);
+      metaBadges.push(`<img class="pub-cover-thumb" src="${coverSrc}" alt="Custom cover" title="Click to preview custom cover" onclick="openPubCoverPreview(${t.id}, ${jsArg(t.title || 'Custom cover')})">`);
+      metaBadges.push(`<span class="pub-badge-mini cover" title="${esc(t.cover_name || 'Custom cover set')}">Custom cover</span>`);
     }
     const mediaCell = isLocalDraft && !(t.media_count || 0) && t.platform !== "twitter" && t.platform !== "facebook"
-      ? `<span class="mut">未选素材（草稿）</span>`
+      ? `<span class="mut">No material selected (draft)</span>`
       : ((t.platform === "twitter" || t.platform === "facebook") && !(t.media_count || 0)
-        ? "纯文本"
-        : `${t.media_type === "video" ? "视频" : "图文"} · <span class="mut num">${t.media_count || 0}</span>`);
+        ? "Plain text"
+        : `${t.media_type === "video" ? "Video" : "Image-text"} · <span class="mut num">${t.media_count || 0}</span>`);
     const openInCreatorBrowser = Boolean(
       isPlatformDraft
       || ["kuaishou", "shipinhao", "tiktok"].includes(t.platform)
@@ -15733,37 +15733,37 @@ function renderPublishRows() {
     );
     const resultLink = t.result_url
       ? (openInCreatorBrowser
-        ? ` <a href="javascript:void(0)" onclick="openPubInBrowser(${Number(t.account_id)}, ${jsArg(t.result_url)}, ${jsArg(t.platform)}, ${jsArg(t.publish_action || 'publish')})">${isPlatformDraft ? "打开草稿箱" : "查看"}</a>`
-        : ` <a href="${esc(safeHttpUrl(t.result_url))}" target="_blank" rel="noopener noreferrer">查看</a>`)
+        ? ` <a href="javascript:void(0)" onclick="openPubInBrowser(${Number(t.account_id)}, ${jsArg(t.result_url)}, ${jsArg(t.platform)}, ${jsArg(t.publish_action || 'publish')})">${isPlatformDraft ? "Open drafts" : "View"}</a>`
+        : ` <a href="${esc(safeHttpUrl(t.result_url))}" target="_blank" rel="noopener noreferrer">View</a>`)
       : "";
-    const runLabel = isPlatformDraft ? "立即存草稿" : "立即发布";
+    const runLabel = isPlatformDraft ? "Save Draft Now" : "Publish now";
     const selectable = pubIsRemovableTask(t);
     const checked = PUB_SELECTED_TASKS.has(t.id);
     return `<tr data-pub-id="${t.id}"${checked ? ' class="is-selected"' : ""}>
-    <td class="task-check-cell"><input type="checkbox" ${selectable ? "" : "disabled"} ${checked ? "checked" : ""} onchange="onPubTaskSelect(${t.id}, this.checked)" aria-label="选择发布任务 #${t.id}"></td>
-    <td class="wrap" style="max-width:250px"><b>${esc(t.title || "(无标题)")}</b>${metaBadges.length ? `<div class="pub-meta-badges">${metaBadges.join("")}</div>` : ""}</td>
+    <td class="task-check-cell"><input type="checkbox" ${selectable ? "" : "disabled"} ${checked ? "checked" : ""} onchange="onPubTaskSelect(${t.id}, this.checked)" aria-label="Select publish task #${t.id}"></td>
+    <td class="wrap" style="max-width:250px"><b>${esc(t.title || "(No title)")}</b>${metaBadges.length ? `<div class="pub-meta-badges">${metaBadges.join("")}</div>` : ""}</td>
     <td>${pfBadge}${esc(pubAcc)}</td>
     <td>${mediaCell}</td>
-    <td>${t.source_platform ? esc(PF_NAME[t.source_platform] || t.source_platform) + " 转发" : "手动"}</td>
-    <td class="mut num">${t.scheduled_at ? new Date(t.scheduled_at).toLocaleString() : "尽快"}${t.next_allowed_at ? `<div class="mut" title="预约保持不变，同时等待风控间隔结束">风控最早 ${esc(riskTime(t.next_allowed_at))}</div>` : ""}</td>
+    <td>${t.source_platform ? esc(PF_NAME[t.source_platform] || t.source_platform) + " Share" : "Manual"}</td>
+    <td class="mut num">${t.scheduled_at ? new Date(t.scheduled_at).toLocaleString() : "ASAP"}${t.next_allowed_at ? `<div class="mut" title="Reservation stays unchanged while waiting for the risk-control interval to end">Risk control earliest at ${esc(riskTime(t.next_allowed_at))}</div>` : ""}</td>
     <td><span class="pill ${pubStatusPill(t)}">${pubStatusLabel(t)}</span>${t.error ? ` <span class="warn-ic" title="${esc(t.error)}">${ic("i-info")}</span>` : ""}${resultLink}${t.status === "publishing" ? `<div class="mut" id="pub-stage-${t.id}" style="margin-top:4px;white-space:normal;max-width:240px">${esc(stageText)}</div>${stepsHtml}` : (t.status === "pending" && t.blocked_reason ? `<div class="mut" style="margin-top:4px;white-space:normal;max-width:220px;color:var(--warn)">${esc(t.blocked_reason)}</div>` : "")}</td>
     <td class="acttd">
-      ${isLocalDraft ? `<button class="ghost sm" onclick="enqueuePublish(${t.id})">${isPlatformDraft ? "加入草稿队列" : "入队发布"}</button>` : ""}
+      ${isLocalDraft ? `<button class="ghost sm" onclick="enqueuePublish(${t.id})">${isPlatformDraft ? "Add to draft queue" : "Queue for publish"}</button>` : ""}
       ${(isLocalDraft || ["pending", "failed"].includes(t.status)) ? `<button class="ghost sm" onclick="runPublish(${t.id})">${runLabel}</button>` : ""}
-      ${["draft", "pending", "failed", "canceled"].includes(t.status) ? `<button class="ghost sm" onclick="editPublish(${t.id})">${t.schedule_needs_confirmation ? "确认预约时间" : "编辑"}</button>` : ""}
-      ${t.status === "uncertain" ? `<button class="ghost sm" onclick="resolveTaskResult('publishes',${t.id})">核对结果</button>` : t.status === "publishing" ? "" : `<button class="ghost sm danger" onclick="delPublish(${t.id})">${ic("i-trash")}删除</button>`}
+      ${["draft", "pending", "failed", "canceled"].includes(t.status) ? `<button class="ghost sm" onclick="editPublish(${t.id})">${t.schedule_needs_confirmation ? "Confirm scheduled time" : "Edit"}</button>` : ""}
+      ${t.status === "uncertain" ? `<button class="ghost sm" onclick="resolveTaskResult('publishes',${t.id})">Verification result</button>` : t.status === "publishing" ? "" : `<button class="ghost sm danger" onclick="delPublish(${t.id})">${ic("i-trash")}Delete</button>`}
     </td></tr>`;
-  }).join("") || empty(8, (query || filter) ? "没有匹配的发布任务" : "暂无发布任务", "i-send",
-      (query || filter) ? "可调整搜索关键词或切换状态筛选"
-      : PLATFORM === "kuaishou" ? "上传图集/视频加入队列或存为本地草稿(发布到快手创作平台)"
-      : PLATFORM === "douyin" ? "上传图集/视频加入队列或存为本地草稿(发布到抖音创作平台)"
-      : PLATFORM === "tiktok" ? "上传单个视频加入队列或存为本地草稿(发布到 TikTok Studio)"
-      : PLATFORM === "bilibili" ? "上传视频稿件或图文动态加入队列或存为本地草稿(发布到哔哩哔哩创作中心)"
-      : PLATFORM === "instagram" ? "上传单图 / 轮播 / Reels / Story 加入队列(发布到 Instagram)"
-      : PLATFORM === "twitter" ? "编写纯文本推文，或上传最多 4 图 / 单个视频加入队列(发布到 X / Twitter)"
-      : PLATFORM === "facebook" ? "编写纯文本帖子，或上传最多 20 图 / 单个视频加入队列(发布到 Facebook 主页/公共主页/群组/Story)"
-      : PLATFORM === "youtube" ? "上传视频或 Shorts 加入队列(通过 YouTube Studio 自动完成填写与发布)"
-      : "上传图集/视频加入队列、存为本地草稿，或在作品列表一键跨平台转发");
+  }).join("") || empty(8, (query || filter) ? "No matching publish tasks" : "No publishing tasks", "i-send",
+      (query || filter) ? "Adjust search keywords or switch status filters"
+      : PLATFORM === "kuaishou" ? "Upload galleries/videos to add to queue or save as local draft (published to Kuaishou Creator Platform)"
+      : PLATFORM === "douyin" ? "Upload galleries/videos to add to queue or save as local draft (published to Douyin Creator Platform)"
+      : PLATFORM === "tiktok" ? "Upload a single video to add to queue or save as local draft (published to TikTok Studio)"
+      : PLATFORM === "bilibili" ? "Upload video submissions or image-text posts to add to queue or save as local draft (published to Bilibili Creator Center)"
+      : PLATFORM === "instagram" ? "Upload a single image / carousel / Reels / Story to add to queue (published to Instagram)"
+      : PLATFORM === "twitter" ? "Write a plain-text tweet, or upload up to 4 images / a single video to the queue (publish to X / Twitter)"
+      : PLATFORM === "facebook" ? "Write a plain-text post, or upload up to 20 images / a single video to the queue (publish to Facebook profile/Page/group/Story)"
+      : PLATFORM === "youtube" ? "Upload videos or Shorts to add to queue (auto-filled and published via YouTube Studio)"
+      : "Upload galleries/videos to add to queue, save as local draft, or repost across platforms with one click from the works list");
   syncPubSelectionBar();
 }
 
@@ -15775,28 +15775,28 @@ async function refreshPublish() {
   PUBLISH_TASKS = rows;
   renderPublishRows();
 }
-// 创作平台管理页/草稿箱必须复用账号自己的登录态，不能交给系统浏览器。
+// Creator platform management pages/drafts must reuse the account's own login session; never hand off to the system browser.
 async function openPubInBrowser(accountId, url, platform = "shipinhao", publishAction = "publish") {
-  if (!accountId) { toast("缺少账号信息", "err"); return; }
+  if (!accountId) { toast("Missing account info", "err"); return; }
   const isDraft = publishAction === "draft";
-  const pfLabel = PF_NAME[platform] || "创作平台";
+  const pfLabel = PF_NAME[platform] || "Creator platform";
   const pageName = isDraft
-    ? `${pfLabel}草稿箱`
-    : (platform === "kuaishou" ? "快手作品管理页"
-      : platform === "tiktok" ? "TikTok Studio 内容页"
-      : platform === "bilibili" ? "哔哩哔哩稿件管理页"
-      : platform === "shipinhao" ? "视频号管理页" : `${pfLabel}创作页`);
-  toast("正在用该账号浏览器打开" + pageName + "…", "info", 5000);
+    ? `${pfLabel}Drafts`
+    : (platform === "kuaishou" ? "Kuaishou works management page"
+      : platform === "tiktok" ? "TikTok Studio content page"
+      : platform === "bilibili" ? "Bilibili content management page"
+      : platform === "shipinhao" ? "Channels management page" : `${pfLabel}Creator page`);
+  toast("Opening in this account's browser" + pageName + "…", "info", 5000);
   try {
     await api("/api/accounts/" + accountId + "/open-browser?url=" + encodeURIComponent(url || ""), { method: "POST" });
-  } catch (e) { toast("打开失败:" + e.message, "err"); }
+  } catch (e) { toast("Failed to open:" + e.message, "err"); }
 }
 async function runPublish(id, closeOpenBrowser = false) {
   const btn = closeOpenBrowser ? null : evtBtn();
   const taskMeta = PUBLISH_TASKS.find(item => item.id === id);
   const isPlatformDraft = taskMeta?.publish_action === "draft";
   let res = null;
-  await withBusy(btn, "启动中", async () => {
+  await withBusy(btn, "Starting", async () => {
     try {
       const qs = `?async_mode=true${closeOpenBrowser ? "&close_open_browser=true" : ""}`;
       res = await api("/api/publish/" + id + "/run-now" + qs, { method: "POST" });
@@ -15805,52 +15805,52 @@ async function runPublish(id, closeOpenBrowser = false) {
       }
       if (res?.ok && res?.queued) {
         toast(closeOpenBrowser
-          ? `已关闭手动窗口并启动后台${isPlatformDraft ? "保存平台草稿" : "发布"}，步骤进度将实时推送`
-          : `已启动后台${isPlatformDraft ? "保存平台草稿" : "发布"}，步骤进度可在列表与右上角活动中心实时查看`, "info", 5500);
+          ? `Closed manual window and started background ${isPlatformDraft ? "Save platform draft" : "Publish"}, step progress will be pushed in real time`
+          : `Started background ${isPlatformDraft ? "Save platform draft" : "Publish"}, step progress can be viewed in real time in the list and the Activity Center at the top right`, "info", 5500);
       } else {
-        toast(res.ok ? (isPlatformDraft ? "已存平台草稿 ✓" : "发布成功 ✓") : "执行未成功:" + (res.error || ""), res.ok ? "ok" : "err", 6000);
+        toast(res.ok ? (isPlatformDraft ? "Saved as a platform draft ✓" : "Published successfully ✓") : "Execution unsuccessful:" + (res.error || ""), res.ok ? "ok" : "err", 6000);
       }
-    } catch (e) { toast("启动失败:" + e.message, "err"); }
+    } catch (e) { toast("Failed to start:" + e.message, "err"); }
   });
   if (res && !res.ok && res.blocked_by === "open_browser" && !closeOpenBrowser) {
     const task = PUBLISH_TASKS.find(item => item.id === id);
     const aid = res.account_id || task?.account_id;
     const accObj = aid ? ((typeof findAnyAccount === "function" && findAnyAccount(aid)) || ACCOUNTS.find(a => a.id === aid)) : null;
-    const accLabel = accObj ? (accObj.alias || accObj.nickname || `账号 #${aid}`) : (aid ? `账号 #${aid}` : "该账号");
+    const accLabel = accObj ? (accObj.alias || accObj.nickname || `Account #${aid}`) : (aid ? `Account #${aid}` : "This account");
     const ok = await uiConfirm({
-      title: "该账号的浏览器窗口仍开着",
-      message: `账号「${accLabel}」手动打开的独立浏览器窗口尚未关闭，为避免 Profile 冲突当前无法同时执行。是否先自动保存登录态并关闭该窗口，然后立即${isPlatformDraft ? "保存平台草稿" : "发布"}？`,
-      okText: isPlatformDraft ? "关闭窗口并存草稿" : "关闭窗口并发布",
+      title: "This account's browser window is still open",
+      message: `Account "${accLabel}」 The dedicated browser window opened manually is still open; to avoid a Profile conflict, it cannot run at the same time. Save the login state and close that window first, then immediately $?{isPlatformDraft ? "Save platform draft" : "Publish"}？`,
+      okText: isPlatformDraft ? "Close window and save draft" : "Close window and publish",
     });
     if (ok) {
       return runPublish(id, true);
     }
-    toast("已暂缓执行，关闭该账号浏览器窗口后将自动执行", "info", 5000);
+    toast("Execution deferred; it will run automatically after closing this account's browser window", "info", 5000);
   }
   refreshPublish();
 }
 async function delPublish(id) {
-  if (!await uiConfirm({ title: "删除发布任务", message: "确认从列表清理这条发布任务吗？已完成记录将自动归档以保留发布风控计数，不会删除本地源素材。", okText: "确认清理", danger: true })) return;
+  if (!await uiConfirm({ title: "Delete publish task", message: "Are you sure you want to clear this publishing task from the list? Completed records will be archived automatically to preserve publishing risk-control counts, and local source materials will not be deleted.", okText: "Confirm cleanup", danger: true })) return;
   try {
     await api("/api/publish/" + id, { method: "DELETE" });
     PUB_SELECTED_TASKS.delete(id);
-    toast("已清理", "ok");
+    toast("Cleaned", "ok");
     await refreshPublish();
     refreshTaskQueueBadge();
-  } catch (e) { toast("删除失败:" + e.message, "err"); }
+  } catch (e) { toast("Failed to delete:" + e.message, "err"); }
 }
 async function batchDeleteSelectedPubTasks() {
   const allRows = Array.isArray(PUBLISH_TASKS) ? PUBLISH_TASKS : [];
   const selected = allRows.filter(t => PUB_SELECTED_TASKS.has(t.id) && pubIsRemovableTask(t));
-  if (!selected.length) { toast("请先勾选要清理的发布记录", "info"); return; }
+  if (!selected.length) { toast("Select the publishing records to clean up first", "info"); return; }
   const ids = selected.map(t => t.id);
   const pendingCnt = selected.filter(t => t.status === "pending").length;
   const doneCnt = selected.filter(t => t.status === "done").length;
-  const msg = `即将清理已选的 ${selected.length} 条发布记录。`
-    + (pendingCnt ? `其中包含 ${pendingCnt} 条排队中任务，清理后将取消发布计划。` : "")
-    + (doneCnt ? `其中 ${doneCnt} 条已完成记录将自动归档以保留当日发布风控计数。` : "")
-    + "本操作不会删除本地源素材文件。";
-  if (!await uiConfirm({ title: `批量删除 ${selected.length} 条发布记录`, message: msg, okText: "确认清理", danger: true })) return;
+  const msg = `About to clear the selected ${selected.length} publish records.`
+    + (pendingCnt ? `Including ${pendingCnt} queued tasks; clearing them will cancel their publish schedules.` : "")
+    + (doneCnt ? `Of which ${doneCnt} completed records will be archived automatically to preserve today's publishing risk-control counts.` : "")
+    + "This operation will not delete local source media files.";
+  if (!await uiConfirm({ title: `Batch delete ${selected.length} publish records`, message: msg, okText: "Confirm cleanup", danger: true })) return;
   try {
     const res = await api("/api/publish/batch-delete", {
       method: "POST",
@@ -15858,20 +15858,20 @@ async function batchDeleteSelectedPubTasks() {
       body: JSON.stringify({ ids }),
     });
     ids.forEach(id => PUB_SELECTED_TASKS.delete(id));
-    toast(`已清理 ${res.deleted || 0} 条发布记录${res.skipped ? `（跳过 ${res.skipped} 条执行中/待确认任务）` : ""}`, "ok");
+    toast(`Cleaned ${res.deleted || 0} publish records${res.skipped ? `(Skip ${res.skipped} running/pending-confirmation tasks)` : ""}`, "ok");
     await refreshPublish();
     refreshTaskQueueBadge();
-  } catch (e) { toast("批量删除失败:" + e.message, "err"); }
+  } catch (e) { toast("Bulk delete failed:" + e.message, "err"); }
 }
 async function openPubClearModal() {
   const allRows = Array.isArray(PUBLISH_TASKS) ? PUBLISH_TASKS : [];
   const removable = allRows.filter(pubIsRemovableTask);
   if (!removable.length) {
-    toast("当前没有可清理的发布记录", "info");
+    toast("No publish records to clean up", "info");
     return;
   }
   const scopePlatform = GLOBAL_MODE ? "" : (pfHasPublish(PLATFORM) ? PLATFORM : "xhs");
-  const scopeLabel = GLOBAL_MODE ? "全平台（当前全局模式）" : (PF_NAME[scopePlatform] || scopePlatform);
+  const scopeLabel = GLOBAL_MODE ? "All platforms (current global mode)" : (PF_NAME[scopePlatform] || scopePlatform);
   const failedCanceledCnt = allRows.filter(t => t.status === "failed" || t.status === "canceled").length;
   const finishedCnt = allRows.filter(t => ["done", "failed", "canceled"].includes(t.status)).length;
   const draftCnt = allRows.filter(t => t.status === "draft").length;
@@ -15880,29 +15880,29 @@ async function openPubClearModal() {
   const scopes = [
     {
       value: "failed_canceled",
-      title: "失败与已取消记录",
+      title: "Failed & canceled records",
       count: failedCanceledCnt,
-      desc: "清理发布失败或已取消的历史记录。",
+      desc: "Clean up history records that failed to publish or were canceled.",
     },
     {
       value: "finished",
-      title: "全部已结束记录（已完成 + 失败 + 已取消）",
+      title: "All finished records (completed + failed + canceled)",
       count: finishedCnt,
-      desc: "一键清空已结束记录，保留本地草稿与排队中任务；已完成记录自动归档保风控计数。",
+      desc: "One-click clear of finished records, keeping local drafts and queued tasks; completed records are auto-archived to preserve risk-control counters.",
     },
     {
       value: "draft",
-      title: "全部本地草稿",
+      title: "All local drafts",
       count: draftCnt,
-      desc: "删除当前范围内暂存的 CreatorHub 本地草稿。",
+      desc: "Delete CreatorHub local drafts cached within the current scope.",
     },
     {
       value: "all",
-      title: "全部可清理记录（草稿 + 排队中 + 历史）",
+      title: "All cleanable records (drafts + queued + history)",
       count: removable.length,
       desc: pendingCnt
-        ? `包含 ${pendingCnt} 条排队中任务，清理后将取消发布计划（不触碰执行中/待确认任务）。`
-        : "清空当前范围全部非执行中发布记录。",
+        ? `Contains ${pendingCnt} queued tasks; clearing them will cancel their publish schedules (running/pending-confirmation tasks are not affected).`
+        : "Clear all non-running publish records within the current scope.",
       warn: pendingCnt > 0,
     },
   ];
@@ -15917,23 +15917,23 @@ async function openPubClearModal() {
     $("ui-body").innerHTML = `
       <div class="stack" style="gap:10px">
         <div class="cleanup-scope-banner">
-          <span>清理范围：<b>${esc(scopeLabel)}</b></span>
-          <span>可清理共 <b>${fmtNum(removable.length)}</b> 条</span>
+          <span>Cleanup scope:<b>${esc(scopeLabel)}</b></span>
+          <span>Total cleanable:  <b>${fmtNum(removable.length)}</b> items</span>
         </div>
-        <div class="cleanup-scope-list" role="radiogroup" aria-label="选择发布记录清理范围">
+        <div class="cleanup-scope-list" role="radiogroup" aria-label="Select publish record cleanup scope">
           ${scopes.map(s => `
             <label class="cleanup-scope-opt${s.count === 0 ? " is-disabled" : ""}">
               <input type="radio" name="pub-clear-scope" value="${esc(s.value)}"${s.value === defaultScope ? " checked" : ""}${s.count === 0 ? " disabled" : ""}>
               <span class="cleanup-scope-copy">
-                <span class="cleanup-scope-head"><b>${esc(s.title)}</b><span class="cleanup-scope-count">${fmtNum(s.count)} 条</span></span>
+                <span class="cleanup-scope-head"><b>${esc(s.title)}</b><span class="cleanup-scope-count">${fmtNum(s.count)} items</span></span>
                 <small${s.warn ? ' class="is-warn"' : ""}>${esc(s.desc)}</small>
               </span>
             </label>`).join("")}
         </div>
-        <div class="cleanup-guard-note">${ic("i-info")}<span>仅清理任务记录，不删除本地源素材；已完成记录自动归档保留当日风控计数${protectedCnt ? `，并自动保护 <b>${fmtNum(protectedCnt)} 条</b>执行中/待确认任务` : ""}。</span></div>
+        <div class="cleanup-guard-note">${ic("i-info")}<span>Clears task records only; local source materials are not deleted. Completed records are auto-archived, preserving today's risk-control count ${protectedCnt ? `, and automatically protect <b>${fmtNum(protectedCnt)} items</b>Running / Pending confirmation tasks` : ""}。</span></div>
       </div>`;
-    _uiOpen("一键清理「发布记录」", "按状态批量清理发布任务记录，任务队列与总览排期将同步更新。", {
-      okText: "确认清理", danger: true, icon: "i-trash", busyText: "清理中",
+    _uiOpen("One-click cleanup of \"Publish Records\"", "Batch clean publish task records by status; the task queue and overview schedule will be updated accordingly.", {
+      okText: "Confirm cleanup", danger: true, icon: "i-trash", busyText: "Cleaning up",
       noticeText: "",
       submit: async val => {
         apiResult = await api("/api/publish/clear", {
@@ -15950,7 +15950,7 @@ async function openPubClearModal() {
   const cleared = Number(apiResult.cleared || 0);
   const prot = Number(apiResult.skipped_protected || 0);
   toast(
-    `已清理 ${fmtNum(cleared)} 条发布记录${prot ? `（已自动保留 ${fmtNum(prot)} 条执行中/待确认任务）` : ""}`,
+    `Cleaned ${fmtNum(cleared)} publish records${prot ? `(Auto-kept ${fmtNum(prot)} running/pending-confirmation tasks)` : ""}`,
     "ok",
     5000,
   );
@@ -15961,43 +15961,43 @@ async function openPubClearModal() {
 let PUB_NOTES = [], PUB_ACC = "", PUB_GOOD = false;
 async function loadPublished() {
   const acc = $("pub-acc").value;
-  if (!acc) { toast("请先选择" + (PF_NAME[PLATFORM] || "小红书") + "账号", "err"); return; }
+  if (!acc) { toast("Please select first" + (PF_NAME[PLATFORM] || "Xiaohongshu") + "Account", "err"); return; }
   PUB_ACC = acc;
   const btn = evtBtn();
-  $("published-msg").textContent = "拉取中…(走创作平台,可能需几秒)";
+  $("published-msg").textContent = "Fetching… (via creator platform, may take a few seconds)";
   $("published-grid").innerHTML = "";
-  await withBusy(btn, "拉取中", async () => {
+  await withBusy(btn, "Fetching", async () => {
     try {
       const d = await api("/api/publish/published?account_id=" + acc);
       PUB_NOTES = d.notes || []; PUB_GOOD = !!d.good_tokens;
-      $("published-msg").innerHTML = `共 ${d.total} 条` + (PUB_GOOD ? "" :
-        ` · <span style="color:var(--warn)">视频预览/评论需先对该账号做「小红书扫码登录」(读取登录)</span>`);
+      $("published-msg").innerHTML = `Total ${d.total} items` + (PUB_GOOD ? "" :
+        ` · <span style="color:var(--warn)">Video preview/comments require 'Xiaohongshu QR-code login' for this account first (read login)</span>`);
       $("published-grid").innerHTML = PUB_NOTES.map((n, i) => `<div class="ncard">
         ${n.cover ? `<img class="ncard-cover" src="${esc(safeMediaUrl(n.cover))}" referrerpolicy="no-referrer" loading="lazy" alt="" onclick="pubPreview(${i})">` : `<div class="ncard-cover ph" onclick="pubPreview(${i})">${ic("i-image")}</div>`}
-        <span class="ncard-type">${ic(n.type === "video" ? "i-play" : "i-image")}${n.type === "video" ? "视频" : "图文"}</span>
-        <div class="ncard-body"><p class="ncard-title">${esc(n.title || "(无标题)")}</p>
+        <span class="ncard-type">${ic(n.type === "video" ? "i-play" : "i-image")}${n.type === "video" ? "Video" : "Image-text"}</span>
+        <div class="ncard-body"><p class="ncard-title">${esc(n.title || "(No title)")}</p>
           <div class="ncard-foot"><span>${n.time ? new Date((n.time + "").length > 10 ? n.time : n.time * 1000).toLocaleDateString() : ""}</span><span class="like">${ic("i-heart")}${fmtNum(n.like)}</span></div>
-          <div class="ncard-actions"><button class="ghost sm" onclick="pubComments(${i})">${ic("i-msg")}评论</button></div>
-        </div></div>`).join("") || `<div class="mut" style="columns:1">该账号暂无已发布作品</div>`;
-    } catch (e) { $("published-msg").textContent = "失败:" + e.message; toast("拉取失败:" + e.message, "err"); }
+          <div class="ncard-actions"><button class="ghost sm" onclick="pubComments(${i})">${ic("i-msg")}Comment</button></div>
+        </div></div>`).join("") || `<div class="mut" style="columns:1">This account has no published posts yet</div>`;
+    } catch (e) { $("published-msg").textContent = "Failed:" + e.message; toast("Fetch failed:" + e.message, "err"); }
   });
 }
 function pubPreview(i) {
   const n = PUB_NOTES[i]; if (!n) return;
-  if (n.images && n.images.length) {   // 图文:直接用列表里的全图,无需再请求
+  if (n.images && n.images.length) {   // Image-text: use the full image from the list directly, no extra request needed
     return _pvOpen(async () => ({
       media_type: "images", desc: n.title || "",
       medias: n.images.map((u, idx) => ({ url: u, kind: "image", ext: "jpeg", index: idx })),
     }));
   }
-  return openPubPreview(PUB_ACC, n.note_id, n.xsec_token, n.xsec_source);  // 视频走详情接口
+  return openPubPreview(PUB_ACC, n.note_id, n.xsec_token, n.xsec_source);  // Videos use the detail API
 }
 function pubComments(i) {
   const n = PUB_NOTES[i]; if (!n) return;
   return openPubComments(PUB_ACC, n.note_id, n.xsec_token, n.xsec_source);
 }
 
-// ─── 跨平台:抖音作品 → 小红书 ───
+// ─── Cross-platform: Douyin posts → Xiaohongshu ───
 let REPOST_ID = null;
 let REPOST_TARGET = "xhs";           // xhs / douyin / shipinhao
 const repostXhs = (id) => openRepost(id, "xhs");
@@ -16014,12 +16014,12 @@ const repostYouTube = (id) => openRepost(id, "youtube");
 async function pickRepostTarget(id) {
   const rec = CONTENTS.find(r => r.id === id);
   const options = [
-    { value: "xhs", label: "小红书" },
-    { value: "rednote", label: "海外小红书" },
-    { value: "douyin", label: "抖音" },
-    { value: "kuaishou", label: "快手" },
-    { value: "shipinhao", label: "视频号" },
-    { value: "bilibili", label: "哔哩哔哩" },
+    { value: "xhs", label: "Xiaohongshu" },
+    { value: "rednote", label: "Overseas Rednote" },
+    { value: "douyin", label: "Douyin" },
+    { value: "kuaishou", label: "Kuaishou" },
+    { value: "shipinhao", label: "Channels" },
+    { value: "bilibili", label: "Bilibili" },
     { value: "instagram", label: "Instagram" },
     { value: "twitter", label: "Twitter" },
     { value: "facebook", label: "Facebook" },
@@ -16029,8 +16029,8 @@ async function pickRepostTarget(id) {
     options.push({ value: "youtube", label: "YouTube" });
   }
   const target = await uiSelect({
-    title: "转发作品",
-    hint: "选择要发布到的平台，下一步可以继续编辑标题、文案和发布时间。",
+    title: "Share post",
+    hint: "Select the platform to publish to. You can continue editing the title, caption, and publish time in the next step.",
     options,
     value: "shipinhao",
   });
@@ -16043,7 +16043,7 @@ function rpSetCover(file) {
   if (!file) { rpClearCover(); return; }
   const ext = (file.name || "").split(".").pop().toLowerCase();
   if (!["jpg", "jpeg", "png", "webp"].includes(ext) && !(file.type || "").startsWith("image/")) {
-    toast("自定义封面仅支持 JPG / PNG / WEBP 图片", "err");
+    toast("Custom cover supports only JPG / PNG / WEBP images", "err");
     return;
   }
   rpCoverFile = file;
@@ -16061,17 +16061,17 @@ function renderRpCover() {
   if (rpCoverPreviewUrl) { URL.revokeObjectURL(rpCoverPreviewUrl); rpCoverPreviewUrl = ""; }
   if (!rpCoverFile) { box.innerHTML = ""; return; }
   rpCoverPreviewUrl = URL.createObjectURL(rpCoverFile);
-  box.innerHTML = `<span class="fp-chip"><img src="${rpCoverPreviewUrl}" alt="自定义封面"><span title="${esc(rpCoverFile.name)}">${esc(rpCoverFile.name)}</span><button type="button" onclick="rpClearCover()" aria-label="移除封面">${ic("i-x")}</button></span>`;
+  box.innerHTML = `<span class="fp-chip"><img src="${rpCoverPreviewUrl}" alt="Custom cover"><span title="${esc(rpCoverFile.name)}">${esc(rpCoverFile.name)}</span><button type="button" onclick="rpClearCover()" aria-label="Remove cover">${ic("i-x")}</button></span>`;
 }
 function onRpActionChange() {
   const action = $("rp-action")?.value || "publish";
   const btn = $("rp-submit");
   if (btn && !btn.disabled) {
-    btn.innerHTML = `<svg aria-hidden="true"><use href="#i-send"/></svg>${action === "draft" ? "推送至平台草稿" : "确认推送"}`;
+    btn.innerHTML = `<svg aria-hidden="true"><use href="#i-send"/></svg>${action === "draft" ? "Push to platform drafts" : "Confirm push"}`;
   }
   const msg = $("rp-msg");
   if (msg && msg.dataset.tone === "neutral") {
-    msg.textContent = action === "draft" ? "确认后加入目标平台草稿队列（不公开发布）" : "确认后加入发布队列";
+    msg.textContent = action === "draft" ? "Once confirmed, it will be added to the target platform's draft queue (not published publicly)." : "Once confirmed, it will be added to the publishing queue.";
   }
 }
 function bindRepostCoverPicker() {
@@ -16101,34 +16101,34 @@ function bindRepostCoverPicker() {
 }
 async function openRepost(id, target) {
   const rec = CONTENTS.find(r => r.id === id);
-  // 拉取目标平台可发布账号:小红书需创作号;其余平台需任一登录态
+  // Fetch publishable accounts for the target platform: Xiaohongshu needs a creator account; other platforms just need any logged-in session
   const all = await api("/api/accounts?platform=" + target);
   const accs = target === "xhs"
     ? all.filter(a => a.has_creator)
     : all.filter(a => a.has_storage || a.has_creator);
   if (!accs.length) {
     const loginHint = target === "xhs"
-      ? "请先在小红书账号页完成「创作者登录」(发布用)"
+      ? "Please complete \"Creator Login\" on the Xiaohongshu account page first (for publishing)"
       : target === "rednote"
-        ? "请先在海外小红书账号页完成登录"
+        ? "Please log in first on the overseas Xiaohongshu account page"
         : target === "shipinhao"
-        ? "请先在视频号账号页完成「视频号登录」"
+        ? "Please complete \"Channels Login\" on the WeChat Channels account page first"
         : target === "kuaishou"
-          ? "请先在快手账号页完成登录"
+          ? "Please log in first on the Kuaishou account page"
           : target === "tiktok"
-            ? "请先在 TikTok 账号页完成登录"
+            ? "Please log in first on the TikTok account page"
             : target === "bilibili"
-              ? "请先在哔哩哔哩账号页完成登录"
+              ? "Please log in first on the Bilibili account page"
 
 
-              : target === "instagram" ? "请先在 Instagram 账号页完成登录"
+              : target === "instagram" ? "Please log in first on the Instagram account page"
                 : target === "twitter"
-                  ? "请先在 Twitter 账号页完成登录"
+                  ? "Please log in first on the Twitter account page"
                   : target === "facebook"
-                    ? "请先在 Facebook 账号页完成登录"
+                    ? "Please log in first on the Facebook account page"
                   : target === "youtube"
-                    ? "请先在 YouTube 账号页完成登录"
-                : "请先在抖音账号页完成登录(扫码/创作者/Cookie)";
+                    ? "Please log in first on the YouTube account page"
+                : "Please log in first on the Douyin account page (QR code / Creator / Cookie)";
     toast(loginHint, "err");
     return;
   }
@@ -16144,27 +16144,27 @@ async function openRepost(id, target) {
   const isFb = target === "facebook";
   const isYt = target === "youtube";
   const cap = isFb ? 5000 : isTw ? 280 : isIg ? 2200 : isYt ? 100 : isBili ? 80 : isRn ? 40 : isDy ? 30 : isChannels ? 16 : 20;
-  const pname = isDy ? "抖音" : isChannels ? "视频号" : isKs ? "快手" : isTk ? "TikTok" : isBili ? "哔哩哔哩" : isIg ? "Instagram" : isTw ? "Twitter" : isFb ? "Facebook" : isYt ? "YouTube" : isRn ? "海外小红书" : "小红书";
-  $("rp-head").textContent = "发" + pname + " · 编辑后推送";
-  $("rp-title-label").textContent = `标题(≤${cap} 字)`;
+  const pname = isDy ? "Douyin" : isChannels ? "Channels" : isKs ? "Kuaishou" : isTk ? "TikTok" : isBili ? "Bilibili" : isIg ? "Instagram" : isTw ? "Twitter" : isFb ? "Facebook" : isYt ? "YouTube" : isRn ? "Overseas Rednote" : "Xiaohongshu";
+  $("rp-head").textContent = "Post" + pname + " · Push after edit";
+  $("rp-title-label").textContent = `Title (≤${cap}  chars)`;
   $("rp-title").maxLength = cap;
-  $("rp-title").placeholder = target === "xhs" ? "给笔记起个标题" : "给作品起个标题";
+  $("rp-title").placeholder = target === "xhs" ? "Give your note a title" : "Give your work a title";
   $("rp-acc").innerHTML = accs.map(a => `<option value="${a.id}">${esc(a.nickname)}</option>`).join("");
   const desc = (rec && rec.desc) || "";
-  $("rp-title").value = desc.slice(0, cap);   // 默认用作品描述前若干字当标题
+  $("rp-title").value = desc.slice(0, cap);   // Default: use first few chars of post description as title
   $("rp-desc").value = desc;
   $("rp-topics").value = "";
   $("rp-when").value = ""; dtSyncAll();
   if ($("rp-action")) { $("rp-action").value = "publish"; $("rp-action")._csSync?.(); }
   rpClearCover();
-  $("rp-msg").textContent = "确认后加入发布队列";
+  $("rp-msg").textContent = "Once confirmed, it will be added to the publishing queue.";
   $("rp-msg").dataset.tone = "neutral";
   $("rp-msg").setAttribute("role", "status");
-  $("rp-src").textContent = rec ? `来源:${rec.media_type === "images" ? "图集" : "视频"} · ${esc((rec.desc || "(无描述)").slice(0, 30))}` : "";
-  // 抖音发布设置(可见性 / 保存权限)仅目标为抖音时显示
+  $("rp-src").textContent = rec ? `Source: ${rec.media_type === "images" ? "Gallery" : "Video"} · ${esc((rec.desc || "(No description)").slice(0, 30))}` : "";
+  // Douyin publish settings (visibility / save permission) show only when the target is Douyin
   if ($("rp-dy-opts")) $("rp-dy-opts").style.display = isDy ? "flex" : "none";
   if (isDy) { if ($("rp-visibility")) $("rp-visibility").value = "public"; if ($("rp-allowsave")) $("rp-allowsave").value = "1"; }
-  renderRepostThumbs(id);   // 异步拉媒体缩略图,不阻塞弹窗
+  renderRepostThumbs(id);   // Async fetch of media thumbnails without blocking the popup
   $("rp-submit").disabled = false;
   if ($("rp-save-draft")) $("rp-save-draft").disabled = false;
   onRpActionChange();
@@ -16173,8 +16173,8 @@ async function openRepost(id, target) {
   modalOpened($("repost"));
   $("rp-head").focus({ preventScroll: true });
 }
-let RP_MEDIA = [];         // 可编辑图集:[{url, idx}](idx=原始序号,提交时回传)
-let RP_MEDIA_LEN = 0;      // 原始图片总数(判断是否被编辑过)
+let RP_MEDIA = [];         // editable gallery: [{url, idx}](idx=original index, returned on submit)
+let RP_MEDIA_LEN = 0;      // total original image count (to detect edits)
 let RP_IS_VIDEO = false;
 async function renderRepostThumbs(id) {
   const box = $("rp-thumbs"); if (!box) return;
@@ -16182,11 +16182,11 @@ async function renderRepostThumbs(id) {
   box.style.display = "none"; box.innerHTML = "";
   try {
     const d = await api("/api/contents/" + id + "/media");
-    if (REPOST_ID !== id) return;   // 弹窗已切换/关闭
+    if (REPOST_ID !== id) return;   // popup has switched/closed
     const vid = (d.medias || []).find(m => m.kind === "video");
     if (d.media_type === "video" && (d.local_url || vid)) {
       RP_IS_VIDEO = true;
-      box.innerHTML = `<div class="rp-th-ph" onclick="openPreview(${id})" title="点击预览视频">${ic("i-play")}</div>`;
+      box.innerHTML = `<div class="rp-th-ph" onclick="openPreview(${id})" title="Click to preview video">${ic("i-play")}</div>`;
       box.style.display = "flex";
       return;
     }
@@ -16195,7 +16195,7 @@ async function renderRepostThumbs(id) {
     RP_MEDIA = all.map((u, i) => ({ url: u, idx: i }));
     RP_MEDIA_LEN = RP_MEDIA.length;
     rpDrawThumbs();
-  } catch (e) { /* 预览失败不影响转发 */ }
+  } catch (e) { /* Preview failure does not affect reposting */ }
 }
 function rpDrawThumbs() {
   const box = $("rp-thumbs"); if (!box) return;
@@ -16205,14 +16205,14 @@ function rpDrawThumbs() {
     <div class="rp-th" draggable="true" data-pos="${pos}"
          ondragstart="rpDragStart(${pos},event)" ondragover="rpDragOver(${pos},event)"
          ondragleave="rpDragLeave(event)" ondrop="rpDrop(${pos},event)" ondragend="rpDragEnd()">
-      <img src="${esc(safeMediaUrl(m.url))}" referrerpolicy="no-referrer" draggable="false" alt="" title="点击看大图" onclick="openPreview(${REPOST_ID},${m.idx})">
-      <span class="rp-th-badge${pos === 0 ? " cover" : ""}">${pos === 0 ? "封面" : pos + 1}</span>
-      <button type="button" class="rp-th-x" title="移除这张" aria-label="移除这张" onclick="rpImgRemove(${pos})">${ic("i-x")}</button>
+      <img src="${esc(safeMediaUrl(m.url))}" referrerpolicy="no-referrer" draggable="false" alt="" title="Click to view full image" onclick="openPreview(${REPOST_ID},${m.idx})">
+      <span class="rp-th-badge${pos === 0 ? " cover" : ""}">${pos === 0 ? "Cover" : pos + 1}</span>
+      <button type="button" class="rp-th-x" title="Remove this image" aria-label="Remove this image" onclick="rpImgRemove(${pos})">${ic("i-x")}</button>
       <div class="rp-th-mv">
-        <button type="button" onclick="rpImgMove(${pos},-1)" ${pos === 0 ? "disabled" : ""} title="前移(移到最前=封面)" aria-label="前移">${ic("i-prev")}</button>
-        <button type="button" onclick="rpImgMove(${pos},1)" ${pos === n - 1 ? "disabled" : ""} title="后移" aria-label="后移">${ic("i-next")}</button>
+        <button type="button" onclick="rpImgMove(${pos},-1)" ${pos === 0 ? "disabled" : ""} title="Move up (first position = cover)" aria-label="Move up">${ic("i-prev")}</button>
+        <button type="button" onclick="rpImgMove(${pos},1)" ${pos === n - 1 ? "disabled" : ""} title="Move later" aria-label="Move later">${ic("i-next")}</button>
       </div>
-    </div>`).join("") + `<span class="rp-th-more">共 ${n} 张 · 拖拽排序 · 首图为封面</span>`;
+    </div>`).join("") + `<span class="rp-th-more">Total ${n} images · drag to sort · first image as cover</span>`;
   box.style.display = "flex";
 }
 let RP_DRAG = -1;
@@ -16231,7 +16231,7 @@ function rpDrop(pos, ev) {
   const from = RP_DRAG; RP_DRAG = -1;
   if (from < 0 || from >= RP_MEDIA.length || from === pos) { rpDrawThumbs(); return; }
   const [item] = RP_MEDIA.splice(from, 1);
-  RP_MEDIA.splice(pos, 0, item);   // 拖到目标位置(其余顺延)
+  RP_MEDIA.splice(pos, 0, item);   // Drop at target position (others shift down)
   rpDrawThumbs();
 }
 function rpDragEnd() {
@@ -16239,7 +16239,7 @@ function rpDragEnd() {
   document.querySelectorAll("#rp-thumbs .rp-th.dragover").forEach(e => e.classList.remove("dragover"));
 }
 function rpImgRemove(pos) {
-  if (RP_MEDIA.length <= 1) { toast("至少保留一张图片", "err"); return; }
+  if (RP_MEDIA.length <= 1) { toast("Keep at least one image", "err"); return; }
   RP_MEDIA.splice(pos, 1); rpDrawThumbs();
 }
 function rpImgMove(pos, dir) {
@@ -16248,7 +16248,7 @@ function rpImgMove(pos, dir) {
   [RP_MEDIA[pos], RP_MEDIA[j]] = [RP_MEDIA[j], RP_MEDIA[pos]];
   rpDrawThumbs();
 }
-// 图片被编辑过(删了 / 调了序)才回传 media_order;未动则 null 用全部原序
+// Only send back media_order if images were edited (deleted/reordered); if untouched, pass null to keep the original order
 function rpMediaOrder() {
   if (RP_IS_VIDEO || !RP_MEDIA.length) return null;
   const order = RP_MEDIA.map(m => m.idx);
@@ -16265,14 +16265,14 @@ async function submitRepost(opts = {}) {
   const saveAsDraft = Boolean(opts && opts.saveAsDraft);
   if (REPOST_ID === null || $("rp-submit").disabled || $("rp-save-draft")?.disabled) return;
   const accId = +$("rp-acc").value;
-  if (!accId) { toast("请选择发布账号", "err"); return; }
+  if (!accId) { toast("Select a publishing account", "err"); return; }
   const btn = saveAsDraft ? ($("rp-save-draft") || $("rp-submit")) : $("rp-submit");
   const modal = $("repost");
   let success = false;
   $("rp-body").inert = true; modal.setAttribute("aria-busy", "true");
   modal.querySelectorAll(".pv-close,#rp-actions button").forEach(button => { button.disabled = true; });
   $("rp-msg").dataset.tone = "neutral"; $("rp-msg").setAttribute("role", "status");
-  $("rp-msg").textContent = rpCoverFile ? "上传自定义封面…" : "提交中…";
+  $("rp-msg").textContent = rpCoverFile ? "Uploading custom cover…" : "Submitting…";
   $("rp-msg").focus({ preventScroll: true });
   const publishAction = $("rp-action")?.value === "draft" ? "draft" : "publish";
   const body = {
@@ -16288,37 +16288,37 @@ async function submitRepost(opts = {}) {
     publish_action: publishAction,
     save_as_draft: saveAsDraft,
   };
-  const pname = REPOST_TARGET === "douyin" ? "抖音"
-    : REPOST_TARGET === "shipinhao" ? "视频号"
-    : REPOST_TARGET === "kuaishou" ? "快手"
+  const pname = REPOST_TARGET === "douyin" ? "Douyin"
+    : REPOST_TARGET === "shipinhao" ? "Channels"
+    : REPOST_TARGET === "kuaishou" ? "Kuaishou"
     : REPOST_TARGET === "tiktok" ? "TikTok"
-    : REPOST_TARGET === "bilibili" ? "哔哩哔哩"
+    : REPOST_TARGET === "bilibili" ? "Bilibili"
     : REPOST_TARGET === "instagram" ? "Instagram"
     : REPOST_TARGET === "twitter" ? "Twitter"
     : REPOST_TARGET === "facebook" ? "Facebook"
     : REPOST_TARGET === "youtube" ? "YouTube"
-    : REPOST_TARGET === "rednote" ? "海外小红书" : "小红书";
+    : REPOST_TARGET === "rednote" ? "Overseas Rednote" : "Xiaohongshu";
   try {
     body.scheduled_at = scheduleToApi(body.scheduled_at);
-    const r = await withBusy(btn, saveAsDraft ? "暂存中" : "提交中", async () => {
+    const r = await withBusy(btn, saveAsDraft ? "Staging" : "Submitting", async () => {
       if (rpCoverFile) {
         body.cover_path = await uploadSingleCoverFile(rpCoverFile);
-        $("rp-msg").textContent = "提交中…";
+        $("rp-msg").textContent = "Submitting…";
       }
       return api("/api/contents/" + REPOST_ID + "/repost-" + REPOST_TARGET, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
     });
     if (saveAsDraft) {
-      toast(`已存为${pname}本地草稿 (任务 #${r.task_id})`, "ok");
+      toast(`Saved as ${pname}Local draft (task #${r.task_id})`, "ok");
     } else if (publishAction === "draft") {
-      toast(`已加入${pname}平台草稿队列 (任务 #${r.task_id})`, "ok");
+      toast(`Added to ${pname}Platform Draft Queue (Task #${r.task_id})`, "ok");
     } else {
-      toast((body.scheduled_at ? "已加入定时发布队列" : `已加入${pname}发布队列`) + "(任务 #" + r.task_id + ")", "ok");
+      toast((body.scheduled_at ? "Added to scheduled publish queue" : `Added to ${pname}Publishing queue`) + "(Task #" + r.task_id + ")", "ok");
     }
     success = true;
   } catch (e) {
-    $("rp-msg").textContent = "提交未完成：" + e.message;
+    $("rp-msg").textContent = "Submission incomplete: " + e.message;
     $("rp-msg").dataset.tone = "error"; $("rp-msg").setAttribute("role", "alert");
     $("rp-msg").focus({ preventScroll: true });
   } finally {
@@ -16328,8 +16328,8 @@ async function submitRepost(opts = {}) {
   if (success) { hideRepost(); if (typeof refreshPublish === "function") refreshPublish(); }
 }
 
-// 16-autocomment-queue-boot.js — 自动评论规则、试跑预览、审核重写、统一任务队列、轮询主循环及 CreatorHubBridge。
-// ─── 自动评论 ───
+// 16-autocomment-queue-boot.js — Auto-comment rules, dry-run preview, review & rewrite, unified task queue, polling main loop, and CreatorHubBridge.
+// ─── Auto-comment ───
 let AC_RULES = [];
 let AC_TASKS = [];
 let AC_TASK_STATS = null;
@@ -16338,55 +16338,55 @@ let AC_REVIEW_USER_CHOICE = null;
 let AC_REVIEW_PLATFORM = "";
 const AC_SELECTED_TASKS = new Set();
 
-const AC_MODE_T = { auto_reply: "自动回复", auto_comment: "自动评论" };
-const AC_KIND_T = { self: "自己近期作品", work: "指定作品", creator: "指定博主", keyword: "关键词" };
+const AC_MODE_T = { auto_reply: "Auto-reply", auto_comment: "Auto-comment" };
+const AC_KIND_T = { self: "Your recent works", work: "Specified posts", creator: "Specify blogger", keyword: "Keywords" };
 const AC_COMPOSE_T = {
-  template_only: "本地模板",
-  ai_with_fallback: "AI 优先",
-  ai_only_draft: "纯 AI (草稿兜底)",
-  ai_only_skip: "纯 AI (失败跳过)",
+  template_only: "Local template",
+  ai_with_fallback: "AI first",
+  ai_only_draft: "AI only (draft fallback)",
+  ai_only_skip: "AI only (skip on failure)",
 };
-const AC_SCOPE_T = { all: "全部评论", top_only: "仅一级评论", reply_only: "仅二级回复" };
+const AC_SCOPE_T = { all: "All comments", top_only: "Level-1 comments only", reply_only: "Level-2 replies only" };
 const AC_SRC_META = {
-  ai: ["AI 生成", "ai"],
-  template: ["本地模板", ""],
-  ai_fallback: ["AI 失败回退模板", "fallback"],
-  ai_empty_draft: ["AI 失败待填", "empty"],
-  manual: ["人工编辑", ""],
+  ai: ["AI Generate", "ai"],
+  template: ["Local template", ""],
+  ai_fallback: ["Fall back to template if AI fails", "fallback"],
+  ai_empty_draft: ["AI failed, pending manual fill", "empty"],
+  manual: ["Manual editing", ""],
 };
-const AC_TASK_ST = { draft: "草稿待审", pending: "排队中", doing: "发送中", uncertain: "结果待确认", done: "已发送", failed: "失败", canceled: "已取消" };
+const AC_TASK_ST = { draft: "Draft pending review", pending: "Queued", doing: "Sending", uncertain: "Result pending confirmation", done: "Sent", failed: "Failed", canceled: "Canceled" };
 const AC_TASK_PILL = { draft: "downloading", pending: "pending", doing: "downloading", uncertain: "downloading", done: "done", failed: "failed", canceled: "invalid" };
 const AC_KEYWORD_PLATFORMS = ["xhs", "bilibili", "instagram", "twitter", "facebook", "youtube"];
 
 function acKindOptionsFor(platform, mode) {
   if (mode === "auto_comment") {
-    let html = '<option value="creator">指定博主</option>';
-    if (AC_KEYWORD_PLATFORMS.includes(platform)) html += '<option value="keyword">搜索关键词</option>';
+    let html = '<option value="creator">Specify blogger</option>';
+    if (AC_KEYWORD_PLATFORMS.includes(platform)) html += '<option value="keyword">Search keywords</option>';
     return html;
   }
-  return '<option value="self">自己近期作品</option><option value="work">指定作品</option>';
+  return '<option value="self">Your recent works</option><option value="work">Specified posts</option>';
 }
 function acTargetMeta(platform, mode, kind) {
   const xhs = platform === "xhs", bili = platform === "bilibili", ig = platform === "instagram", tw = platform === "twitter", fb = platform === "facebook", yt = platform === "youtube";
   if (mode === "auto_reply") {
-    if (kind === "self") return { show: false, label: "目标", ph: "" };
+    if (kind === "self") return { show: false, label: "Target", ph: "" };
     return {
       show: true,
-      label: xhs ? "笔记链接 / id" : tw ? "推文链接 / status_id" : fb ? "帖子 / Reel / Watch 链接" : yt ? "YouTube 视频 / Shorts 链接" : "作品链接 / id",
-      ph: xhs ? "explore 链接 / xhslink / note_id" : bili ? "视频链接 / BV或av号 / opus链接" : ig ? "instagram.com/p/... 或 /reel/... 链接" : tw ? "x.com/.../status/... 链接或数字推文 ID" : fb ? "facebook.com 帖子/Reel/Watch 链接或 fb.watch 短链" : yt ? "youtube.com/watch?v=...、youtu.be/... 或 /shorts/..." : "作品链接 / 短链 / 数字 id",
+      label: xhs ? "Note link / ID" : tw ? "Tweet link / status_id" : fb ? "Post / Reel / Watch link" : yt ? "YouTube video / Shorts link" : "Post Link / id",
+      ph: xhs ? "explore link / xhslink / note_id" : bili ? "Video link / BV or av number / opus link" : ig ? "instagram.com/p/... or /reel/... link" : tw ? "x.com/.../status/... link or numeric tweet ID" : fb ? "facebook.com post/Reel/Watch link or fb.watch short link" : yt ? "youtube.com/watch?v=..., youtu.be/..., or /shorts/..." : "Post Link / Short Link / Numeric id",
     };
   }
   if (kind === "keyword") {
     return {
       show: true,
-      label: "搜索关键词",
-      ph: tw ? "例如:AI agent / #buildinpublic" : fb ? "例如:跨境电商 / marketing tips" : yt ? "例如:AI tutorial / tech review" : ig ? "例如:#travel / skincare" : "例如:露营装备 / 口红试色",
+      label: "Search keywords",
+      ph: tw ? "e.g. AI agent / #buildinpublic" : fb ? "e.g. cross-border e-commerce / marketing tips" : yt ? "e.g. AI tutorial / tech review" : ig ? "e.g. #travel / skincare" : "e.g. camping gear / lipstick try-on",
     };
   }
   return {
     show: true,
-    label: xhs ? "博主主页 / id" : bili ? "UP 主空间主页 / mid" : (ig || tw) ? "创作者主页 / @username" : fb ? "主页 / 公共主页 / 群组链接" : yt ? "YouTube 频道 / @handle" : "博主主页 / sec_uid",
-    ph: xhs ? "主页链接 / xhslink / user_id" : bili ? "space.bilibili.com 链接 / mid" : ig ? "instagram.com/<username> 或 @username" : tw ? "x.com/<username> 或 @username" : fb ? "facebook.com/<page>、/groups/<id> 或 profile.php?id=..." : yt ? "youtube.com/@handle 或 /channel/UC..." : "主页链接 / 短链 / sec_uid",
+    label: xhs ? "Creator profile / ID" : bili ? "Uploader space homepage / mid" : (ig || tw) ? "Creator profile / @username" : fb ? "Profile / Page / Group link" : yt ? "YouTube channel / @handle" : "Creator profile / sec_uid",
+    ph: xhs ? "Profile link / xhslink / user_id" : bili ? "space.bilibili.com link / mid" : ig ? "instagram.com/<username> or @username" : tw ? "x.com/<username> or @username" : fb ? "facebook.com/<page>、/groups/<id> or profile.php?id=..." : yt ? "youtube.com/@handle or /channel/UC..." : "Profile link / short link / sec_uid",
   };
 }
 function acParseKwInput(text) {
@@ -16401,10 +16401,10 @@ function acUsesAi(composeMode) {
 function acPresetOptionsHtml(selectedId = "") {
   const presets = AC_POLICY_META?.ai_presets || [];
   const defId = AC_POLICY_META?.ai_default_preset_id || "natural_cn";
-  const defName = (presets.find(p => p.id === defId) || {}).name || "默认人设";
-  const opts = [`<option value="">跟随全局默认（${esc(defName)}）</option>`];
+  const defName = (presets.find(p => p.id === defId) || {}).name || "Default persona";
+  const opts = [`<option value="">Follow global default (${esc(defName)}）</option>`];
   presets.forEach(p => {
-    opts.push(`<option value="${esc(p.id)}"${p.id === selectedId ? " selected" : ""}>${esc(p.name)}${p.builtin ? "" : "（自定义）"}</option>`);
+    opts.push(`<option value="${esc(p.id)}"${p.id === selectedId ? " selected" : ""}>${esc(p.name)}${p.builtin ? "" : "(Custom)"}</option>`);
   });
   if (selectedId && !presets.some(p => p.id === selectedId)) {
     opts.push(`<option value="${esc(selectedId)}" selected>${esc(selectedId)}</option>`);
@@ -16413,12 +16413,12 @@ function acPresetOptionsHtml(selectedId = "") {
 }
 function acChannelOptionsHtml(selectedId = "") {
   const channels = AC_POLICY_META?.ai_channels?.channels || [];
-  const opts = [`<option value="">跟随「设置 → AI 文案」默认路由</option>`];
+  const opts = [`<option value="">Follow \"Settings\" → \"AI Copywriting\" default route</option>`];
   channels.forEach(c => {
-    opts.push(`<option value="${esc(c.id)}"${c.id === selectedId ? " selected" : ""}>${esc(c.display_name)} · ${esc(c.model || "未选模型")}</option>`);
+    opts.push(`<option value="${esc(c.id)}"${c.id === selectedId ? " selected" : ""}>${esc(c.display_name)} · ${esc(c.model || "No model selected")}</option>`);
   });
   if (selectedId && !channels.some(c => c.id === selectedId)) {
-    opts.push(`<option value="${esc(selectedId)}" selected>渠道 ${esc(selectedId)}</option>`);
+    opts.push(`<option value="${esc(selectedId)}" selected>Channel ${esc(selectedId)}</option>`);
   }
   return opts.join("");
 }
@@ -16465,28 +16465,28 @@ function renderAcPolicyBars() {
   const p = AC_POLICY_META?.policy;
   if (!p || p.platform !== PLATFORM) return;
   const aiTxt = !p.ai_enabled
-    ? "AI 文案总开关未开启"
+    ? "AI copywriting master switch is off"
     : p.ai_route?.ready
-      ? `AI 已就绪（${p.ai_route.label}）`
-      : `AI 未就绪（${p.ai_route?.reason || "未配置模型"}）`;
+      ? `AI ready (${p.ai_route.label}）`
+      : `AI not ready (${p.ai_route?.reason || "No model configured"}）`;
   const capParts = [];
-  if (p.account_daily_cap > 0) capParts.push(`账号每日上限 ${p.account_daily_cap} 条`);
-  if (p.account_hourly_cap > 0) capParts.push(`每小时 ${p.account_hourly_cap} 条`);
+  if (p.account_daily_cap > 0) capParts.push(`Account daily limit ${p.account_daily_cap} items`);
+  if (p.account_hourly_cap > 0) capParts.push(`Per hour ${p.account_hourly_cap} items`);
   if (p.risk_comment_min_gap_seconds > 0 || p.legacy_comment_min_gap_seconds > 0) {
-    capParts.push(`全局最小间隔 ${Math.max(p.risk_comment_min_gap_seconds, p.legacy_comment_min_gap_seconds)} 秒`);
+    capParts.push(`Global minimum interval ${Math.max(p.risk_comment_min_gap_seconds, p.legacy_comment_min_gap_seconds)} sec`);
   }
-  const limitTxt = capParts.length ? capParts.join(" · ") : "风控评论限额未开启（仅按规则自身参数）";
+  const limitTxt = capParts.length ? capParts.join(" · ") : "Risk-control comment limit not enabled (only each rule's own parameters apply)";
   const xhsLocked = Boolean(p.xhs_manual_only || p.xhs_review_forced);
   const reviewTxt = p.xhs_manual_only
-    ? "小红书当前为「仅保存草稿」模式，不会自动发送（可在采集与运行设置修改）"
+    ? "Xiaohongshu is currently in \"Save Draft Only\" mode and won't send automatically (changeable in Collection & Run Settings)"
     : p.xhs_review_forced
-      ? "小红书已开启「全局强制先审」，将覆盖单条规则设置并全部先入草稿（可在采集与运行设置关闭）"
-      : "审核状态由各规则自身「发布前审核」开关决定";
+      ? "Xiaohongshu \"global force review first\" is on; it overrides individual rule settings and sends everything to drafts first (can be turned off in collection & run settings)"
+      : "Review status is determined by each rule's own \"pre-publish review\" toggle";
 
   const rulesBar = $("ac-rules-policy-bar");
   if (rulesBar) {
     rulesBar.dataset.state = ((p.ai_enabled && !p.ai_route?.ready) || xhsLocked) ? "warn" : "ok";
-    if ($("ac-rules-policy-title")) $("ac-rules-policy-title").textContent = `${PF_NAME[PLATFORM] || PLATFORM} 生效策略 · ${aiTxt}`;
+    if ($("ac-rules-policy-title")) $("ac-rules-policy-title").textContent = `${PF_NAME[PLATFORM] || PLATFORM} Active policy · ${aiTxt}`;
     if ($("ac-rules-policy-desc")) $("ac-rules-policy-desc").textContent = `${limitTxt} · ${reviewTxt}`;
   }
   syncAcCreatePolicySummary();
@@ -16511,21 +16511,21 @@ function syncAcCreatePolicySummary() {
   if ($("ac-review-row")) $("ac-review-row").classList.toggle("is-locked", reviewLocked);
   if ($("ac-review-title")) {
     $("ac-review-title").textContent = reviewLocked
-      ? "发布前先存草稿人工审核（已被全局设置锁定）"
-      : "发布前先存草稿人工审核";
+      ? "Save as draft for manual review before publishing (locked by global settings)"
+      : "Save as draft for manual review before publishing";
   }
   if ($("ac-review-unlock-btn")) {
     $("ac-review-unlock-btn").hidden = !reviewLocked;
-    $("ac-review-unlock-btn").textContent = xhsManualOnly ? "去修改发送方式 →" : "去设置关闭 →";
+    $("ac-review-unlock-btn").textContent = xhsManualOnly ? "Go change the send method →" : "Go to settings to turn it off →";
   }
   if ($("ac-review-help")) {
     $("ac-review-help").textContent = xhsManualOnly
-      ? "当前小红书评论通道为「仅保存草稿」，无论单条规则如何设置，所有任务均只存草稿不会自动发送。"
+      ? "The current Xiaohongshu comment channel is \"Save Draft Only\"; regardless of individual rule settings, all tasks only save drafts and are not sent automatically."
       : xhsReviewForced
-        ? "当前「设置 → 采集与运行」开启了小红书全局强制先审，将覆盖单条规则设置；关闭全局锁后即可自由切换。"
+        ? "Current \"Settings → \"Collection & Operation\" has enabled Xiaohongshu global forced pre-review, which overrides individual rule settings; turn off the global lock to switch freely."
         : PLATFORM === "xhs"
-          ? "小红书新建规则默认勾选以降低风控；取消勾选后，新生成的评论将直接排队发送。"
-          : "推荐开启：生成后进入「任务与审核」核对原文与拟发文案，通过后再按节流发出。";
+          ? "Checked by default for new Xiaohongshu rules to reduce risk control; once unchecked, newly generated comments will be queued and sent directly."
+          : "Recommended on: after generation, go to \"Tasks & Review\" to check the original text and draft post, then publish with throttling after approval.";
   }
 
   const banner = $("ac-create-policy-banner");
@@ -16536,29 +16536,29 @@ function syncAcCreatePolicySummary() {
   const effGap = Math.max(ruleGap, p.risk_comment_min_gap_seconds || 0, p.legacy_comment_min_gap_seconds || 0);
   const reviewOn = reviewLocked || userReviewChoice;
   const warnReasons = [];
-  if (acUsesAi(cm) && !p.ai_enabled) warnReasons.push("当前选了 AI 生成，但「设置 → AI 文案」总开关尚未开启");
-  else if (acUsesAi(cm) && !p.ai_route?.ready) warnReasons.push(`AI 模型未就绪（${p.ai_route?.reason || "请先配置"}）`);
+  if (acUsesAi(cm) && !p.ai_enabled) warnReasons.push("AI generation is selected, but \"Settings → \"AI Copywriting\" master switch is not enabled yet");
+  else if (acUsesAi(cm) && !p.ai_route?.ready) warnReasons.push(`AI model not ready (${p.ai_route?.reason || "Please configure first"}）`);
 
   const accId = Number($("ac-acc")?.value || 0);
   const acc = ACCOUNTS.find(a => a.id === accId);
   if ($("ac-mode")?.value === "auto_comment" && acc && String(acc.account_role || "hybrid").toLowerCase() === "publish") {
-    warnReasons.push("所选账号为「发布主号 (publish)」，不允许创建主动评论规则");
+    warnReasons.push("The selected account is a \"Primary publishing account (publish)\"; proactive comment rules cannot be created for it");
   }
   if (xhsManualOnly) {
-    warnReasons.push("小红书评论发送方式为「仅保存草稿」，生成的任务不会自动发送");
+    warnReasons.push("Xiaohongshu comment sending mode is \"Save Draft Only\"; generated tasks won't be sent automatically");
   } else if (xhsReviewForced) {
-    warnReasons.push("小红书已开启「全局强制先审」，将覆盖单条规则设置并全部先入草稿");
+    warnReasons.push("Xiaohongshu \"global force review first\" is on; it overrides individual rule settings and sends everything to drafts first");
   }
   banner.dataset.state = warnReasons.length ? "warn" : "ok";
   if ($("ac-create-policy-title")) {
     $("ac-create-policy-title").textContent = warnReasons.length
-      ? `配置提醒：${warnReasons[0]}`
-      : `生效预览：最小间隔 ${effGap} 秒 · ${ruleCap === 0 ? "规则日限不单独限制" : `规则日限 ${ruleCap} 条`}${p.account_daily_cap ? `（账号总上限 ${p.account_daily_cap} 条）` : ""} · ${reviewOn ? "先审后发" : "生成即排队"}`;
+      ? `Configure alerts: ${warnReasons[0]}`
+      : `Effective preview: minimum interval ${effGap} sec · ${ruleCap === 0 ? "Rule daily cap: no separate limit" : `Rule daily cap ${ruleCap} items`}${p.account_daily_cap ? `(Total account limit ${p.account_daily_cap} )` : ""} · ${reviewOn ? "Review before posting" : "Queued on generation"}`;
   }
   if ($("ac-create-policy-desc")) {
     $("ac-create-policy-desc").textContent = warnReasons.length > 1
       ? warnReasons.join("；")
-      : `AI 路由：${p.ai_enabled ? (p.ai_route?.label || "未配置") : "未启用"} · 扫描范围默认最近 ${p.global_recent_works} 条作品 / ${p.global_recent_days} 天。`;
+      : `AI routing: ${p.ai_enabled ? (p.ai_route?.label || "Not configured") : "Disabled"} · Default scan range: last ${p.global_recent_works} posts / ${p.global_recent_days} days.`;
   }
 }
 async function refreshAcPolicyMeta() {
@@ -16576,20 +16576,20 @@ function onAcComposeModeChange() {
   if ($("ac-ai-opts")) $("ac-ai-opts").hidden = !acUsesAi(cm);
   if ($("ac-tpl-label")) {
     $("ac-tpl-label").textContent = acNeedsTemplates(cm)
-      ? (cm === "ai_with_fallback" ? "本地回退模板（必填，AI 失败时自动回退）" : "本地文案模板（每行一条，必填）")
-      : "本地文案模板（当前纯 AI 模式可留空）";
+      ? (cm === "ai_with_fallback" ? "Local fallback template (required, used automatically when AI fails)" : "Local copy template (one per line, required)")
+      : "Local copy template (can be left empty in pure AI mode)";
   }
   syncAcCreatePolicySummary();
   csSyncAll();
 }
 function previewAcTemplates(textareaId) {
   const raw = ($(textareaId)?.value || "").split("\n").map(s => s.trim()).filter(Boolean);
-  if (!raw.length) { toast("请先输入至少一条模板再预览", "info"); return; }
+  if (!raw.length) { toast("Enter at least one template before previewing", "info"); return; }
   const picked = raw[Math.floor(Math.random() * raw.length)];
   const expanded = picked.replace(/\{([^{}|]+(?:\|[^{}|]+)+)\}/g, (_, g) => {
     const parts = g.split("|"); return parts[Math.floor(Math.random() * parts.length)];
-  }).replaceAll("{nick}", "山风旅人").replaceAll("{kw}", "露营").replaceAll("{author}", "户外达人").replaceAll("{work_title}", "轻量化天幕实测");
-  toast("随机渲染示例：" + expanded, "info", 5500);
+  }).replaceAll("{nick}", "Mountain Wind Traveler").replaceAll("{kw}", "Camping").replaceAll("{author}", "Outdoor influencer").replaceAll("{work_title}", "Lightweight panoramic sunroof field test");
+  toast("Random render example:" + expanded, "info", 5500);
 }
 function onAcMode() {
   const k = $("ac-kind"); if (!k) return;
@@ -16606,8 +16606,8 @@ function syncAcFilterLinkage() {
   if (kwInput) {
     kwInput.disabled = disabled;
     kwInput.placeholder = disabled
-      ? "当前为「不过滤」模式，包含关键词不生效"
-      : "例如：链接, 哪里买, 教程, 多少钱（留空=不限）";
+      ? "Currently in \"No Filter\" mode; include keywords have no effect"
+      : "e.g. link, where to buy, tutorial, how much (leave blank = no filter)";
   }
   if (kwWrap) kwWrap.style.opacity = disabled ? "0.55" : "";
   const isSingleWork = $("ac-mode")?.value === "auto_reply" && $("ac-kind")?.value === "work";
@@ -16628,18 +16628,18 @@ function onAcKind() {
 }
 function populateAcAccount() {
   const sel = $("ac-acc"); if (!sel) return;
-  sel.innerHTML = accOptions(ACCOUNTS, `请选择${PF_NAME[PLATFORM] || "当前平台"}账号(必选)`);
+  sel.innerHTML = accOptions(ACCOUNTS, `Please select ${PF_NAME[PLATFORM] || "Current platform"}Account (required)`);
   if (ACCOUNTS.length) sel.value = String(ACCOUNTS[0].id);
   syncAcCreatePolicySummary();
   csSyncAll();
 }
 async function addCommentRule() {
   const acc = $("ac-acc").value;
-  if (!acc) { toast("请选择账号", "err"); return; }
+  if (!acc) { toast("Select an account", "err"); return; }
   const compose_mode = $("ac-compose-mode")?.value || "template_only";
   const templates = $("ac-templates").value.split("\n").map(s => s.trim()).filter(Boolean);
   if (acNeedsTemplates(compose_mode) && !templates.length) {
-    toast("当前文案模式需至少写一条模板（如只需 AI 可切换为「仅用 AI」）", "err");
+    toast("The current copywriting mode requires at least one template (if you only need AI, switch to \"AI Only\")", "err");
     return;
   }
   const inc = acParseKwInput($("ac-include-kw")?.value || "");
@@ -16681,7 +16681,7 @@ async function addCommentRule() {
     interval_seconds: Math.max(60, Number($("ac-interval").value) || 1800),
     enabled: false,
   };
-  await withBusy(evtBtn(), "创建中", async () => {
+  await withBusy(evtBtn(), "Creating…", async () => {
     try {
       await api("/api/comment-rules", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if ($("ac-name")) $("ac-name").value = "";
@@ -16690,14 +16690,14 @@ async function addCommentRule() {
       if ($("ac-include-kw")) $("ac-include-kw").value = "";
       if ($("ac-skip")) $("ac-skip").value = "";
       resetAcReviewDefaultForPlatform(PLATFORM);
-      $("ac-msg").textContent = "规则已创建（默认关闭），点「试跑预览」核对命中与文案后再启用 ✓";
-      toast("规则已创建", "ok"); refreshCommentRules();
+      $("ac-msg").textContent = "Rule created (off by default). Click 'Test Run Preview' to check matches and copy before enabling ✓";
+      toast("Rule created", "ok"); refreshCommentRules();
       globalThis.CreatorHubWorkbench?.completed?.("autocomment");
-    } catch (e) { $("ac-msg").textContent = "失败: " + e.message; toast("创建失败:" + e.message, "err"); }
+    } catch (e) { $("ac-msg").textContent = "Failed: " + e.message; toast("Failed to create:" + e.message, "err"); }
   });
 }
 
-// ─── 编辑规则:独立弹窗（与新建完全同源，支持全平台与全部新字段）───
+// ─── Edit rule: standalone popup (identical to the create dialog, supports all platforms and all new fields)───
 let EM_PF = "douyin";
 function emOnMode() {
   const k = $("em-kind"); if (!k) return;
@@ -16712,7 +16712,7 @@ function emSyncFilterLinkage() {
   const kwWrap = $("em-include-kw-wrap");
   if (kwInput) {
     kwInput.disabled = disabled;
-    kwInput.placeholder = disabled ? "当前为「不过滤」模式，包含关键词不生效" : "逗号/中文逗号/换行分隔，留空不限";
+    kwInput.placeholder = disabled ? "Currently in \"No Filter\" mode; include keywords have no effect" : "Separate with commas/Chinese commas/line breaks; leave empty for no limit";
   }
   if (kwWrap) kwWrap.style.opacity = disabled ? "0.55" : "";
   const isSingleWork = $("em-mode")?.value === "auto_reply" && $("em-kind")?.value === "work";
@@ -16734,15 +16734,15 @@ function emOnComposeMode() {
   if ($("em-ai-opts")) $("em-ai-opts").hidden = !acUsesAi(cm);
   if ($("em-tpl-label")) {
     $("em-tpl-label").textContent = acNeedsTemplates(cm)
-      ? (cm === "ai_with_fallback" ? "本地回退模板（必填）" : "本地文案模板（必填）")
-      : "本地文案模板（纯 AI 模式可留空）";
+      ? (cm === "ai_with_fallback" ? "Local fallback template (required)" : "Local copy template (required)")
+      : "Local copy template (can be left empty in pure AI mode)";
   }
   csSyncAll();
 }
 function editRule(id) {
   const r = AC_RULES.find(x => x.id === id); if (!r) return;
   EM_PF = r.platform;
-  const accOpts = accOptions(ACCOUNTS.filter(a => a.platform === EM_PF), `请选择${PF_NAME[EM_PF] || "对应平台"}账号`);
+  const accOpts = accOptions(ACCOUNTS.filter(a => a.platform === EM_PF), `Please select ${PF_NAME[EM_PF] || "Corresponding platform"}Account`);
   const activePolicy = (AC_POLICY_META?.policy?.platform === EM_PF) ? AC_POLICY_META.policy : null;
   const emManualOnly = EM_PF === "xhs" && Boolean(activePolicy?.xhs_manual_only);
   const emReviewForced = EM_PF === "xhs" && Boolean(activePolicy?.xhs_review_forced);
@@ -16785,74 +16785,74 @@ function editRule(id) {
       };
     };
     $("ui-body").innerHTML = `
-      <fieldset class="ui-form-group"><legend>规则与对象</legend>
-        <div><label class="field" for="em-name">规则名称</label><input id="em-name" maxlength="100" placeholder="便于识别这条规则"></div>
+      <fieldset class="ui-form-group"><legend>Rules and targets</legend>
+        <div><label class="field" for="em-name">Rule name</label><input id="em-name" maxlength="100" placeholder="Helps identify this rule"></div>
         <div class="form-grid">
-          <div><label class="field" for="em-mode">互动方式</label><select id="em-mode" onchange="emOnMode()"><option value="auto_reply">回复自己作品的评论</option><option value="auto_comment">评论其他人的作品</option></select></div>
-          <div><label class="field" for="em-kind">目标范围</label><select id="em-kind" onchange="emOnKind()"></select></div>
+          <div><label class="field" for="em-mode">Interaction method</label><select id="em-mode" onchange="emOnMode()"><option value="auto_reply">Reply to comments on your own posts</option><option value="auto_comment">Comment on others' posts</option></select></div>
+          <div><label class="field" for="em-kind">Target range</label><select id="em-kind" onchange="emOnKind()"></select></div>
         </div>
-        <div><label class="field" for="em-acc">使用账号</label><select id="em-acc">${accOpts}</select></div>
-        <div id="em-target-wrap"><label class="field" id="em-target-label" for="em-target">目标</label><input id="em-target"></div>
+        <div><label class="field" for="em-acc">Use account</label><select id="em-acc">${accOpts}</select></div>
+        <div id="em-target-wrap"><label class="field" id="em-target-label" for="em-target">Target</label><input id="em-target"></div>
       </fieldset>
-      <fieldset class="ui-form-group"><legend>文案与 AI</legend>
-        <div><label class="field" for="em-compose-mode">生成方式</label><select id="em-compose-mode" onchange="emOnComposeMode()">
-          <option value="template_only">仅使用本地模板库</option>
-          <option value="ai_with_fallback">AI 生成优先，失败回退模板</option>
-          <option value="ai_only_draft">仅用 AI，失败存空草稿待人工处理</option>
-          <option value="ai_only_skip">仅用 AI，失败跳过</option>
+      <fieldset class="ui-form-group"><legend>Copy & AI</legend>
+        <div><label class="field" for="em-compose-mode">Generation method</label><select id="em-compose-mode" onchange="emOnComposeMode()">
+          <option value="template_only">Use local template library only</option>
+          <option value="ai_with_fallback">AI generation first, falls back to template on failure</option>
+          <option value="ai_only_draft">AI only; failures saved as empty drafts for manual handling</option>
+          <option value="ai_only_skip">AI only; skip on failure</option>
         </select></div>
         <div id="em-ai-opts" class="stack" style="gap:10px" hidden>
           <div class="form-grid">
-            <div><label class="field" for="em-ai-preset">文案人设预设</label><select id="em-ai-preset">${acPresetOptionsHtml(r.ai_preset_id || "")}</select></div>
-            <div><label class="field" for="em-ai-max-chars">回复字数上限（0=跟随预设）</label><input type="number" id="em-ai-max-chars" min="0" max="300"></div>
-            <div><label class="field" for="em-ai-channel">指定模型渠道</label><select id="em-ai-channel">${acChannelOptionsHtml(r.ai_channel_id || "")}</select></div>
-            <div><label class="field" for="em-ai-model">指定模型 ID（可选）</label><input id="em-ai-model" maxlength="160" placeholder="留空跟随默认"></div>
+            <div><label class="field" for="em-ai-preset">Copy persona presets</label><select id="em-ai-preset">${acPresetOptionsHtml(r.ai_preset_id || "")}</select></div>
+            <div><label class="field" for="em-ai-max-chars">Reply character limit (0=follow preset)</label><input type="number" id="em-ai-max-chars" min="0" max="300"></div>
+            <div><label class="field" for="em-ai-channel">Specify model channel</label><select id="em-ai-channel">${acChannelOptionsHtml(r.ai_channel_id || "")}</select></div>
+            <div><label class="field" for="em-ai-model">Specify model ID (optional)</label><input id="em-ai-model" maxlength="160" placeholder="Leave blank to follow the default"></div>
           </div>
-          <div><label class="field" for="em-ai-prompt">规则专属 AI 指令</label><textarea id="em-ai-prompt" rows="2" maxlength="2000" placeholder="可选补充指令"></textarea></div>
+          <div><label class="field" for="em-ai-prompt">Rule-specific AI prompt</label><textarea id="em-ai-prompt" rows="2" maxlength="2000" placeholder="Optional additional instructions"></textarea></div>
         </div>
         <div>
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px"><label class="field" id="em-tpl-label" for="em-templates" style="margin:0">文案模板</label><button type="button" class="ghost sm" onclick="previewAcTemplates('em-templates')">随机预览</button></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px"><label class="field" id="em-tpl-label" for="em-templates" style="margin:0">Caption template</label><button type="button" class="ghost sm" onclick="previewAcTemplates('em-templates')">Random preview</button></div>
           <textarea id="em-templates" rows="4" aria-describedby="em-templates-hint"></textarea>
-          <p class="field-help" id="em-templates-hint">每行一条，支持 {nick}、{kw}、{author}、{work_title} 和随机词组 {好|不错|赞}。</p>
+          <p class="field-help" id="em-templates-hint">One per line, supports {nick}、{kw}、{author}、{work_title} and random phrases {Good|Nice|Great}。</p>
         </div>
       </fieldset>
-      <fieldset class="ui-form-group"><legend>筛选与发现范围</legend>
+      <fieldset class="ui-form-group"><legend>Filters & discovery scope</legend>
         <div class="form-grid">
-          <div><label class="field" for="em-match-mode">包含词匹配方式</label><select id="em-match-mode" onchange="emSyncFilterLinkage()">
-            <option value="any">命中任一包含词</option><option value="all_terms">同时命中全部词</option><option value="regex">正则匹配</option><option value="all">不过滤</option>
+          <div><label class="field" for="em-match-mode">Contain-word match mode</label><select id="em-match-mode" onchange="emSyncFilterLinkage()">
+            <option value="any">Matches any include keyword</option><option value="all_terms">Matches all words</option><option value="regex">Regex match</option><option value="all">No filter</option>
           </select></div>
-          <div id="em-scope-wrap"><label class="field" for="em-comment-scope">评论层级</label><select id="em-comment-scope">
-            <option value="all">全部评论</option><option value="top_only">仅一级顶层评论</option><option value="reply_only">仅二级子评论</option>
+          <div id="em-scope-wrap"><label class="field" for="em-comment-scope">Comment level</label><select id="em-comment-scope">
+            <option value="all">All comments</option><option value="top_only">Level-1 top-level comments only</option><option value="reply_only">Level-2 sub-comments only</option>
           </select></div>
-          <div id="em-include-kw-wrap"><label class="field" for="em-include-kw">包含关键词</label><input id="em-include-kw" placeholder="逗号/中文逗号/换行分隔，留空不限"></div>
-          <div><label class="field" for="em-skip">排除 / 跳过关键词</label><input id="em-skip" placeholder="命中任一即跳过"></div>
-          <div><label class="field" for="em-min-len">最少字数（0=不限）</label><input type="number" id="em-min-len" min="0" max="500"></div>
-          <div><label class="field" for="em-max-age">最近 N 小时内（0=按天）</label><input type="number" id="em-max-age" min="0" max="8760"></div>
-          <div id="em-recent-works-wrap"><label class="field" for="em-recent-works">扫描近期作品数（0=全局）</label><input type="number" id="em-recent-works" min="0" max="50"></div>
-          <div id="em-recent-days-wrap"><label class="field" for="em-recent-days">扫描近期天数（0=全局）</label><input type="number" id="em-recent-days" min="0" max="365"></div>
+          <div id="em-include-kw-wrap"><label class="field" for="em-include-kw">Contains keywords</label><input id="em-include-kw" placeholder="Separate with commas/Chinese commas/line breaks; leave empty for no limit"></div>
+          <div><label class="field" for="em-skip">Exclude / skip keywords</label><input id="em-skip" placeholder="Skip if any match"></div>
+          <div><label class="field" for="em-min-len">Min word count (0=unlimited)</label><input type="number" id="em-min-len" min="0" max="500"></div>
+          <div><label class="field" for="em-max-age">Within last N hours (0 = by day)</label><input type="number" id="em-max-age" min="0" max="8760"></div>
+          <div id="em-recent-works-wrap"><label class="field" for="em-recent-works">Number of recent posts to scan (0 = global)</label><input type="number" id="em-recent-works" min="0" max="50"></div>
+          <div id="em-recent-days-wrap"><label class="field" for="em-recent-days">Number of recent days to scan (0 = global)</label><input type="number" id="em-recent-days" min="0" max="365"></div>
         </div>
       </fieldset>
-      <fieldset class="ui-form-group"><legend>审核与执行频率</legend>
+      <fieldset class="ui-form-group"><legend>Review and execution frequency</legend>
         <label class="ui-toggle${emReviewLocked ? " is-locked" : ""}">
           <span>
-            <b>发布前审核${emReviewLocked ? "（已被全局设置锁定）" : ""}</b>
+            <b>Pre-publish review${emReviewLocked ? "(Locked by global settings)" : ""}</b>
             <small>${emManualOnly
-              ? `当前小红书评论通道为「仅保存草稿」，所有任务均只存草稿；本规则原设置为「${r.require_review ? "开启" : "关闭"}」。`
+              ? `The current Xiaohongshu comment channel is "Save Draft Only"; all tasks only save drafts; this rule was originally set to "${r.require_review ? "Enable" : "Close"}」。`
               : emReviewForced
-                ? `当前「设置 → 采集与运行」开启了小红书全局强制先审，将覆盖此开关；本规则原设置为「${r.require_review ? "开启" : "关闭"}」。`
-                : "先生成草稿，由你核对原文后通过再发送"}</small>
+                ? `Current "Settings → "Collection & Operation" has enabled Xiaohongshu global forced pre-review, which will override this toggle; this rule was originally set to "${r.require_review ? "Enable" : "Close"}」。`
+                : "Generate a draft first; send only after you review the original and approve"}</small>
           </span>
           <input type="checkbox" role="switch" id="em-review"${emReviewLocked ? " disabled" : ""}>
         </label>
         ${emReviewLocked ? `<div class="ac-lock-notice">
-          <span>如需按本规则设置直接排队发送，请先前往「设置 → 采集与运行」关闭全局限制。</span>
-          <button type="button" class="ghost sm" onclick="openAcEngineReviewSettings()">${emManualOnly ? "去修改发送方式 →" : "去关闭全局强制先审 →"}</button>
+          <span>To queue sends directly using this rule's settings, please first go to 'Settings → "Collection & Operation" disabled global restrictions.</span>
+          <button type="button" class="ghost sm" onclick="openAcEngineReviewSettings()">${emManualOnly ? "Go change the send method →" : "Go disable global forced pre-review →"}</button>
         </div>` : ""}
         <div class="form-grid">
-          <div><label class="field" for="em-cap">每日上限（0=跟随账号风控）</label><input type="number" id="em-cap" min="0" inputmode="numeric"></div>
-          <div><label class="field" for="em-gap">最小间隔（秒）</label><input type="number" id="em-gap" min="1" inputmode="numeric"></div>
-          <div><label class="field" for="em-max">每轮上限（条）</label><input type="number" id="em-max" min="1" max="100" inputmode="numeric"></div>
-          <div><label class="field" for="em-interval">检查频率</label><select id="em-interval">${numericSelectOptions(r.interval_seconds || 1800, [[900, "每 15 分钟"], [1800, "每 30 分钟"], [3600, "每小时"], [7200, "每 2 小时"]], " 秒")}</select></div>
+          <div><label class="field" for="em-cap">Daily limit (0 = follow account risk control)</label><input type="number" id="em-cap" min="0" inputmode="numeric"></div>
+          <div><label class="field" for="em-gap">Min interval (sec)</label><input type="number" id="em-gap" min="1" inputmode="numeric"></div>
+          <div><label class="field" for="em-max">Per-round limit (items)</label><input type="number" id="em-max" min="1" max="100" inputmode="numeric"></div>
+          <div><label class="field" for="em-interval">Check frequency</label><select id="em-interval">${numericSelectOptions(r.interval_seconds || 1800, [[900, "Every 15 minutes"], [1800, "Every 30 minutes"], [3600, "Every hour"], [7200, "Every 2 hours"]], " sec")}</select></div>
         </div>
       </fieldset>`;
     $("em-name").value = r.name || "";
@@ -16881,28 +16881,28 @@ function editRule(id) {
     $("em-cap").value = r.daily_cap; $("em-gap").value = r.min_gap_seconds;
     $("em-max").value = r.max_per_run;
     if ([...$("em-interval").options].some(o => o.value === String(r.interval_seconds))) $("em-interval").value = String(r.interval_seconds);
-    _uiOpen("编辑规则 #" + id, "调整互动对象、AI 策略、筛选条件与执行频率。", {
-      okText: "保存修改", wide: true, icon: "i-automation",
+    _uiOpen("Edit rule #" + id, "Adjust interaction targets, AI strategy, filters, and execution frequency.", {
+      okText: "Save changes", wide: true, icon: "i-automation",
       submit: val => {
-        if (acNeedsTemplates(val.compose_mode) && !val.templates.length) uiEditorError("当前文案模式需至少写一条模板", "em-templates");
-        if (!val.account_id) uiEditorError("请选择与规则平台一致的账号", "em-acc");
+        if (acNeedsTemplates(val.compose_mode) && !val.templates.length) uiEditorError("The current copywriting mode requires at least one template", "em-templates");
+        if (!val.account_id) uiEditorError("Select an account matching the rule's platform", "em-acc");
         return api("/api/comment-rules/" + id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(val) });
       },
     });
     ["em-mode", "em-kind", "em-acc", "em-compose-mode", "em-ai-preset", "em-ai-channel", "em-match-mode", "em-comment-scope", "em-interval"].forEach(idd => { const el = $(idd); if (el) enhanceSelect(el); });
   }).then(async val => {
     if (!val) return;
-    toast("规则已更新", "ok"); refreshCommentRules();
+    toast("Rule updated", "ok"); refreshCommentRules();
   });
 }
 async function duplicateRule(id) {
   const r = AC_RULES.find(x => x.id === id); if (!r) return;
   const pfAccs = ACCOUNTS.filter(a => a.platform === r.platform);
   const targetAcc = await uiSelect({
-    title: `复制规则「${r.name}」`,
-    hint: "选择新规则绑定的账号（支持快速复制到同平台其他账号，新规则默认关闭）。",
+    title: `Copy rule 「${r.name}」`,
+    hint: "Select the account to bind the new rule to (you can quickly copy it to other accounts on the same platform; new rules are disabled by default).",
     value: String(r.account_id || (pfAccs[0]?.id || "")),
-    options: pfAccs.map(a => ({ value: String(a.id), label: `${a.nickname || `账号 #${a.id}`}${a.id === r.account_id ? "（当前账号）" : ""}` })),
+    options: pfAccs.map(a => ({ value: String(a.id), label: `${a.nickname || `Account #${a.id}`}${a.id === r.account_id ? "(Current account)" : ""}` })),
   });
   if (!targetAcc) return;
   try {
@@ -16910,9 +16910,9 @@ async function duplicateRule(id) {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ account_id: Number(targetAcc) }),
     });
-    toast("规则已复制（默认关闭）✓", "ok");
+    toast("Rule duplicated (off by default)✓", "ok");
     refreshCommentRules();
-  } catch (e) { toast("复制失败：" + e.message, "err"); }
+  } catch (e) { toast("Copy failed: " + e.message, "err"); }
 }
 async function refreshCommentRules() {
   const isCurrent = beginViewRequest("comment-rules");
@@ -16938,46 +16938,46 @@ async function refreshCommentRules() {
       `<span class="pill ${acUsesAi(cm) ? "downloading" : "skipped"} bare" style="font-size:10px">${esc(AC_COMPOSE_T[cm] || cm)}</span>`,
       presetName ? `<span class="pill bare" style="font-size:10px">${esc(presetName)}</span>` : "",
       r.require_review
-        ? `<span class="pill pending bare" style="font-size:10px">草稿审核</span>`
+        ? `<span class="pill pending bare" style="font-size:10px">Draft review</span>`
         : (r.platform === "xhs" && xhsLocked)
-          ? `<span class="pill downloading bare" style="font-size:10px" title="该规则未勾选审核，但正被小红书全局设置强制转草稿">${policy.xhs_manual_only ? "全局仅存草稿" : "全局强制先审"}</span>`
+          ? `<span class="pill downloading bare" style="font-size:10px" title="Review is unchecked for this rule, but Xiaohongshu global settings are forcing it to drafts.">${policy.xhs_manual_only ? "Globally save drafts only" : "Globally force review before posting"}</span>`
           : "",
-      (r.include_keywords?.length) ? `<span class="pill bare" style="font-size:10px">含 ${r.include_keywords.length} 词</span>` : "",
+      (r.include_keywords?.length) ? `<span class="pill bare" style="font-size:10px">Includes ${r.include_keywords.length} Words</span>` : "",
       (r.comment_scope && r.comment_scope !== "all" && r.mode === "auto_reply") ? `<span class="pill bare" style="font-size:10px">${esc(AC_SCOPE_T[r.comment_scope] || r.comment_scope)}</span>` : "",
     ].filter(Boolean).join("");
-    const capTxt = r.daily_cap > 0 ? `${r.daily_cap}/日` : "不限(随风控)";
+    const capTxt = r.daily_cap > 0 ? `${r.daily_cap}/day` : "Unlimited (follows risk control)";
     return `<tr>
       <td><b>${esc(r.name)}</b><div class="ac-rule-meta">${badges}</div></td>
       <td>${AC_MODE_T[r.mode] || r.mode}</td>
       <td class="wrap" style="max-width:180px">${AC_KIND_T[r.target_kind] || r.target_kind}${tgt ? `<div class="mut">${tgt}</div>` : ""}</td>
       <td>${esc(acc)}</td>
-      <td class="mut num">${esc(capTxt)} · ${Math.round(r.interval_seconds / 60)}分<div class="mut">单轮≤${r.max_per_run} · ≥${r.min_gap_seconds}s</div></td>
+      <td class="mut num">${esc(capTxt)} · ${Math.round(r.interval_seconds / 60)}min<div class="mut">Single round≤${r.max_per_run} · ≥${r.min_gap_seconds}s</div></td>
       <td class="mut num">${r.last_run_at ? new Date(r.last_run_at + "Z").toLocaleString() : "—"}${r.last_error ? ` <span class="warn-ic" title="${esc(r.last_error)}">${ic("i-info")}</span>` : ""}${autoRunHint(r.next_auto_run_at)}</td>
-      <td><span class="pill ${r.enabled ? "done" : "paused"}">${r.enabled ? "运行中" : "已停用"}</span></td>
+      <td><span class="pill ${r.enabled ? "done" : "paused"}">${r.enabled ? "Running" : "Disabled"}</span></td>
       <td class="acttd">
-        <button class="ghost sm" onclick="previewRule(${r.id})">试跑预览</button>
-        <button class="ghost sm" onclick="editRule(${r.id})">编辑</button>
-        <button class="ghost sm" onclick="duplicateRule(${r.id})">复制</button>
-        <button class="ghost sm" onclick="toggleRule(${r.id}, ${r.enabled ? "false" : "true"})">${r.enabled ? "停用" : "启用"}</button>
-        <button class="ghost sm danger" onclick="delRule(${r.id})">${ic("i-trash")}删除</button>
+        <button class="ghost sm" onclick="previewRule(${r.id})">Dry-run preview</button>
+        <button class="ghost sm" onclick="editRule(${r.id})">Edit</button>
+        <button class="ghost sm" onclick="duplicateRule(${r.id})">Copy</button>
+        <button class="ghost sm" onclick="toggleRule(${r.id}, ${r.enabled ? "false" : "true"})">${r.enabled ? "Disable" : "Enable"}</button>
+        <button class="ghost sm danger" onclick="delRule(${r.id})">${ic("i-trash")}Delete</button>
       </td></tr>`;
-  }).join("") || empty(8, "暂无评论规则", "i-msg", "创建规则后可先「试跑预览」核对命中与文案，确认无误再启用。", "autocomment");
+  }).join("") || empty(8, "No comment rules yet", "i-msg", "After creating a rule, use “Trial Run” to preview matches and reply text, then enable it once everything looks right.", "autocomment");
 }
 async function toggleRule(id, en) {
-  try { await api("/api/comment-rules/" + id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: en }) }); toast(en ? "已启用" : "已停用", "ok"); refreshCommentRules(); }
-  catch (e) { toast("操作失败:" + e.message, "err"); }
+  try { await api("/api/comment-rules/" + id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: en }) }); toast(en ? "Enabled" : "Disabled", "ok"); refreshCommentRules(); }
+  catch (e) { toast("Operation failed:" + e.message, "err"); }
 }
 async function previewRule(id) {
   const btn = evtBtn();
   const rule = AC_RULES.find(x => x.id === id);
-  toast("正在试跑预览（不会写入队列或发送评论），可能需十余秒…", "info", 8000);
+  toast("Running trial preview (won't write to the queue or post comments); may take 10+ seconds…", "info", 8000);
   let res = null;
-  await withBusy(btn, "预览中", async () => {
+  await withBusy(btn, "Previewing", async () => {
     try { res = await api(`/api/comment-rules/${id}/preview?limit=8`, { method: "POST" }); }
-    catch (e) { toast("预览失败：" + e.message, "err", 7000); }
+    catch (e) { toast("Preview failed: " + e.message, "err", 7000); }
   });
   if (!res) return;
-  if (!res.ok) { toast("预览未通过：" + (res.error || "未知原因"), "err", 8000); return; }
+  if (!res.ok) { toast("Preview check failed: " + (res.error || "Unknown reason"), "err", 8000); return; }
 
   const items = res.items || [];
   const ep = res.effective_policy || {};
@@ -16989,31 +16989,31 @@ async function previewRule(id) {
       <div class="stack" style="gap:10px">
         <div class="ac-policy-strip" data-state="${(res.ai_warning || forcedByGlobal) ? "warn" : "ok"}">
           <div class="ac-policy-copy">
-            <b>发现 ${res.candidates || 0} 个候选 · 本次命中 ${items.length} 条（纯预览，未发任何评论）</b>
-            <p>${esc(res.note || "所有候选均已按当前筛选与去重条件过滤。")}${res.ai_warning ? ` ⚠️ ${esc(res.ai_warning)}` : ""}</p>
+            <b>Found ${res.candidates || 0}  candidates · $ hits this time{items.length}  (preview only, no comments posted)</b>
+            <p>${esc(res.note || "All candidates have been filtered by the current filter and dedup criteria.")}${res.ai_warning ? ` ⚠️ ${esc(res.ai_warning)}` : ""}</p>
           </div>
         </div>
         ${forcedByGlobal && !(rule && rule.require_review) ? `<div class="ac-lock-notice">
-          <span>${ep.xhs_manual_only ? "当前小红书评论通道为「仅保存草稿」，正式运行也只会保存草稿。" : "本规则未勾选审核，但「设置 → 采集与运行」已开启小红书全局强制先审，因此仍会先入草稿。"}</span>
-          <button type="button" class="ghost sm" id="ac-prev-open-engine">${ep.xhs_manual_only ? "去修改发送方式 →" : "去关闭全局强制先审 →"}</button>
+          <span>${ep.xhs_manual_only ? "The current Xiaohongshu comment channel is \"Save Draft Only\"; even in formal runs, only drafts are saved." : "This rule has review unchecked, but \"Settings → \"Collection & Operation\" has enabled Xiaohongshu global forced pre-review, so items will still go to drafts first."}</span>
+          <button type="button" class="ghost sm" id="ac-prev-open-engine">${ep.xhs_manual_only ? "Go change the send method →" : "Go disable global forced pre-review →"}</button>
         </div>` : ""}
         ${items.length ? `<div class="ac-preview-list">${items.map(it => {
-          const [srcLabel, srcCls] = AC_SRC_META[it.content_source] || ["模板", ""];
+          const [srcLabel, srcCls] = AC_SRC_META[it.content_source] || ["Template", ""];
           return `<div class="ac-preview-item">
             <div class="ac-preview-meta">
               <code>${esc((it.aweme_id || "").slice(0, 20))}</code>
               ${it.target_nick ? `<span>@${esc(it.target_nick)}</span>` : ""}
               <span class="ac-src-tag ${srcCls}">${esc(srcLabel)}</span>
-              <span class="pill ${it.would_status === "draft" ? "downloading" : "pending"} bare" style="font-size:10px">${it.would_status === "draft" ? "正式运行将入草稿" : "正式运行将直接排队"}</span>
+              <span class="pill ${it.would_status === "draft" ? "downloading" : "pending"} bare" style="font-size:10px">${it.would_status === "draft" ? "Production runs will be saved as drafts" : "Production runs will be queued directly"}</span>
             </div>
-            ${it.work_desc ? `<div class="mut" style="font-size:11px">作品：${esc(it.work_desc.slice(0, 90))}</div>` : ""}
-            <div class="ac-task-origin"><b>对方内容：</b>${esc(it.source_text || "（无正文）")}</div>
-            <div class="ac-task-reply${it.content ? "" : " empty-reply"}"><b>拟发文案：</b>${esc(it.content || "（空草稿，需人工补充）")}</div>
-            ${it.ai_error ? `<div class="mut" style="color:var(--warn);font-size:11px">AI 提示：${esc(it.ai_error)}</div>` : ""}
+            ${it.work_desc ? `<div class="mut" style="font-size:11px">Post: ${esc(it.work_desc.slice(0, 90))}</div>` : ""}
+            <div class="ac-task-origin"><b>Their content:</b>${esc(it.source_text || "(No body text)")}</div>
+            <div class="ac-task-reply${it.content ? "" : " empty-reply"}"><b>Draft caption:</b>${esc(it.content || "(Empty draft; needs manual completion)")}</div>
+            ${it.ai_error ? `<div class="mut" style="color:var(--warn);font-size:11px">AI tip: ${esc(it.ai_error)}</div>` : ""}
           </div>`;
-        }).join("")}</div>` : `<div class="empty"><div class="empty-t">本次未命中可生成的目标</div><div class="empty-sub">${esc(res.note || "可检查关键词筛选或近期作品范围")}</div></div>`}
+        }).join("")}</div>` : `<div class="empty"><div class="empty-t">No eligible targets matched this run</div><div class="empty-sub">${esc(res.note || "Check keyword filters or the recent posts range")}</div></div>`}
         ${items.length && !willReview ? `<div style="display:flex;justify-content:flex-end;gap:8px;padding-top:4px">
-          <button type="button" class="ghost sm" id="ac-prev-run-draft">本次仅存草稿待审</button>
+          <button type="button" class="ghost sm" id="ac-prev-run-draft">Saved as draft pending review this time</button>
         </div>` : ""}
       </div>`;
     if ($("ac-prev-run-draft")) {
@@ -17022,8 +17022,8 @@ async function previewRule(id) {
     if ($("ac-prev-open-engine")) {
       $("ac-prev-open-engine").onclick = () => { openAcEngineReviewSettings(ep); };
     }
-    _uiOpen(`试跑预览 · ${rule ? rule.name : "#" + id}`, "仅抓取与生成样例，不写入队列也不发送。确认满意后再执行本轮。", {
-      okText: items.length ? (willReview ? (res.manual_only ? "生成人工发布草稿" : "生成草稿待审") : "按规则正式执行一轮") : "关闭",
+    _uiOpen(`Dry-run preview · ${rule ? rule.name : "#" + id}`, "Fetches and generates samples only; nothing is written to the queue or sent. Run this round after confirming you're satisfied.", {
+      okText: items.length ? (willReview ? (res.manual_only ? "Generate manual posting draft" : "Generate draft for review") : "Run one official round by the rules") : "Close",
       wide: true,
       icon: "i-sparkles",
     });
@@ -17032,19 +17032,19 @@ async function previewRule(id) {
   await runRule(id, action === "draft");
 }
 async function runRule(id, asDraft = false) {
-  toast(asDraft ? "正在生成草稿待审…" : "正在正式执行规则…", "info", 8000);
+  toast(asDraft ? "Generating draft for review…" : "Executing rules for real…", "info", 8000);
   try {
     const r = await api(`/api/comment-rules/${id}/run-now${asDraft ? "?as_draft=true" : ""}`, { method: "POST" });
-    if (!r.ok) toast("未生成:" + (r.error || ""), "err", 7000);
-    else if (r.created > 0) toast(`已生成 ${r.created} 条${r.manual_only ? "人工发布草稿" : r.review ? "待审草稿" : "待发任务"}（发现 ${r.candidates} 个目标）`, "ok", 6000);
-    else toast(`发现 ${r.candidates} 个目标，生成 0 条` + (r.note ? `：${r.note}` : ""), "info", 9000);
-  } catch (e) { toast("执行失败:" + e.message, "err"); }
+    if (!r.ok) toast("Not generated:" + (r.error || ""), "err", 7000);
+    else if (r.created > 0) toast(`Generated ${r.created} items${r.manual_only ? "Manual draft publishing" : r.review ? "Drafts pending review" : "Pending tasks"}(Found ${r.candidates}  targets)`, "ok", 6000);
+    else toast(`Found ${r.candidates}  targets, generated 0 items` + (r.note ? `：${r.note}` : ""), "info", 9000);
+  } catch (e) { toast("Execution failed:" + e.message, "err"); }
   refreshCommentRules(); refreshCommentTasks();
 }
 async function delRule(id) {
-  if (!await uiConfirm({ title: "删除规则", message: "删除该规则及其未发送任务?", okText: "删除", danger: true })) return;
-  try { await api("/api/comment-rules/" + id, { method: "DELETE" }); toast("已删除", "ok"); refreshCommentRules(); refreshCommentTasks(); }
-  catch (e) { toast("删除失败:" + e.message, "err"); }
+  if (!await uiConfirm({ title: "Delete rule", message: "Delete this rule and its unsent tasks?", okText: "Delete", danger: true })) return;
+  try { await api("/api/comment-rules/" + id, { method: "DELETE" }); toast("Deleted", "ok"); refreshCommentRules(); refreshCommentTasks(); }
+  catch (e) { toast("Failed to delete:" + e.message, "err"); }
 }
 function acIsRemovableTask(t) {
   return Boolean(t && !["doing", "uncertain"].includes(t.status));
@@ -17069,18 +17069,18 @@ function syncAcTaskSelectionBar() {
   const finishedCnt = selectedRows.filter(t => ["done", "canceled"].includes(t.status)).length;
   if (info) {
     const parts = [];
-    if (draftCnt) parts.push(`草稿 ${draftCnt}`);
-    if (finishedCnt) parts.push(`已结束 ${finishedCnt}`);
+    if (draftCnt) parts.push(`Draft ${draftCnt}`);
+    if (finishedCnt) parts.push(`Ended ${finishedCnt}`);
     const otherCnt = selectedRows.length - draftCnt - finishedCnt;
-    if (otherCnt > 0) parts.push(`其他 ${otherCnt}`);
-    info.textContent = `已选择 ${selectedRows.length} 条任务${parts.length ? `（${parts.join(" · ")}）` : ""}`;
+    if (otherCnt > 0) parts.push(`Other ${otherCnt}`);
+    info.textContent = `Selected ${selectedRows.length} tasks${parts.length ? `（${parts.join(" · ")}）` : ""}`;
   }
   const approveBtn = $("ac-sel-approve-btn");
   if (approveBtn) approveBtn.hidden = draftReadyCnt === 0;
   const cancelBtn = $("ac-sel-cancel-btn");
   if (cancelBtn) cancelBtn.hidden = cancelableCnt === 0;
   const delBtn = $("ac-sel-delete-btn");
-  if (delBtn) delBtn.innerHTML = `${ic("i-trash")}批量删除${selectedRows.length ? `（${selectedRows.length}）` : ""}`;
+  if (delBtn) delBtn.innerHTML = `${ic("i-trash")}Batch delete${selectedRows.length ? `（${selectedRows.length}）` : ""}`;
 
   const allChk = $("ac-task-check-all");
   if (allChk) {
@@ -17130,7 +17130,7 @@ async function refreshCommentTasks() {
   if ($("ac-draft-bar")) {
     $("ac-draft-bar").style.display = drafts.length ? "flex" : "none";
     if (drafts.length) {
-      $("ac-draft-count").textContent = `有 ${drafts.length} 条草稿待审核（可发送 ${readyDrafts.length} 条${emptyDrafts ? ` · ${emptyDrafts} 条 AI 失败空草稿待编辑/重写` : ""}）`;
+      $("ac-draft-count").textContent = `Has ${drafts.length} drafts pending review (sendable ${readyDrafts.length} items${emptyDrafts ? ` · ${emptyDrafts} items with failed AI empty drafts pending edit/rewrite` : ""}）`;
     }
   }
   renderCommentTaskRows();
@@ -17147,11 +17147,11 @@ function renderCommentTaskRows() {
     if (!AC_TASKS.length && !dbTotal) {
       $("ac-task-count").textContent = "";
     } else if (query) {
-      $("ac-task-count").textContent = `匹配 ${filtered.length} / 已加载 ${AC_TASKS.length}${dbTotal > AC_TASKS.length ? `（总计 ${fmtNum(dbTotal)}）` : ""}`;
+      $("ac-task-count").textContent = `Match ${filtered.length} / Loaded ${AC_TASKS.length}${dbTotal > AC_TASKS.length ? `(Total ${fmtNum(dbTotal)}）` : ""}`;
     } else if (dbTotal > AC_TASKS.length) {
-      $("ac-task-count").textContent = `显示最新 ${AC_TASKS.length} / 共 ${fmtNum(dbTotal)} 条`;
+      $("ac-task-count").textContent = `Show latest ${AC_TASKS.length} / Total ${fmtNum(dbTotal)} items`;
     } else {
-      $("ac-task-count").textContent = `共 ${fmtNum(filtered.length)} 条`;
+      $("ac-task-count").textContent = `Total ${fmtNum(filtered.length)} items`;
     }
   }
   $("ac-task-table").innerHTML = filtered.map(t => {
@@ -17159,116 +17159,116 @@ function renderCommentTaskRows() {
     const editable = isDraft || canSend;
     const selectable = acIsRemovableTask(t);
     const checked = AC_SELECTED_TASKS.has(t.id);
-    const accName = (ACCOUNTS.find(a => a.id === t.account_id) || {}).nickname || (t.account_id ? `账号 #${t.account_id}` : "");
+    const accName = (ACCOUNTS.find(a => a.id === t.account_id) || {}).nickname || (t.account_id ? `Account #${t.account_id}` : "");
     const [srcLabel, srcCls] = AC_SRC_META[t.content_source] || (t.content_source ? [t.content_source, ""] : ["", ""]);
     const hasContent = Boolean((t.content || "").trim());
     return `<tr data-ac-id="${t.id}"${checked ? ' class="is-selected"' : ""}>
-    <td class="task-check-cell"><input type="checkbox" ${selectable ? "" : "disabled"} ${checked ? "checked" : ""} onchange="onAcTaskSelect(${t.id}, this.checked)" aria-label="选择任务 #${t.id}"></td>
+    <td class="task-check-cell"><input type="checkbox" ${selectable ? "" : "disabled"} ${checked ? "checked" : ""} onchange="onAcTaskSelect(${t.id}, this.checked)" aria-label="Select task #${t.id}"></td>
     <td class="wrap"><div class="ac-task-pair">
-      ${(t.target_text || t.work_desc) ? `<div class="ac-task-origin">${t.target_text ? `<b>${t.target_comment_id ? "对方评论：" : "目标作品："}</b>${esc(t.target_text)}` : ""}${t.work_desc && t.work_desc !== t.target_text ? `<div style="margin-top:2px;opacity:.85">作品：${esc(t.work_desc.slice(0, 70))}</div>` : ""}</div>` : ""}
-      <div class="ac-task-reply${hasContent ? "" : " empty-reply"}">${hasContent ? esc(t.content) : "（文案为空，请点击「AI 重写」或「编辑」补充）"}</div>
+      ${(t.target_text || t.work_desc) ? `<div class="ac-task-origin">${t.target_text ? `<b>${t.target_comment_id ? "Their comment:" : "Target post:"}</b>${esc(t.target_text)}` : ""}${t.work_desc && t.work_desc !== t.target_text ? `<div style="margin-top:2px;opacity:.85">Post: ${esc(t.work_desc.slice(0, 70))}</div>` : ""}</div>` : ""}
+      <div class="ac-task-reply${hasContent ? "" : " empty-reply"}">${hasContent ? esc(t.content) : "(Caption is empty; click \"AI Rewrite\" or \"Edit\" to fill it in)"}</div>
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
         ${srcLabel ? `<span class="ac-src-tag ${srcCls}"${t.ai_error ? ` title="${esc(t.ai_error)}"` : ""}>${esc(srcLabel)}</span>` : ""}
         ${t.ai_error ? `<span class="mut" style="font-size:11px;color:var(--warn)" title="${esc(t.ai_error)}">${esc(t.ai_error.slice(0, 48))}</span>` : ""}
       </div>
     </div></td>
     <td><code title="${esc(t.aweme_id || "")}">${esc((t.aweme_id || "—").slice(0, 18))}</code>${accName ? `<div class="mut">${esc(accName)}</div>` : ""}</td>
-    <td>${t.target_comment_id ? "回复 " + esc(t.target_nick || "") : "顶层评论"}</td>
-    <td class="mut num">${t.scheduled_at ? new Date(t.scheduled_at + "Z").toLocaleString() : "尽快"}${t.next_allowed_at ? `<div class="mut" title="预约保持不变，同时等待风控间隔结束">风控最早 ${esc(riskTime(t.next_allowed_at))}</div>` : ""}</td>
-    <td class="mut">${t.method === "browser" ? "浏览器页面" : t.method === "api" ? "API 兼容模式" : t.method === "manual" ? "人工草稿" : "—"}</td>
+    <td>${t.target_comment_id ? "Reply " + esc(t.target_nick || "") : "Top-level comment"}</td>
+    <td class="mut num">${t.scheduled_at ? new Date(t.scheduled_at + "Z").toLocaleString() : "ASAP"}${t.next_allowed_at ? `<div class="mut" title="Reservation stays unchanged while waiting for the risk-control interval to end">Risk control earliest at ${esc(riskTime(t.next_allowed_at))}</div>` : ""}</td>
+    <td class="mut">${t.method === "browser" ? "Browser page" : t.method === "api" ? "API compatibility mode" : t.method === "manual" ? "Manual draft" : "—"}</td>
     <td><span class="pill ${AC_TASK_PILL[t.status] || "pending"}">${AC_TASK_ST[t.status] || t.status}</span>${t.error ? ` <span class="warn-ic" title="${esc(t.error)}">${ic("i-info")}</span>` : ""}</td>
     <td class="acttd">
-      ${isDraft && hasContent ? `<button class="sm" onclick="approveTask(${t.id})">通过</button>` : ""}
-      ${editable ? `<button class="ghost sm" onclick="regenerateTask(${t.id})">AI 重写</button>` : ""}
-      ${editable ? `<button class="ghost sm" onclick="editTaskContent(${t.id})">编辑</button>` : ""}
-      ${canSend && hasContent ? `<button class="ghost sm" onclick="runTask(${t.id})">立即发</button>` : ""}
-      ${editable ? `<button class="ghost sm" onclick="cancelTask(${t.id})">${isDraft ? "弃用" : "取消"}</button>` : ""}
-      ${t.status === "uncertain" ? `<button class="ghost sm" onclick="resolveTaskResult('comments',${t.id})">核对结果</button>` : t.status !== "doing" ? `<button class="ghost sm danger" onclick="delTask(${t.id})">${ic("i-trash")}删除</button>` : ""}
+      ${isDraft && hasContent ? `<button class="sm" onclick="approveTask(${t.id})">Via</button>` : ""}
+      ${editable ? `<button class="ghost sm" onclick="regenerateTask(${t.id})">AI Rewrite</button>` : ""}
+      ${editable ? `<button class="ghost sm" onclick="editTaskContent(${t.id})">Edit</button>` : ""}
+      ${canSend && hasContent ? `<button class="ghost sm" onclick="runTask(${t.id})">Post now</button>` : ""}
+      ${editable ? `<button class="ghost sm" onclick="cancelTask(${t.id})">${isDraft ? "Deprecated" : "Cancel"}</button>` : ""}
+      ${t.status === "uncertain" ? `<button class="ghost sm" onclick="resolveTaskResult('comments',${t.id})">Verification result</button>` : t.status !== "doing" ? `<button class="ghost sm danger" onclick="delTask(${t.id})">${ic("i-trash")}Delete</button>` : ""}
     </td></tr>`;
-  }).join("") || empty(8, query ? "没有匹配的评论任务" : "暂无评论任务", "i-msg", query ? "调整搜索词或清除筛选" : "启用规则或点「试跑预览」后，这里会出现待审与待发评论");
+  }).join("") || empty(8, query ? "No matching comment tasks" : "No comment tasks", "i-msg", query ? "Adjust search terms or clear filters" : "After enabling rules or clicking \"Trial Run Preview\", comments pending review and pending posting will appear here");
   syncAcTaskSelectionBar();
 }
 async function regenerateTask(id) {
   const btn = evtBtn();
-  await withBusy(btn, "重写中", async () => {
+  await withBusy(btn, "Rewriting", async () => {
     try {
       await api(`/api/comment-tasks/${id}/regenerate`, { method: "POST" });
-      toast("已用 AI 生成新文案 ✓", "ok");
+      toast("Generated new copy with AI ✓", "ok");
       refreshCommentTasks();
-    } catch (e) { toast("AI 重写失败：" + e.message, "err", 7000); }
+    } catch (e) { toast("AI rewrite failed: " + e.message, "err", 7000); }
   });
 }
 async function approveTask(id) {
-  try { await api("/api/comment-tasks/" + id + "/approve", { method: "POST" }); toast("已通过,转入待发队列", "ok"); refreshCommentTasks(); }
-  catch (e) { toast("操作失败:" + e.message, "err"); }
+  try { await api("/api/comment-tasks/" + id + "/approve", { method: "POST" }); toast("Passed, moved to pending-publish queue", "ok"); refreshCommentTasks(); }
+  catch (e) { toast("Operation failed:" + e.message, "err"); }
 }
 async function approveSelectedDrafts() {
   const platform = PLATFORM;
   const ids = AC_TASKS.filter(t => AC_SELECTED_TASKS.has(t.id) && t.status === "draft" && (t.content || "").trim()).map(t => t.id);
-  if (!ids.length) { toast("所选任务中没有可发送的非空草稿", "info"); return; }
-  if (!await uiConfirm({ title: "批量通过所选草稿", message: `通过已选的 ${ids.length} 条草稿？通过后引擎按风控上限与最小间隔陆续发出。`, okText: "确认通过" })) return;
+  if (!ids.length) { toast("No non-empty drafts to send among the selected tasks", "info"); return; }
+  if (!await uiConfirm({ title: "Bulk approve selected drafts", message: `Via the selected ${ids.length} drafts? Once approved, the engine will send them out gradually according to risk-control limits and minimum intervals.`, okText: "Confirm approval" })) return;
   try {
     const r = await api("/api/comment-tasks/batch-approve", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, platform }) });
     ids.forEach(id => AC_SELECTED_TASKS.delete(id));
-    toast(`已通过 ${r.approved} 条`, "ok"); refreshCommentTasks();
-  } catch (e) { toast("操作失败:" + e.message, "err"); }
+    toast(`Passed ${r.approved} items`, "ok"); refreshCommentTasks();
+  } catch (e) { toast("Operation failed:" + e.message, "err"); }
 }
 async function cancelSelectedTasks() {
   const ids = AC_TASKS.filter(t => AC_SELECTED_TASKS.has(t.id) && ["draft", "pending", "failed"].includes(t.status)).map(t => t.id);
   if (!ids.length) return;
-  if (!await uiConfirm({ title: "批量弃用/取消", message: `确认取消已选的 ${ids.length} 条任务？`, okText: "确认取消", danger: true })) return;
+  if (!await uiConfirm({ title: "Bulk deprecate/cancel", message: `Are you sure you want to cancel the selected $?{ids.length} tasks?`, okText: "Confirm cancellation", danger: true })) return;
   try {
     const r = await api("/api/comment-tasks/batch-cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
     ids.forEach(id => AC_SELECTED_TASKS.delete(id));
-    toast(`已取消 ${r.canceled} 条`, "ok"); refreshCommentTasks();
-  } catch (e) { toast("操作失败:" + e.message, "err"); }
+    toast(`Canceled ${r.canceled} items`, "ok"); refreshCommentTasks();
+  } catch (e) { toast("Operation failed:" + e.message, "err"); }
 }
 async function approveAllDrafts() {
   const platform = PLATFORM;
   const ids = AC_TASKS.filter(t => t.status === "draft" && (t.content || "").trim()).map(t => t.id);
-  if (!ids.length) { toast("当前没有可发送的非空草稿（空草稿请先编辑或 AI 重写）", "info"); return; }
-  if (!await uiConfirm({ title: "审核当前列表草稿", message: `通过当前列表中 ${PF_NAME[platform] || platform} 的 ${ids.length} 条可发草稿？通过后引擎按每账号每日上限和最小间隔陆续发出。`, okText: "通过这些草稿" })) return;
-  try { const r = await api("/api/comment-tasks/batch-approve", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, platform }) }); toast(`已通过 ${r.approved} 条`, "ok"); refreshCommentTasks(); }
-  catch (e) { toast("操作失败:" + e.message, "err"); }
+  if (!ids.length) { toast("No non-empty drafts available to send (edit empty drafts first or rewrite them with AI)", "info"); return; }
+  if (!await uiConfirm({ title: "Review drafts in current list", message: `Via $ in the current list{PF_NAME[platform] || platform} 's ${ids.length} publishable drafts? Once approved, the engine will send them out gradually according to per-account daily limits and minimum intervals.`, okText: "Via these drafts" })) return;
+  try { const r = await api("/api/comment-tasks/batch-approve", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, platform }) }); toast(`Passed ${r.approved} items`, "ok"); refreshCommentTasks(); }
+  catch (e) { toast("Operation failed:" + e.message, "err"); }
 }
 async function editTaskContent(id) {
   const t = AC_TASKS.find(x => x.id === id); if (!t) return;
-  const originHint = t.target_text ? `对方原文：「${t.target_text.slice(0, 120)}」` : "保存只更新文案，不会发送评论。";
-  const v = await uiPrompt({ title: "编辑评论文案", hint: originHint, value: t.content || "", multiline: true, rows: 3,
+  const originHint = t.target_text ? `Their original text: "${t.target_text.slice(0, 120)}」` : "Saving only updates the copy; no comments will be sent.";
+  const v = await uiPrompt({ title: "Edit comment text", hint: originHint, value: t.content || "", multiline: true, rows: 3,
     submit: value => {
-      if (!value.trim()) uiEditorError("文案不能为空", "ui-inp");
+      if (!value.trim()) uiEditorError("Copy cannot be empty", "ui-inp");
       return api("/api/comment-tasks/" + id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: value.trim() }) });
     },
   });
   if (v === null) return;
-  toast("文案已更新", "ok"); refreshCommentTasks();
+  toast("Copy updated", "ok"); refreshCommentTasks();
 }
 async function runTask(id) {
   const btn = evtBtn();
-  toast("发送中…正在开浏览器发评论(有头窗口会弹出)", "info", 8000);
-  await withBusy(btn, "发送中", async () => {
-    try { const r = await api("/api/comment-tasks/" + id + "/run-now", { method: "POST" }); toast(r.ok ? "已发送 ✓" : "未成功:" + (r.error || ""), r.ok ? "ok" : "err", 7000); }
-    catch (e) { toast("发送失败:" + e.message, "err"); }
+  toast("Sending… opening browser to post comment (headed window will pop up)", "info", 8000);
+  await withBusy(btn, "Sending", async () => {
+    try { const r = await api("/api/comment-tasks/" + id + "/run-now", { method: "POST" }); toast(r.ok ? "Sent ✓" : "Failed:" + (r.error || ""), r.ok ? "ok" : "err", 7000); }
+    catch (e) { toast("Send failed:" + e.message, "err"); }
   });
   refreshCommentTasks();
 }
 async function cancelTask(id) {
-  try { await api("/api/comment-tasks/" + id + "/cancel", { method: "POST" }); AC_SELECTED_TASKS.delete(id); toast("已取消", "ok"); refreshCommentTasks(); }
-  catch (e) { toast("操作失败:" + e.message, "err"); }
+  try { await api("/api/comment-tasks/" + id + "/cancel", { method: "POST" }); AC_SELECTED_TASKS.delete(id); toast("Canceled", "ok"); refreshCommentTasks(); }
+  catch (e) { toast("Operation failed:" + e.message, "err"); }
 }
 async function delTask(id) {
-  if (!await uiConfirm({ title: "删除评论任务", message: "确认从列表清理这条评论任务吗？已发送记录会自动归档以保留当日限额与去重保护。", okText: "确认清理", danger: true })) return;
+  if (!await uiConfirm({ title: "Delete comment task", message: "Are you sure you want to clear this comment task from the list? Sent records will be archived automatically to preserve daily limits and deduplication protection.", okText: "Confirm cleanup", danger: true })) return;
   try {
     await api("/api/comment-tasks/" + id, { method: "DELETE" });
     AC_SELECTED_TASKS.delete(id);
-    toast("已清理", "ok");
+    toast("Cleaned", "ok");
     await refreshCommentTasks();
     refreshTaskQueueBadge();
-  } catch (e) { toast("删除失败:" + e.message, "err"); }
+  } catch (e) { toast("Failed to delete:" + e.message, "err"); }
 }
 async function batchDeleteSelectedAcTasks() {
   const selected = AC_TASKS.filter(t => AC_SELECTED_TASKS.has(t.id) && acIsRemovableTask(t));
-  if (!selected.length) { toast("请先勾选要删除的任务", "info"); return; }
+  if (!selected.length) { toast("Select the tasks to delete first", "info"); return; }
   const ids = selected.map(t => t.id);
   const doneCnt = selected.filter(t => t.status === "done").length;
   const pendingCnt = selected.filter(t => t.status === "pending").length;
@@ -17280,21 +17280,21 @@ async function batchDeleteSelectedAcTasks() {
     $("ui-body").innerHTML = `
       <div class="stack" style="gap:10px">
         <div class="cleanup-scope-banner">
-          <span>即将清理已选的 <b>${selected.length} 条</b>评论任务</span>
+          <span>About to clear the selected items <b>${selected.length} items</b>Comment task</span>
           <span>${esc(PF_NAME[PLATFORM] || PLATFORM)}</span>
         </div>
-        ${pendingCnt > 0 ? `<div class="cleanup-guard-note">${ic("i-info")}<span>其中包含 <b>${pendingCnt} 条排队中任务</b>，清理后将取消发送计划。</span></div>` : ""}
-        ${doneCnt > 0 ? `<div class="cleanup-guard-note">${ic("i-info")}<span>其中 <b>${doneCnt} 条已发送记录</b>将自动归档隐藏，确保当日/每小时风控限额与去重保护不受影响。</span></div>` : ""}
+        ${pendingCnt > 0 ? `<div class="cleanup-guard-note">${ic("i-info")}<span>Including <b>${pendingCnt} queued tasks</b>, the send schedule will be canceled after cleanup.</span></div>` : ""}
+        ${doneCnt > 0 ? `<div class="cleanup-guard-note">${ic("i-info")}<span>Of which <b>${doneCnt} sent records</b>Will be auto-archived and hidden, ensuring daily/hourly risk-control limits and dedup protection are unaffected.</span></div>` : ""}
         ${nonDoneCnt > 0 ? `<label class="cleanup-check-row" for="ac-batch-keep-dedupe">
           <input type="checkbox" id="ac-batch-keep-dedupe" checked>
           <span class="cleanup-check-copy">
-            <b>保留去重保护（推荐）</b>
-            <small>归档隐藏这些未发送记录，避免启用中的规则在下一轮扫描时重新抓取同一批目标；取消勾选则会彻底移除，允许规则重新生成。</small>
+            <b>Keep dedup protection (recommended)</b>
+            <small>Archiving hides these unsent records so active rules won't re-fetch the same targets in the next scan; unchecking removes them entirely, allowing the rules to regenerate them.</small>
           </span>
         </label>` : ""}
       </div>`;
-    _uiOpen(`批量删除 ${selected.length} 条任务`, "正在发送或结果待确认的任务会自动跳过保护。", {
-      okText: "确认清理", danger: true, icon: "i-trash", busyText: "清理中",
+    _uiOpen(`Batch delete ${selected.length} tasks`, "Tasks that are sending or awaiting result confirmation are automatically skipped by protection.", {
+      okText: "Confirm cleanup", danger: true, icon: "i-trash", busyText: "Cleaning up",
       noticeText: "",
       submit: async val => {
         apiResult = await api("/api/comment-tasks/batch-delete", {
@@ -17311,7 +17311,7 @@ async function batchDeleteSelectedAcTasks() {
   const deleted = Number(apiResult.deleted || 0);
   const skipped = Number(apiResult.skipped || 0);
   toast(
-    `已清理 ${fmtNum(deleted)} 条任务${choice.keep_dedupe ? "（已保留去重保护）" : ""}${skipped ? `，自动跳过 ${fmtNum(skipped)} 条执行中/待确认任务` : ""}`,
+    `Cleaned ${fmtNum(deleted)} tasks${choice.keep_dedupe ? "(Dedup protection retained)" : ""}${skipped ? `, auto-skip ${fmtNum(skipped)} running/pending-confirmation tasks` : ""}`,
     skipped && !deleted ? "info" : "ok",
     5000,
   );
@@ -17325,39 +17325,39 @@ async function openAcClearModal() {
   try {
     stats = await api("/api/comment-tasks/stats?platform=" + encodeURIComponent(pf));
   } catch (e) {
-    toast("读取任务统计失败：" + e.message, "err");
+    toast("Failed to load task statistics:" + e.message, "err");
     return;
   }
   if (!stats || !stats.removable) {
-    toast(`${pfLabel}当前没有可清理的评论任务`, "info");
+    toast(`${pfLabel}No comment tasks available to clean up`, "info");
     return;
   }
   const scopes = [
     {
       value: "canceled_failed",
-      title: "已取消与失败任务",
+      title: "Canceled and failed tasks",
       count: Number(stats.canceled_failed || 0),
-      desc: "清理全部已弃用/取消与发送失败的淤积记录。",
+      desc: "Clean up all backlog records that are deprecated, canceled, or failed to send.",
     },
     {
       value: "finished",
-      title: "全部已结束记录（已发送 + 失败 + 已取消）",
+      title: "All finished records (sent + failed + canceled)",
       count: Number(stats.finished || 0),
-      desc: "一键清空历史记录，仅保留待审草稿与排队中任务；已发送记录自动归档保限额。",
+      desc: "One-click clear of history, keeping only pending-review drafts and queued tasks; sent records are auto-archived to preserve quota.",
     },
     {
       value: "draft",
-      title: "全部待审草稿",
+      title: "All drafts pending review",
       count: Number(stats.draft || 0),
-      desc: "清空积压的草稿待审任务，不影响已排队或历史记录。",
+      desc: "Clear backlogged draft tasks pending review; queued tasks and history are unaffected.",
     },
     {
       value: "all",
-      title: "全部可清理任务（草稿 + 排队中 + 历史）",
+      title: "All cleanable tasks (drafts + queued + history)",
       count: Number(stats.removable || 0),
       desc: stats.pending
-        ? `包含 ${stats.pending} 条排队中任务，清理后将取消发送计划（不触碰发送中/待确认任务）。`
-        : "清空当前平台全部非执行中任务记录。",
+        ? `Contains ${stats.pending} queued tasks; clearing them will cancel their send schedules (sending/pending-confirmation tasks are not affected).`
+        : "Clear all non-running task records for the current platform.",
       warn: Number(stats.pending || 0) > 0,
     },
   ];
@@ -17375,15 +17375,15 @@ async function openAcClearModal() {
     $("ui-body").innerHTML = `
       <div class="stack" style="gap:10px">
         <div class="cleanup-scope-banner">
-          <span>清理范围仅限当前平台：<b>${esc(pfLabel)}</b></span>
-          <span>可清理共 <b>${fmtNum(stats.removable)}</b> 条</span>
+          <span>Cleanup scope is limited to the current platform:<b>${esc(pfLabel)}</b></span>
+          <span>Total cleanable:  <b>${fmtNum(stats.removable)}</b> items</span>
         </div>
-        <div class="cleanup-scope-list" role="radiogroup" aria-label="选择清理范围">
+        <div class="cleanup-scope-list" role="radiogroup" aria-label="Select cleanup scope">
           ${scopes.map(s => `
             <label class="cleanup-scope-opt${s.count === 0 ? " is-disabled" : ""}">
               <input type="radio" name="ac-clear-scope" value="${esc(s.value)}"${s.value === defaultScope ? " checked" : ""}${s.count === 0 ? " disabled" : ""}>
               <span class="cleanup-scope-copy">
-                <span class="cleanup-scope-head"><b>${esc(s.title)}</b><span class="cleanup-scope-count">${fmtNum(s.count)} 条</span></span>
+                <span class="cleanup-scope-head"><b>${esc(s.title)}</b><span class="cleanup-scope-count">${fmtNum(s.count)} items</span></span>
                 <small${s.warn ? ' class="is-warn"' : ""}>${esc(s.desc)}</small>
               </span>
             </label>`).join("")}
@@ -17391,14 +17391,14 @@ async function openAcClearModal() {
         <label class="cleanup-check-row" for="ac-clear-keep-dedupe">
           <input type="checkbox" id="ac-clear-keep-dedupe" checked>
           <span class="cleanup-check-copy">
-            <b>保留去重与风控保护（推荐）</b>
-            <small>已发送记录始终自动归档以保留当日限额与去重；勾选时，未发送的草稿/取消/失败任务也会归档隐藏，防止启用中的规则下轮重新抓取同一批目标。</small>
+            <b>Keep dedup and risk-control protection (recommended)</b>
+            <small>Sent records are always auto-archived to preserve daily quotas and deduplication. When checked, unsent drafts/canceled/failed tasks are also archived and hidden, preventing active rules from re-scraping the same targets in the next round.</small>
           </span>
         </label>
-        ${stats.protected > 0 ? `<div class="cleanup-guard-note">${ic("i-info")}<span>已自动保护 <b>${fmtNum(stats.protected)} 条</b>「发送中 / 结果待确认」任务，本次清理不会触碰。</span></div>` : ""}
+        ${stats.protected > 0 ? `<div class="cleanup-guard-note">${ic("i-info")}<span>Auto-protected <b>${fmtNum(stats.protected)} items</b>Tasks in "Sending / Awaiting result confirmation" will not be touched by this cleanup.</span></div>` : ""}
       </div>`;
-    _uiOpen(`一键清理「任务与审核」`, `按状态批量清理 ${pfLabel} 的评论任务，列表与任务队列将同步更新。`, {
-      okText: "确认清理", danger: true, icon: "i-trash", busyText: "清理中",
+    _uiOpen(`One-click cleanup of "Tasks & Review"`, `Batch clean by status ${pfLabel} 's comment tasks; the list and task queue will update in sync.`, {
+      okText: "Confirm cleanup", danger: true, icon: "i-trash", busyText: "Cleaning up",
       noticeText: "",
       submit: async val => {
         apiResult = await api("/api/comment-tasks/clear", {
@@ -17415,7 +17415,7 @@ async function openAcClearModal() {
   const cleared = Number(apiResult.cleared || 0);
   const prot = Number(apiResult.skipped_protected || 0);
   toast(
-    `已清理 ${fmtNum(cleared)} 条评论任务${prot ? `（已自动保留 ${fmtNum(prot)} 条执行中/待确认任务）` : ""}`,
+    `Cleaned ${fmtNum(cleared)}  comments task ${prot ? `(Auto-kept ${fmtNum(prot)} running/pending-confirmation tasks)` : ""}`,
     "ok",
     5000,
   );
@@ -17426,7 +17426,7 @@ window.addEventListener("creatorhub:ai-config:updated", () => refreshAcPolicyMet
 window.addEventListener("creatorhub:ai-channels:updated", () => refreshAcPolicyMeta());
 window.addEventListener("creatorhub:engine-settings:updated", () => refreshAcPolicyMeta());
 
-// ─── 统一任务队列 ───
+// ─── Unified task queue ───
 let TASK_QUEUE_PAGE = 1;
 let TASK_QUEUE_PAGE_SIZE = 20;
 let TASK_QUEUE_PAGES = 1;
@@ -17436,14 +17436,14 @@ let TASK_QUEUE_BADGE_LOADING = false;
 const TASK_QUEUE_SELECTED = new Set();
 
 const TASK_QUEUE_RAW_STATUS = {
-  draft: "草稿待审", pending: "等待执行", running: "采集中", publishing: "发布中",
-  doing: "执行中", downloading: "下载中", done: "已完成", failed: "失败",
-  partial: "部分完成", uncertain: "结果待确认", canceled: "已取消", skipped: "已跳过",
+  draft: "Draft pending review", pending: "Waiting to execute", running: "Collecting", publishing: "Publishing",
+  doing: "Running", downloading: "Downloading", done: "Completed", failed: "Failed",
+  partial: "Partially completed", uncertain: "Result pending confirmation", canceled: "Canceled", skipped: "Skipped",
 };
 const TASK_QUEUE_STATE_META = {
-  pending: ["等待执行", "pending"], running: ["正在执行", "queue-running"],
-  blocked: ["风控延后", "queue-blocked"], failed: ["执行失败", "failed"],
-  completed: ["已完成", "queue-completed"],
+  pending: ["Waiting to execute", "pending"], running: ["Executing", "queue-running"],
+  blocked: ["Risk-control delay", "queue-blocked"], failed: ["Execution failed", "failed"],
+  completed: ["Completed", "queue-completed"],
 };
 
 function updateTaskQueuePlatformLabel() {
@@ -17453,12 +17453,12 @@ function updateTaskQueuePlatformLabel() {
   if (!select) return;
   if (GLOBAL_MODE) {
     const prev = select.value;
-    const opts = ['<option value="all">全部平台</option>']
+    const opts = ['<option value="all">All platforms</option>']
       .concat(Object.entries(PF_NAME).map(([pf, label]) => `<option value="${esc(pf)}">${esc(label)}</option>`));
     select.innerHTML = opts.join("");
     select.value = (prev === "all" || PF_NAME[prev]) ? prev : "all";
   } else {
-    select.innerHTML = `<option value="${esc(PLATFORM)}">当前平台（${esc(PF_NAME[PLATFORM] || PLATFORM)}）</option>`;
+    select.innerHTML = `<option value="${esc(PLATFORM)}">Current platform (${esc(PF_NAME[PLATFORM] || PLATFORM)}）</option>`;
     select.value = PLATFORM;
   }
   if (select._csSync) select._csSync();
@@ -17482,9 +17482,9 @@ function taskQueueDate(value) {
 
 function taskQueueSourceLabel(tab) {
   return ({
-    collections: "关键词采集", publish: "发布任务", autocomment: "评论任务",
-    hub: "账号管理", monitors: "主页作品监控",
-  })[tab] || "查看";
+    collections: "Keyword collection", publish: "Publish task", autocomment: "Comment task",
+    hub: "Account management", monitors: "Profile post monitoring",
+  })[tab] || "View";
 }
 
 function queueProgressTaskKey(item) {
@@ -17524,15 +17524,15 @@ function renderTaskQueueProgressHtml(item, liveTask = null) {
           : (item.state || "pending");
   const nextAt = p?.next_allowed_at || item.next_allowed_at;
   if (st === "blocked" && nextAt) {
-    const cd = prog?.fmtCountdown?.(nextAt) || "等待恢复";
-    const phase = p?.phase_label || "冷却中";
+    const cd = prog?.fmtCountdown?.(nextAt) || "Waiting to resume";
+    const phase = p?.phase_label || "Cooling down";
     return `<div class="queue-progress-cell"><div class="queue-progress-head"><span>${esc(phase)}</span></div><div class="queue-progress-meta progress-num" data-countdown-iso="${esc(nextAt)}">${esc(cd)}</div></div>`;
   }
   if (st === "running") {
     const det = !!(p && p.determinate && p.percent !== null && p.percent !== undefined && Number.isFinite(Number(p.percent)));
     const pct = det ? Math.max(0, Math.min(100, Math.round(Number(p.percent)))) : null;
     const bar = prog?.renderProgressBar
-      ? prog.renderProgressBar({ determinate: det, percent: pct, tone: "info", label: item.title || "执行进度", compact: true })
+      ? prog.renderProgressBar({ determinate: det, percent: pct, tone: "info", label: item.title || "Execution progress", compact: true })
       : `<div class="progress-track is-compact${det ? "" : " is-indeterminate"}"><div class="progress-fill" style="${det ? `width:${pct}%` : ""}"></div></div>`;
     const meta = [];
     if (p?.unit === "bytes" && Number(p.total) > 0) {
@@ -17544,49 +17544,49 @@ function renderTaskQueueProgressHtml(item, liveTask = null) {
     if (spd) meta.push(spd);
     const eta = p?.eta_seconds ? (prog?.fmtEta?.(p.eta_seconds) || "") : "";
     if (eta) meta.push(eta);
-    return `<div class="queue-progress-cell"><div class="queue-progress-head"><span title="${esc(p?.phase_label || "执行中")}">${esc(p?.phase_label || "执行中")}</span><b class="progress-num">${det ? `${pct}%` : "进行中"}</b></div>${bar}${meta.length ? `<div class="queue-progress-meta progress-num">${esc(meta.join(" · "))}</div>` : ""}</div>`;
+    return `<div class="queue-progress-cell"><div class="queue-progress-head"><span title="${esc(p?.phase_label || "Running")}">${esc(p?.phase_label || "Running")}</span><b class="progress-num">${det ? `${pct}%` : "In progress"}</b></div>${bar}${meta.length ? `<div class="queue-progress-meta progress-num">${esc(meta.join(" · "))}</div>` : ""}</div>`;
   }
   if (st === "completed") {
-    return `<div class="queue-progress-cell"><div class="queue-progress-meta">${esc(p?.phase_label || (item.status === "canceled" ? "已取消" : item.status === "skipped" ? "已跳过" : "100% · 已完成"))}</div></div>`;
+    return `<div class="queue-progress-cell"><div class="queue-progress-meta">${esc(p?.phase_label || (item.status === "canceled" ? "Canceled" : item.status === "skipped" ? "Skipped" : "100% · Completed"))}</div></div>`;
   }
   if (st === "failed") {
-    return `<div class="queue-progress-cell"><div class="queue-progress-meta" style="color:var(--danger)">${esc(p?.phase_label || "执行中断")}</div></div>`;
+    return `<div class="queue-progress-cell"><div class="queue-progress-meta" style="color:var(--danger)">${esc(p?.phase_label || "Execution interrupted")}</div></div>`;
   }
   if (p && p.determinate && Number.isFinite(Number(p.percent)) && Number(p.percent) > 0) {
     const pct = Math.max(0, Math.min(100, Math.round(Number(p.percent))));
     const bar = prog?.renderProgressBar
-      ? prog.renderProgressBar({ determinate: true, percent: pct, tone: "warn", label: item.title || "任务进度", compact: true })
+      ? prog.renderProgressBar({ determinate: true, percent: pct, tone: "warn", label: item.title || "Task Progress", compact: true })
       : `<div class="progress-track is-compact"><div class="progress-fill tone-warn" style="width:${pct}%"></div></div>`;
-    return `<div class="queue-progress-cell"><div class="queue-progress-head"><span>${esc(p.phase_label || "等待继续")}</span><b class="progress-num">${pct}%</b></div>${bar}</div>`;
+    return `<div class="queue-progress-cell"><div class="queue-progress-head"><span>${esc(p.phase_label || "Waiting to continue")}</span><b class="progress-num">${pct}%</b></div>${bar}</div>`;
   }
-  return `<div class="queue-progress-cell"><div class="queue-progress-meta">${esc(p?.phase_label || "等待调度")}</div></div>`;
+  return `<div class="queue-progress-cell"><div class="queue-progress-meta">${esc(p?.phase_label || "Waiting for scheduling")}</div></div>`;
 }
 
 function taskQueueRow(item) {
-  const stateMeta = TASK_QUEUE_STATE_META[item.state] || [item.state || "未知", "skipped"];
-  const rawStatus = TASK_QUEUE_RAW_STATUS[item.status] || item.status || "未知";
-  const account = item.account_name || (item.account_id ? `账号 #${item.account_id}` : item.platform === "shipinhao" ? "本机微信客户端" : "未绑定账号");
-  const scheduled = item.scheduled_at ? `<b>计划 ${taskQueueDate(item.scheduled_at)}${item.schedule_needs_confirmation ? "（待确认时区）" : ""}</b>` : "";
-  const created = item.created_at ? `<small>创建 ${taskQueueDate(item.created_at)}</small>` : "";
-  const nextAllowed = item.next_allowed_at ? `<small>最早继续：${taskQueueDate(item.next_allowed_at)}</small>` : "";
+  const stateMeta = TASK_QUEUE_STATE_META[item.state] || [item.state || "Unknown", "skipped"];
+  const rawStatus = TASK_QUEUE_RAW_STATUS[item.status] || item.status || "Unknown";
+  const account = item.account_name || (item.account_id ? `Account #${item.account_id}` : item.platform === "shipinhao" ? "Local WeChat client" : "No account bound");
+  const scheduled = item.scheduled_at ? `<b>Plan ${taskQueueDate(item.scheduled_at)}${item.schedule_needs_confirmation ? "(Time zone pending confirmation)" : ""}</b>` : "";
+  const created = item.created_at ? `<small>Create ${taskQueueDate(item.created_at)}</small>` : "";
+  const nextAllowed = item.next_allowed_at ? `<small>Earliest resume: ${taskQueueDate(item.next_allowed_at)}</small>` : "";
   const reason = item.blocked_reason || item.error || "—";
   const reasonClass = item.error && !item.blocked_reason ? " has-error" : "";
-  const signal = item.blocked_signal ? `<small>信号：${esc(item.blocked_signal)}</small>` : "";
+  const signal = item.blocked_signal ? `<small>Signal: ${esc(item.blocked_signal)}</small>` : "";
   const stopKey = `${item.queue_type}:${Number(item.id)}`;
   const progKey = queueProgressTaskKey(item);
   const liveTask = progKey ? window.CreatorHubProgress?.getTask?.(progKey) : null;
   const selectable = ["collections", "publishes", "comments", "actions"].includes(item.queue_type)
     && !["done", "canceled", "skipped", "uncertain"].includes(item.status);
   return `<tr data-queue-key="${esc(stopKey)}"${progKey ? ` data-progress-key="${esc(progKey)}"` : ""}>
-    <td class="task-check-cell"><input type="checkbox" class="queue-select" data-queue-type="${esc(item.queue_type)}" data-task-id="${Number(item.id)}" aria-label="选择任务 ${Number(item.id)}" onchange="toggleTaskQueueItem(this)"${selectable ? "" : " disabled"}${TASK_QUEUE_SELECTED.has(stopKey) ? " checked" : ""}></td>
+    <td class="task-check-cell"><input type="checkbox" class="queue-select" data-queue-type="${esc(item.queue_type)}" data-task-id="${Number(item.id)}" aria-label="Select task ${Number(item.id)}" onchange="toggleTaskQueueItem(this)"${selectable ? "" : " disabled"}${TASK_QUEUE_SELECTED.has(stopKey) ? " checked" : ""}></td>
     <td><span class="pill q bare">${esc(item.queue_label)}</span><small class="mut" style="display:block;margin-top:5px">${esc(PF_NAME[item.platform] || item.platform || "—")}</small></td>
     <td><div class="queue-copy"><b title="${esc(item.title)}">${esc(item.title)}</b>${item.detail ? `<small title="${esc(item.detail)}">${esc(item.detail)}</small>` : ""}</div></td>
     <td><div class="queue-account"><b>${esc(account)}</b>${item.account_id ? `<small>ID ${Number(item.account_id)}</small>` : ""}</div></td>
-    <td><div class="queue-time">${scheduled || "尽快执行"}${created}</div></td>
+    <td><div class="queue-time">${scheduled || "Run ASAP"}${created}</div></td>
     <td><span class="pill ${stateMeta[1]}">${esc(stateMeta[0])}</span><small class="mut" style="display:block;margin-top:5px">${esc(rawStatus)}</small></td>
     <td class="queue-col-progress" data-queue-prog-cell="${esc(progKey || stopKey)}">${renderTaskQueueProgressHtml(item, liveTask)}</td>
     <td><div class="queue-reason${reasonClass}">${esc(reason)}${signal}${nextAllowed}</div></td>
-    <td class="acttd">${item.status === "uncertain" ? `<button type="button" class="ghost sm" onclick="resolveTaskResult(${jsArg(item.queue_type)},${Number(item.id)})">核对结果</button>` : ""}<button type="button" class="ghost sm" onclick="openTaskQueueSource(${jsArg(item.source_tab)})">${esc(taskQueueSourceLabel(item.source_tab))}</button></td>
+    <td class="acttd">${item.status === "uncertain" ? `<button type="button" class="ghost sm" onclick="resolveTaskResult(${jsArg(item.queue_type)},${Number(item.id)})">Verification result</button>` : ""}<button type="button" class="ghost sm" onclick="openTaskQueueSource(${jsArg(item.source_tab)})">${esc(taskQueueSourceLabel(item.source_tab))}</button></td>
   </tr>`;
 }
 
@@ -17608,7 +17608,7 @@ setInterval(() => {
   if (!prog?.fmtCountdown) return;
   document.querySelectorAll("#queue-table [data-countdown-iso]").forEach(el => {
     const iso = el.dataset.countdownIso;
-    if (iso) el.textContent = prog.fmtCountdown(iso) || "即将恢复";
+    if (iso) el.textContent = prog.fmtCountdown(iso) || "Restoring soon";
   });
 }, 1000);
 
@@ -17616,7 +17616,7 @@ function updateTaskQueueSelection() {
   const button = $("queue-batch-stop");
   if (button) {
     button.disabled = TASK_QUEUE_SELECTED.size === 0;
-    button.lastChild.textContent = TASK_QUEUE_SELECTED.size ? `停止所选（${TASK_QUEUE_SELECTED.size}）` : "停止所选";
+    button.lastChild.textContent = TASK_QUEUE_SELECTED.size ? `Stop selected (${TASK_QUEUE_SELECTED.size}）` : "Stop selected";
   }
 }
 function toggleTaskQueueItem(input) {
@@ -17631,7 +17631,7 @@ function toggleTaskQueuePage(checked) {
 }
 async function batchStopSelectedTasks() {
   if (!TASK_QUEUE_SELECTED.size) return;
-  if (!await uiConfirm({ title: "批量停止任务", message: `将安全停止 ${TASK_QUEUE_SELECTED.size} 个所选任务。执行中的发布、评论和私信不会被强制中断。`, okText: "停止所选", danger: true })) return;
+  if (!await uiConfirm({ title: "Batch stop tasks", message: `Will safely stop ${TASK_QUEUE_SELECTED.size}  selected tasks. Ongoing posts, comments, and DMs will not be forcibly interrupted.`, okText: "Stop selected", danger: true })) return;
   const items = [...TASK_QUEUE_SELECTED].map(value => {
     const split = value.lastIndexOf(":");
     return { queue_type: value.slice(0, split), id: Number(value.slice(split + 1)) };
@@ -17641,36 +17641,36 @@ async function batchStopSelectedTasks() {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items }),
     });
     (result.stopped || []).forEach(item => TASK_QUEUE_SELECTED.delete(`${item.queue_type}:${item.id}`));
-    toast(`已停止 ${result.stopped_count || 0} 个任务${result.skipped_count ? `，跳过 ${result.skipped_count} 个执行中任务` : ""}`, result.skipped_count ? "info" : "ok");
+    toast(`Stopped ${result.stopped_count || 0}  tasks ${result.skipped_count ? `, skip ${result.skipped_count}  running tasks` : ""}`, result.skipped_count ? "info" : "ok");
     updateTaskQueueSelection();
     await refreshTaskQueue();
-  } catch (e) { toast("批量停止失败：" + e.message, "err"); }
+  } catch (e) { toast("Batch stop failed:" + e.message, "err"); }
 }
 
 async function resolveTaskResult(queueType, id) {
   const outcome = await uiSelect({
-    title: `核对任务 #${id} 的平台结果`,
-    hint: "请先到平台检查是否已生效。本操作只记录核对结果，不会发送或重试。尚未查清请取消。",
+    title: `Verify task #${id} 's platform results`,
+    hint: "Check on the platform first to confirm it has taken effect. This action only records the verification result and won't send or retry. Cancel if you haven't verified yet.",
     value: "",
-    options: [{ value: "", label: "请选择核对结论", disabled: true },
-      { value: "done", label: "已核实：平台操作已成功" },
-      { value: "canceled", label: "取消后续处理，不再重试" }],
+    options: [{ value: "", label: "Select a verification result", disabled: true },
+      { value: "done", label: "Verified: platform operation succeeded" },
+      { value: "canceled", label: "Cancel subsequent processing; no more retries" }],
   });
   if (!["done", "canceled"].includes(outcome)) return;
-  const note = await uiPrompt({ title: "填写核对说明", hint: "例如平台作品链接、核对时间和结果；请勿填写账号凭据。", placeholder: "必填，最多 500 字" });
+  const note = await uiPrompt({ title: "Enter verification notes", hint: "e.g. platform post link, verification time and result; do not enter account credentials.", placeholder: "Required, up to 500 characters" });
   if (note === null) return;
-  if (!note.trim() || note.trim().length > 500) { toast("核对说明需填写 1–500 字", "err"); return; }
+  if (!note.trim() || note.trim().length > 500) { toast("Verification notes must be 1–500 characters", "err"); return; }
   try {
     await api(`/api/task-queue/${encodeURIComponent(queueType)}/${Number(id)}/resolve`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ outcome, note: note.trim() }),
     });
-    toast("核对结果已保存，任务不会自动重试", "ok");
+    toast("Verification result saved; the task will not be retried automatically", "ok");
     if (CURRENT_TAB === "publish") await refreshPublish();
     else if (CURRENT_TAB === "autocomment") await refreshCommentTasks();
     else if (CURRENT_TAB === "queue") await refreshTaskQueue();
     await refreshTaskQueueBadge();
-  } catch (e) { toast("保存核对结果失败：" + e.message, "err"); }
+  } catch (e) { toast("Failed to save verification results:" + e.message, "err"); }
 }
 
 function renderTaskQueuePager(data) {
@@ -17679,7 +17679,7 @@ function renderTaskQueuePager(data) {
   TASK_QUEUE_PAGE = Math.max(1, Number(data.page || 1));
   TASK_QUEUE_PAGE_SIZE = Math.max(1, Number(data.page_size || TASK_QUEUE_PAGE_SIZE));
   TASK_QUEUE_PAGES = Math.max(1, Number(data.pages || 1));
-  $("queue-page-info").textContent = `第 ${TASK_QUEUE_PAGE} / ${TASK_QUEUE_PAGES} 页 · 共 ${fmtNum(data.total || 0)} 条`;
+  $("queue-page-info").textContent = `No. ${TASK_QUEUE_PAGE} / ${TASK_QUEUE_PAGES} Page · of ${fmtNum(data.total || 0)} items`;
   $("queue-first").disabled = TASK_QUEUE_PAGE <= 1;
   $("queue-prev").disabled = TASK_QUEUE_PAGE <= 1;
   $("queue-next").disabled = TASK_QUEUE_PAGE >= TASK_QUEUE_PAGES;
@@ -17722,15 +17722,15 @@ async function refreshTaskQueue(resetPage = false) {
     if (!isCurrent()) return;
     const html = data.items?.length
       ? data.items.map(taskQueueRow).join("")
-      : empty(9, "当前筛选范围内没有任务", "i-inbox", GLOBAL_MODE ? "切换状态或平台范围后再查看" : "切换任务状态或队列类型后再查看");
+      : empty(9, "No tasks within the current filter range", "i-inbox", GLOBAL_MODE ? "Switch status or platform scope to view" : "Switch task status or queue type to view");
     setHtmlIfChanged(body, html);
     updateTaskQueueSelection();
     renderTaskQueueSummary(data.summary || {});
     renderTaskQueuePager(data);
   } catch (e) {
     if (!isCurrent()) return;
-    setHtmlIfChanged(body, empty(9, "任务队列加载失败", "i-info", e.message || "请稍后重试"));
-    if (CURRENT_TAB === "queue") toast("任务队列加载失败：" + e.message, "err");
+    setHtmlIfChanged(body, empty(9, "Failed to load task queue", "i-info", e.message || "Please try again later"));
+    if (CURRENT_TAB === "queue") toast("Failed to load task queue: " + e.message, "err");
   } finally {
     TASK_QUEUE_LOADING = false;
     $("queue-table-wrap")?.classList.remove("stale");
@@ -17753,7 +17753,7 @@ async function refreshTaskQueueBadge() {
     const badge = $("tb-queue");
     if (badge) badge.textContent = fmtNum(Number(data.summary?.active || 0));
   } catch (e) {
-    // 导航徽章是辅助信息，失败时保留上次值，不打断当前页面操作。
+    // Nav badges are auxiliary info; on failure keep the last value and don't interrupt the current page operation.
   } finally { TASK_QUEUE_BADGE_LOADING = false; }
 }
 
@@ -17827,7 +17827,7 @@ async function loop() {
     const panel = document.querySelector(`[data-panel="${tab}"]`);
     if (panel && CURRENT_TAB === tab && PLATFORM === platform) {
       panel.dataset.refreshState = failed ? "stale" : "ready";
-      if (failed) panel.setAttribute("aria-label", "刷新暂时失败，显示上次结果，将自动重试");
+      if (failed) panel.setAttribute("aria-label", "Refresh failed temporarily; showing last result. Retrying automatically.");
       else panel.removeAttribute("aria-label");
     }
   } finally {
@@ -17853,7 +17853,7 @@ PLATFORM = (() => { try { const p = localStorage.getItem("dym-pf"); return ["xhs
 GLOBAL_MODE = (() => { try { const g = localStorage.getItem("dym-global"); return g === null ? true : g === "1"; } catch (e) { return true; } })();
 if ($("queue-platform") && GLOBAL_MODE) $("queue-platform").value = "all";
 
-// restore last-selected section (default: 总览);旧版四个独立页已并入「账号管理」
+// restore last-selected section (default: Overview); the four legacy standalone pages have been merged into "Account Management"
 const VALID_TABS = ["overview", "media-hub", "accounts", "risk-control", "queue", "collections", "monitors", "comments", "danmaku", "hub", "tiktok-tools", "youtube-tools", "publish", "autocomment", "share-download", "notifications", "settings"];
 const LEGACY_HUB_TABS = ["myworks", "following", "fans", "dm"];
 switchTab((() => {
@@ -17874,7 +17874,7 @@ switchTab((() => {
     return candidate;
   } catch (e) { return "overview"; }
 })());
-switchHubTab(HUB_TAB);   // 恢复上次停留的子标签(我的作品/关注/粉丝/私信)
+switchHubTab(HUB_TAB);   // Restore last visited sub-tab (My Posts / Following / Followers / DMs)
 applyPlatformUI();
 updateTaskQueuePlatformLabel();
 
@@ -17882,11 +17882,11 @@ setupMonitorInterval("t-interval", 300);
 setupMonitorInterval("w-interval", 600);
 setupMonitorInterval("d-w-interval", 0, true);
 onTypeChange(); bindPubFilePicker(); onPubType(); populateWatchAccount(); applyDanmakuForm(); resetAcReviewDefaultForPlatform(PLATFORM); onAcMode(); loadSettings(); refreshAccounts(); refreshBrowserRuntimes(); refreshProxies(); refreshChannels(); window.CreatorHubProgress?.start?.(); loop();
-enhanceAllSelects();   // 把所有原生 <select> 升级为美化下拉
+enhanceAllSelects();   // turns all native <select> Upgrade to styled dropdown
 if (typeof syncShareHistoryPlatformControl === "function") syncShareHistoryPlatformControl();
-enhanceAllMetaControls(); // 分组/标签：当前平台词库下拉，可搜索并新增
-enhanceAllDateTime();  // 把 datetime-local 升级为自定义日期选择器
-// 编辑弹窗和异步列表会动态插入控件；统一做渐进增强，避免新旧样式混用。
+enhanceAllMetaControls(); // groups/tags: searchable dropdown from the current platform's vocabulary, with add-new
+enhanceAllDateTime();  // upgrade datetime-local to a custom date picker
+// Edit dialogs and async lists insert controls dynamically; apply progressive enhancement uniformly to avoid mixing old and new styles.
 const controlEnhancer = new MutationObserver(records => {
   records.forEach(record => record.addedNodes.forEach(node => {
     if (node.nodeType !== 1) return;
@@ -17896,7 +17896,7 @@ const controlEnhancer = new MutationObserver(records => {
 });
 controlEnhancer.observe(document.body, { childList: true, subtree: true });
 
-// shell 交互：浏览器前进/后退、平台键盘切换、长页面返回顶部。
+// shell interactions: browser forward/back, keyboard platform switching, back-to-top on long pages.
 window.addEventListener("hashchange", () => {
   const tab = decodeURIComponent(location.hash.replace(/^#/, ""));
   if (tab === "agent") {

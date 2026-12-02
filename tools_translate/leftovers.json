@@ -1,0 +1,18 @@
+[
+ [
+  "frontend/html/07-records-watches-hub.html",
+  "本账号Data趋势(Followers / Posts互动)由后台引擎在账号体检时逐日快照;单篇明细来自「My Posts」。Posts健康监控(持续0播/违规告警)可在"
+ ],
+ [
+  "frontend/app/04-auth-login.js",
+  "if (/(hong\\s*kong|香港|macau|macao|澳门|taiwan|台湾)/i.test(r)) return false;"
+ ],
+ [
+  "frontend/app/15-publish-repost.js",
+  "if (/提交|点击Publish|确认Publish|完成Publish|等待结果/.test(text)) idx = 4;"
+ ],
+ [
+  "frontend/app/16-autocomment-queue-boot.js",
+  "山风旅人"
+ ]
+]

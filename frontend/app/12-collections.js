@@ -1,5 +1,5 @@
-// 12-collections.js — 十一平台关键词采集任务管理、结果筛选与报表导出。
-// ═══════════ 关键词采集 ═══════════
+// 12-collections.js — Eleven-platform keyword collection task management, result filtering, and report export.
+// ═══════════ Keyword collection ═══════════
 function parseCollectionKeywords(raw) {
   const seen = new Set();
   return String(raw || "")
@@ -19,7 +19,7 @@ function applyCollectionForm() {
   const xhs = PLATFORM === "xhs";
   const channels = PLATFORM === "shipinhao";
   const tiktok = PLATFORM === "tiktok";
-  const platformName = PF_NAME[PLATFORM] || "平台";
+  const platformName = PF_NAME[PLATFORM] || "Platform";
   populateCollectionAccount();
   if ($("col-dl-keywords-wrap")) $("col-dl-keywords-wrap").style.display = downloadOn ? "" : "none";
   if ($("col-dir-wrap")) $("col-dir-wrap").style.display = downloadOn ? "" : "none";
@@ -37,66 +37,66 @@ function applyCollectionForm() {
   if (repliesRow) repliesRow.style.opacity = commentsOff ? "0.55" : "";
   if ($("col-replies-help")) {
     $("col-replies-help").textContent = commentsOff
-      ? "当前每作品评论上限为 0，已自动跳过二级评论"
-      : `采集${platformName}当前可返回的回复`;
+      ? "Current per-post comment limit is 0; second-level comments are automatically skipped"
+      : `Collect ${platformName}Currently returnable replies`;
   }
   if ($("collection-create-title")) {
-    $("collection-create-title").textContent = `新建${platformName}关键词采集`;
+    $("collection-create-title").textContent = `New ${platformName}Keyword collection`;
   }
   if ($("collection-create-sub")) $("collection-create-sub").textContent = channels
-    ? "通过微信原生 Finder 协议按关键词搜索作品、解密视频并拉取评论线程"
+    ? "Search posts by keyword, decrypt videos, and pull comment threads via WeChat native Finder protocol"
     : xhs || PLATFORM === "rednote"
-    ? "按关键词批量搜索笔记并抓取评论"
+    ? "Batch search notes by keyword and scrape comments"
     : tiktok
-    ? "通过离线签名 API 按关键词批量搜索 TikTok 视频并抓取评论"
+    ? "Bulk search TikTok videos by keyword and scrape comments via offline signing API"
     : PLATFORM === "bilibili"
-    ? "通过离线 WBI 签名接口按关键词批量搜索视频并抓取评论"
+    ? "Bulk search videos by keyword and scrape comments via offline WBI signing API"
     : PLATFORM === "instagram"
-    ? "通过 Instagram 双栈协议按关键词/话题批量搜索帖子并抓取评论"
+    ? "Bulk search posts by keyword/hashtag and scrape comments via Instagram dual-stack protocol"
     : PLATFORM === "twitter"
-    ? "通过 Twitter 混合协议按关键词搜索推文并采集回复线程"
+    ? "Search tweets by keyword and collect reply threads via Twitter hybrid protocol"
     : PLATFORM === "facebook"
-    ? "通过 Facebook 协议/隔离浏览器按关键词搜索帖子并采集评论"
+    ? "Search posts by keyword and collect comments via Facebook protocol/isolated browser"
     : PLATFORM === "youtube"
-    ? "通过 YouTube SSR + Innertube 协议按关键词批量搜索视频并抓取评论，下载自动无损合流"
-    : "按关键词批量搜索视频并抓取评论";
-  if ($("nav-collections-label")) $("nav-collections-label").textContent = "关键词采集";
-  if ($("col-content-limit-label")) $("col-content-limit-label").textContent = "每词作品上限";
-  if ($("col-page-limit-label")) $("col-page-limit-label").innerHTML = '每词采集深度 <span class="field-scope">1–40 页</span>';
+    ? "Bulk search videos by keyword and scrape comments via YouTube SSR + Innertube protocol, with automatic lossless merging for downloads"
+    : "Batch search videos by keyword and scrape comments";
+  if ($("nav-collections-label")) $("nav-collections-label").textContent = "Keyword collection";
+  if ($("col-content-limit-label")) $("col-content-limit-label").textContent = "Max posts per keyword";
+  if ($("col-page-limit-label")) $("col-page-limit-label").innerHTML = 'Scrape depth per keyword <span class="field-scope">Pages 1–40</span>';
   if ($("col-page-help")) $("col-page-help").textContent = channels
-    ? "一页对应一次微信原生 Finder 关键词搜索翻页请求。"
-    : (xhs || PLATFORM === "rednote") ? "一页对应一次搜索结果下滑或接口翻页。"
-    : PLATFORM === "bilibili" ? "一页对应一次 WBI 搜索接口翻页。"
-    : PLATFORM === "instagram" ? "一页对应一次 tags/sections 搜索接口翻页。"
-    : PLATFORM === "twitter" ? "一页对应一次 SearchTimeline 翻页。"
-    : PLATFORM === "facebook" ? "一页对应一次 Facebook 关键词搜索分页。"
-    : PLATFORM === "youtube" ? "一页对应一次 Innertube 搜索翻页请求。"
-    : "一页对应一次搜索结果下滑。";
+    ? "Each page corresponds to one WeChat native Finder keyword search pagination request."
+    : (xhs || PLATFORM === "rednote") ? "Each page corresponds to one scroll-down of search results or one API pagination."
+    : PLATFORM === "bilibili" ? "Each page corresponds to one WBI search API pagination."
+    : PLATFORM === "instagram" ? "Each page corresponds to one tags/sections search API pagination."
+    : PLATFORM === "twitter" ? "Each page corresponds to one SearchTimeline pagination."
+    : PLATFORM === "facebook" ? "Each page corresponds to one Facebook keyword search pagination."
+    : PLATFORM === "youtube" ? "Each page corresponds to one Innertube search pagination request."
+    : "Each page corresponds to one scroll-down of search results.";
   if ($("collection-callout-title")) $("collection-callout-title").textContent = channels
-    ? "连接本机已登录微信即可按关键词搜索、抓评论与解密下载（无需网页账号）"
-    : "作品上限、采集深度和停止条件任一满足即结束";
+    ? "Connect to the WeChat account logged in on this machine to search by keyword, capture comments, and decrypt downloads (no web account needed)"
+    : "Ends when any of the post limit, scrape depth, or stop condition is met";
   if ($("collection-callout-copy")) $("collection-callout-copy").textContent = channels
-    ? "视频号关键词搜索直接走「设置 → 视频号微信通道」一键连接的本机微信，无需登录创作者助手；如需追踪创作者主页请前往「主页作品监控」，查看自有作品请前往「数据与私信」。"
+    ? "Channels keyword search goes directly through the \"Settings → Channels WeChat channel\" one-click connects to the local WeChat, no login to the Creator Assistant required; to track creator profiles, go to \"Profile Content Monitoring\"; to view your own works, go to \"Data & Messages\"."
     : tiktok
-    ? "TikTok 当前默认 native：关键词、评论和二级回复均由离线签名 API 直连，全程不打开浏览器；只有在设置中手动选择 auto/browser 才会使用页面。持续追踪博主请前往「主页作品监控」。"
+    ? "TikTok currently defaults to native: keyword search, comments, and second-level replies all connect directly via the offline signing API without ever opening a browser; pages are only used if you manually select auto/browser in Settings. To keep tracking creators, go to \"Profile Post Monitoring\"."
     : PLATFORM === "bilibili"
-    ? "哔哩哔哩默认使用离线 WBI 签名 API 直连搜索视频、抓取主评论与楼中楼回复，并携带 Referer 下载渐进式 MP4 媒体；持续追踪 UP 主请前往「主页作品监控」。"
+    ? "By default, Bilibili uses the offline WBI signing API to search videos directly, fetch top-level comments and nested replies, and download progressive MP4 media with the Referer header; to keep tracking uploaders, go to 'Profile Works Monitoring'."
     : PLATFORM === "instagram"
-    ? "Instagram 默认使用 Mobile v1 / Web API 直连搜索标签与关键词、抓取评论与回复，并按序号保存单帖或混合轮播原图/视频；持续追踪创作者请前往「主页作品监控」。"
+    ? "By default, Instagram connects directly via Mobile v1 / Web API to search hashtags and keywords, scrape comments and replies, and save original photos/videos of single posts or mixed carousels in sequence; to keep tracking creators, go to \"Page Posts Monitoring\"."
     : PLATFORM === "twitter"
-    ? "Twitter 默认结合轻量 Syndication/REST 与独立浏览器拦截 GraphQL 时间线，支持关键词搜索与回复线程采集，并自动选取最高码率 MP4 与 ?name=orig 原图下载；持续追踪创作者请前往「主页作品监控」。"
+    ? "By default, Twitter combines lightweight Syndication/REST with a standalone browser to intercept the GraphQL timeline, supports keyword search and reply-thread collection, and automatically picks the highest-bitrate MP4 and ?name=orig original images for download; to keep tracking a creator, go to \"Profile post monitoring\"."
     : PLATFORM === "facebook"
-    ? "Facebook 采用 SSR/RelayModern 协议优先与独立隔离浏览器回退，支持关键词帖子搜索与评论抓取；纯文字帖子将自动标记跳过媒体下载。持续追踪主页/群组请前往「主页作品监控」。"
+    ? "Facebook prioritizes the SSR/RelayModern protocol with an isolated standalone browser as fallback, supporting keyword-based post search and comment scraping; text-only posts are automatically flagged to skip media download. To keep tracking Pages/Groups, go to \"Page Posts Monitoring\"."
     : PLATFORM === "youtube"
-    ? "YouTube 优先通过 SSR ytInitialData 与 Innertube Web (/youtubei/v1/*) 协议批量采集关键词视频及评论区，勾选下载后使用 yt-dlp + 内置 FFmpeg 无损合流保存 MP4；持续追踪频道请前往「主页作品监控」。"
+    ? "YouTube prioritizes SSR ytInitialData and the Innertube Web (/youtubei/v1/*) protocol to bulk-collect keyword videos and comment sections; with download checked, yt-dlp + built-in FFmpeg losslessly muxes and saves as MP4. To keep tracking channels, go to 'Home Works Monitoring'."
     : xhs || PLATFORM === "rednote"
-    ? `${platformName}关键词采集复用所选账号的可见浏览器或 API 读取模式；最新、类型、时间和数据门槛会在入库前复核；持续追踪博主请前往「主页作品监控」。`
+    ? `${platformName}Keyword collection reuses the selected account's visible browser or API reading mode; latest, type, time, and data thresholds are re-checked before saving; to keep tracking creators, go to 'Profile Post Monitoring'.`
     : PLATFORM === "kuaishou"
-      ? "快手关键词采集复用所选账号的登录浏览器，拦截页面签名后的搜索和评论响应；类型、时间和数据门槛会在入库前复核；持续追踪博主请前往「主页作品监控」。"
-      : "抖音关键词采集优先按全局读取模式执行，平台筛选后会在本地复核类型、时间和数据门槛；任务串行执行，可随时取消，已入库结果会保留。";
+      ? "Kuaishou keyword collection reuses the selected account's logged-in browser to intercept search and comment responses after page signing; type, time, and data thresholds are re-verified before saving; to keep tracking creators, go to \"Homepage Works Monitoring\"."
+      : "Douyin keyword collection runs in global read mode first; after platform filtering, type, time, and data thresholds are re-verified locally. Tasks run serially and can be canceled anytime; results already saved are retained.";
 }
 function collectionStatus(status) {
-  const labels = { pending: "等待中", running: "采集中", done: "已完成", partial: "部分完成", failed: "失败", canceled: "已取消" };
+  const labels = { pending: "Waiting", running: "Collecting", done: "Completed", partial: "Partially completed", failed: "Failed", canceled: "Canceled" };
   const classes = { pending: "pending", running: "downloading", done: "done", partial: "pending", failed: "failed", canceled: "skipped" };
   return { label: labels[status] || status, cls: classes[status] || "skipped" };
 }
@@ -120,16 +120,16 @@ async function createCollection() {
   const minLikes = Number($("col-min-likes").value || 0);
   const minComments = Number($("col-min-comments").value || 0);
   let valid = true;
-  valid = setFieldError($("col-keywords"), !keywords.length ? "请至少填写一个关键词" : keywords.length > 20 ? "单个任务最多 20 个关键词" : "") && valid;
+  valid = setFieldError($("col-keywords"), !keywords.length ? "Enter at least one keyword" : keywords.length > 20 ? "Up to 20 keywords per task" : "") && valid;
   valid = requiresAccount
-    ? setFieldError($("col-account"), !accountId ? "请选择一个已登录账号" : "") && valid
+    ? setFieldError($("col-account"), !accountId ? "Select a logged-in account" : "") && valid
     : setFieldError($("col-account"), "") && valid;
-  valid = setFieldError($("col-content-limit"), contentLimit < 1 || contentLimit > 100 ? "请输入 1–100" : "") && valid;
-  valid = setFieldError($("col-comment-limit"), commentLimit < 0 || commentLimit > 200 ? "请输入 0–200" : "") && valid;
-  valid = setFieldError($("col-page-limit"), pageLimit < 1 || pageLimit > 40 ? "请输入 1–40" : "") && valid;
-  valid = setFieldError($("col-stagnant-pages"), stagnantPages < 1 || stagnantPages > 8 ? "请输入 1–8" : "") && valid;
-  valid = setFieldError($("col-min-likes"), minLikes < 0 ? "请输入非负整数" : "") && valid;
-  valid = setFieldError($("col-min-comments"), minComments < 0 ? "请输入非负整数" : "") && valid;
+  valid = setFieldError($("col-content-limit"), contentLimit < 1 || contentLimit > 100 ? "Enter a value between 1–100" : "") && valid;
+  valid = setFieldError($("col-comment-limit"), commentLimit < 0 || commentLimit > 200 ? "Enter a value between 0–200" : "") && valid;
+  valid = setFieldError($("col-page-limit"), pageLimit < 1 || pageLimit > 40 ? "Enter a value between 1–40" : "") && valid;
+  valid = setFieldError($("col-stagnant-pages"), stagnantPages < 1 || stagnantPages > 8 ? "Enter a value between 1–8" : "") && valid;
+  valid = setFieldError($("col-min-likes"), minLikes < 0 ? "Enter a non-negative integer" : "") && valid;
+  valid = setFieldError($("col-min-comments"), minComments < 0 ? "Enter a non-negative integer" : "") && valid;
   if (!valid) {
     const form = $("col-keywords").closest(".card");
     const first = form?.querySelector('[aria-invalid="true"]');
@@ -137,7 +137,7 @@ async function createCollection() {
     return;
   }
   const btn = evtBtn();
-  await withBusy(btn, "创建中", async () => {
+  await withBusy(btn, "Creating…", async () => {
     try {
       const job = await api("/api/collections", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -160,15 +160,15 @@ async function createCollection() {
           download_dir: $("col-download").checked ? $("col-download-dir").value.trim() : "",
         }),
       });
-      $("col-create-msg").textContent = `任务 #${job.id} 已进入队列`;
+      $("col-create-msg").textContent = `Task #${job.id} Queued`;
       $("col-keywords").value = "";
       if ($("col-dl-keywords")) $("col-dl-keywords").value = "";
-      toast("关键词采集任务已创建", "ok");
+      toast("Keyword collection task created", "ok");
       globalThis.CreatorHubWorkbench?.completed?.("collections");
       await refreshCollections();
     } catch (e) {
-      $("col-create-msg").textContent = "创建失败：" + e.message;
-      toast("创建失败：" + e.message, "err");
+      $("col-create-msg").textContent = "Failed to create:" + e.message;
+      toast("Failed to create:" + e.message, "err");
     }
   });
 }
@@ -180,7 +180,7 @@ function collectionTaskSkeleton(count = 3) {
 }
 function collectionTaskEmpty() {
   return `<div class="empty collection-task-empty"><div class="empty-ic">${ic("i-hash")}</div>
-    <div class="empty-t">还没有关键词采集任务</div><div class="empty-sub">输入搜索关键词即可批量采集作品、评论与媒体。</div><button class="ghost sm" data-open-composer="collections">新建关键词采集</button></div>`;
+    <div class="empty-t">No keyword collection tasks yet</div><div class="empty-sub">Enter search keywords to bulk-collect posts, comments, and media.</div><button class="ghost sm" data-open-composer="collections">New keyword collection</button></div>`;
 }
 function collectionProgress(job) {
   if (job.status === "done") return 100;
@@ -263,15 +263,15 @@ function updateCollectionSelBar() {
   const countEl = $("collection-selcount"), bar = $("collection-selbar");
   if (countEl) {
     countEl.textContent = (n && selectedInView !== n)
-      ? `已选 ${n} 项（当前视图 ${selectedInView} 项）`
-      : `已选 ${n} 项`;
+      ? `Selected ${n}  items (current view ${selectedInView}  items)`
+      : `Selected ${n} items`;
   }
   if (bar) bar.style.display = n ? "inline-flex" : "none";
   const barWrap = $("collection-bulk-bar") || bar?.closest?.(".wb-bulk-bar");
   if (barWrap) barWrap.hidden = !n;
   const btn = $("collection-selall-btn");
   if (btn) {
-    btn.textContent = allSel ? "取消全选" : "全选";
+    btn.textContent = allSel ? "Deselect all" : "Select all";
     btn.disabled = ids.length === 0;
   }
 }
@@ -280,12 +280,12 @@ async function collectionBatchDelete() {
   const ids = [...selCollection];
   const btn = evtBtn();
   if (!await uiConfirm({
-    title: "批量删除采集任务",
-    message: `确认删除选中的 ${ids.length} 个采集任务及其作品、评论记录吗？本地已下载文件不会被删除。`,
-    okText: "删除",
+    title: "Bulk delete collection tasks",
+    message: `Are you sure you want to delete the selected $?{ids.length}  collection tasks and their posts and comment records? Locally downloaded files will not be deleted.`,
+    okText: "Delete",
     danger: true,
   })) return;
-  await withBusy(btn, "删除中", async () => {
+  await withBusy(btn, "Deleting…", async () => {
     try {
       const r = await api("/api/collections/batch-delete", {
         method: "POST",
@@ -304,15 +304,15 @@ async function collectionBatchDelete() {
         closeCollectionResults();
       }
       if (deleted > 0 && skipped > 0) {
-        toast(`已删除 ${deleted} 个采集任务，另有 ${skipped} 个正在执行中已跳过（请先取消）`, "info", 6000);
+        toast(`Deleted ${deleted}  collection tasks, plus ${skipped}  are currently running and were skipped (cancel them first)`, "info", 6000);
       } else if (deleted === 0 && skipped > 0) {
-        toast(`所选 ${skipped} 个任务正在执行中，请先取消后再删除`, "err", 5000);
+        toast(`Selected ${skipped}  tasks are running; cancel them before deleting`, "err", 5000);
       } else {
-        toast(`已删除 ${deleted} 个采集任务，本地文件已保留`, "ok");
+        toast(`Deleted ${deleted}  collection tasks; local files have been kept`, "ok");
       }
       await refreshCollections();
     } catch (e) {
-      toast("批量删除失败：" + e.message, "err");
+      toast("Bulk delete failed:" + e.message, "err");
     }
   });
 }
@@ -322,11 +322,11 @@ function renderCollectionJobs() {
     const status = collectionStatus(job.status);
     const percent = collectionProgress(job);
     const isLegacySource = (job.source_type || "keyword") !== "keyword";
-    const sourceLabel = isLegacySource ? "历史来源（已下线）" : "关键词";
-    const keywordProgress = `${Number(job.processed_keyword_count || 0)}/${Number(job.total_keyword_count || 0)} ${isLegacySource ? "来源" : "关键词"}`;
+    const sourceLabel = isLegacySource ? "Historical sources (discontinued)" : "Keywords";
+    const keywordProgress = `${Number(job.processed_keyword_count || 0)}/${Number(job.total_keyword_count || 0)} ${isLegacySource ? "Source" : "Keywords"}`;
     const itemProgress = Number(job.current_item_total || 0) > 0
-      ? ` · 当前作品 ${Number(job.current_item_index || 0)}/${Number(job.current_item_total || 0)}` : "";
-    const sourceValues = !isLegacySource ? (job.keywords || []) : [job.source_name || "历史采集来源"];
+      ? ` · Current post ${Number(job.current_item_index || 0)}/${Number(job.current_item_total || 0)}` : "";
+    const sourceValues = !isLegacySource ? (job.keywords || []) : [job.source_name || "Historical collection sources"];
     const keywords = sourceValues.slice(0, 5).map(k => `<span class="meta-chip">${esc(k)}</span>`).join("") +
       (sourceValues.length > 5 ? `<span class="meta-chip more">+${sourceValues.length - 5}</span>` : "");
     const canCancel = ["pending", "running"].includes(job.status);
@@ -336,12 +336,12 @@ function renderCollectionJobs() {
     const isSelected = !isRunning && selCollection.has(job.id);
     const needsManualClear = !!(job.manual_review_required && Number(job.account_id) > 0);
     const errorText = collectionLastError(job);
-    const sortLabel = { general: "综合", latest: "最新", most_liked: "最多点赞" }[job.search_sort] || "综合";
-    const timeLabel = { all: "不限时间", day: "一天内", week: "一周内", half_year: "半年内" }[job.publish_time] || "不限时间";
-    const typeLabel = { all: "全部类型", video: "视频", images: "图文" }[job.content_type] || "全部类型";
-    const threshold = [Number(job.min_likes) > 0 ? `≥${fmtNum(job.min_likes)} 赞` : "", Number(job.min_comments) > 0 ? `≥${fmtNum(job.min_comments)} 评` : ""].filter(Boolean).join(" · ");
+    const sortLabel = { general: "Overall", latest: "Newest", most_liked: "Most likes" }[job.search_sort] || "Overall";
+    const timeLabel = { all: "No time limit", day: "Within a day", week: "Within a week", half_year: "Within 6 months" }[job.publish_time] || "No time limit";
+    const typeLabel = { all: "All types", video: "Video", images: "Image-text" }[job.content_type] || "All types";
+    const threshold = [Number(job.min_likes) > 0 ? `≥${fmtNum(job.min_likes)} Likes` : "", Number(job.min_comments) > 0 ? `≥${fmtNum(job.min_comments)} Comment` : ""].filter(Boolean).join(" · ");
     const dlKwSummary = job.download_media && Array.isArray(job.download_keywords) && job.download_keywords.length
-      ? `（下载词：${esc(job.download_keywords.join("/"))}）` : "";
+      ? `(Download keyword: ${esc(job.download_keywords.join("/"))}）` : "";
     const live = window.CreatorHubProgress?.getTask?.("collection:" + job.id);
     const useLive = live && ["queued", "running", "blocked", "waiting_user"].includes(live.status) && ["pending", "running"].includes(job.status);
     const livePct = useLive && live.determinate && live.percent !== null && live.percent !== undefined && Number.isFinite(Number(live.percent))
@@ -349,30 +349,30 @@ function renderCollectionJobs() {
       : null;
     const isIndeterminate = isRunning && (useLive ? !live.determinate : (percent === 0 && !Number(job.current_item_total || 0)));
     const displayPercent = livePct !== null ? livePct : percent;
-    const stepText = (useLive && live.phase_label) ? live.phase_label : (job.current_step || "等待执行");
+    const stepText = (useLive && live.phase_label) ? live.phase_label : (job.current_step || "Waiting to execute");
     const liveEta = useLive && live.eta_seconds ? (window.CreatorHubProgress?.fmtEta?.(live.eta_seconds) || "") : "";
     const dlInfo = (useLive && live.metrics && Number(live.metrics.dl_total || 0) > 0)
-      ? ` · 媒体 ${Number(live.metrics.dl_done || 0)}/${Number(live.metrics.dl_total || 0)}` : "";
+      ? ` · Media ${Number(live.metrics.dl_done || 0)}/${Number(live.metrics.dl_total || 0)}` : "";
     const liveMetaParts = [
       keywordProgress + itemProgress,
-      `已采 ${fmtNum(useLive && live.metrics ? live.metrics.content_count : job.content_count)} 作品 / ${fmtNum(useLive && live.metrics ? live.metrics.comment_count : job.comment_count)} 评论`,
+      `Collected ${fmtNum(useLive && live.metrics ? live.metrics.content_count : job.content_count)} Posts / ${fmtNum(useLive && live.metrics ? live.metrics.comment_count : job.comment_count)} Comment`,
       dlInfo ? dlInfo.slice(3) : "",
       liveEta,
     ].filter(Boolean).join(" · ");
-    return `<article class="collection-task${isSelected ? " is-selected" : ""}" role="listitem" data-job-id="${job.id}" aria-label="任务 ${job.id}，${status.label}">
-      <div class="collection-task-meta"><div class="collection-task-meta-head"><label class="collection-task-check${isRunning ? " is-disabled" : ""}" title="${isRunning ? "正在执行中的任务需先取消后再删除" : `选择采集任务 #${job.id}`}"><input type="checkbox" data-id="${job.id}" aria-label="选择采集任务 #${job.id}" onchange="collectionToggleOne(${job.id}, this.checked)"${isSelected ? " checked" : ""}${isRunning ? " disabled" : ""}></label><div><span class="collection-task-label">任务状态</span><span class="pill ${status.cls}">${status.label}</span></div></div><time class="collection-task-created" datetime="${esc(job.created_at || "")}">${collectionDate(job.created_at)}</time></div>
-      <div class="collection-task-keywords"><span class="collection-task-label">${sourceLabel}</span><div class="keyword-stack">${keywords}</div>${job.current_keyword ? `<div class="collection-step" data-col-kw>当前：${esc(job.current_keyword)}</div>` : ""}</div>
-      <div class="collection-task-config"><span class="collection-task-label">采集配置</span><div class="collection-task-config-main">${job.max_contents_per_keyword} 作品/${job.source_type === "keyword" ? "词" : "来源"} · ${job.max_pages_per_keyword || 12} 深度页${job.source_type === "keyword" ? ` · ${sortLabel}` : ""}</div><div class="collection-task-config-sub">${timeLabel} · ${typeLabel}${threshold ? ` · ${threshold}` : ""} · ${job.max_comments_per_content} 评论/作品<br>${job.include_replies ? "含二级评论 · " : ""}${job.download_media ? "下载媒体" : "仅采数据"}${dlKwSummary} · 连续 ${job.stagnant_pages || 3} 页无新增停止</div></div>
-      <div class="collection-task-progress"><span class="collection-task-label">执行进度</span><div class="job-progress"><div class="job-progress-head"><span data-col-step>${esc(stepText)}</span><b class="progress-num" data-col-pct>${isIndeterminate ? "进行中" : `${displayPercent}%`}</b></div><div class="progress-track${isIndeterminate ? " is-indeterminate" : ""}" data-col-track role="progressbar" aria-label="任务 ${job.id} 进度" aria-valuemin="0" aria-valuemax="100"${isIndeterminate ? "" : ` aria-valuenow="${displayPercent}"`}><div class="progress-fill" data-col-fill style="${isIndeterminate ? "" : `width:${displayPercent}%`}"></div></div><div class="collection-step progress-num" data-col-meta>${esc(liveMetaParts)}</div></div></div>
-      ${job.error_count ? `<button type="button" class="collection-task-error" onclick="openCollectionResults(${job.id})" title="${esc(errorText)}">${ic("i-info")}<span class="collection-task-error-text">${job.error_count} 条异常 · ${esc(errorText)}</span><span class="collection-task-error-link">查看详情</span></button>` : ""}
-      <div class="collection-task-actions" aria-label="任务 ${job.id} 操作">
-        <button type="button" class="sm collection-task-primary" onclick="openCollectionResults(${job.id})">${ic("i-eye")}查看结果</button>
-        ${needsManualClear ? `<button type="button" class="ghost sm" onclick="openCollectionVerifyBrowser(${job.id})" title="直接打开对应搜索/站点页面检查并完成验证">打开验证页</button><button type="button" class="ghost sm" onclick="clearRiskAccount(${job.account_id})" title="确认验证已完成或无需验证后，解除风控并立即恢复任务">解除风控继续</button>` : ""}
-        ${canEdit ? `<button type="button" class="ghost sm" onclick="editCollection(${job.id})">${ic("i-settings")}编辑</button>` : ""}
-        <button type="button" class="ghost sm" onclick="exportCollection(${job.id}, this)"${job.content_count ? "" : " disabled"}>${ic("i-download")}导出</button>
-        ${canCancel ? `<button type="button" class="ghost sm" onclick="cancelCollection(${job.id})">${ic("i-x")}取消任务</button>` : ""}
-        ${canRetry ? `<button type="button" class="ghost sm" onclick="retryCollection(${job.id})">${ic("i-play")}续跑</button>` : ""}
-        ${job.status !== "running" ? `<button type="button" class="ghost sm danger collection-task-delete" onclick="deleteCollection(${job.id})" aria-label="删除任务 ${job.id}">${ic("i-trash")}删除</button>` : ""}
+    return `<article class="collection-task${isSelected ? " is-selected" : ""}" role="listitem" data-job-id="${job.id}" aria-label="Task ${job.id}，${status.label}">
+      <div class="collection-task-meta"><div class="collection-task-meta-head"><label class="collection-task-check${isRunning ? " is-disabled" : ""}" title="${isRunning ? "Running tasks must be canceled before they can be deleted" : `Select collection task #${job.id}`}"><input type="checkbox" data-id="${job.id}" aria-label="Select collection task #${job.id}" onchange="collectionToggleOne(${job.id}, this.checked)"${isSelected ? " checked" : ""}${isRunning ? " disabled" : ""}></label><div><span class="collection-task-label">Task Status</span><span class="pill ${status.cls}">${status.label}</span></div></div><time class="collection-task-created" datetime="${esc(job.created_at || "")}">${collectionDate(job.created_at)}</time></div>
+      <div class="collection-task-keywords"><span class="collection-task-label">${sourceLabel}</span><div class="keyword-stack">${keywords}</div>${job.current_keyword ? `<div class="collection-step" data-col-kw>Current: ${esc(job.current_keyword)}</div>` : ""}</div>
+      <div class="collection-task-config"><span class="collection-task-label">Collection Settings</span><div class="collection-task-config-main">${job.max_contents_per_keyword} Posts/${job.source_type === "keyword" ? "Words" : "Source"} · ${job.max_pages_per_keyword || 12} Deep page ${job.source_type === "keyword" ? ` · ${sortLabel}` : ""}</div><div class="collection-task-config-sub">${timeLabel} · ${typeLabel}${threshold ? ` · ${threshold}` : ""} · ${job.max_comments_per_content} Comments/Posts<br>${job.include_replies ? "Includes replies · " : ""}${job.download_media ? "Download media" : "Data collection only"}${dlKwSummary} · Consecutive ${job.stagnant_pages || 3} Stop when a page has no new items</div></div>
+      <div class="collection-task-progress"><span class="collection-task-label">Execution progress</span><div class="job-progress"><div class="job-progress-head"><span data-col-step>${esc(stepText)}</span><b class="progress-num" data-col-pct>${isIndeterminate ? "In progress" : `${displayPercent}%`}</b></div><div class="progress-track${isIndeterminate ? " is-indeterminate" : ""}" data-col-track role="progressbar" aria-label="Task ${job.id} Progress" aria-valuemin="0" aria-valuemax="100"${isIndeterminate ? "" : ` aria-valuenow="${displayPercent}"`}><div class="progress-fill" data-col-fill style="${isIndeterminate ? "" : `width:${displayPercent}%`}"></div></div><div class="collection-step progress-num" data-col-meta>${esc(liveMetaParts)}</div></div></div>
+      ${job.error_count ? `<button type="button" class="collection-task-error" onclick="openCollectionResults(${job.id})" title="${esc(errorText)}">${ic("i-info")}<span class="collection-task-error-text">${job.error_count} errors · ${esc(errorText)}</span><span class="collection-task-error-link">View details</span></button>` : ""}
+      <div class="collection-task-actions" aria-label="Task ${job.id} Actions">
+        <button type="button" class="sm collection-task-primary" onclick="openCollectionResults(${job.id})">${ic("i-eye")}View results</button>
+        ${needsManualClear ? `<button type="button" class="ghost sm" onclick="openCollectionVerifyBrowser(${job.id})" title="Open the corresponding search/site page directly to check and complete verification">Open verification page</button><button type="button" class="ghost sm" onclick="clearRiskAccount(${job.account_id})" title="After confirming verification is complete or not required, lift risk control and resume tasks immediately">Release risk control to continue</button>` : ""}
+        ${canEdit ? `<button type="button" class="ghost sm" onclick="editCollection(${job.id})">${ic("i-settings")}Edit</button>` : ""}
+        <button type="button" class="ghost sm" onclick="exportCollection(${job.id}, this)"${job.content_count ? "" : " disabled"}>${ic("i-download")}Export</button>
+        ${canCancel ? `<button type="button" class="ghost sm" onclick="cancelCollection(${job.id})">${ic("i-x")}Cancel task</button>` : ""}
+        ${canRetry ? `<button type="button" class="ghost sm" onclick="retryCollection(${job.id})">${ic("i-play")}Resume</button>` : ""}
+        ${job.status !== "running" ? `<button type="button" class="ghost sm danger collection-task-delete" onclick="deleteCollection(${job.id})" aria-label="Delete task ${job.id}">${ic("i-trash")}Delete</button>` : ""}
       </div>
     </article>`;
   }).join("") || collectionTaskEmpty();
@@ -410,7 +410,7 @@ window.addEventListener("creatorhub:progress:update", e => {
   const stepEl = card.querySelector("[data-col-step]");
   if (stepEl && task.phase_label) stepEl.textContent = task.phase_label;
   const pctEl = card.querySelector("[data-col-pct]");
-  if (pctEl) pctEl.textContent = indet ? "进行中" : `${pct}%`;
+  if (pctEl) pctEl.textContent = indet ? "In progress" : `${pct}%`;
   const trackEl = card.querySelector("[data-col-track]");
   const fillEl = card.querySelector("[data-col-fill]");
   if (trackEl) {
@@ -422,21 +422,21 @@ window.addEventListener("creatorhub:progress:update", e => {
   const metaEl = card.querySelector("[data-col-meta]");
   if (metaEl && task.metrics) {
     const m = task.metrics;
-    const sourceLabel = job?.source_type === "keyword" ? "关键词" : "来源";
+    const sourceLabel = job?.source_type === "keyword" ? "Keywords" : "Source";
     const kwStr = `${Number(m.processed_keyword_count || 0)}/${Number(m.total_keyword_count || 1)} ${sourceLabel}`;
     const itemStr = Number(m.current_item_total || 0) > 0
-      ? ` · 当前作品 ${Number(m.current_item_index || 0)}/${Number(m.current_item_total || 0)}` : "";
-    const dlStr = Number(m.dl_total || 0) > 0 ? `媒体 ${Number(m.dl_done || 0)}/${Number(m.dl_total || 0)}` : "";
+      ? ` · Current post ${Number(m.current_item_index || 0)}/${Number(m.current_item_total || 0)}` : "";
+    const dlStr = Number(m.dl_total || 0) > 0 ? `Media ${Number(m.dl_done || 0)}/${Number(m.dl_total || 0)}` : "";
     const etaStr = task.eta_seconds ? (window.CreatorHubProgress?.fmtEta?.(task.eta_seconds) || "") : "";
     metaEl.textContent = [
       kwStr + itemStr,
-      `已采 ${fmtNum(m.content_count || 0)} 作品 / ${fmtNum(m.comment_count || 0)} 评论`,
+      `Collected ${fmtNum(m.content_count || 0)} Posts / ${fmtNum(m.comment_count || 0)} Comment`,
       dlStr,
       etaStr,
     ].filter(Boolean).join(" · ");
   }
   const kwEl = card.querySelector("[data-col-kw]");
-  if (kwEl && task.extra?.current_keyword) kwEl.textContent = "当前：" + task.extra.current_keyword;
+  if (kwEl && task.extra?.current_keyword) kwEl.textContent = "Current:" + task.extra.current_keyword;
 });
 async function refreshCollections() {
   const isCurrent = beginViewRequest("collections");
@@ -464,17 +464,17 @@ async function refreshCollections() {
       else closeCollectionResults();
     }
   } catch (e) {
-    if (isCurrent() && CURRENT_TAB === "collections") toast("采集任务刷新失败：" + e.message, "err");
+    if (isCurrent() && CURRENT_TAB === "collections") toast("Failed to refresh collection tasks:" + e.message, "err");
   }
 }
 async function editCollection(jobId, draft = null) {
   const job = COLLECTION_JOBS.find(item => item.id === Number(jobId));
   if (!job) return;
   if ((job.source_type || "keyword") !== "keyword") {
-    toast("历史非关键词采集任务已下线，请新建关键词采集或前往「主页作品监控」", "info", 4500);
+    toast("Historical non-keyword collection tasks have been discontinued. Please create a new keyword collection or go to 'Profile Posts Monitoring'.", "info", 4500);
     return;
   }
-  const platformName = PF_NAME[job.platform] || "平台";
+  const platformName = PF_NAME[job.platform] || "Platform";
   const accounts = _preferCrawlAccounts(ACCOUNTS.filter(a => a.platform === job.platform && a.status !== "invalid" && a.has_storage));
   const supportsQuality = QUALITY_PLATFORMS.includes(job.platform);
   const initial = draft || {
@@ -514,36 +514,36 @@ async function editCollection(jobId, draft = null) {
   const value = await new Promise(resolve => {
     _uiResolve = resolve; _uiCancelVal = null;
     $("ui-body").innerHTML = `
-      <fieldset class="ui-form-group"><legend>关键词与账号</legend>
-      <div class="form-field"><label for="ecol-keywords">关键词 <span class="field-scope">最多 20 个</span></label>
-        <textarea id="ecol-keywords" rows="5" placeholder="每行一个关键词">${esc(initial.keywords)}</textarea></div>
+      <fieldset class="ui-form-group"><legend>Keywords & accounts</legend>
+      <div class="form-field"><label for="ecol-keywords">Keywords <span class="field-scope">Up to 20</span></label>
+        <textarea id="ecol-keywords" rows="5" placeholder="One keyword per line">${esc(initial.keywords)}</textarea></div>
       <div class="form-grid">
         ${collectionRequiresAccount(job.platform)
-          ? `<div class="form-field"><label for="ecol-account">使用账号</label><select id="ecol-account">${accOptions(accounts, accounts.length ? `请选择${platformName}账号` : `暂无可用${platformName}账号`, { preferCrawler: true })}</select></div>`
+          ? `<div class="form-field"><label for="ecol-account">Use account</label><select id="ecol-account">${accOptions(accounts, accounts.length ? `Please select ${platformName}Account` : `No available ${platformName}Account`, { preferCrawler: true })}</select></div>`
           : ""}
-        ${supportsQuality ? '<div class="form-field" id="ecol-quality-wrap"><label for="ecol-quality">视频画质</label><select id="ecol-quality"><option value="highest">原画 / 最高</option><option value="1080">1080P</option><option value="720">720P</option><option value="540">540P</option><option value="lowest">最低省流</option></select></div>' : ""}
-        <div class="form-field"><label for="ecol-content-limit">每词作品上限</label><input id="ecol-content-limit" type="number" min="1" max="100" value="${Number(initial.max_contents_per_keyword) || 20}"></div>
-        <div class="form-field"><label for="ecol-comment-limit">每作品评论上限</label><input id="ecol-comment-limit" type="number" min="0" max="200" value="${Number(initial.max_comments_per_content) || 0}"></div>
+        ${supportsQuality ? '<div class="form-field" id="ecol-quality-wrap"><label for="ecol-quality">Video quality</label><select id="ecol-quality"><option value="highest">Original / Highest</option><option value="1080">1080P</option><option value="720">720P</option><option value="540">540P</option><option value="lowest">Minimum data saving</option></select></div>' : ""}
+        <div class="form-field"><label for="ecol-content-limit">Max posts per keyword</label><input id="ecol-content-limit" type="number" min="1" max="100" value="${Number(initial.max_contents_per_keyword) || 20}"></div>
+        <div class="form-field"><label for="ecol-comment-limit">Max comments per post</label><input id="ecol-comment-limit" type="number" min="0" max="200" value="${Number(initial.max_comments_per_content) || 0}"></div>
       </div>
       </fieldset>
-      <fieldset class="ui-form-group"><legend>搜索与停止条件</legend>
+      <fieldset class="ui-form-group"><legend>Search & stop conditions</legend>
       <div class="form-grid collection-filter-grid">
-        <div class="form-field"><label for="ecol-page-limit">每词采集深度</label><input id="ecol-page-limit" type="number" min="1" max="40" value="${Number(initial.max_pages_per_keyword) || 12}"></div>
-        <div class="form-field"><label for="ecol-sort">搜索排序</label><select id="ecol-sort"><option value="general">综合排序</option><option value="latest">最新发布</option><option value="most_liked">最多点赞</option></select></div>
-        <div class="form-field"><label for="ecol-publish-time">发布时间</label><select id="ecol-publish-time"><option value="all">不限</option><option value="day">一天内</option><option value="week">一周内</option><option value="half_year">半年内</option></select></div>
-        <div class="form-field"><label for="ecol-content-type">内容类型</label><select id="ecol-content-type"><option value="all">全部作品</option><option value="video">视频</option><option value="images">图文 / 图集</option></select></div>
-        <div class="form-field"><label for="ecol-min-likes">最低点赞数</label><input id="ecol-min-likes" type="number" min="0" value="${Number(initial.min_likes) || 0}"></div>
-        <div class="form-field"><label for="ecol-min-comments">最低评论数</label><input id="ecol-min-comments" type="number" min="0" value="${Number(initial.min_comments) || 0}"></div>
-        <div class="form-field"><label for="ecol-stagnant-pages">连续无新增停止</label><input id="ecol-stagnant-pages" type="number" min="1" max="8" value="${Number(initial.stagnant_pages) || 3}"></div>
+        <div class="form-field"><label for="ecol-page-limit">Scrape depth per keyword</label><input id="ecol-page-limit" type="number" min="1" max="40" value="${Number(initial.max_pages_per_keyword) || 12}"></div>
+        <div class="form-field"><label for="ecol-sort">Search & sort</label><select id="ecol-sort"><option value="general">Overall ranking</option><option value="latest">Newest posts</option><option value="most_liked">Most likes</option></select></div>
+        <div class="form-field"><label for="ecol-publish-time">Publish time</label><select id="ecol-publish-time"><option value="all">Unlimited</option><option value="day">Within a day</option><option value="week">Within a week</option><option value="half_year">Within 6 months</option></select></div>
+        <div class="form-field"><label for="ecol-content-type">Content type</label><select id="ecol-content-type"><option value="all">All posts</option><option value="video">Video</option><option value="images">Image-text / Gallery</option></select></div>
+        <div class="form-field"><label for="ecol-min-likes">Minimum like count</label><input id="ecol-min-likes" type="number" min="0" value="${Number(initial.min_likes) || 0}"></div>
+        <div class="form-field"><label for="ecol-min-comments">Minimum comment count</label><input id="ecol-min-comments" type="number" min="0" value="${Number(initial.min_comments) || 0}"></div>
+        <div class="form-field"><label for="ecol-stagnant-pages">Stop after consecutive no-new-items</label><input id="ecol-stagnant-pages" type="number" min="1" max="8" value="${Number(initial.stagnant_pages) || 3}"></div>
       </div>
       </fieldset>
-      <fieldset class="ui-form-group"><legend>评论与下载</legend>
-      <div class="option-grid" aria-label="采集选项">
-        <label class="switch-row"><input type="checkbox" id="ecol-download"${initial.download_media ? " checked" : ""}><span class="switch-copy"><b>下载媒体</b><span>保存视频、图集和封面来源</span></span></label>
-        <label class="switch-row" id="ecol-replies-row"><input type="checkbox" id="ecol-replies"${initial.include_replies ? " checked" : ""}><span class="switch-copy"><b>包含二级评论</b><span>采集${platformName}当前可返回的回复</span></span></label>
+      <fieldset class="ui-form-group"><legend>Comment & download</legend>
+      <div class="option-grid" aria-label="Collection Options">
+        <label class="switch-row"><input type="checkbox" id="ecol-download"${initial.download_media ? " checked" : ""}><span class="switch-copy"><b>Download media</b><span>Save video, gallery, and cover sources</span></span></label>
+        <label class="switch-row" id="ecol-replies-row"><input type="checkbox" id="ecol-replies"${initial.include_replies ? " checked" : ""}><span class="switch-copy"><b>Include second-level comments</b><span>Collect ${platformName}Currently returnable replies</span></span></label>
       </div>
-      <div class="form-field" id="ecol-dl-keywords-wrap" style="display:${initial.download_media ? "" : "none"}"><label for="ecol-dl-keywords">下载关键词过滤（可选） <span class="field-scope">留空下载全部</span></label><input id="ecol-dl-keywords" maxlength="600" value="${esc(initial.download_keywords || "")}" placeholder="多个词用逗号分隔，任一命中即下载，不区分大小写"></div>
-      <div class="form-field" id="ecol-dir-wrap" style="display:${initial.download_media ? "" : "none"}"><label for="ecol-download-dir">下载目录（可选）</label><input id="ecol-download-dir" value="${esc(initial.download_dir)}" placeholder="留空使用默认目录"></div>
+      <div class="form-field" id="ecol-dl-keywords-wrap" style="display:${initial.download_media ? "" : "none"}"><label for="ecol-dl-keywords">Download keyword filter (optional) <span class="field-scope">Leave blank to download all</span></label><input id="ecol-dl-keywords" maxlength="600" value="${esc(initial.download_keywords || "")}" placeholder="Separate multiple terms with commas; downloads on any match, case-insensitive"></div>
+      <div class="form-field" id="ecol-dir-wrap" style="display:${initial.download_media ? "" : "none"}"><label for="ecol-download-dir">Download directory (optional)</label><input id="ecol-download-dir" value="${esc(initial.download_dir)}" placeholder="Leave blank to use the default directory"></div>
       </fieldset>`;
     if ($("ecol-account")) $("ecol-account").value = String(initial.account_id || "");
     if ($("ecol-quality")) $("ecol-quality").value = initial.video_quality || "highest";
@@ -580,18 +580,18 @@ async function editCollection(jobId, draft = null) {
         download_dir: dlOn ? $("ecol-download-dir").value.trim() : "",
       };
     };
-    _uiOpen(`编辑关键词采集任务 #${job.id}`, "已有作品和评论会保留。保存后点击「续跑」应用新配置，系统会自动去重。", {
-      okText: "保存配置", wide: true, icon: "i-library",
+    _uiOpen(`Edit keyword scraping task #${job.id}`, "Existing works and comments will be retained. After saving, click \"Resume\" to apply the new configuration; the system will automatically deduplicate.", {
+      okText: "Save configuration", wide: true, icon: "i-library",
       submit: value => {
         const keywords = parseCollectionKeywords(value.keywords);
-        if (!keywords.length) uiEditorError("请至少填写一个关键词", "ecol-keywords");
-        if (keywords.length > 20) uiEditorError("单个任务最多 20 个关键词", "ecol-keywords");
-        if (collectionRequiresAccount(job.platform) && !value.account_id) uiEditorError(`请选择一个可用${platformName}账号`, "ecol-account");
-        if (value.max_contents_per_keyword < 1 || value.max_contents_per_keyword > 100) uiEditorError("每词作品上限须为 1–100", "ecol-content-limit");
-        if (value.max_pages_per_keyword < 1 || value.max_pages_per_keyword > 40) uiEditorError("每词采集深度须为 1–40 页", "ecol-page-limit");
-        if (value.stagnant_pages < 1 || value.stagnant_pages > 8) uiEditorError("连续无新增停止阈值须为 1–8 页", "ecol-stagnant-pages");
-        if (value.min_likes < 0 || value.min_comments < 0) uiEditorError("点赞和评论门槛须为非负整数", "ecol-min-likes");
-        if (value.max_comments_per_content < 0 || value.max_comments_per_content > 200) uiEditorError("每作品评论上限须为 0–200", "ecol-comment-limit");
+        if (!keywords.length) uiEditorError("Enter at least one keyword", "ecol-keywords");
+        if (keywords.length > 20) uiEditorError("Up to 20 keywords per task", "ecol-keywords");
+        if (collectionRequiresAccount(job.platform) && !value.account_id) uiEditorError(`Please select an available ${platformName}Account`, "ecol-account");
+        if (value.max_contents_per_keyword < 1 || value.max_contents_per_keyword > 100) uiEditorError("Max posts per keyword must be 1–100", "ecol-content-limit");
+        if (value.max_pages_per_keyword < 1 || value.max_pages_per_keyword > 40) uiEditorError("Scrape depth per keyword must be 1–40 pages", "ecol-page-limit");
+        if (value.stagnant_pages < 1 || value.stagnant_pages > 8) uiEditorError("The consecutive no-new-item stop threshold must be 1–8 pages", "ecol-stagnant-pages");
+        if (value.min_likes < 0 || value.min_comments < 0) uiEditorError("Like and comment thresholds must be non-negative integers", "ecol-min-likes");
+        if (value.max_comments_per_content < 0 || value.max_comments_per_content > 200) uiEditorError("Max comments per post must be 0–200", "ecol-comment-limit");
         return api(`/api/collections/${job.id}`, {
           method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...value, platform: job.platform, keywords }),
         });
@@ -599,7 +599,7 @@ async function editCollection(jobId, draft = null) {
     });
   });
   if (value === null) return;
-  toast("任务配置已保存，点击“续跑”后生效", "ok"); refreshCollections();
+  toast("Task configuration saved. Click“Resume”Take effect after", "ok"); refreshCollections();
 }
 function updateCollectionResultStats(job) {
   if (!job) return;
@@ -609,9 +609,9 @@ function updateCollectionResultStats(job) {
   const errorBox = $("collection-results-error");
   const errorText = collectionLastError(job);
   errorBox.style.display = errorText ? "" : "none";
-  errorBox.textContent = errorText ? `最近异常：${errorText}` : "";
-  $("collection-results-title").childNodes[0].nodeValue = `任务 #${job.id} 采集结果 `;
-  $("collection-results-sub").textContent = `${job.source_type === "keyword" ? (job.keywords || []).join("、") : (job.source_name || "收藏来源")} · ${collectionStatus(job.status).label}`;
+  errorBox.textContent = errorText ? `Recent error: ${errorText}` : "";
+  $("collection-results-title").childNodes[0].nodeValue = `Task #${job.id} Collection Results `;
+  $("collection-results-sub").textContent = `${job.source_type === "keyword" ? (job.keywords || []).join("、") : (job.source_name || "Favorite source")} · ${collectionStatus(job.status).label}`;
 }
 async function openCollectionResults(jobId) {
   const btn = evtBtn();
@@ -636,7 +636,7 @@ async function openCollectionResults(jobId) {
     $("collection-results-card").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
     return;
   }
-  await withBusy(btn, "加载中", async () => {
+  await withBusy(btn, "Loading", async () => {
     await loadCollectionContents(1, sameRenderedJob);
     const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     $("collection-results-card").scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
@@ -664,60 +664,60 @@ function collectionFileDisplay(item) {
   const path = String(item.local_path || "").trim();
   const pathMeta = contentPathMeta(item);
   const count = Number(item.media_count || 0);
-  const name = count > 1 ? `${count} 个媒体文件` : (pathMeta ? pathMeta.name + (pathMeta.ext ? `.${pathMeta.ext}` : "") : "本地媒体");
+  const name = count > 1 ? `${count}  media files` : (pathMeta ? pathMeta.name + (pathMeta.ext ? `.${pathMeta.ext}` : "") : "Local media");
   const bits = [item.file_size ? fmtShareSize(item.file_size) : "", pathMeta && pathMeta.dir ? pathMeta.dir : ""].filter(Boolean);
-  return { path, name, meta: bits.join(" · ") || "本地文件可用" };
+  return { path, name, meta: bits.join(" · ") || "Local file available" };
 }
 function collectionResultCard(item) {
-  const title = item.desc || item.aweme_id || "未命名作品";
+  const title = item.desc || item.aweme_id || "Untitled post";
   const isGallery = item.media_type === "images";
   const isTextOnly = (item.platform === "twitter" || item.platform === "facebook") && !item.media_count && !item.cover_url && item.media_type !== "video";
-  const typeLabel = isTextOnly ? "纯文本" : (isGallery ? `图集${item.media_count > 1 ? ` · ${item.media_count} 张` : ""}` : "视频");
+  const typeLabel = isTextOnly ? "Plain text" : (isGallery ? `Gallery${item.media_count > 1 ? ` · ${item.media_count} images` : ""}` : "Video");
   const canPreview = Boolean(item.preview_available);
   const file = collectionFileDisplay(item);
   const fileExists = Boolean(item.local_exists);
   const downloadClass = fileExists ? "done" : (!isTextOnly && item.download_status === "failed") ? "failed" : "skipped";
-  const downloadLabel = fileExists ? "已下载" : isTextOnly ? "纯文字帖" : item.download_status === "failed" ? "下载失败" : item.download_status === "done" ? "文件缺失" : "未下载";
-  const byline = [item.author_name || "未知作者", item.create_time ? fmtTime(item.create_time) : "", item.aweme_id || ""].filter(Boolean);
+  const downloadLabel = fileExists ? "Downloaded" : isTextOnly ? "Text-only post" : item.download_status === "failed" ? "Download failed" : item.download_status === "done" ? "File missing" : "Not downloaded";
+  const byline = [item.author_name || "Unknown author", item.create_time ? fmtTime(item.create_time) : "", item.aweme_id || ""].filter(Boolean);
   const authorId = String(item.author_id || "").trim();
   const authorRow = authorId
-    ? `<div class="collection-author-row"><button type="button" class="collection-author-chip" data-author-id="${esc(authorId)}" onclick="copyCollectionAuthorId(this)" title="点击复制创作者 ID：${esc(authorId)}" aria-label="复制创作者 ID：${esc(authorId)}"><span>创作者 ID: ${esc(authorId)}</span>${ic("i-copy")}</button></div>`
+    ? `<div class="collection-author-row"><button type="button" class="collection-author-chip" data-author-id="${esc(authorId)}" onclick="copyCollectionAuthorId(this)" title="Click to copy Creator ID: ${esc(authorId)}" aria-label="Copy creator ID: ${esc(authorId)}"><span>Creator ID: ${esc(authorId)}</span>${ic("i-copy")}</button></div>`
     : "";
   const cover = item.cover_url
-    ? `<img src="${esc(safeMediaUrl(item.cover_url))}" alt="${esc(title.slice(0, 60))}封面" loading="lazy" referrerpolicy="no-referrer">`
+    ? `<img src="${esc(safeMediaUrl(item.cover_url))}" alt="${esc(title.slice(0, 60))}Cover" loading="lazy" referrerpolicy="no-referrer">`
     : `<span class="collection-cover-empty">${ic(isGallery ? "i-image" : "i-film")}</span>`;
   const filePanel = fileExists ? `<div class="collection-file-panel" title="${esc(file.path)}">
     <div class="collection-file-main">${ic("i-folder")}<div class="collection-file-info">
       <div class="collection-file-name">${esc(file.name)}</div><div class="collection-file-meta">${esc(file.meta)}</div>
     </div></div>
     <div class="collection-file-actions">
-      <button type="button" class="ghost collection-icon-action" onclick="openCollectionFile(${item.job_id},${item.id},this)" data-tip="用本机默认程序打开" aria-label="用本机默认程序打开">${ic("i-external")}</button>
-      <button type="button" class="ghost collection-icon-action" onclick="revealCollectionFile(${item.job_id},${item.id},this)" data-tip="在文件夹中显示" aria-label="在文件夹中显示">${ic("i-folder")}</button>
-      <button type="button" class="ghost collection-icon-action" data-path="${esc(file.path)}" onclick="copyCollectionPath(this)" data-tip="复制本地路径" aria-label="复制本地路径">${ic("i-copy")}</button>
+      <button type="button" class="ghost collection-icon-action" onclick="openCollectionFile(${item.job_id},${item.id},this)" data-tip="Open with default local app" aria-label="Open with default local app">${ic("i-external")}</button>
+      <button type="button" class="ghost collection-icon-action" onclick="revealCollectionFile(${item.job_id},${item.id},this)" data-tip="Show in folder" aria-label="Show in folder">${ic("i-folder")}</button>
+      <button type="button" class="ghost collection-icon-action" data-path="${esc(file.path)}" onclick="copyCollectionPath(this)" data-tip="Copy local path" aria-label="Copy local path">${ic("i-copy")}</button>
     </div>
-  </div>` : `<div class="collection-download-note${(!isTextOnly && item.download_status === "failed") ? " failed" : ""}">${isTextOnly ? "纯文字推文（无图片/视频附件），已完整采集正文与评论" : (item.error ? esc(item.error) : "本地文件尚不可用，可先预览平台媒体或打开原作品")}</div>`;
+  </div>` : `<div class="collection-download-note${(!isTextOnly && item.download_status === "failed") ? " failed" : ""}">${isTextOnly ? "Plain-text tweet (no image/video attachments); body and comments fully collected" : (item.error ? esc(item.error) : "Local file not ready yet; you can preview platform media or open the original post")}</div>`;
   return `<article class="collection-result-item">
-    <button type="button" class="collection-result-cover" onclick="openCollectionPreview(${item.job_id},${item.id})" aria-label="预览：${esc(title.slice(0, 80))}"${canPreview ? "" : " disabled"}>
+    <button type="button" class="collection-result-cover" onclick="openCollectionPreview(${item.job_id},${item.id})" aria-label="Preview: ${esc(title.slice(0, 80))}"${canPreview ? "" : " disabled"}>
       ${cover}<span class="collection-cover-type">${esc(typeLabel)}</span>
-      <span class="collection-cover-preview">${ic("i-play")}${canPreview ? "站内预览" : "暂无预览"}</span>
+      <span class="collection-cover-preview">${ic("i-play")}${canPreview ? "In-App Preview" : "No preview yet"}</span>
     </button>
     <div class="collection-result-body">
       <div class="collection-result-tags"><span class="meta-chip group">#${esc(item.keyword)}</span><span class="pill ${downloadClass}" title="${esc(item.error || "")}">${downloadLabel}</span></div>
       <a class="collection-result-title" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer" title="${esc(title)}">${esc(title)}</a>
       <div class="collection-result-byline">${byline.map((part, index) => `<span${index === byline.length - 1 ? ' class="collection-result-id"' : ""}>${esc(part)}</span>`).join("<span>·</span>")}</div>
       ${authorRow}
-      <div class="collection-result-metrics" aria-label="作品数据">
-        <div class="collection-result-metric"><b>${ic("i-heart")}${fmtNum(item.like_count)}</b><span>点赞</span></div>
-        <div class="collection-result-metric"><b>${ic("i-msg")}${fmtNum(item.comment_count)}</b><span>平台评论</span></div>
-        <div class="collection-result-metric"><b>${ic("i-inbox")}${fmtNum(item.collected_comment_count)}</b><span>已采评论</span></div>
+      <div class="collection-result-metrics" aria-label="Post Data">
+        <div class="collection-result-metric"><b>${ic("i-heart")}${fmtNum(item.like_count)}</b><span>Like</span></div>
+        <div class="collection-result-metric"><b>${ic("i-msg")}${fmtNum(item.comment_count)}</b><span>Platform Comments</span></div>
+        <div class="collection-result-metric"><b>${ic("i-inbox")}${fmtNum(item.collected_comment_count)}</b><span>Comments collected</span></div>
       </div>
       ${filePanel}
       <div class="collection-result-actions">
-        <button type="button" class="sm collection-preview-primary" onclick="openCollectionPreview(${item.job_id},${item.id})"${canPreview ? "" : " disabled"}>${ic("i-eye")}预览</button>
-        ${(fileExists || isTextOnly) ? `<button type="button" class="ghost sm" onclick="openMediaInHubForTranscript('collection',${item.id})">${ic("i-captions")}提文案</button>` : ""}
-        ${fileExists ? `<button type="button" class="ghost sm" onclick="openCollectionFile(${item.job_id},${item.id},this)">${ic("i-external")}打开文件</button>` : (!isTextOnly ? `<button type="button" class="ghost sm" onclick="downloadCollectionContent(${item.job_id},${item.id},this)">${ic("i-download")}${item.download_status === "failed" ? "重试下载" : "下载媒体"}</button>` : "")}
-        <button type="button" class="ghost sm" onclick="showCollectionComments(${item.id})"${item.collected_comment_count ? "" : " disabled"}>${ic("i-msg")}评论 ${item.collected_comment_count}</button>
-        <a class="collection-source-link" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">${ic("i-external")}原作品</a>
+        <button type="button" class="sm collection-preview-primary" onclick="openCollectionPreview(${item.job_id},${item.id})"${canPreview ? "" : " disabled"}>${ic("i-eye")}Preview</button>
+        ${(fileExists || isTextOnly) ? `<button type="button" class="ghost sm" onclick="openMediaInHubForTranscript('collection',${item.id})">${ic("i-captions")}Extract copy</button>` : ""}
+        ${fileExists ? `<button type="button" class="ghost sm" onclick="openCollectionFile(${item.job_id},${item.id},this)">${ic("i-external")}Open file</button>` : (!isTextOnly ? `<button type="button" class="ghost sm" onclick="downloadCollectionContent(${item.job_id},${item.id},this)">${ic("i-download")}${item.download_status === "failed" ? "Retry Download" : "Download media"}</button>` : "")}
+        <button type="button" class="ghost sm" onclick="showCollectionComments(${item.id})"${item.collected_comment_count ? "" : " disabled"}>${ic("i-msg")}Comment ${item.collected_comment_count}</button>
+        <a class="collection-source-link" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">${ic("i-external")}Original post</a>
       </div>
     </div>
   </article>`;
@@ -732,9 +732,9 @@ async function collectionLocalAction(jobId, contentId, action, button) {
     await api(`/api/collections/${jobId}/contents/${contentId}/${action}`, {
       method: "POST", headers: { "X-CreatorHub-Local-Action": action },
     });
-    toast(action === "open" ? "已调用本机默认程序打开文件" : "已在文件夹中显示", "ok", 1800);
+    toast(action === "open" ? "Opened the file with the system default program" : "Shown in folder", "ok", 1800);
   } catch (e) {
-    toast((action === "open" ? "打开文件失败：" : "打开文件夹失败：") + e.message, "err");
+    toast((action === "open" ? "Failed to open file:" : "Failed to open folder:") + e.message, "err");
   } finally {
     if (button && button.isConnected) { button.disabled = false; button.innerHTML = old; }
   }
@@ -744,15 +744,15 @@ function revealCollectionFile(jobId, contentId, button) { return collectionLocal
 function copyCollectionAuthorId(button) {
   return copyTextValue(
     button?.dataset?.authorId || "",
-    "创作者 ID 已复制，可用于主页作品监控",
-    "复制失败，请手动复制创作者 ID",
+    "Creator ID copied; can be used for profile video monitoring",
+    "Copy failed, please copy the creator ID manually",
   );
 }
 function copyCollectionPath(button) {
   return copyTextValue(
     button?.dataset?.path || "",
-    "本地路径已复制",
-    "复制失败，请手动复制路径",
+    "Local path copied",
+    "Copy failed, please copy the path manually",
   );
 }
 let COLLECTION_PAGE_ITEMS = [];
@@ -762,15 +762,15 @@ function scheduleCollectionContentFilter() {
   COLLECTION_RESULT_FILTER_TIMER = setTimeout(() => loadCollectionContents(1), 220);
 }
 async function downloadCollectionContent(jobId, contentId, button) {
-  await withBusy(button, "下载中", async () => {
+  await withBusy(button, "Downloading", async () => {
     try {
       const r = await api(`/api/collections/${jobId}/contents/${contentId}/download`, { method: "POST" });
-      if (!r || !r.ok) throw new Error((r && r.error) || "下载未完成");
-      toast("媒体下载完成", "ok");
+      if (!r || !r.ok) throw new Error((r && r.error) || "Download incomplete");
+      toast("Media download complete", "ok");
       COLLECTION_RENDERED_SIG = "";
       await loadCollectionContents(COLLECTION_PAGE, true);
     } catch (e) {
-      toast("下载失败：" + e.message, "err", 7000);
+      toast("Download failed:" + e.message, "err", 7000);
     }
   });
 }
@@ -781,10 +781,10 @@ async function batchDownloadCurrentCollectionPage(button) {
     return !item.local_exists && !isTextOnly && item.download_status !== "downloading";
   });
   if (!targets.length) {
-    toast("当前页没有待下载的媒体作品", "info");
+    toast("No media works pending download on this page", "info");
     return;
   }
-  await withBusy(button, "提交中", async () => {
+  await withBusy(button, "Submitting", async () => {
     try {
       const r = await api(`/api/collections/${COLLECTION_JOB_ID}/contents/batch-download`, {
         method: "POST",
@@ -793,14 +793,14 @@ async function batchDownloadCurrentCollectionPage(button) {
       });
       const queued = Number(r.queued || 0);
       if (queued > 0) {
-        toast(`已将 ${queued} 条采集作品加入后台下载队列，可在右上角「活动中心」查看进度`, "ok", 5500);
+        toast(`Moved ${queued}  collected items added to the background download queue. Check progress in "Activity Center" at the top right`, "ok", 5500);
       } else {
-        toast("所选采集作品已在下载队列或已完成", "info");
+        toast("Selected scraped posts are already in the download queue or completed", "info");
       }
       COLLECTION_RENDERED_SIG = "";
       await loadCollectionContents(COLLECTION_PAGE, true);
     } catch (e) {
-      toast("批量下载失败：" + e.message, "err");
+      toast("Batch download failed:" + e.message, "err");
     }
   });
 }
@@ -828,21 +828,21 @@ async function loadCollectionContents(page = COLLECTION_PAGE, quiet = false) {
     const batchBtn = $("col-result-batch-dl");
     if (batchBtn) {
       batchBtn.disabled = pendingCount === 0;
-      batchBtn.innerHTML = `${ic("i-download")}批量下载本页未下载${pendingCount ? ` (${pendingCount})` : ""}`;
+      batchBtn.innerHTML = `${ic("i-download")}Batch download undownloaded items on this page${pendingCount ? ` (${pendingCount})` : ""}`;
     }
-    const html = COLLECTION_PAGE_ITEMS.map(collectionResultCard).join("") || collectionEmpty(q || dlStatus ? "没有符合筛选条件的采集作品" : "任务暂时没有作品结果", q || dlStatus ? "调整关键词或下载状态筛选后重试" : "采集中可稍后刷新；失败任务可查看错误并续跑");
+    const html = COLLECTION_PAGE_ITEMS.map(collectionResultCard).join("") || collectionEmpty(q || dlStatus ? "No collected posts match the filter criteria" : "No content results yet for this task", q || dlStatus ? "Adjust keyword or download status filters and try again" : "You can refresh later while collecting; failed tasks show errors and can be resumed");
     setHtmlIfChanged(body, html);
     const job = COLLECTION_JOBS.find(j => j.id === targetJobId);
     COLLECTION_RENDERED_JOB_ID = targetJobId;
     COLLECTION_RENDERED_SIG = collectionJobResultSig(job, COLLECTION_PAGE);
-    $("collection-result-count").textContent = `共 ${fmtNum(result.total)} 个作品`;
+    $("collection-result-count").textContent = `Total ${fmtNum(result.total)}  works`;
     const pager = $("collection-pager");
-    setHtmlIfChanged(pager, `<button class="ghost sm" onclick="loadCollectionContents(${result.page - 1})"${result.page <= 1 ? " disabled" : ""}>${ic("i-prev")}上一页</button><span class="mut">第 ${result.page} / ${result.pages} 页 · 共 ${fmtNum(result.total)} 条</span><button class="ghost sm" onclick="loadCollectionContents(${result.page + 1})"${result.page >= result.pages ? " disabled" : ""}>下一页${ic("i-next")}</button>`);
+    setHtmlIfChanged(pager, `<button class="ghost sm" onclick="loadCollectionContents(${result.page - 1})"${result.page <= 1 ? " disabled" : ""}>${ic("i-prev")}Previous page</button><span class="mut">No. ${result.page} / ${result.pages} Page · of ${fmtNum(result.total)} items</span><button class="ghost sm" onclick="loadCollectionContents(${result.page + 1})"${result.page >= result.pages ? " disabled" : ""}>Next page ${ic("i-next")}</button>`);
     pager.hidden = result.pages <= 1;
   } catch (e) {
     if (!isCurrent()) return;
     COLLECTION_RENDERED_SIG = "";
-    setHtmlIfChanged(body, collectionEmpty("结果加载失败", e.message));
+    setHtmlIfChanged(body, collectionEmpty("Failed to load results", e.message));
     $("collection-result-count").textContent = "";
   }
 }
@@ -869,7 +869,7 @@ function collectionCommentParams({ exportMode = false } = {}) {
 function collectionCommentMarkup(comment) {
   const source = [comment.source_keyword ? `#${comment.source_keyword}` : "", comment.source_desc || ""]
     .filter(Boolean).join(" · ");
-  return `<article class="collection-comment"><div class="collection-comment-head"><div><b>${esc(comment.user_nickname || "匿名用户")}</b>${comment.ip_label ? ` · ${esc(comment.ip_label)}` : ""}${comment.user_sec_uid ? `<div class="comment-user-sec" title="${esc(comment.user_sec_uid)}">sec_uid: ${esc(comment.user_sec_uid)}</div>` : ""}${source ? `<div class="collection-comment-source">${esc(source)}</div>` : ""}</div><span>${fmtTime(comment.create_time)} · ${fmtNum(comment.like_count)} 赞${comment.reply_to ? " · 回复" : ""}</span></div><p>${esc(comment.text || "（空评论）")}</p></article>`;
+  return `<article class="collection-comment"><div class="collection-comment-head"><div><b>${esc(comment.user_nickname || "Anonymous user")}</b>${comment.ip_label ? ` · ${esc(comment.ip_label)}` : ""}${comment.user_sec_uid ? `<div class="comment-user-sec" title="${esc(comment.user_sec_uid)}">sec_uid: ${esc(comment.user_sec_uid)}</div>` : ""}${source ? `<div class="collection-comment-source">${esc(source)}</div>` : ""}</div><span>${fmtTime(comment.create_time)} · ${fmtNum(comment.like_count)} Likes ${comment.reply_to ? " · Reply" : ""}</span></div><p>${esc(comment.text || "(Empty comment)")}</p></article>`;
 }
 async function loadCollectionComments(page = COLLECTION_COMMENT_PAGE) {
   const modal = $("collection-comments-modal");
@@ -877,7 +877,7 @@ async function loadCollectionComments(page = COLLECTION_COMMENT_PAGE) {
   if (!modal || !list || !COLLECTION_JOB_ID) return;
   COLLECTION_COMMENT_PAGE = Math.max(1, Number(page) || 1);
   const request = ++COLLECTION_COMMENT_REQUEST;
-  list.innerHTML = `<div class="empty"><div class="empty-t">加载中…</div></div>`;
+  list.innerHTML = `<div class="empty"><div class="empty-t">Loading…</div></div>`;
   try {
     const result = await api(`/api/collections/${COLLECTION_JOB_ID}/comments?${collectionCommentParams().toString()}`);
     if (request !== COLLECTION_COMMENT_REQUEST || modal.style.display === "none") return;
@@ -885,16 +885,16 @@ async function loadCollectionComments(page = COLLECTION_COMMENT_PAGE) {
       ? { items: result, total: result.length, page: 1, pages: 1, has_prev: false, has_next: false }
       : result;
     COLLECTION_COMMENT_PAGE = Number(payload.page || 1);
-    $("collection-comments-count").textContent = `共 ${fmtNum(payload.total || 0)} 条符合条件的评论`;
-    list.innerHTML = (payload.items || []).map(collectionCommentMarkup).join("") || `<div class="empty"><div class="empty-t">没有符合条件的评论</div><div class="empty-sub">调整筛选条件后重试</div></div>`;
+    $("collection-comments-count").textContent = `Total ${fmtNum(payload.total || 0)} matching comments`;
+    list.innerHTML = (payload.items || []).map(collectionCommentMarkup).join("") || `<div class="empty"><div class="empty-t">No comments match the criteria</div><div class="empty-sub">Adjust filters and try again</div></div>`;
     const pager = $("collection-comments-pager");
     if (pager) {
       pager.hidden = Number(payload.pages || 1) <= 1;
-      pager.innerHTML = `<button type="button" class="ghost sm" onclick="loadCollectionComments(${Math.max(1, Number(payload.page || 1) - 1)})"${payload.has_prev ? "" : " disabled"}>${ic("i-prev")}上一页</button><span class="mut">第 ${payload.page || 1} / ${payload.pages || 1} 页</span><button type="button" class="ghost sm" onclick="loadCollectionComments(${Number(payload.page || 1) + 1})"${payload.has_next ? "" : " disabled"}>下一页${ic("i-next")}</button>`;
+      pager.innerHTML = `<button type="button" class="ghost sm" onclick="loadCollectionComments(${Math.max(1, Number(payload.page || 1) - 1)})"${payload.has_prev ? "" : " disabled"}>${ic("i-prev")}Previous page</button><span class="mut">No. ${payload.page || 1} / ${payload.pages || 1} Page</span><button type="button" class="ghost sm" onclick="loadCollectionComments(${Number(payload.page || 1) + 1})"${payload.has_next ? "" : " disabled"}>Next page ${ic("i-next")}</button>`;
     }
   } catch (e) {
     if (request !== COLLECTION_COMMENT_REQUEST) return;
-    list.innerHTML = `<div class="empty"><div class="empty-t">加载失败</div><div class="empty-sub">${esc(e.message)}</div></div>`;
+    list.innerHTML = `<div class="empty"><div class="empty-t">Failed to load</div><div class="empty-sub">${esc(e.message)}</div></div>`;
   }
 }
 function scheduleCollectionCommentFilter() {
@@ -918,7 +918,7 @@ async function showCollectionComments(contentId) {
   const scope = $("collection-comments-scope");
   COLLECTION_COMMENT_CONTENT_ID = Number(contentId) || 0;
   if (scope) {
-    scope.innerHTML = `<option value="">全部作品</option><option value="${COLLECTION_COMMENT_CONTENT_ID}">当前作品 #${COLLECTION_COMMENT_CONTENT_ID}</option>`;
+    scope.innerHTML = `<option value="">All posts</option><option value="${COLLECTION_COMMENT_CONTENT_ID}">Current post #${COLLECTION_COMMENT_CONTENT_ID}</option>`;
     scope.value = String(COLLECTION_COMMENT_CONTENT_ID || "");
   }
   resetCollectionCommentFilters({ reload: false });
@@ -928,12 +928,12 @@ async function showCollectionComments(contentId) {
 }
 async function exportFilteredCollectionComments(button) {
   if (!COLLECTION_JOB_ID) return;
-  await withBusy(button, "导出中", async () => {
+  await withBusy(button, "Exporting", async () => {
     try {
       const params = collectionCommentParams({ exportMode: true });
       await _downloadExcelReport(`/api/collections/${COLLECTION_JOB_ID}/export.xlsx?${params.toString()}`, `keyword-collection-${COLLECTION_JOB_ID}-filtered.xlsx`);
-      toast("当前筛选结果已导出", "ok");
-    } catch (e) { toast("导出失败：" + e.message, "err"); }
+      toast("Current filtered results exported", "ok");
+    } catch (e) { toast("Export failed:" + e.message, "err"); }
   });
 }
 function hideCollectionComments() {
@@ -944,38 +944,38 @@ function hideCollectionComments() {
 }
 async function cancelCollection(jobId) {
   const btn = evtBtn();
-  if (!await uiConfirm({ title: "取消采集任务", message: "任务会在当前请求完成后安全停止，已经保存的结果会保留。", okText: "取消任务", danger: true })) return;
-  await withBusy(btn, "取消中", async () => {
-    try { await api(`/api/collections/${jobId}/cancel`, { method: "POST" }); toast("已请求停止任务", "ok"); await refreshCollections(); }
-    catch (e) { toast("取消失败：" + e.message, "err"); }
+  if (!await uiConfirm({ title: "Cancel collection task", message: "The task will stop safely after the current request completes; saved results will be preserved.", okText: "Cancel task", danger: true })) return;
+  await withBusy(btn, "Canceling", async () => {
+    try { await api(`/api/collections/${jobId}/cancel`, { method: "POST" }); toast("Task stop requested", "ok"); await refreshCollections(); }
+    catch (e) { toast("Cancel failed:" + e.message, "err"); }
   });
 }
 async function retryCollection(jobId) {
   const btn = evtBtn();
-  await withBusy(btn, "提交中", async () => {
-    try { await api(`/api/collections/${jobId}/retry`, { method: "POST" }); toast("任务已重新进入队列，已有结果会自动去重", "ok"); await refreshCollections(); }
-    catch (e) { toast("续跑失败：" + e.message, "err"); }
+  await withBusy(btn, "Submitting", async () => {
+    try { await api(`/api/collections/${jobId}/retry`, { method: "POST" }); toast("Task re-queued; existing results will be deduplicated automatically", "ok"); await refreshCollections(); }
+    catch (e) { toast("Resume failed:" + e.message, "err"); }
   });
 }
 async function deleteCollection(jobId) {
   const btn = evtBtn();
-  if (!await uiConfirm({ title: "删除采集任务", message: "将删除任务及其作品、评论记录；本地已下载文件不会被删除。", okText: "删除", danger: true })) return;
-  await withBusy(btn, "删除中", async () => {
-    try { await api(`/api/collections/${jobId}`, { method: "DELETE" }); selCollection.delete(Number(jobId)); if (COLLECTION_RENDERED_JOB_ID === Number(jobId)) { COLLECTION_RENDERED_JOB_ID = 0; COLLECTION_RENDERED_SIG = ""; } if (COLLECTION_JOB_ID === jobId) closeCollectionResults(); toast("任务记录已删除，本地文件已保留", "ok"); await refreshCollections(); }
-    catch (e) { toast("删除失败：" + e.message, "err"); }
+  if (!await uiConfirm({ title: "Delete collection task", message: "This will delete the task along with its works and comment records; locally downloaded files will not be deleted.", okText: "Delete", danger: true })) return;
+  await withBusy(btn, "Deleting…", async () => {
+    try { await api(`/api/collections/${jobId}`, { method: "DELETE" }); selCollection.delete(Number(jobId)); if (COLLECTION_RENDERED_JOB_ID === Number(jobId)) { COLLECTION_RENDERED_JOB_ID = 0; COLLECTION_RENDERED_SIG = ""; } if (COLLECTION_JOB_ID === jobId) closeCollectionResults(); toast("Task record deleted; local files retained", "ok"); await refreshCollections(); }
+    catch (e) { toast("Failed to delete:" + e.message, "err"); }
   });
 }
 async function exportCollection(jobId, explicitBtn = null) {
   const btn = explicitBtn || evtBtn();
-  await withBusy(btn, "导出中", async () => {
+  await withBusy(btn, "Exporting", async () => {
     try {
       await _downloadExcelReport(
         `/api/collections/${jobId}/export.xlsx`,
         `keyword-collection-${jobId}.xlsx`,
       );
-      toast("采集报告已导出", "ok");
+      toast("Collection report exported", "ok");
     } catch (e) {
-      toast("导出失败：" + e.message, "err");
+      toast("Export failed:" + e.message, "err");
     }
   });
 }

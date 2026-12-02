@@ -1,5 +1,5 @@
-// 04-auth-login.js — 多平台浏览器扫码登录、预登录指纹选择与 Cookie/Token 凭证导入。
-// ─── 扫码登录(真实浏览器窗口) ───
+// 04-auth-login.js — Multi-platform browser QR login, pre-login fingerprint selection, and Cookie/Token credential import.
+// ─── QR code login (real browser window) ───
 let qrTimer = null;
 let preLoginBrowserBackend = "default";
 let preLoginBrowserCatalog = null;
@@ -16,7 +16,7 @@ function browserChoiceOptions(catalog, { localOnly = false } = {}) {
   const options = [];
   if (!localOnly || catalog.default === "local") options.push({
       value: "default",
-      label: `跟随全局（${defaultBackend ? defaultBackend.label : catalog.default}）`,
+      label: `Follow global (${defaultBackend ? defaultBackend.label : catalog.default}）`,
       disabled: !!defaultBackend && !defaultBackend.available,
   });
   if (local) options.push({
@@ -25,18 +25,18 @@ function browserChoiceOptions(catalog, { localOnly = false } = {}) {
   });
   if (!localOnly) runtimes.forEach(runtime => options.push({
     value: `fingerprint_chromium::${runtime.runtime_id}`,
-    label: `${runtime.name}${runtime.version ? ` · ${runtime.version}` : ""}${runtime.is_default ? " · 默认" : ""}`
-      + (runtime.available ? "" : ` · 不可用：${runtime.detail || "未配置"}`),
+    label: `${runtime.name}${runtime.version ? ` · ${runtime.version}` : ""}${runtime.is_default ? " · Default" : ""}`
+      + (runtime.available ? "" : ` · Unavailable: ${runtime.detail || "Not configured"}`),
     disabled: !runtime.available,
   }));
   if (!localOnly && !runtimes.length && fingerprint) options.push({
     value: "fingerprint_chromium",
-    label: fingerprint.label + (fingerprint.available ? "" : ` · 不可用：${fingerprint.detail || "未配置"}`),
+    label: fingerprint.label + (fingerprint.available ? "" : ` · Unavailable: ${fingerprint.detail || "Not configured"}`),
     disabled: !fingerprint.available,
   });
   return options;
 }
-// 新账号尚未落库，扫码前先确定浏览器内核；成功后该选择随账号持久化。
+// New account isn't persisted yet, so pick the browser kernel before scanning; on success the choice is saved with the account.
 function isDomesticPlatform(pf) {
   return !["tiktok", "rednote", "instagram", "twitter", "facebook", "youtube"].includes(pf || "douyin");
 }
@@ -46,7 +46,7 @@ function isMainlandGeoClient(country, region, city) {
   if (!c) return false;
   if (["HK", "MO", "TW", "HONG KONG", "MACAU", "MACAO", "TAIWAN"].includes(c)) return false;
   if (/(hong\s*kong|香港|macau|macao|澳门|taiwan|台湾)/i.test(r)) return false;
-  return c === "CN" || c === "CHINA" || /中国/.test(String(country || ""));
+  return c === "CN" || c === "CHINA" || /China/.test(String(country || ""));
 }
 function proxyEndpointSummary(p) {
   const sample = String(p.masked || p.url || "").trim();
@@ -59,7 +59,7 @@ function proxyEndpointSummary(p) {
     scheme,
     hostPort,
     rawLabel,
-    displayName: rawLabel || hostPort || p.masked || p.label || "未命名代理",
+    displayName: rawLabel || hostPort || p.masked || p.label || "Unnamed proxy",
   };
 }
 function proxyOptionMeta(p, platform = PLATFORM, { currentProxy = "", currentProxyId = null } = {}) {
@@ -96,41 +96,41 @@ function compareProxyRank(a, b) {
 }
 function formatProxyOptionLabel(p, platform = PLATFORM) {
   const meta = proxyOptionMeta(p, platform);
-  const stTxt = { ok: "可连接", bad: "连接失败", auth_error: "认证失败", blocked: "检测受限", unknown: "未测" };
+  const stTxt = { ok: "Connectable", bad: "Connection failed", auth_error: "Authentication failed", blocked: "Detection restricted", unknown: "Untested" };
   const geo = p.geo_loc ? ` · ${p.geo_loc}` : "";
   const geoWarn = meta.geoMatched === false
-    ? (meta.domestic ? " · ⚠️非大陆" : " · ⚠️大陆节点")
+    ? (meta.domestic ? " · ⚠️Non-mainland" : " · ⚠️Mainland node")
     : "";
   const usageTag = meta.otherSamePf > 0
-    ? `⚠️同平台共用(${meta.otherSamePf})`
-    : (meta.otherTotal > 0 ? `跨平台(${meta.otherTotal})` : "空闲独立");
-  return `${meta.displayName}${geo}${geoWarn} · ${usageTag} · ${stTxt[p.status] || p.status}${p.enabled === false ? " · 已停用" : ""}`;
+    ? `⚠️Shared on same platform (${meta.otherSamePf})`
+    : (meta.otherTotal > 0 ? `Cross-platform (${meta.otherTotal})` : "Idle · standalone");
+  return `${meta.displayName}${geo}${geoWarn} · ${usageTag} · ${stTxt[p.status] || p.status}${p.enabled === false ? " · Disabled" : ""}`;
 }
 function renderProxyNodeCard(p, meta, { selected = false, preview = false } = {}) {
   const stMap = {
-    ok: { cls: "active", txt: "可连接" },
-    bad: { cls: "invalid", txt: "连接失败" },
-    auth_error: { cls: "invalid", txt: "认证失败" },
-    blocked: { cls: "invalid", txt: "检测受限" },
-    unknown: { cls: "bare", txt: "未测" },
+    ok: { cls: "active", txt: "Connectable" },
+    bad: { cls: "invalid", txt: "Connection failed" },
+    auth_error: { cls: "invalid", txt: "Authentication failed" },
+    blocked: { cls: "invalid", txt: "Detection restricted" },
+    unknown: { cls: "bare", txt: "Untested" },
   };
-  const st = p.enabled === false ? { cls: "bare", txt: "已停用" } : (stMap[p.status] || stMap.unknown);
+  const st = p.enabled === false ? { cls: "bare", txt: "Disabled" } : (stMap[p.status] || stMap.unknown);
   const geoBadge = !meta.geoChecked
-    ? `<span class="pill bare">地区未测</span>`
+    ? `<span class="pill bare">Region untested</span>`
     : meta.geoMatched
-      ? `<span class="pill active bare">${meta.domestic ? "大陆匹配" : "境外匹配"}</span>`
-      : `<span class="pill pending bare">⚠️ ${meta.domestic ? "非大陆节点" : "大陆节点"}</span>`;
+      ? `<span class="pill active bare">${meta.domestic ? "Mainland match" : "Overseas match"}</span>`
+      : `<span class="pill pending bare">⚠️ ${meta.domestic ? "Non-mainland node" : "Mainland node"}</span>`;
   const usageBadge = meta.otherSamePf > 0
-    ? `<span class="pill pending bare" title="同平台已有 ${meta.otherSamePf} 个其他账号绑定该代理，共用出口 IP 存在关联风险">⚠️ 同平台共用(${meta.otherSamePf})</span>`
+    ? `<span class="pill pending bare" title="Same platform already has ${meta.otherSamePf}  other accounts are bound to this proxy; sharing the exit IP poses a linkage risk">⚠️ Shared on same platform (${meta.otherSamePf})</span>`
     : meta.otherTotal > 0
-      ? `<span class="pill bare" title="其他平台有 ${meta.otherTotal} 个账号使用，当前平台内独立">跨平台(${meta.otherTotal})</span>`
-      : `<span class="pill active bare">空闲独立</span>`;
-  const curBadge = meta.isCurrent && !preview ? `<span class="pill downloading bare">当前绑定</span>` : "";
+      ? `<span class="pill bare" title="Other platforms have ${meta.otherTotal}  accounts in use, independent within the current platform">Cross-platform (${meta.otherTotal})</span>`
+      : `<span class="pill active bare">Idle · standalone</span>`;
+  const curBadge = meta.isCurrent && !preview ? `<span class="pill downloading bare">Current binding</span>` : "";
   const subParts = [p.masked || p.url];
-  if (p.exit_ip) subParts.push(`出口 ${p.exit_ip}`);
+  if (p.exit_ip) subParts.push(`Egress ${p.exit_ip}`);
   if (p.note) subParts.push(p.note);
   const testBtn = p.id && !preview
-    ? `<button type="button" class="ghost sm pxp-test-btn" data-pxp-test="${p.id}" title="检测该节点连通性与出口归属地">测试</button>`
+    ? `<button type="button" class="ghost sm pxp-test-btn" data-pxp-test="${p.id}" title="Check the node's connectivity and exit location">Test</button>`
     : "";
   const cls = ["pxp-item", selected ? "selected" : "", preview ? "preview" : "", p.enabled === false ? "disabled-node" : ""]
     .filter(Boolean).join(" ");
@@ -187,62 +187,62 @@ function mountProxyPickerControl(container, {
 
   const currentBarHtml = isAccountEdit ? (() => {
     if (initialCurrent) {
-      return `<div class="pxp-cur-bar"><span>当前状态：已绑定代理池节点 <b>${esc(initialCurrent.meta.displayName)}</b></span><code>${esc(initialCurrent.p.masked)}</code></div>`;
+      return `<div class="pxp-cur-bar"><span>Current status: bound to a proxy pool node <b>${esc(initialCurrent.meta.displayName)}</b></span><code>${esc(initialCurrent.p.masked)}</code></div>`;
     }
     if (currentProxy) {
-      return `<div class="pxp-cur-bar"><span>当前状态：使用独立手动代理</span><code>${esc(currentProxy)}</code></div>`;
+      return `<div class="pxp-cur-bar"><span>Current status: using a dedicated manual proxy</span><code>${esc(currentProxy)}</code></div>`;
     }
-    return `<div class="pxp-cur-bar"><span>当前状态：<b>本机直连</b>（尚未绑定代理）</span><span>建议绑定独立代理防多号关联</span></div>`;
+    return `<div class="pxp-cur-bar"><span>Current status: <b>Local direct connection</b>(No proxy bound yet)</span><span>Bind a dedicated proxy to prevent multi-account linking</span></div>`;
   })() : "";
 
   container.innerHTML = `<div class="pxp-wrap">
     ${currentBarHtml}
-    <div class="pxp-modes" role="tablist" aria-label="代理分配模式">
-      <button type="button" class="pxp-mode-btn" data-pxp-mode="auto"><span class="pxp-mode-dot" id="pxp-auto-dot"></span><span>自动分配</span></button>
-      <button type="button" class="pxp-mode-btn" data-pxp-mode="pool" id="pxp-tab-pool">代理池 (${opts.length})</button>
-      <button type="button" class="pxp-mode-btn" data-pxp-mode="custom">手动输入</button>
-      <button type="button" class="pxp-mode-btn" data-pxp-mode="direct">${isAccountEdit && currentProxy ? "清除(直连)" : "本机直连"}</button>
+    <div class="pxp-modes" role="tablist" aria-label="Proxy assignment mode">
+      <button type="button" class="pxp-mode-btn" data-pxp-mode="auto"><span class="pxp-mode-dot" id="pxp-auto-dot"></span><span>Auto-assign</span></button>
+      <button type="button" class="pxp-mode-btn" data-pxp-mode="pool" id="pxp-tab-pool">Proxy pool (${opts.length})</button>
+      <button type="button" class="pxp-mode-btn" data-pxp-mode="custom">Enter manually</button>
+      <button type="button" class="pxp-mode-btn" data-pxp-mode="direct">${isAccountEdit && currentProxy ? "Clear (Direct)" : "Local direct connection"}</button>
     </div>
     <div id="pxp-panel-auto" class="pxp-card"></div>
     <div id="pxp-panel-pool" class="stack" style="gap:8px">
       <div class="pxp-toolbar">
         <div class="pxp-filters" id="pxp-filters">
-          <button type="button" class="pxp-flt-btn" data-pxp-flt="all" id="pxp-flt-all">全部</button>
-          <button type="button" class="pxp-flt-btn" data-pxp-flt="idle" id="pxp-flt-idle">本平台空闲</button>
-          <button type="button" class="pxp-flt-btn" data-pxp-flt="match" id="pxp-flt-match">${domestic ? "大陆匹配" : "境外匹配"}</button>
+          <button type="button" class="pxp-flt-btn" data-pxp-flt="all" id="pxp-flt-all">All</button>
+          <button type="button" class="pxp-flt-btn" data-pxp-flt="idle" id="pxp-flt-idle">This platform is idle</button>
+          <button type="button" class="pxp-flt-btn" data-pxp-flt="match" id="pxp-flt-match">${domestic ? "Mainland match" : "Overseas match"}</button>
         </div>
-        <input id="pxp-search" class="pxp-search" type="search" placeholder="搜索备注、地区、IP 或端口…" aria-label="搜索代理池节点" autocomplete="off">
+        <input id="pxp-search" class="pxp-search" type="search" placeholder="Search notes, region, IP, or port…" aria-label="Search proxy pool nodes" autocomplete="off">
       </div>
-      <div id="pxp-list" class="pxp-list" role="listbox" aria-label="代理池节点列表"></div>
+      <div id="pxp-list" class="pxp-list" role="listbox" aria-label="Proxy Pool Node List"></div>
       <div id="pxp-pool-warn" hidden></div>
     </div>
     <div id="pxp-panel-custom" class="pxp-card">
       <div class="pxp-card-head">
-        <b>填写指定代理地址</b>
-        <span class="mut" style="font-size:11px">支持 HTTP / SOCKS5 及裸 host:port:user:pass</span>
+        <b>Enter the specified proxy address</b>
+        <span class="mut" style="font-size:11px">Supports HTTP / SOCKS5 and raw host:port:user:pass</span>
       </div>
       <div class="pxp-custom-row">
-        <input id="pxp-custom-url" type="text" placeholder="http://user:pass@host:port 或 socks5://host:port" autocomplete="off" aria-label="代理地址">
-        <button type="button" class="ghost sm" id="pxp-btn-detect">${ic("i-network")}检测连通性</button>
+        <input id="pxp-custom-url" type="text" placeholder="http://user:pass@host:port or socks5://host:port" autocomplete="off" aria-label="Proxy address">
+        <button type="button" class="ghost sm" id="pxp-btn-detect">${ic("i-network")}Check connectivity</button>
       </div>
-      <div id="pxp-detect-msg" class="pxp-detect-msg">可点击「检测连通性」自动识别 HTTP/SOCKS5 协议并核验出口归属地。${isAccountEdit && currentProxy && !initialCurrent ? `留空请切至「清除(直连)」。` : ""}</div>
+      <div id="pxp-detect-msg" class="pxp-detect-msg">Click \"Test Connectivity\" to auto-detect HTTP/SOCKS5 protocol and verify the exit location. ${isAccountEdit && currentProxy && !initialCurrent ? `To leave blank, switch to "Clear (direct)".` : ""}</div>
       <div class="pxp-save-row">
         <label class="pxp-save-chk">
           <input type="checkbox" id="pxp-save-pool" checked>
-          <span>同时保存到代理池（方便后续一键选用）</span>
+          <span>Also save to proxy pool (for easy one-click selection later)</span>
         </label>
-        <input id="pxp-custom-label" class="pxp-label-inp" type="text" placeholder="代理池备注（可选，如 住宅-广东-01）" autocomplete="off" aria-label="代理池备注名">
+        <input id="pxp-custom-label" class="pxp-label-inp" type="text" placeholder="Proxy pool note (optional, e.g. Residential-Guangdong-01)" autocomplete="off" aria-label="Proxy Pool Label">
       </div>
     </div>
     <div id="pxp-panel-direct" class="pxp-card">
       <div class="pxp-card-head">
-        <b>${isAccountEdit && currentProxy ? "清除代理并改用本机直连" : "使用本机网络直连（不走代理）"}</b>
-        <span class="pill pending bare">⚠️ 暴露本机真实出口 IP</span>
+        <b>${isAccountEdit && currentProxy ? "Clear proxy and switch to local direct connection" : "Use local network direct connection (no proxy)"}</b>
+        <span class="pill pending bare">⚠️ Exposes this machine's real outbound IP</span>
       </div>
       <div id="pxp-direct-guard" hidden></div>
       <p>${domestic
-        ? `系统不强制拦截本机直连，单账号本地运营可正常使用；但若在「${esc(pfName)}」下同时运营多个账号，共用本机真实出口 IP 容易触发关联限流或设备安全验证。`
-        : `⚠️ 「${esc(pfName)}」属于海外平台，强烈建议绑定境外独立代理。本机直连可能受本地网络环境限制导致连接超时，且多账号共用同一 IP 易触发风控。`}</p>
+        ? `The system does not force-block local direct connections; single-account local operation works fine; but if in「${esc(pfName)}" Running multiple accounts under it at the same time while sharing this machine's real exit IP can easily trigger association-based rate limiting or device security verification.`
+        : `⚠️ 「${esc(pfName)}」 is an overseas platform; we strongly recommend binding an overseas dedicated proxy. Direct connection from this machine may time out due to local network restrictions, and multiple accounts sharing the same IP can easily trigger risk control.`}</p>
     </div>
   </div>`;
 
@@ -267,7 +267,7 @@ function mountProxyPickerControl(container, {
       const showGuard = !isAccountEdit && domestic && healthyItems.length > 0 && !compatibleHealthyItems.length;
       directGuard.hidden = !showGuard;
       directGuard.innerHTML = showGuard
-        ? `<div class="pxp-inline-warn">${ic("i-shield")}<span>已自动防呆切至「本机直连」：检测到代理池内现有可用节点均为境外 IP，海外住宅代理商通常会屏蔽「${esc(pfName)}」等大陆域名导致连接失败（ERR_SOCKS_CONNECTION_FAILED）。如需多号防关联，请点「手动输入」添加中国大陆代理。</span></div>`
+        ? `<div class="pxp-inline-warn">${ic("i-shield")}<span>Automatically switched to \"Local Direct Connection\" as a safeguard: all available nodes in the proxy pool are overseas IPs, and overseas residential proxy providers usually block \"${esc(pfName)}」 and other mainland domains, causing connection failure (ERR_SOCKS_CONNECTION_FAILED). For multi-account anti-association, click 「Manual Input」 to add a mainland China proxy.</span></div>`
         : "";
     }
 
@@ -277,7 +277,7 @@ function mountProxyPickerControl(container, {
     const dot = container.querySelector("#pxp-auto-dot");
     if (dot) dot.className = "pxp-mode-dot " + (idealAutoItems.length > 0 ? "ok" : "warn");
     const tabPool = container.querySelector("#pxp-tab-pool");
-    if (tabPool) tabPool.textContent = `代理池 (${items.length})`;
+    if (tabPool) tabPool.textContent = `Proxy pool (${items.length})`;
 
     ["auto", "pool", "custom", "direct"].forEach(m => {
       const panel = container.querySelector(`#pxp-panel-${m}`);
@@ -288,38 +288,38 @@ function mountProxyPickerControl(container, {
     const autoPanel = container.querySelector("#pxp-panel-auto");
     if (autoPanel) {
       const statsHtml = `<div style="display:flex;flex-wrap:wrap;gap:5px">
-        <span class="pill ${healthyItems.length ? "active" : "bare"} bare">可用 ${healthyItems.length}/${items.length}</span>
-        <span class="pill ${idleItems.length ? "active" : "pending"} bare">本平台空闲 ${idleItems.length}</span>
-        <span class="pill ${matchItems.length ? "active" : "bare"} bare">${domestic ? "大陆匹配" : "境外匹配"} ${matchItems.length}</span>
+        <span class="pill ${healthyItems.length ? "active" : "bare"} bare">Available ${healthyItems.length}/${items.length}</span>
+        <span class="pill ${idleItems.length ? "active" : "pending"} bare">This platform is idle ${idleItems.length}</span>
+        <span class="pill ${matchItems.length ? "active" : "bare"} bare">${domestic ? "Mainland match" : "Overseas match"} ${matchItems.length}</span>
       </div>`;
       if (!items.length || !healthyItems.length) {
-        autoPanel.innerHTML = `<div class="pxp-card-head"><b>自动分配策略</b>${statsHtml}</div>
+        autoPanel.innerHTML = `<div class="pxp-card-head"><b>Auto-assignment strategy</b>${statsHtml}</div>
           <p>${!items.length
-            ? `当前代理池为空，${isAccountEdit ? "无法自动分配，请先在「手动输入」中填写代理并勾选保存到代理池。" : "继续登录将自动回退为本机直连；建议切换至「手动输入」添加首个代理节点。"}`
-            : `代理池内暂无启用且连通正常的节点，${isAccountEdit ? "请切换至「代理池」测试启用节点或使用「手动输入」。" : "继续登录将回退为本机直连，也可去「代理池」重测节点。"}`}</p>
+            ? `The current proxy pool is empty, ${isAccountEdit ? "Cannot auto-assign. Please enter a proxy under \"Manual Input\" and check \"Save to proxy pool\" first." : "Continuing login will automatically fall back to direct local connection; switch to \"Manual Input\" to add your first proxy node."}`
+            : `No enabled, reachable nodes in the proxy pool yet, ${isAccountEdit ? "Switch to 'Proxy Pool' to test enabled nodes, or use 'Manual Input'." : "Continuing login will fall back to direct local connection; you can also retest nodes in \"Proxy Pool\"."}`}</p>
           <div class="row" style="gap:8px">
-            <button type="button" class="ghost sm" data-pxp-jump="custom">${ic("i-plus")}手动输入新代理</button>
-            ${items.length ? `<button type="button" class="ghost sm" data-pxp-jump="pool">查看池内节点 (${items.length})</button>` : ""}
+            <button type="button" class="ghost sm" data-pxp-jump="custom">${ic("i-plus")}Manually enter new proxy</button>
+            ${items.length ? `<button type="button" class="ghost sm" data-pxp-jump="pool">View nodes in pool (${items.length})</button>` : ""}
           </div>`;
       } else if (!compatibleHealthyItems.length) {
-        autoPanel.innerHTML = `<div class="pxp-card-head"><b>自动分配策略（地区防错配保护）</b>${statsHtml}</div>
+        autoPanel.innerHTML = `<div class="pxp-card-head"><b>Auto-assignment strategy (region mismatch protection)</b>${statsHtml}</div>
           <p>${domestic
-            ? `⚠️ 代理池内现有 ${healthyItems.length} 个可用节点均为境外出口 IP（无中国大陆节点）。由于海外代理商普遍屏蔽大陆网站，自动分配已启用防呆保护，${isAccountEdit ? "不会强行绑定境外节点，请添加大陆代理或切至「清除(直连)」。" : "继续登录将自动走「本机直连」，避免出现 ERR_SOCKS_CONNECTION_FAILED。"}`
-            : `⚠️ 代理池内现有可用节点均为中国大陆出口 IP，无法直达「${esc(pfName)}」，请切换至「手动输入」添加境外独立代理。`}</p>
+            ? `⚠️ Proxy pool currently has ${healthyItems.length}  available nodes all use overseas exit IPs (no mainland China nodes). Since overseas proxy providers commonly block mainland websites, foolproof protection is enabled for auto-assignment, ${isAccountEdit ? "Overseas nodes will not be forced; please add a mainland proxy or switch to \"Clear (Direct)\"." : "Continuing login will automatically use \"Direct Local Connection\" to avoid ERR_SOCKS_CONNECTION_FAILED."}`
+            : `⚠️ All available nodes in the proxy pool use mainland China exit IPs and cannot directly reach "${esc(pfName)}」, please switch to 「Manual Input」 to add an overseas dedicated proxy.`}</p>
           <div class="row" style="gap:8px">
-            <button type="button" class="ghost sm" data-pxp-jump="custom">${ic("i-plus")}手动输入${domestic ? "大陆" : "境外"}代理</button>
-            ${domestic ? `<button type="button" class="ghost sm" data-pxp-jump="direct">改选本机直连</button>` : ""}
+            <button type="button" class="ghost sm" data-pxp-jump="custom">${ic("i-plus")}Manually enter ${domestic ? "Mainland" : "Overseas"}Proxy</button>
+            ${domestic ? `<button type="button" class="ghost sm" data-pxp-jump="direct">Switch to local direct connection</button>` : ""}
           </div>`;
       } else {
         const desc = idealAutoItems.length > 0
-          ? `将优先从池内分配「空闲独立 + 地区匹配」节点，确保「${esc(pfName)}」一号一独立出口 IP。`
-          : `⚠️ 池内暂无空闲的匹配地区节点，自动分配将按最少占用原则复用现有同区可用节点；也可切换「手动输入」补充新节点。`;
-        autoPanel.innerHTML = `<div class="pxp-card-head"><b>自动分配最优节点</b>${statsHtml}</div>
+          ? `Will prioritize allocating "idle dedicated + region-matched" nodes from the pool, ensuring "{esc(pfName)}" — one account, one dedicated exit IP.`
+          : `⚠️ No idle nodes matching the region in the pool; auto-assignment will reuse available nodes in the same region based on least usage. You can also switch to "Manual input" to add new nodes.`;
+        autoPanel.innerHTML = `<div class="pxp-card-head"><b>Auto-assign best node</b>${statsHtml}</div>
           <p>${desc}</p>
           <div style="display:grid;gap:6px">
             <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--mut)">
-              <span>预计优先命中节点预览：</span>
-              <button type="button" class="ghost sm" style="min-height:24px;padding:2px 8px;font-size:11px" data-pxp-jump="pool">手动指定其他节点 →</button>
+              <span>Preview of nodes expected to be hit first: </span>
+              <button type="button" class="ghost sm" style="min-height:24px;padding:2px 8px;font-size:11px" data-pxp-jump="pool">Manually specify another node →</button>
             </div>
             ${renderProxyNodeCard(autoCandidate.p, autoCandidate.meta, { preview: true })}
           </div>`;
@@ -333,9 +333,9 @@ function mountProxyPickerControl(container, {
     const fltAll = container.querySelector("#pxp-flt-all");
     const fltIdle = container.querySelector("#pxp-flt-idle");
     const fltMatch = container.querySelector("#pxp-flt-match");
-    if (fltAll) fltAll.textContent = `全部 (${items.length})`;
-    if (fltIdle) fltIdle.textContent = `本平台空闲 (${idleItems.length})`;
-    if (fltMatch) fltMatch.textContent = `${domestic ? "大陆匹配" : "境外匹配"} (${matchItems.length})`;
+    if (fltAll) fltAll.textContent = `All (${items.length})`;
+    if (fltIdle) fltIdle.textContent = `Platform idle (${idleItems.length})`;
+    if (fltMatch) fltMatch.textContent = `${domestic ? "Mainland match" : "Overseas match"} (${matchItems.length})`;
     container.querySelectorAll("[data-pxp-flt]").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.pxpFlt === filter);
     });
@@ -358,15 +358,15 @@ function mountProxyPickerControl(container, {
     if (listEl) {
       if (!items.length) {
         listEl.innerHTML = `<div class="pxp-empty">
-          <span>代理池暂无节点，可在「手动输入」中添加并勾选保存到代理池</span>
-          <button type="button" class="ghost sm" id="pxp-empty-to-custom">${ic("i-plus")}切换至手动输入</button>
+          <span>No nodes in the proxy pool yet. Add them under 'Manual Input' and check 'Save to proxy pool'.</span>
+          <button type="button" class="ghost sm" id="pxp-empty-to-custom">${ic("i-plus")}Switch to manual input</button>
         </div>`;
         const jumpBtn = listEl.querySelector("#pxp-empty-to-custom");
         if (jumpBtn) jumpBtn.onclick = () => { mode = "custom"; updateUI(); customUrlInp?.focus(); };
       } else if (!filtered.length) {
         listEl.innerHTML = `<div class="pxp-empty">
-          <span>当前筛选条件下没有匹配的代理节点</span>
-          <button type="button" class="ghost sm" id="pxp-reset-flt">显示全部节点 (${items.length})</button>
+          <span>No matching proxy nodes under the current filter</span>
+          <button type="button" class="ghost sm" id="pxp-reset-flt">Show all nodes (${items.length})</button>
         </div>`;
         const rst = listEl.querySelector("#pxp-reset-flt");
         if (rst) rst.onclick = () => { filter = "all"; query = ""; if (searchInp) searchInp.value = ""; updateUI(); };
@@ -391,7 +391,7 @@ function mountProxyPickerControl(container, {
             const pid = Number(btn.dataset.pxpTest);
             const target = opts.find(o => Number(o.id) === pid);
             if (!target || btn.disabled) return;
-            btn.disabled = true; btn.textContent = "测试中…";
+            btn.disabled = true; btn.textContent = "Testing…";
             try {
               const r = await api(`/api/proxies/${pid}/test`, { method: "POST" });
               target.status = r.ok ? "ok" : "bad";
@@ -407,7 +407,7 @@ function mountProxyPickerControl(container, {
               }
               if (typeof refreshProxies === "function") refreshProxies();
             } catch (e) {
-              toast("节点测试失败：" + e.message, "err");
+              toast("Node test failed: " + e.message, "err");
             } finally {
               updateUI();
             }
@@ -422,14 +422,14 @@ function mountProxyPickerControl(container, {
     if (warnEl) {
       const reasons = [];
       if (pickedItem) {
-        if (pickedItem.p.enabled === false) reasons.push("该节点当前处于「已停用」状态");
-        if (["bad", "auth_error", "blocked"].includes(pickedItem.p.status)) reasons.push("最近一次连通性检测未通过，建议先点右侧「测试」确认可用");
-        if (pickedItem.meta.geoMatched === false) reasons.push(domestic ? "该节点为境外出口 IP，绝大多数海外住宅代理商（如 IPWO 等）会直接屏蔽大陆网站导致报 ERR_SOCKS_CONNECTION_FAILED，建议改选本机直连或大陆代理" : "该节点为中国大陆出口 IP，通常无法直达海外平台，建议更换境外代理");
-        if (pickedItem.meta.otherSamePf > 0) reasons.push(`同平台已有 ${pickedItem.meta.otherSamePf} 个其他账号共用此代理，存在同 IP 关联风险`);
+        if (pickedItem.p.enabled === false) reasons.push("This node is currently in “Disabled” status.");
+        if (["bad", "auth_error", "blocked"].includes(pickedItem.p.status)) reasons.push("The last connectivity check failed. Click \"Test\" on the right first to confirm availability");
+        if (pickedItem.meta.geoMatched === false) reasons.push(domestic ? "This node uses an overseas exit IP. Most overseas residential proxy providers (e.g., IPWO) block mainland China sites outright, causing ERR_SOCKS_CONNECTION_FAILED. Choose direct connection or a mainland proxy instead." : "This node uses a mainland China exit IP, which usually can't reach overseas platforms directly. Consider switching to an overseas proxy.");
+        if (pickedItem.meta.otherSamePf > 0) reasons.push(`Same platform already has ${pickedItem.meta.otherSamePf}  other accounts share this proxy, posing a same-IP linkage risk`);
       }
       warnEl.hidden = !reasons.length;
       warnEl.innerHTML = reasons.length
-        ? `<div class="pxp-inline-warn">${ic("i-alert")}<span>${esc(reasons.join("；"))}（系统不强制拦截，仍可继续使用）。</span></div>`
+        ? `<div class="pxp-inline-warn">${ic("i-alert")}<span>${esc(reasons.join("；"))}(The system won't force-block; you can still keep using it).</span></div>`
         : "";
     }
 
@@ -442,17 +442,17 @@ function mountProxyPickerControl(container, {
       let summary = "";
       if (mode === "auto") {
         summary = autoCandidate
-          ? `当前策略：自动分配（预计优先：${autoCandidate.meta.displayName}）`
-          : `当前策略：自动分配${!items.length && !isAccountEdit ? "（池空将走本机直连）" : ""}`;
+          ? `Current policy: auto-assign (estimated priority: ${autoCandidate.meta.displayName}）`
+          : `Current policy: auto-assign ${!items.length && !isAccountEdit ? "(Falls back to direct local connection when pool is empty)" : ""}`;
       } else if (mode === "pool") {
         summary = pickedItem
-          ? `已选池节点：${pickedItem.meta.displayName}${pickedItem.p.geo_loc ? " · " + pickedItem.p.geo_loc : ""}`
-          : "请从列表中选择一个代理节点";
+          ? `Selected pool node: ${pickedItem.meta.displayName}${pickedItem.p.geo_loc ? " · " + pickedItem.p.geo_loc : ""}`
+          : "Select a proxy node from the list";
       } else if (mode === "custom") {
         const raw = customUrlInp?.value.trim() || "";
-        summary = raw ? "已填写手动代理地址" : "请输入代理服务器地址";
+        summary = raw ? "Manual proxy address filled in" : "Enter the proxy server address";
       } else {
-        summary = isAccountEdit && currentProxy ? "将清除代理并改走本机直连" : "当前策略：本机直连（无代理隔离）";
+        summary = isAccountEdit && currentProxy ? "Will clear the proxy and switch to direct local connection" : "Current policy: direct local connection (no proxy isolation)";
       }
       onSummary(summary);
     }
@@ -483,15 +483,15 @@ function mountProxyPickerControl(container, {
       const raw = customUrlInp.value.trim();
       if (!raw) {
         detectMsgEl.dataset.tone = "err";
-        detectMsgEl.textContent = "请先输入代理地址后再点击检测";
+        detectMsgEl.textContent = "Enter a proxy address before clicking Test";
         customUrlInp.focus();
         return;
       }
       detectBtn.disabled = true;
       const oldHtml = detectBtn.innerHTML;
-      detectBtn.textContent = "检测中…";
+      detectBtn.textContent = "Checking…";
       detectMsgEl.removeAttribute("data-tone");
-      detectMsgEl.textContent = "正在自动探测协议与出口 IP 归属地…";
+      detectMsgEl.textContent = "Auto-detecting protocol and exit IP location…";
       try {
         const r = await api("/api/proxies/detect", {
           method: "POST",
@@ -500,7 +500,7 @@ function mountProxyPickerControl(container, {
         });
         if (!r.ok) {
           detectMsgEl.dataset.tone = "err";
-          detectMsgEl.textContent = "检测未通过：" + (r.error || "连接失败");
+          detectMsgEl.textContent = "Check failed: " + (r.error || "Connection failed");
           return;
         }
         customUrlInp.value = r.recommend || raw;
@@ -509,13 +509,13 @@ function mountProxyPickerControl(container, {
           const g = r.geo;
           customLblInp.value = [g.country, g.region, g.city].filter(Boolean).join("·");
         }
-        const tag = String(r.scheme || "http").toUpperCase() + (r.auth === "required" ? " · 含认证" : " · 免密");
+        const tag = String(r.scheme || "http").toUpperCase() + (r.auth === "required" ? " · Includes verification" : " · Password-free");
         detectMsgEl.dataset.tone = "ok";
-        detectMsgEl.textContent = `✓ 连通正常（${tag}）${r.geo_text ? " · " + r.geo_text : ""}`;
+        detectMsgEl.textContent = `✓ Connection OK (${tag}）${r.geo_text ? " · " + r.geo_text : ""}`;
         updateUI();
       } catch (e) {
         detectMsgEl.dataset.tone = "err";
-        detectMsgEl.textContent = "检测失败：" + e.message;
+        detectMsgEl.textContent = "Detection failed: " + e.message;
       } finally {
         detectBtn.disabled = false;
         detectBtn.innerHTML = oldHtml;
@@ -543,11 +543,11 @@ function mountProxyPickerControl(container, {
     },
     async validateAndCommitCustom(choice) {
       if (choice.mode === "pool" && !choice.proxy) {
-        uiEditorError("请先从代理池列表中选择一个节点，或切换其他代理模式");
+        uiEditorError("First select a node from the proxy pool list, or switch to another proxy mode");
       }
       if (choice.mode === "custom") {
         if (!choice.proxy) {
-          uiEditorError("请填写代理地址，或切换为「自动分配 / 本机直连」", "pxp-custom-url");
+          uiEditorError("Enter a proxy address, or switch to 'Auto-assign / Direct connection'", "pxp-custom-url");
         }
         if (choice.saveToPool) {
           const geo = (detected && detected.url === choice.proxy) ? detected.geo : null;
@@ -561,9 +561,9 @@ function mountProxyPickerControl(container, {
             if (typeof refreshProxies === "function") refreshProxies();
           } catch (err) {
             if (err && err.status === 409) {
-              // 已存在于代理池中，无需中断后续绑定/登录
+              // Already in the proxy pool; no need to interrupt the subsequent binding/login
             } else {
-              uiEditorError(err.message || "代理格式无效", "pxp-custom-url");
+              uiEditorError(err.message || "Invalid proxy format", "pxp-custom-url");
             }
           }
         }
@@ -573,14 +573,14 @@ function mountProxyPickerControl(container, {
   };
 }
 async function uiProxyPicker({
-  title = "选择代理",
+  title = "Select proxy",
   hint = "",
   platform = PLATFORM,
   currentProxy = "",
   currentProxyId = null,
   isAccountEdit = false,
-  okText = "确定",
-  busyText = "保存中",
+  okText = "OK",
+  busyText = "Saving",
   submit = null,
 } = {}) {
   let opts = [];
@@ -617,16 +617,16 @@ async function choosePreLoginBrowserBackend({ platform = "" } = {}) {
     catalog = await api("/api/browser-backends");
     preLoginBrowserCatalog = catalog;
   } catch (e) {
-    toast("读取登录环境失败：" + e.message, "err");
+    toast("Failed to read login environment:" + e.message, "err");
     return null;
   }
   const isXhs = platform === "xhs";
   const options = browserChoiceOptions(catalog, { localOnly: false });
   const selected = await uiSelect({
-    title: "选择扫码登录环境",
+    title: "Select QR code login environment",
     hint: isXhs
-      ? "单号推荐使用系统 Chrome/CDP 原生环境；同机运营多个小红书号时可选 Fingerprint Chromium 实现底层硬件指纹隔离。"
-      : "扫码、Cookie 落地和后续账号任务将使用同一浏览器内核。新的指纹环境会同时打开环境体检标签。",
+      ? "For a single account, the native system Chrome/CDP environment is recommended; when running multiple Xiaohongshu accounts on the same machine, choose Fingerprint Chromium to isolate low-level hardware fingerprints."
+      : "QR scan, Cookie landing, and subsequent account tasks will use the same browser kernel. The new fingerprint environment will also open an environment check tab.",
     options,
     value: isXhs && preLoginBrowserBackend === "default" ? "local" : preLoginBrowserBackend,
   });
@@ -636,25 +636,25 @@ async function choosePreLoginBrowserBackend({ platform = "" } = {}) {
 function notifyProxyChoiceRisk(choice, pf) {
   if (!choice) return;
   if (choice.proxy === "") {
-    toast("⚠️ 提醒：本次登录使用本机直连，多账号或海外平台请注意真实 IP 关联与网络风控风险", "info", 5500);
+    toast("⚠️ Note: This login uses a direct local connection. For multiple accounts or overseas platforms, watch out for real IP correlation and network risk control.", "info", 5500);
   } else if (choice.mode === "pool" && choice.pickedMeta && choice.pickedMeta.otherSamePf > 0) {
-    toast(`⚠️ 提醒：所选代理已在同平台绑定 ${choice.pickedMeta.otherSamePf} 个账号，共用同一出口 IP 存在关联风险`, "info", 6000);
+    toast(`⚠️ Note: The selected proxy is already bound on the same platform to ${choice.pickedMeta.otherSamePf}  accounts share the same exit IP, which poses a linking risk`, "info", 6000);
   }
 }
-// 登录前选代理(兼容独立调用):返回 "" (不用) | "auto" | 具体url | null(取消)
+// Pick a proxy before login (also usable standalone): returns "" (No) | "auto" | Specific URL | null (cancel)
 async function choosePreLoginProxy({ platform = PLATFORM } = {}) {
   const pf = platform || "douyin";
   const domestic = isDomesticPlatform(pf);
   const hint = domestic
-    ? "建议尽量保持「一号一独立代理」。系统不强制拦截本机直连或多号共用代理，但同平台多号共用出口 IP 容易触发关联限流。"
-    : "⚠️ 海外平台强烈建议绑定境外独立代理；系统不强制拦截本机直连或多号共用代理，但直连易受网络限制或触发风控。";
+    ? "Keep 'one dedicated proxy per account' where possible. The system won't force-block direct connections or shared proxies, but multiple accounts on the same platform sharing an exit IP can easily trigger linked rate-limiting."
+    : "⚠️ A dedicated overseas proxy is strongly recommended for overseas platforms; the system won't force-block local direct connections or shared proxies across accounts, but direct connections are prone to network restrictions or risk-control triggers.";
   const choice = await uiProxyPicker({
-    title: "选择本次登录使用的代理",
+    title: "Select the proxy to use for this login",
     hint,
     platform: pf,
     isAccountEdit: false,
-    okText: "确认代理并继续",
-    busyText: "校验中",
+    okText: "Confirm proxy and continue",
+    busyText: "Verifying",
   });
   if (!choice) return null;
   notifyProxyChoiceRisk(choice, pf);
@@ -692,14 +692,14 @@ async function configurePreLoginFingerprint(browserBackend, platform = PLATFORM)
   if (effectiveBackend !== "fingerprint_chromium") return "";
   const draft = freshPreLoginFingerprint(browserBackend, platform);
   const account = {
-    nickname: "新账号",
+    nickname: "New account",
     environment: { runtime_version: draft.runtime_version },
   };
   const action = await uiFingerprintEditor(account, draft, { preLogin: true });
   if (!action) return null;
   return action.action === "auto" ? "" : action.data;
 }
-// 扫码前一体化环境与代理配置：将「选浏览器内核 + 指纹模式 + 选代理」合并为单步弹窗
+// All-in-one environment & proxy setup before QR scan: merge 'browser kernel + fingerprint mode + proxy' into a single-step dialog
 async function preparePreLoginEnvironment({ platform = PLATFORM } = {}) {
   const pf = platform || "douyin";
   const domestic = isDomesticPlatform(pf);
@@ -713,7 +713,7 @@ async function preparePreLoginEnvironment({ platform = PLATFORM } = {}) {
     ]);
     preLoginBrowserCatalog = catalog;
   } catch (e) {
-    toast("读取登录环境失败：" + e.message, "err");
+    toast("Failed to read login environment:" + e.message, "err");
     return null;
   }
   const backendOpts = browserChoiceOptions(catalog, { localOnly: false });
@@ -731,30 +731,30 @@ async function preparePreLoginEnvironment({ platform = PLATFORM } = {}) {
     body.innerHTML = `
       <div class="prelogin-section">
         <div class="prelogin-sec-head">
-          <span class="prelogin-sec-title">${ic("i-monitor")}<span>浏览器内核与指纹隔离</span></span>
-          <span class="pill ${domestic ? "bare" : "pending bare"}">${esc(pfName)} · ${domestic ? "国内平台" : "海外平台"}</span>
+          <span class="prelogin-sec-title">${ic("i-monitor")}<span>Browser kernel and fingerprint isolation</span></span>
+          <span class="pill ${domestic ? "bare" : "pending bare"}">${esc(pfName)} · ${domestic ? "Domestic platforms" : "Overseas Platforms"}</span>
         </div>
-        <select id="pl-backend" style="width:100%" aria-label="浏览器内核">
+        <select id="pl-backend" style="width:100%" aria-label="Browser kernel">
           ${backendOpts.map(o => `<option value="${esc(o.value)}"${o.value === initialBackend ? " selected" : ""}${o.disabled ? " disabled" : ""}>${esc(o.label)}</option>`).join("")}
         </select>
         <p class="prelogin-env-hint">${isXhs
-          ? "单号推荐使用系统 Chrome/CDP 原生环境；同机运营多个小红书号可选 Fingerprint Chromium 隔离底层硬件指纹。"
-          : "扫码、Cookie 落地与后续任务共用同一独立 Profile，确保登录态与环境一致。"}</p>
+          ? "For a single account, the native system Chrome/CDP environment is recommended; for running multiple Xiaohongshu accounts on the same machine, choose Fingerprint Chromium to isolate low-level hardware fingerprints."
+          : "QR scan, Cookie landing, and subsequent tasks share the same isolated Profile to keep login state and environment consistent."}</p>
         <div class="prelogin-fp-row" id="pl-fp-row" hidden>
           <div>
-            <b>硬件与环境指纹</b>
-            <span>默认按代理/本机出口 IP 自动匹配时区、语言与硬件种子，无需额外弹窗</span>
+            <b>Hardware & Environment Fingerprint</b>
+            <span>By default, timezone, language, and hardware seed are auto-matched to the proxy/local egress IP—no extra popups</span>
           </div>
-          <div class="fp-segment" role="group" aria-label="指纹生成方式">
-            <button type="button" class="active" data-pl-fp="auto">跟随出口 IP 自动</button>
-            <button type="button" data-pl-fp="custom">下一步手动设置…</button>
+          <div class="fp-segment" role="group" aria-label="Fingerprint generation method">
+            <button type="button" class="active" data-pl-fp="auto">Follow exit IP automatically</button>
+            <button type="button" data-pl-fp="custom">Next: manual setup…</button>
           </div>
         </div>
       </div>
       <div class="prelogin-section" style="margin-bottom:0">
         <div class="prelogin-sec-head">
-          <span class="prelogin-sec-title">${ic("i-globe")}<span>本次登录使用的代理</span></span>
-          <span class="mut" style="font-size:11px">建议一号一独立代理防关联</span>
+          <span class="prelogin-sec-title">${ic("i-globe")}<span>Proxy used for this login</span></span>
+          <span class="mut" style="font-size:11px">One dedicated proxy per account recommended to prevent linking</span>
         </div>
         <div id="pl-proxy-mount"></div>
       </div>`;
@@ -767,7 +767,7 @@ async function preparePreLoginEnvironment({ platform = PLATFORM } = {}) {
       if (fpRow) fpRow.hidden = !isFp;
       const okBtn = $("ui-ok");
       if (okBtn && !_uiBusy) {
-        const nextTxt = (isFp && fpMode === "custom") ? "下一步：配置指纹" : "开始扫码登录";
+        const nextTxt = (isFp && fpMode === "custom") ? "Next: Configure fingerprint" : "Start QR code login";
         okBtn.innerHTML = `<svg aria-hidden="true"><use href="#${(isFp && fpMode === "custom") ? "i-fingerprint" : "i-qr"}"/></svg>${esc(nextTxt)}`;
       }
     };
@@ -798,15 +798,15 @@ async function preparePreLoginEnvironment({ platform = PLATFORM } = {}) {
       choice: picker.getValue(),
     });
     _uiOpen(
-      `配置扫码登录环境 · ${pfName}`,
+      `Set up QR code login environment · ${pfName}`,
       domestic
-        ? "一次确认浏览器内核与独立代理即可直接弹出扫码窗口。"
-        : "海外平台建议绑定境外独立代理，确认后直接打开独立登录窗口。",
+        ? "Confirm the browser kernel and dedicated proxy once, and the QR-scan window pops up directly."
+        : "Overseas platforms should be bound to a dedicated overseas proxy. Once confirmed, a separate login window will open directly.",
       {
-        okText: "开始扫码登录",
+        okText: "Start QR code login",
         wide: true,
         icon: "i-qr",
-        busyText: "准备中",
+        busyText: "Preparing",
         noticeText: latestSummary,
         submit: async payload => {
           await picker.validateAndCommitCustom(payload.choice);
@@ -850,18 +850,18 @@ async function startLogin() {
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开浏览器窗口…";
+  $("qrstatus").textContent = "Opening browser window…";
   try {
     const res = await api(loginStartUrl("/api/login/browser/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>浏览器窗口已打开</b>，请在该窗口点击「登录」并使用抖音 App 扫码。<br>完成后这里会自动刷新。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Browser window is open</b>, please click \"Log In\" in this window and scan the QR code with the Douyin app.<br>This will refresh automatically when done.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start login:" + e.message, "err"); }
 }
 function loginEnvironmentText(env) {
   if (!env || !env.backend_label) return "";
   let text = env.backend_label;
   if (env.runtime_version && !text.includes(env.runtime_version)) text += " · " + env.runtime_version;
-  text += env.has_proxy ? " · 账号代理" : " · 本机直连";
+  text += env.has_proxy ? " · Account proxy" : " · Direct local connection";
   if (env.fallback_reason) text += "（" + env.fallback_reason + "）";
   return text;
 }
@@ -876,36 +876,36 @@ function pollLogin(tid) {
       const pxWarn = res.warning || res.environment?.proxy_warning || "";
       const warnHtml = pxWarn ? `<div style="margin-top:6px;color:var(--warn);font-size:12px">⚠️ ${esc(pxWarn)}</div>` : "";
       if (["opening", "waiting"].includes(res.status) && envText) {
-        $("qrstatus").innerHTML = `${ic("i-eye")} 浏览器已打开 · <b>${esc(envText)}</b><br>请在可见窗口完成登录。${warnHtml}`;
+        $("qrstatus").innerHTML = `${ic("i-eye")} Browser is open · <b>${esc(envText)}</b><br>Please complete the login in the visible window.${warnHtml}`;
       }
       if (res.status === "verification") {
-        $("qrstatus").innerHTML = `${ic("i-info")} <b>需要完成一次设备安全验证</b><br>${esc(res.hint || "请扫描浏览器中的验证二维码，验证通过后会自动继续登录。")}${warnHtml}`;
+        $("qrstatus").innerHTML = `${ic("i-info")} <b>A one-time device security verification is required</b><br>${esc(res.hint || "Scan the verification QR code in the browser. Login will continue automatically after verification.")}${warnHtml}`;
       } else if (res.status === "persisted") {
-        $("qrstatus").textContent = "扫码已确认，正在校验登录态并同步账号资料…";
+        $("qrstatus").textContent = "QR scan confirmed, verifying login state and syncing account profile…";
         if (!accountShown) {
           accountShown = true;
-          toast("扫码已确认，正在校验登录态", "info");
+          toast("QR scan confirmed, verifying login state", "info");
           refreshAccounts();
         }
       } else if (res.status === "confirmed") {
         clearTimeout(qrTimer);
         if (res.profile_status === "invalid") {
-          $("qrstatus").textContent = "登录校验未通过，请重新扫码";
-          toast((PF_NAME[PLATFORM] || "账号") + "登录校验未通过，请重新扫码", "err");
+          $("qrstatus").textContent = "Login verification failed, please scan the QR code again";
+          toast((PF_NAME[PLATFORM] || "Account") + "Login verification failed, please scan the QR code again", "err");
         } else {
-          const suffix = ["error", "deferred"].includes(res.profile_status) ? "（资料可稍后刷新）" : "";
-          $("qrstatus").textContent = "登录成功 ✓ " + (res.nickname || "") + suffix;
-          toast("登录成功 " + (res.nickname || "") + suffix, res.profile_status === "error" ? "info" : "ok");
+          const suffix = ["error", "deferred"].includes(res.profile_status) ? "(Profiles can be refreshed later)" : "";
+          $("qrstatus").textContent = "Login successful ✓ " + (res.nickname || "") + suffix;
+          toast("Login successful " + (res.nickname || "") + suffix, res.profile_status === "error" ? "info" : "ok");
           if (pxWarn) setTimeout(() => toast("⚠️ " + pxWarn, "info", 6500), 350);
           setTimeout(() => { $("qrbox").style.display = "none"; }, 650);
         }
         refreshAccounts();
         return;
       } else if (res.status === "expired") {
-        clearTimeout(qrTimer); $("qrstatus").textContent = "超时未登录,请重试"; toast("二维码超时,请重试", "err");
+        clearTimeout(qrTimer); $("qrstatus").textContent = "Login timed out, please try again"; toast("QR code timed out, please try again", "err");
         return;
       } else if (res.status === "error") {
-        clearTimeout(qrTimer); $("qrstatus").textContent = "出错: " + (res.error || ""); toast("登录出错:" + (res.error || ""), "err");
+        clearTimeout(qrTimer); $("qrstatus").textContent = "Error: " + (res.error || ""); toast("Login error:" + (res.error || ""), "err");
         return;
       }
       qrTimer = setTimeout(tick, 600);
@@ -914,149 +914,149 @@ function pollLogin(tid) {
   tick();
 }
 
-// ─── 创作者登录(自有账号评论模式用) ───
+// ─── Creator login (for own-account comment mode) ───
 async function startCreatorLogin() {
   const session = await preparePreLoginEnvironment({ platform: "douyin" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开创作中心窗口…";
+  $("qrstatus").textContent = "Opening Creator Center window…";
   try {
     const res = await api(loginStartUrl("/api/login/creator/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>创作中心窗口已打开</b>，请在该窗口扫码登录抖音账号。<br>此登录态也可用于公开抓取。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Creator Center window is already open</b>, please scan the QR code in this window to log in to your Douyin account.<br>This login session can also be used for public scraping.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("创作者登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start creator login:" + e.message, "err"); }
 }
 
-// ─── 小红书扫码登录 ───
+// ─── Xiaohongshu QR code login ───
 async function startXhsLogin() {
   const session = await preparePreLoginEnvironment({ platform: "xhs" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开小红书窗口…";
+  $("qrstatus").textContent = "Opening Xiaohongshu window…";
   try {
     const res = await api(loginStartUrl("/api/login/xhs/start", proxy, browserBackend), loginStartOptions(fingerprint));
     if (res.reused) {
-      $("qrstatus").innerHTML = `${ic("i-eye")} <b>已有小红书扫码窗口</b>，已尝试切换到前台，请直接在该窗口继续。`;
-      toast("已有扫码窗口，已切换到前台", "info");
+      $("qrstatus").innerHTML = `${ic("i-eye")} <b>Xiaohongshu scan window already exists</b>, attempted to bring it to the foreground; please continue directly in that window.`;
+      toast("Scan window already exists; switched to foreground", "info");
     } else {
-      $("qrstatus").innerHTML = `${ic("i-eye")} <b>小红书官网首页已用系统 Chrome 打开</b>，请在窗口中点击「登录」并使用小红书 App 扫码。<br>如出现平台安全验证，自动任务会暂停，请只在当前窗口按提示完成。<br>主站登录成功后会保存读取登录态并自动关闭窗口。<br>如需发布，请随后单独点击「创作者登录」。`;
+      $("qrstatus").innerHTML = `${ic("i-eye")} <b>Xiaohongshu homepage opened in system Chrome</b>, click \"Log In\" in the window and scan the QR code with the Xiaohongshu app.<br>If a platform security verification appears, automated tasks will pause. Please complete it only in the current window as prompted.<br>After a successful main-site login, it saves and reads the login state and automatically closes the window.<br>To publish, please click 'Creator Login' separately afterwards.`;
     }
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("小红书登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Xiaohongshu login failed to start:" + e.message, "err"); }
 }
 
-// ─── 小红书创作者登录(发布用) ───
+// ─── Xiaohongshu creator login (for publishing) ───
 async function startXhsCreatorLogin() {
   const session = await preparePreLoginEnvironment({ platform: "xhs" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开小红书创作平台窗口…";
+  $("qrstatus").textContent = "Opening Xiaohongshu Creator Platform window…";
   try {
     const res = await api(loginStartUrl("/api/login/xhs-creator/start", proxy, browserBackend), loginStartOptions(fingerprint));
     if (res.reused) {
-      $("qrstatus").innerHTML = `${ic("i-eye")} <b>已有小红书创作平台扫码窗口</b>，已尝试切换到前台，请直接在该窗口继续。`;
-      toast("已有创作者扫码窗口，已切换到前台", "info");
+      $("qrstatus").innerHTML = `${ic("i-eye")} <b>Xiaohongshu Creator Platform QR code window already exists</b>, attempted to bring it to the foreground; please continue directly in that window.`;
+      toast("Creator QR code window already exists and has been brought to the foreground", "info");
     } else {
-      $("qrstatus").innerHTML = `${ic("i-eye")} <b>小红书创作平台窗口已打开</b>，请扫码登录，此登录态用于发布。<br>登录成功后请稍等片刻再关闭窗口。`;
+      $("qrstatus").innerHTML = `${ic("i-eye")} <b>Xiaohongshu Creator Platform window opened</b>, please log in via QR code; this login session is used for publishing.<br>After a successful login, please wait a moment before closing the window.`;
     }
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("创作者登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start creator login:" + e.message, "err"); }
 }
 
-// ─── 快手扫码登录 ───
+// ─── Kuaishou QR code login ───
 async function startKsLogin() {
   const session = await preparePreLoginEnvironment({ platform: "kuaishou" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开快手窗口…";
+  $("qrstatus").textContent = "Opening Kuaishou window…";
   try {
     const res = await api(loginStartUrl("/api/login/kuaishou/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>快手扫码窗口已打开</b>，登录二维码会自动弹出，请使用快手 App 扫码。<br>完成后这里会自动识别并刷新资料。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Kuaishou QR code window opened</b>, a login QR code will pop up automatically; scan it with the Kuaishou app.<br>When done, this will auto-detect and refresh the profile info.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("快手登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start Kuaishou login:" + e.message, "err"); }
 }
 
-// ─── 快手创作者登录(发布用) ───
+// ─── Kuaishou creator login (for publishing) ───
 async function startKsCreatorLogin() {
   const session = await preparePreLoginEnvironment({ platform: "kuaishou" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开快手创作平台窗口…";
+  $("qrstatus").textContent = "Opening Kuaishou Creator Platform window…";
   try {
     const res = await api(loginStartUrl("/api/login/kuaishou-creator/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>快手创作平台窗口已打开</b>。普通快手扫码登录已可同时用于发布；仅在创作平台仍提示登录时使用此备用入口。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Kuaishou Creator Platform window opened</b>. Regular Kuaishou QR-code login can now also be used for publishing; use this fallback entry only if the Creator Platform still prompts you to log in.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("创作者登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start creator login:" + e.message, "err"); }
 }
 
-// ─── 视频号扫码登录(读取/发布共用,微信扫码) ───
+// ─── Channels QR code login (shared for read/publish, scan with WeChat) ───
 async function startChannelsLogin() {
   const session = await preparePreLoginEnvironment({ platform: "shipinhao" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开视频号助手窗口…";
+  $("qrstatus").textContent = "Opening Channels Assistant window…";
   try {
     const res = await api(loginStartUrl("/api/login/shipinhao/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>视频号助手窗口已打开</b>，请使用微信扫码登录，读取和发布共用此登录态。<br>登录成功后请稍等片刻再关闭窗口。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Channels Assistant window opened</b>, scan with WeChat to log in; reading and posting share this login session.<br>After a successful login, please wait a moment before closing the window.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("视频号登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start Channels login:" + e.message, "err"); }
 }
 
-// ─── TikTok Web 登录（读取、采集和写操作共用） ───
+// ─── TikTok Web login (shared for reads, scraping, and write operations) ───
 async function startTikTokLogin() {
   const session = await preparePreLoginEnvironment({ platform: "tiktok" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开 TikTok 窗口…";
+  $("qrstatus").textContent = "Opening TikTok window…";
   try {
     const res = await api(loginStartUrl("/api/login/tiktok/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>TikTok Web 窗口已打开</b>，请在该窗口完成登录。<br>登录成功后，此账号 Profile 会用于页面动态签名、批量采集、关注、私信和评论。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>TikTok Web window is open</b>, please complete the login in that window.<br>After successful login, this account's Profile will be used for dynamic page signatures, bulk scraping, following, DMs, and comments.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("TikTok 登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start TikTok login:" + e.message, "err"); }
 }
 
-// ─── 哔哩哔哩扫码登录（读取、创作中心与写操作共用） ───
+// ─── Bilibili QR code login (shared by read, Creator Center, and write operations) ───
 async function startBilibiliLogin() {
   const session = await preparePreLoginEnvironment({ platform: "bilibili" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开哔哩哔哩窗口…";
+  $("qrstatus").textContent = "Opening Bilibili window…";
   try {
     const res = await api(loginStartUrl("/api/login/bilibili/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>哔哩哔哩窗口已打开</b>，请使用哔哩哔哩 App 扫码完成登录。<br>登录成功后会自动同步创作中心会话，可用于采集、弹幕、互动与投稿。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Bilibili window is already open</b>, scan the QR code with the Bilibili app to finish logging in.<br>After successful login, the Creator Center session will sync automatically and can be used for scraping, danmaku, engagement, and posting.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("哔哩哔哩登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start Bilibili login:" + e.message, "err"); }
 }
 
-// ─── 海外小红书（Rednote）登录 ───
+// ─── Overseas Rednote (Rednote) Login ───
 async function startRednoteLogin() {
   const session = await preparePreLoginEnvironment({ platform: "rednote" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开海外小红书（www.rednote.com）窗口…";
+  $("qrstatus").textContent = "Opening overseas Xiaohongshu (www.rednote.com) window…";
   try {
     const res = await api(loginStartUrl("/api/login/rednote/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>海外小红书（www.rednote.com）窗口已打开</b>，请使用 Rednote / 小红书海外版扫码或网页登录。<br>会话严格隔离在 <code>.rednote.com</code> 域，绝不混用国内小红书 Cookie。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Overseas Rednote (www.rednote.com) window opened</b>, scan with Rednote / the overseas version of Xiaohongshu or log in via the web.<br>Sessions strictly isolated in <code>.rednote.com</code> domain; never mix in domestic Xiaohongshu cookies.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("海外小红书登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Overseas Rednote login failed to start:" + e.message, "err"); }
 }
 
 async function startRednoteCreatorLogin() {
@@ -1065,75 +1065,75 @@ async function startRednoteCreatorLogin() {
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开海外小红书创作服务平台（creator.rednote.com）窗口…";
+  $("qrstatus").textContent = "Opening overseas Xiaohongshu Creator Service Platform (creator.rednote.com) window…";
   try {
     const res = await api(loginStartUrl("/api/login/rednote-creator/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>海外小红书创作平台（creator.rednote.com）窗口已打开</b>，请完成创作者扫码登录，用于图文/视频笔记发布与作品管理。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Overseas Rednote creator platform (creator.rednote.com) window opened</b>, please complete creator QR-code login, used for publishing image/video notes and managing your content.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("创作者登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start creator login:" + e.message, "err"); }
 }
 
-// ─── Instagram 独立浏览器登录（Mobile API 与 Web 端共用会话） ───
+// ─── Instagram standalone browser login (Mobile API and Web share the same session) ───
 async function startInstagramLogin() {
   const session = await preparePreLoginEnvironment({ platform: "instagram" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开 Instagram 窗口…";
+  $("qrstatus").textContent = "Opening Instagram window…";
   try {
     const res = await api(loginStartUrl("/api/login/instagram/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Instagram 窗口已打开</b>，请在该窗口完成登录（含两步验证/TOTP）。<br>登录成功后会自动同步 <code>sessionid</code> 与令牌，支持采集、互动、私信与发布。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Instagram window opened</b>, please complete login in this window (including two-step verification/TOTP).<br>Will sync automatically after successful login <code>sessionid</code> and tokens; supports scraping, interaction, DMs, and posting.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("Instagram 登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to launch Instagram login:" + e.message, "err"); }
 }
 
-// ─── Twitter (X) 独立浏览器登录（Web 与 Syndication/REST 共用会话） ───
+// ─── Twitter (X) standalone browser login (Web and Syndication/REST share the same session) ───
 async function startTwitterLogin() {
   const session = await preparePreLoginEnvironment({ platform: "twitter" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开 X (Twitter) 登录窗口…";
+  $("qrstatus").textContent = "Opening X (Twitter) login window…";
   try {
     const res = await api(loginStartUrl("/api/login/twitter/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>X (Twitter) 窗口已打开</b>，请在该窗口完成账号登录（含两步验证/TOTP）。<br>登录成功后会自动同步 <code>auth_token</code> 与 <code>ct0</code>，支持采集、互动、私信与发推。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>X (Twitter) window opened</b>, please complete account login in this window (including two-step verification/TOTP).<br>Will sync automatically after successful login <code>auth_token</code> and <code>ct0</code>, supports scraping, engagement, DMs, and tweeting.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("Twitter 登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start Twitter login:" + e.message, "err"); }
 }
 
-// ─── Facebook 独立浏览器登录（含个人号与公共主页 Profile+ 会话） ───
+// ─── Facebook standalone browser login (includes personal accounts and Page Profile+ sessions) ───
 async function startFacebookLogin() {
   const session = await preparePreLoginEnvironment({ platform: "facebook" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开 Facebook 登录窗口…";
+  $("qrstatus").textContent = "Opening Facebook login window…";
   try {
     const res = await api(loginStartUrl("/api/login/facebook/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Facebook 窗口已打开</b>，请在该窗口完成账号登录及安全验证/2FA。<br>登录成功后会自动同步 <code>c_user</code> 与 <code>xs</code>，支持采集、公共主页/群组发布、多表情互动与 Messenger 私信。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>Facebook window opened</b>, please complete account login and security verification/2FA in this window.<br>Will sync automatically after successful login <code>c_user</code> and <code>xs</code>, supports scraping, Page/Group posting, multi-reaction engagement, and Messenger DMs.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("Facebook 登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to launch Facebook login:" + e.message, "err"); }
 }
 
-// ─── YouTube 独立浏览器登录（含 Google 账户与品牌频道会话） ───
+// ─── YouTube standalone browser login (includes Google account & brand channel sessions) ───
 async function startYouTubeLogin() {
   const session = await preparePreLoginEnvironment({ platform: "youtube" });
   if (!session) return;
   const { browserBackend, proxy, fingerprint } = session;
   $("cookiebox").style.display = "none";
   $("qrbox").style.display = "block";
-  $("qrstatus").textContent = "正在打开 YouTube / Google 登录窗口…";
+  $("qrstatus").textContent = "Opening YouTube / Google login window…";
   try {
     const res = await api(loginStartUrl("/api/login/youtube/start", proxy, browserBackend), loginStartOptions(fingerprint));
-    $("qrstatus").innerHTML = `${ic("i-eye")} <b>YouTube 窗口已打开</b>，请在该窗口完成 Google 账号登录及两步验证/通行密钥。<br>登录成功后会自动同步 <code>SAPISID</code> / <code>SID</code> 会话，支持频道采集、视频下载、Studio 上传发布、多频道切换与互动养号。`;
+    $("qrstatus").innerHTML = `${ic("i-eye")} <b>YouTube window opened</b>, complete Google account sign-in and 2-step verification/passkey in that window.<br>Will sync automatically after successful login <code>SAPISID</code> / <code>SID</code> sessions, supporting channel scraping, video download, Studio upload & publishing, multi-channel switching, and interactive account warming.`;
     pollLogin(res.task_id);
-  } catch (e) { $("qrstatus").textContent = "启动失败: " + e.message; toast("YouTube 登录启动失败:" + e.message, "err"); }
+  } catch (e) { $("qrstatus").textContent = "Failed to start: " + e.message; toast("Failed to start YouTube login:" + e.message, "err"); }
 }
 
-// ─── Cookie 登录 ───
+// ─── Cookie login ───
 function toggleCookie() {
   $("qrbox").style.display = "none";
   clearInterval(qrTimer);
@@ -1142,16 +1142,16 @@ function toggleCookie() {
 }
 async function saveCookie() {
   const cookie = $("ck-val").value.trim();
-  if (!cookie) { toast("请先粘贴 Cookie", "err"); return; }
+  if (!cookie) { toast("Please paste the Cookie first", "err"); return; }
   try {
     const res = await api("/api/login/cookie", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ cookie, nickname: $("ck-nick").value.trim(), platform: PLATFORM }),
     });
     $("ck-val").value = ""; $("cookiebox").style.display = "none";
-    if (res && res.warning) toast(`账号已保存(${res.nickname || ""})，但状态异常：${res.warning}`, "err");
-    else toast((PLATFORM === "twitter" || PLATFORM === "facebook" || PLATFORM === "youtube") && res && res.nickname ? `Cookie 已导入：${res.nickname}` : "Cookie 已保存", "ok");
+    if (res && res.warning) toast(`Account saved (${res.nickname || ""}), but status is abnormal: ${res.warning}`, "err");
+    else toast((PLATFORM === "twitter" || PLATFORM === "facebook" || PLATFORM === "youtube") && res && res.nickname ? `Cookie imported: ${res.nickname}` : "Cookie saved", "ok");
     if (res && res.proxy_warning) setTimeout(() => toast("⚠️ " + res.proxy_warning, "info", 6500), 300);
     refreshAccounts();
-  } catch (e) { toast("保存失败:" + e.message, "err"); }
+  } catch (e) { toast("Save failed:" + e.message, "err"); }
 }

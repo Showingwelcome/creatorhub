@@ -1,6 +1,6 @@
-// 02-ui-controls.js — 渐进增强下拉框、自定义悬浮提示、日期时间选择器与总览趋势图。
-// ─── 自定义下拉:渐进增强原生 <select>(美化展开列表)───
-// 弹层挂到 body 以避开卡片 overflow；Tab 时显式回到文档顺序，避免焦点落到 body 末尾。
+// 02-ui-controls.js — Progressively enhanced dropdowns, custom tooltips, date-time pickers, and overview trend charts.
+// ─── Custom dropdown: progressive enhancement of the native one <select>(Beautified expanded list)───
+// Mount the popup on body to dodge card overflow; on Tab, explicitly restore document order so focus doesn't land at the end of body.
 let _openSelectClose = null;
 function focusPopupItem(item, panel) {
   if (!item || !panel) return;
@@ -42,7 +42,7 @@ function enhanceSelect(sel) {
   trg.setAttribute("aria-haspopup", "listbox");
   trg.setAttribute("aria-expanded", "false");
   const labelEl = sel.id ? document.querySelector(`label[for="${sel.id}"]`) : null;
-  const selectLabel = sel.getAttribute("aria-label") || (labelEl || {}).textContent || "选择选项";
+  const selectLabel = sel.getAttribute("aria-label") || (labelEl || {}).textContent || "Select an option";
   if (labelEl) {
     if (!labelEl.id) labelEl.id = `label-${sel.id}`;
     trg.setAttribute("aria-labelledby", labelEl.id);
@@ -187,7 +187,7 @@ function enhanceAllSelects(root) {
 }
 function csSyncAll() { document.querySelectorAll("select[data-cs]").forEach(s => s._csSync && s._csSync()); }
 
-// ─── 自定义 tooltip:接管原生 title(首次 hover 时把 title 转 data-tip,避免系统提示)───
+// ─── Custom tooltip: take over the native title (convert title to data-tip on first hover to avoid the system tooltip)───
 const _tip = document.createElement("div"); _tip.className = "tip"; document.body.appendChild(_tip);
 let _tipTarget = null, _tipTimer = null;
 function _tipShow(el) {
@@ -206,7 +206,7 @@ function _tipHide() { _tip.classList.remove("show"); _tipTarget = null; clearTim
 document.addEventListener("mouseover", e => {
   const el = e.target.closest && e.target.closest("[title],[data-tip]");
   if (!el || el === _tip) return;
-  if (el.hasAttribute("title")) {       // 把原生 title 搬到 data-tip,从此不再弹系统提示
+  if (el.hasAttribute("title")) {       // Move the native title to data-tip so the system tooltip never pops up again
     const t = el.getAttribute("title");
     if (t) { el.setAttribute("data-tip", t); if (!el.hasAttribute("aria-label")) el.setAttribute("aria-label", t); }
     el.removeAttribute("title");
@@ -235,7 +235,7 @@ document.addEventListener("focusout", e => {
 window.addEventListener("scroll", _tipHide, true);
 document.addEventListener("click", _tipHide);
 
-// ─── 自定义日期时间选择器:渐进增强 <input type=datetime-local> ───
+// ─── Custom date-time picker: progressive enhancement <input type=datetime-local> ───
 const _pad2 = n => String(n).padStart(2, "0");
 let _openDateClose = null;
 function _dtFmt(d) { return `${d.getFullYear()}-${_pad2(d.getMonth() + 1)}-${_pad2(d.getDate())}T${_pad2(d.getHours())}:${_pad2(d.getMinutes())}`; }
@@ -250,7 +250,7 @@ function enhanceDateTime(inp) {
   inp.className = "dt-native"; inp.removeAttribute("style");
   inp.tabIndex = -1; inp.setAttribute("aria-hidden", "true");
   const labelEl = inp.id ? document.querySelector(`label[for="${inp.id}"]`) : null;
-  const ph = inp.getAttribute("aria-label") || (labelEl || {}).textContent || "选择日期时间";
+  const ph = inp.getAttribute("aria-label") || (labelEl || {}).textContent || "Select date and time";
   const trg = document.createElement("button");
   trg.type = "button"; trg.className = "dt-trg";
   trg.innerHTML = `<span class="dt-lbl"></span>` +
@@ -301,7 +301,7 @@ function enhanceDateTime(inp) {
     const getM = () => { const v = parseInt(panel.querySelector(".dt-m").value, 10); return isNaN(v) ? 0 : Math.max(0, Math.min(59, v)); };
     function render() {
       const y = view.getFullYear(), m = view.getMonth();
-      const lead = (new Date(y, m, 1).getDay() + 6) % 7;   // 周一为首列
+      const lead = (new Date(y, m, 1).getDay() + 6) % 7;   // Monday is the first column
       const days = new Date(y, m + 1, 0).getDate();
       const t = new Date();
       const chosenHere = chosen && chosen.getFullYear() === y && chosen.getMonth() === m;
@@ -310,16 +310,16 @@ function enhanceDateTime(inp) {
       for (let d = 1; d <= days; d++) {
         const today = t.getFullYear() === y && t.getMonth() === m && t.getDate() === d;
         const sel = chosen && chosen.getFullYear() === y && chosen.getMonth() === m && chosen.getDate() === d;
-        cells += `<button type="button" class="dt-day${today ? " today" : ""}${sel ? " sel" : ""}" data-d="${d}" tabindex="${sel || (!chosenHere && d === 1) ? 0 : -1}" aria-label="${y} 年 ${m + 1} 月 ${d} 日${today ? "，今天" : ""}"${sel ? ' aria-current="date"' : ""}>${d}</button>`;
+        cells += `<button type="button" class="dt-day${today ? " today" : ""}${sel ? " sel" : ""}" data-d="${d}" tabindex="${sel || (!chosenHere && d === 1) ? 0 : -1}" aria-label="${y} Year ${m + 1} Month ${d} Day${today ? ", today" : ""}"${sel ? ' aria-current="date"' : ""}>${d}</button>`;
       }
       panel.innerHTML =
-        `<div class="dt-head"><button type="button" class="dt-nav" data-nav="-1" aria-label="上个月">${ic("i-prev")}</button>` +
-        `<span class="dt-title">${y} 年 ${m + 1} 月</span>` +
-        `<button type="button" class="dt-nav" data-nav="1" aria-label="下个月">${ic("i-next")}</button></div>` +
-        `<div class="dt-wk"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>` +
+        `<div class="dt-head"><button type="button" class="dt-nav" data-nav="-1" aria-label="Last month">${ic("i-prev")}</button>` +
+        `<span class="dt-title">${y} Year ${m + 1} Month</span>` +
+        `<button type="button" class="dt-nav" data-nav="1" aria-label="Next month">${ic("i-next")}</button></div>` +
+        `<div class="dt-wk"><span>One</span><span>Tue</span><span>Three</span><span>Four</span><span>Five</span><span>Sat</span><span>Day</span></div>` +
         `<div class="dt-grid">${cells}</div>` +
-        `<div class="dt-time"><span>时间</span><input type="number" class="dt-h" min="0" max="23" value="${_pad2(h)}" aria-label="小时"><b>:</b><input type="number" class="dt-m" min="0" max="59" value="${_pad2(mi)}" aria-label="分钟"></div>` +
-        `<div class="dt-foot"><button type="button" class="ghost sm" data-act="clear">清除</button><button type="button" class="ghost sm" data-act="now">现在</button><button type="button" class="sm" data-act="ok">确定</button></div>`;
+        `<div class="dt-time"><span>Time</span><input type="number" class="dt-h" min="0" max="23" value="${_pad2(h)}" aria-label="hours"><b>:</b><input type="number" class="dt-m" min="0" max="59" value="${_pad2(mi)}" aria-label="minutes"></div>` +
+        `<div class="dt-foot"><button type="button" class="ghost sm" data-act="clear">Clear</button><button type="button" class="ghost sm" data-act="now">Now</button><button type="button" class="sm" data-act="ok">OK</button></div>`;
       panel.querySelectorAll(".dt-nav").forEach(b => b.onclick = () => { h = getH(); mi = getM(); view.setMonth(view.getMonth() + (+b.dataset.nav)); render(); });
       panel.querySelectorAll(".dt-day[data-d]").forEach(c => c.onclick = () => { h = getH(); mi = getM(); chosen = new Date(view.getFullYear(), view.getMonth(), +c.dataset.d, h, mi); render(); });
       if (panel.isConnected) requestAnimationFrame(() => {
@@ -376,27 +376,27 @@ function enhanceAllDateTime(root) {
 }
 function dtSyncAll() { document.querySelectorAll("input[type=datetime-local][data-dt]").forEach(i => i._dtSync && i._dtSync()); }
 
-// ─── 总览迷你图表(近 7 天采集,纯 SVG 分组柱状)───
+// ─── Overview mini chart (last 7 days of collection, pure SVG grouped bars)───
 async function refreshOverviewChart() {
   const isCurrent = beginViewRequest("overview-chart");
   const box = $("overview-chart");
   if (!box) return;
   let d;
   try { d = await api("/api/stats/series?days=7&platform=" + PLATFORM); }
-  catch (e) { if (isCurrent()) box.innerHTML = `<div class="chart-empty"><b>趋势暂未加载</b><button class="ghost sm" onclick="refreshOverviewChart()">重新加载</button></div>`; return; }
+  catch (e) { if (isCurrent()) box.innerHTML = `<div class="chart-empty"><b>Trends not loaded yet</b><button class="ghost sm" onclick="refreshOverviewChart()">Reload</button></div>`; return; }
   if (!isCurrent()) return;
   const days = d.days || [], A = d.contents || [], B = d.comments || [];
   const total = A.reduce((s, n) => s + n, 0) + B.reduce((s, n) => s + n, 0);
   if (!days.length || total === 0) {
-    box.innerHTML = `<div class="chart-empty">${ic("i-film")}<b>近 7 天还没有新增采集</b><span>开始采集后，这里会记录作品与评论的变化。</span></div>`;
+    box.innerHTML = `<div class="chart-empty">${ic("i-film")}<b>No new collections yet in the last 7 days</b><span>Once collection starts, post and comment changes will be logged here.</span></div>`;
     return;
   }
-  // viewBox 坐标系,响应式缩放
+  // viewBox coordinate system, responsive scaling
   const W = Math.max(320, Math.round(box.clientWidth) || 720), H = 180, padL = 36, padR = 12, padT = 14, padB = 30;
   const iw = W - padL - padR, ih = H - padT - padB;
   const n = days.length, slot = iw / n;
   const maxV = Math.max(1, ...A, ...B);
-  // y 轴参考线(0 / 中 / 顶)
+  // y-axis reference lines (0 / mid / top)
   const ticks = [0, Math.round(maxV / 2), maxV].filter((v, i, a) => a.indexOf(v) === i);
   const y = v => padT + ih - (v / maxV) * ih;
   let gl = "", axt = "";
@@ -405,16 +405,16 @@ async function refreshOverviewChart() {
     gl += `<line class="gl" x1="${padL}" y1="${yy}" x2="${W - padR}" y2="${yy}"/>`;
     axt += `<text class="axt" x="${padL - 6}" y="${(+yy + 3).toFixed(1)}" text-anchor="end">${t}</text>`;
   });
-  const bw = Math.max(5, Math.min(16, slot / 2 - 4));   // 每根柱宽
+  const bw = Math.max(5, Math.min(16, slot / 2 - 4));   // width of each bar
   let bars = "", labels = "";
   const md = (s) => s.slice(5);   // MM-DD
   for (let i = 0; i < n; i++) {
     const cx = padL + slot * i + slot / 2;
     const xa = cx - bw - 1, xb = cx + 1;
     const ha = (A[i] / maxV) * ih, hb = (B[i] / maxV) * ih;
-    bars += `<rect class="bar" x="${xa.toFixed(1)}" y="${y(A[i]).toFixed(1)}" width="${bw}" height="${ha.toFixed(1)}" rx="2" fill="var(--acc)"><title>${md(days[i])} · 作品 ${A[i]}</title></rect>`;
-    bars += `<rect class="bar" x="${xb.toFixed(1)}" y="${y(B[i]).toFixed(1)}" width="${bw}" height="${hb.toFixed(1)}" rx="2" fill="var(--chart-secondary)"><title>${md(days[i])} · 评论 ${B[i]}</title></rect>`;
+    bars += `<rect class="bar" x="${xa.toFixed(1)}" y="${y(A[i]).toFixed(1)}" width="${bw}" height="${ha.toFixed(1)}" rx="2" fill="var(--acc)"><title>${md(days[i])} · Post ${A[i]}</title></rect>`;
+    bars += `<rect class="bar" x="${xb.toFixed(1)}" y="${y(B[i]).toFixed(1)}" width="${bw}" height="${hb.toFixed(1)}" rx="2" fill="var(--chart-secondary)"><title>${md(days[i])} · Comment ${B[i]}</title></rect>`;
     labels += `<text class="axt" x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle">${md(days[i])}</text>`;
   }
-  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="近 7 天每日新增作品与评论柱状图">${gl}${axt}${bars}${labels}</svg><details class="wb-chart-data"><summary>查看每日数据</summary><table><caption class="sr-only">每日新增作品与评论</caption><thead><tr><th>日期</th><th>作品</th><th>评论</th></tr></thead><tbody>${days.map((day, i) => `<tr><th>${esc(day)}</th><td>${Number(A[i]) || 0}</td><td>${Number(B[i]) || 0}</td></tr>`).join("")}</tbody></table></details>`;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Bar chart of daily new posts and comments over the last 7 days">${gl}${axt}${bars}${labels}</svg><details class="wb-chart-data"><summary>View daily data</summary><table><caption class="sr-only">Daily new posts and comments</caption><thead><tr><th>Date</th><th>Posts</th><th>Comment</th></tr></thead><tbody>${days.map((day, i) => `<tr><th>${esc(day)}</th><td>${Number(A[i]) || 0}</td><td>${Number(B[i]) || 0}</td></tr>`).join("")}</tbody></table></details>`;
 }

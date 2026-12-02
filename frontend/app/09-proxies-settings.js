@@ -1,7 +1,7 @@
-// 09-proxies-settings.js — 代理池增删改查、连通性归属地探测、兼容矩阵与全局下载/AI 设置。
-// ─── 代理池 ───
+// 09-proxies-settings.js — Proxy pool CRUD, connectivity & geolocation probing, compatibility matrix, and global download/AI settings.
+// ─── Proxy pool ───
 let PROXIES = [];
-let LAST_DETECT = null;   // {url, geo} 判别结果,加入池时一并带上归属地
+let LAST_DETECT = null;   // {url, geo} Identify the result and include the region when adding to the pool
 let PROXY_FILTER = "all";
 const SELECTED_PROXY_IDS = new Set();
 const PROXY_TESTING_IDS = new Set();
@@ -44,7 +44,7 @@ function showProxyDetectBanner(message, tone = "neutral") {
   el.hidden = false;
   if (tone === "ok" || tone === "err") el.dataset.tone = tone;
   else el.removeAttribute("data-tone");
-  el.innerHTML = `<span>${esc(message)}</span><button type="button" class="ghost sm" style="min-height:22px;padding:1px 6px" onclick="showProxyDetectBanner('')">关闭</button>`;
+  el.innerHTML = `<span>${esc(message)}</span><button type="button" class="ghost sm" style="min-height:22px;padding:1px 6px" onclick="showProxyDetectBanner('')">Close</button>`;
 }
 function filteredPoolProxies() {
   return PROXIES.filter(p => {
@@ -100,9 +100,9 @@ async function copyPoolProxyUrl(id) {
   if (!text) return;
   try {
     await navigator.clipboard.writeText(text);
-    toast("已复制完整代理地址", "ok", 2200);
+    toast("Copied the full proxy address", "ok", 2200);
   } catch (e) {
-    toast("复制失败，可在「编辑」中查看完整地址", "err");
+    toast("Copy failed; you can view the full address in \"Edit\"", "err");
   }
 }
 function renderProxyPoolView() {
@@ -120,13 +120,13 @@ function renderProxyPoolView() {
       issue: PROXIES.filter(p => p.enabled === false || ["bad", "auth_error", "blocked", "unknown"].includes(p.status)).length,
     };
     const specs = [
-      ["all", "全部节点", counts.all],
-      ["ok", "连通正常", counts.ok],
-      ["idle", "空闲未绑", counts.idle],
-      ["bound", "已绑账号", counts.bound],
-      ["mainland", "大陆节点", counts.mainland],
-      ["overseas", "境外节点", counts.overseas],
-      ["issue", "待测 / 异常", counts.issue],
+      ["all", "All nodes", counts.all],
+      ["ok", "Connection OK", counts.ok],
+      ["idle", "Idle · unbound", counts.idle],
+      ["bound", "Account bound", counts.bound],
+      ["mainland", "Mainland node", counts.mainland],
+      ["overseas", "Overseas node", counts.overseas],
+      ["issue", "Untested / Abnormal", counts.issue],
     ];
     kpiEl.innerHTML = specs.map(([key, label, num]) =>
       `<button type="button" class="px-kpi-chip${PROXY_FILTER === key ? " active" : ""}" onclick="setProxyPoolFilter('${key}')"><span>${esc(label)}</span><b>${num}</b></button>`
@@ -134,23 +134,23 @@ function renderProxyPoolView() {
   }
 
   const stCls = s => s === "ok" ? "active" : ["bad", "auth_error", "blocked"].includes(s) ? "invalid" : "bare";
-  const stTxt = { ok: "可连接", bad: "连接失败", auth_error: "认证失败", blocked: "检测受限", unknown: "未测" };
+  const stTxt = { ok: "Connectable", bad: "Connection failed", auth_error: "Authentication failed", blocked: "Detection restricted", unknown: "Untested" };
   const geoCell = p => {
     if (!p.geo_checked) {
-      return `<span class="pill bare">尚未检测</span><div class="mut" style="font-size:11px;margin-top:3px">点击右侧「测试」获取出口 IP</div>`;
+      return `<span class="pill bare">Not detected yet</span><div class="mut" style="font-size:11px;margin-top:3px">Click “Test” on the right to get the exit IP</div>`;
     }
     const regionBadge = p.is_mainland
-      ? `<span class="pill active bare">大陆 · ${esc(p.geo_loc || "CN")}</span>`
-      : `<span class="pill downloading bare" title="境外/港澳台出口 IP，适配 TikTok / Instagram / Twitter / Rednote；国内平台登录可能触发异地验证">境外 · ${esc(p.geo_loc || "境外")}</span>`;
+      ? `<span class="pill active bare">Mainland · ${esc(p.geo_loc || "CN")}</span>`
+      : `<span class="pill downloading bare" title="Overseas/HK-Macao-Taiwan exit IP, suitable for TikTok / Instagram / Twitter / Rednote; logging into domestic platforms may trigger remote-location verification">Overseas · ${esc(p.geo_loc || "Overseas")}</span>`;
     return `<div>${regionBadge}</div>` +
       (p.exit_ip ? `<div class="mut" style="font-size:11px;margin-top:3px"><code>${esc(p.exit_ip)}</code>${p.isp ? " · " + esc(p.isp) : ""}</div>` : "");
   };
   const boundCell = p => {
     const accs = Array.isArray(p.bound_accounts) ? p.bound_accounts : [];
     const count = Number(p.used_by || accs.length || 0);
-    if (!count) return `<span class="pill bare">空闲独立</span>`;
+    if (!count) return `<span class="pill bare">Idle · standalone</span>`;
     if (!accs.length) {
-      return `<span class="pill ${count > 1 ? "pending" : "active"}">${count > 1 ? `⚠️ 共用 ${count} 号` : `${count} 个账号`}</span>`;
+      return `<span class="pill ${count > 1 ? "pending" : "active"}">${count > 1 ? `⚠️ Shared ${count} account` : `${count}  accounts`}</span>`;
     }
     const visibleAccs = accs.slice(0, 3);
     const rest = accs.length - visibleAccs.length;
@@ -158,15 +158,15 @@ function renderProxyPoolView() {
     return `<div class="px-acc-list" title="${esc(allNames)}">
       ${visibleAccs.map(a => `<span class="px-acc-chip"><small>${esc((typeof PF_NAME !== "undefined" && PF_NAME[a.platform]) || a.platform)}</small>${esc(a.nickname)}</span>`).join("")}
       ${rest > 0 ? `<span class="pill bare">+${rest}</span>` : ""}
-      ${p.same_platform_shared ? `<span class="pill pending bare" title="同平台下有多个账号共用该代理，建议尽量一号一独立代理">⚠️ 同平台共用</span>` : ""}
+      ${p.same_platform_shared ? `<span class="pill pending bare" title="Multiple accounts on the same platform share this proxy; use one dedicated proxy per account whenever possible">⚠️ Shared on same platform</span>` : ""}
     </div>`;
   };
 
   const rows = filteredPoolProxies();
   if (!PROXIES.length) {
-    tb.querySelector("tbody").innerHTML = empty(5, "代理池为空", "i-shield", "在上方粘贴地址快速添加，或点击右上角「批量导入」");
+    tb.querySelector("tbody").innerHTML = empty(5, "Proxy pool is empty", "i-shield", "Paste URLs above to add quickly, or click 'Bulk Import' in the top-right corner");
   } else if (!rows.length) {
-    tb.querySelector("tbody").innerHTML = `<tr><td colspan="5"><div class="empty"><div class="empty-t">当前筛选条件下暂无节点</div><div class="empty-sub"><button type="button" class="ghost sm" onclick="setProxyPoolFilter('all')">查看全部节点 (${PROXIES.length})</button></div></div></td></tr>`;
+    tb.querySelector("tbody").innerHTML = `<tr><td colspan="5"><div class="empty"><div class="empty-t">No nodes under the current filter</div><div class="empty-sub"><button type="button" class="ghost sm" onclick="setProxyPoolFilter('all')">View all nodes (${PROXIES.length})</button></div></div></td></tr>`;
   } else {
     tb.querySelector("tbody").innerHTML = rows.map(p => {
       const testing = PROXY_TESTING_IDS.has(p.id);
@@ -175,30 +175,30 @@ function renderProxyPoolView() {
       const autoHint = !p.label && p.geo_checked ? suggestGeoLabel(p) : "";
       const titleHtml = p.label
         ? `<b>${esc(p.label)}</b>`
-        : `<span class="mut"><b>${esc(autoHint || p.host_port || "(未命名)")}</b> <small>(未设备注)</small></span>`;
+        : `<span class="mut"><b>${esc(autoHint || p.host_port || "(Untitled)")}</b> <small>(No note)</small></span>`;
       return `<tr>
-        <td><input type="checkbox" ${checked ? "checked" : ""} onchange="onRowProxySelect(${p.id}, this.checked)" aria-label="选择代理 ${esc(p.label || p.url)}"></td>
+        <td><input type="checkbox" ${checked ? "checked" : ""} onchange="onRowProxySelect(${p.id}, this.checked)" aria-label="Select proxy ${esc(p.label || p.url)}"></td>
         <td>
           <div class="px-node-head">
             ${titleHtml}
             <span class="pxp-proto">${esc(scheme)}</span>
             <span class="pill ${stCls(p.status)}">${stTxt[p.status] || p.status}</span>
-            ${p.enabled === false ? '<span class="pill bare">已停用</span>' : ""}
+            ${p.enabled === false ? '<span class="pill bare">Disabled</span>' : ""}
           </div>
           <div class="px-node-sub">
             <code>${esc(p.url)}</code>
-            ${p.user_hint ? `<span class="px-user-hint" title="认证用户名首尾特征（密码已脱敏），用于区分同一网关下的不同通道">账号 ${esc(p.user_hint)}</span>` : ""}
-            <button type="button" class="ghost sm px-mini-copy" onclick="copyPoolProxyUrl(${p.id})" title="复制含账密的完整代理地址">复制</button>
+            ${p.user_hint ? `<span class="px-user-hint" title="First and last characters of the auth username (password masked), used to distinguish channels under the same gateway">Account ${esc(p.user_hint)}</span>` : ""}
+            <button type="button" class="ghost sm px-mini-copy" onclick="copyPoolProxyUrl(${p.id})" title="Copy the full proxy address including credentials">Copy</button>
           </div>
           ${p.note ? `<div class="mut" style="font-size:11px;margin-top:3px">${esc(p.note)}</div>` : ""}
         </td>
         <td>${geoCell(p)}</td>
         <td>${boundCell(p)}</td>
         <td class="acttd">
-          <button class="ghost sm" ${testing ? "disabled" : ""} onclick="testPoolProxy(${p.id})">${testing ? "测试中…" : "测试"}</button>
-          <button class="ghost sm" onclick="editPoolProxy(${p.id})">编辑</button>
-          <button class="ghost sm" onclick="togglePoolProxy(${p.id},${p.enabled})">${p.enabled ? "停用" : "启用"}</button>
-          <button class="ghost sm danger" onclick="delPoolProxy(${p.id},${p.used_by})">${ic("i-trash")}删除</button>
+          <button class="ghost sm" ${testing ? "disabled" : ""} onclick="testPoolProxy(${p.id})">${testing ? "Testing…" : "Test"}</button>
+          <button class="ghost sm" onclick="editPoolProxy(${p.id})">Edit</button>
+          <button class="ghost sm" onclick="togglePoolProxy(${p.id},${p.enabled})">${p.enabled ? "Disable" : "Enable"}</button>
+          <button class="ghost sm danger" onclick="delPoolProxy(${p.id},${p.used_by})">${ic("i-trash")}Delete</button>
         </td>
       </tr>`;
     }).join("");
@@ -214,17 +214,17 @@ async function refreshProxies() {
 }
 async function detectProxy() {
   const raw = $("px-url").value.trim();
-  if (!raw) { toast("请先填写代理地址", "err"); $("px-url").focus(); return; }
+  if (!raw) { toast("Please enter the proxy address first", "err"); $("px-url").focus(); return; }
   const btn = $("px-btn-detect") || (typeof event !== "undefined" && event?.target?.closest?.("button"));
   const oldHtml = btn ? btn.innerHTML : "";
-  if (btn) { btn.disabled = true; btn.textContent = "检测中…"; }
-  showProxyDetectBanner("正在自动探测 HTTP / SOCKS5 协议并查询出口 IP 归属地…");
+  if (btn) { btn.disabled = true; btn.textContent = "Checking…"; }
+  showProxyDetectBanner("Auto-detecting HTTP / SOCKS5 protocol and looking up exit IP location…");
   try {
     const r = await api("/api/proxies/detect", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url: raw, ...proxyInputOptions() }) });
     if (!r.ok) {
-      showProxyDetectBanner("检测未通过：" + (r.error || "连接失败"), "err");
+      showProxyDetectBanner("Check failed: " + (r.error || "Connection failed"), "err");
       return;
     }
     if ($("px-proto") && (r.scheme === "http" || r.scheme === "socks5")) $("px-proto").value = r.scheme;
@@ -234,20 +234,20 @@ async function detectProxy() {
     LAST_DETECT = { url: r.recommend, geo: r.geo || null };
     if (r.geo && $("px-label") && !$("px-label").value.trim()) {
       const existing = new Set(PROXIES.map(x => x.label).filter(Boolean));
-      $("px-label").value = suggestGeoLabel(r.geo, existing) || "已验证节点";
+      $("px-label").value = suggestGeoLabel(r.geo, existing) || "Node verified";
     }
-    const tag = r.scheme.toUpperCase() + (r.auth === "required" ? " · 含认证" : " · 免密");
-    showProxyDetectBanner(`✓ 连通正常（${tag}）${r.geo_text ? " · " + r.geo_text : ""} — 点击「加入代理池」即可保存`, "ok");
+    const tag = r.scheme.toUpperCase() + (r.auth === "required" ? " · Includes verification" : " · Password-free");
+    showProxyDetectBanner(`✓ Connection OK (${tag}）${r.geo_text ? " · " + r.geo_text : ""} — Click \"Add to proxy pool\" to save`, "ok");
     if (!r.browser_ok && r.note) toast("⚠️ " + r.note, "err", 8000);
   } catch (e) {
-    showProxyDetectBanner("检测失败：" + e.message, "err");
+    showProxyDetectBanner("Detection failed: " + e.message, "err");
   } finally {
     if (btn) { btn.disabled = false; btn.innerHTML = oldHtml; }
   }
 }
 async function addProxy() {
   const url = $("px-url").value.trim();
-  if (!url) { toast("请先粘贴代理地址", "err"); $("px-url").focus(); return; }
+  if (!url) { toast("Please paste a proxy address first", "err"); $("px-url").focus(); return; }
   const matchedDetect = (LAST_DETECT && LAST_DETECT.url === url) ? LAST_DETECT : null;
   const geo = matchedDetect ? matchedDetect.geo : null;
   const existingLabels = new Set(PROXIES.map(x => x.label).filter(Boolean));
@@ -263,24 +263,24 @@ async function addProxy() {
     if ($("px-note")) $("px-note").value = "";
     LAST_DETECT = null;
     showProxyDetectBanner("");
-    toast("已加入代理池" + (!geo ? "，正在后台自动检测出口…" : ""), "ok");
+    toast("Added to proxy pool" + (!geo ? ", auto-detecting exit node in the background…" : ""), "ok");
     await refreshProxies();
-    // 未提前点「检测并识别」时，加入后自动探测一次出口与归属地（若无备注顺手按地区补齐）
+    // If 'Detect & identify' wasn't clicked beforehand, auto-probe exit IP and region once after adding (and fill the region into the note if it's empty)
     if (created && created.id && !geo) {
       runConcurrentProxyTests([created.id], { autoNameUnnamed: !label, quiet: true });
     }
-  } catch (e) { toast("添加失败：" + e.message, "err"); }
+  } catch (e) { toast("Add failed:" + e.message, "err"); }
 }
 async function delPoolProxy(id, used) {
-  if (!await uiConfirm({ title: "删除代理节点", okText: "确认删除", danger: true,
-    message: "确认从代理池删除该节点？" + (used ? `\n⚠️ 当前有 ${used} 个账号正在引用该代理，删除后请及时核对这些账号的代理设置。` : "") })) return;
+  if (!await uiConfirm({ title: "Delete proxy node", okText: "Confirm deletion", danger: true,
+    message: "Are you sure you want to remove this node from the proxy pool?" + (used ? `\n⚠️ There are currently ${used}  accounts are currently using this proxy. After deletion, please promptly check the proxy settings of these accounts.` : "") })) return;
   try {
     const res = await api("/api/proxies/" + id, { method: "DELETE" });
     SELECTED_PROXY_IDS.delete(id);
-    toast("已从代理池删除", "ok");
+    toast("Removed from proxy pool", "ok");
     if (res && res.warning) setTimeout(() => toast("⚠️ " + res.warning, "info", 6500), 260);
     refreshProxies(); refreshAccounts();
-  } catch (e) { toast("删除失败：" + e.message, "err"); }
+  } catch (e) { toast("Failed to delete:" + e.message, "err"); }
 }
 async function editPoolProxy(id) {
   const p = PROXIES.find(x => x.id === id);
@@ -294,29 +294,29 @@ async function editPoolProxy(id) {
       <div class="stack" style="gap:12px">
         <div class="form-field">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
-            <label for="pxe-label" style="margin:0;color:var(--mut);font-size:12px;font-weight:550">节点备注</label>
-            ${canSuggest ? `<button type="button" class="ghost sm" id="pxe-auto-lbl" style="min-height:22px;padding:1px 8px;font-size:11px">按当前归属地生成</button>` : ""}
+            <label for="pxe-label" style="margin:0;color:var(--mut);font-size:12px;font-weight:550">Node notes</label>
+            ${canSuggest ? `<button type="button" class="ghost sm" id="pxe-auto-lbl" style="min-height:22px;padding:1px 8px;font-size:11px">Generate based on current location</button>` : ""}
           </div>
-          <input id="pxe-label" value="${esc(p.label || "")}" placeholder="例如：美区静态-01 / 住宅-广东深圳">
+          <input id="pxe-label" value="${esc(p.label || "")}" placeholder="e.g. US static-01 / Residential - Shenzhen, Guangdong">
         </div>
         <div class="form-field">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
-            <label for="pxe-url" style="margin:0;color:var(--mut);font-size:12px;font-weight:550">代理地址（修改后会自动同步给已绑定的账号）</label>
-            <button type="button" class="ghost sm" id="pxe-toggle-eye" style="min-height:22px;padding:1px 8px;font-size:11px">显示完整账密</button>
+            <label for="pxe-url" style="margin:0;color:var(--mut);font-size:12px;font-weight:550">Proxy address (changes auto-sync to bound accounts)</label>
+            <button type="button" class="ghost sm" id="pxe-toggle-eye" style="min-height:22px;padding:1px 8px;font-size:11px">Show full credentials</button>
           </div>
           <div class="pxp-custom-row">
-            <input id="pxe-url" type="password" value="${esc(p.url_full || "")}" placeholder="http://user:pass@host:port 或 socks5://host:port" autocomplete="off" spellcheck="false">
-            <button type="button" class="ghost sm" id="pxe-detect">${ic("i-network")}检测连通性</button>
+            <input id="pxe-url" type="password" value="${esc(p.url_full || "")}" placeholder="http://user:pass@host:port or socks5://host:port" autocomplete="off" spellcheck="false">
+            <button type="button" class="ghost sm" id="pxe-detect">${ic("i-network")}Check connectivity</button>
           </div>
-          <div id="pxe-detect-msg" class="pxp-detect-msg" style="margin-top:8px">${p.geo_checked ? `当前记录出口：${esc(p.exit_ip || "-")} · ${esc(p.geo_loc || "未知")}` : "尚未记录出口 IP，可点击「检测连通性」核验"}</div>
+          <div id="pxe-detect-msg" class="pxp-detect-msg" style="margin-top:8px">${p.geo_checked ? `Current recorded exit: ${esc(p.exit_ip || "-")} · ${esc(p.geo_loc || "Unknown")}` : "Exit IP not recorded yet; click \"Check Connectivity\" to verify"}</div>
         </div>
         <div class="form-field">
-          <label for="pxe-note">补充说明（可选）</label>
-          <input id="pxe-note" value="${esc(p.note || "")}" placeholder="如：独享静态住宅 / 2026-12 到期 / TikTok 主号专用">
+          <label for="pxe-note">Additional notes (optional)</label>
+          <input id="pxe-note" value="${esc(p.note || "")}" placeholder="e.g., dedicated static residential / expires 2026-12 / for TikTok main account">
         </div>
         <label class="pxp-save-chk" style="padding-top:2px">
           <input type="checkbox" id="pxe-enabled" ${p.enabled !== false ? "checked" : ""}>
-          <span>启用该节点（允许参与自动分配与健康调度）</span>
+          <span>Enable this node (allows it to participate in auto-assignment and health scheduling)</span>
         </label>
       </div>`;
 
@@ -336,19 +336,19 @@ async function editPoolProxy(id) {
       eyeBtn.onclick = () => {
         const hidden = urlInp.type === "password";
         urlInp.type = hidden ? "text" : "password";
-        eyeBtn.textContent = hidden ? "隐藏账密" : "显示完整账密";
+        eyeBtn.textContent = hidden ? "Hide credentials" : "Show full credentials";
       };
     }
     if (detBtn && urlInp && detMsg) {
       detBtn.onclick = async () => {
         const raw = urlInp.value.trim();
-        if (!raw) { detMsg.dataset.tone = "err"; detMsg.textContent = "请先填写代理地址"; urlInp.focus(); return; }
-        detBtn.disabled = true; const old = detBtn.innerHTML; detBtn.textContent = "检测中…";
-        detMsg.removeAttribute("data-tone"); detMsg.textContent = "正在检测协议连通性与出口归属地…";
+        if (!raw) { detMsg.dataset.tone = "err"; detMsg.textContent = "Please enter the proxy address first"; urlInp.focus(); return; }
+        detBtn.disabled = true; const old = detBtn.innerHTML; detBtn.textContent = "Checking…";
+        detMsg.removeAttribute("data-tone"); detMsg.textContent = "Checking protocol connectivity and exit IP location…";
         try {
           const r = await api("/api/proxies/detect", {
             method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: raw }) });
-          if (!r.ok) { detMsg.dataset.tone = "err"; detMsg.textContent = "检测未通过：" + (r.error || "连接失败"); return; }
+          if (!r.ok) { detMsg.dataset.tone = "err"; detMsg.textContent = "Check failed: " + (r.error || "Connection failed"); return; }
           urlInp.value = r.recommend || raw;
           detectedGeo = r.geo || null;
           if (!lblInp.value.trim() && r.geo) {
@@ -356,9 +356,9 @@ async function editPoolProxy(id) {
             lblInp.value = suggestGeoLabel(r.geo, existing);
           }
           detMsg.dataset.tone = "ok";
-          detMsg.textContent = `✓ 连通正常（${String(r.scheme || "").toUpperCase()}）${r.geo_text ? " · " + r.geo_text : ""}`;
+          detMsg.textContent = `✓ Connection OK (${String(r.scheme || "").toUpperCase()}）${r.geo_text ? " · " + r.geo_text : ""}`;
         } catch (e) {
-          detMsg.dataset.tone = "err"; detMsg.textContent = "检测失败：" + e.message;
+          detMsg.dataset.tone = "err"; detMsg.textContent = "Detection failed: " + e.message;
         } finally { detBtn.disabled = false; detBtn.innerHTML = old; }
       };
     }
@@ -368,12 +368,12 @@ async function editPoolProxy(id) {
       note: $("pxe-note").value.trim(),
       enabled: $("pxe-enabled").checked,
     });
-    _uiOpen("编辑代理节点", p.used_by ? `当前已关联 ${p.used_by} 个账号，保存后会自动同步最新配置。` : "可同时修改备注、代理地址、账密或启用状态。", {
-      okText: "保存修改",
+    _uiOpen("Edit proxy node", p.used_by ? `Currently linked ${p.used_by}  accounts; the latest configuration will be synced automatically after saving.` : "You can modify the note, proxy address, credentials, or enabled status at the same time.", {
+      okText: "Save changes",
       wide: true,
       icon: "i-edit",
       submit: async val => {
-        if (!val.url) uiEditorError("代理地址不能为空", "pxe-url");
+        if (!val.url) uiEditorError("Proxy address cannot be empty", "pxe-url");
         await api("/api/proxies/" + id, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
@@ -383,7 +383,7 @@ async function editPoolProxy(id) {
     });
   });
   if (!saved) return;
-  toast("代理节点已更新", "ok");
+  toast("Proxy nodes updated", "ok");
   refreshProxies();
   refreshAccounts();
   window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
@@ -394,7 +394,7 @@ async function togglePoolProxy(id, enabled) {
       method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ enabled: !enabled }) });
     refreshProxies(); refreshAccounts();
-  } catch (e) { toast("操作失败：" + e.message, "err"); }
+  } catch (e) { toast("Operation failed:" + e.message, "err"); }
 }
 async function runConcurrentProxyTests(ids, { autoNameUnnamed = false, quiet = false, triggerBtn = null } = {}) {
   const targetIds = [...new Set(ids.map(Number).filter(Boolean))];
@@ -405,7 +405,7 @@ async function runConcurrentProxyTests(ids, { autoNameUnnamed = false, quiet = f
   if (triggerBtn) triggerBtn.disabled = true;
   let done = 0, okCount = 0, failCount = 0;
   const syncProgress = () => {
-    if (triggerBtn) triggerBtn.textContent = `测试中 ${done}/${targetIds.length}…`;
+    if (triggerBtn) triggerBtn.textContent = `Testing ${done}/${targetIds.length}…`;
   };
   syncProgress();
   const queue = [...targetIds];
@@ -457,7 +457,7 @@ async function runConcurrentProxyTests(ids, { autoNameUnnamed = false, quiet = f
   if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.innerHTML = oldHtml; }
   await refreshProxies();
   if (!quiet) {
-    toast(`检测完成：可连接 ${okCount} 个${failCount ? ` · 未通过 ${failCount} 个` : ""}`, failCount && !okCount ? "err" : "ok");
+    toast(`Detection complete: can connect to ${okCount}  ${failCount ? ` · Failed ${failCount} ` : ""}`, failCount && !okCount ? "err" : "ok");
   }
   return { okCount, failCount };
 }
@@ -467,16 +467,16 @@ async function testPoolProxy(id) {
   renderProxyPoolView();
   try {
     const r = await api("/api/proxies/" + id + "/test", { method: "POST" });
-    toast((r.ok ? "连接可用 ✓ " : "检测未通过 ✗ ") + (r.geo_text || r.detail || ""), r.ok ? "ok" : "err");
+    toast((r.ok ? "Connection available ✓ " : "Check failed ✗ ") + (r.geo_text || r.detail || ""), r.ok ? "ok" : "err");
   } catch (e) {
-    toast("测试失败：" + e.message, "err");
+    toast("Test failed:" + e.message, "err");
   } finally {
     PROXY_TESTING_IDS.delete(id);
     refreshProxies();
   }
 }
 async function testAllProxies() {
-  if (!PROXIES.length) { toast("代理池为空，请先添加节点", "info"); return; }
+  if (!PROXIES.length) { toast("Proxy pool is empty; add nodes first", "info"); return; }
   const targets = filteredPoolProxies();
   const list = targets.length ? targets : PROXIES;
   await runConcurrentProxyTests(list.map(p => p.id), { triggerBtn: $("px-btn-test-all") });
@@ -489,7 +489,7 @@ async function batchTestPoolProxies() {
 async function batchAutoNameProxies() {
   const targets = PROXIES.filter(p => SELECTED_PROXY_IDS.has(p.id) && !p.label && p.geo_checked);
   if (!targets.length) {
-    toast("所选节点均已有备注，或尚未检测出归属地（可先执行批量测试）", "info");
+    toast("All selected nodes already have notes, or their locations haven't been detected yet (run a batch test first)", "info");
     return;
   }
   const usedLabels = new Set(PROXIES.map(x => x.label).filter(Boolean));
@@ -504,7 +504,7 @@ async function batchAutoNameProxies() {
       updated++;
     } catch (e) {}
   }
-  toast(`已按归属地自动命名 ${updated} 个节点`, "ok");
+  toast(`Automatically named by location ${updated}  nodes`, "ok");
   refreshProxies();
 }
 async function batchTogglePoolProxies(enabled) {
@@ -518,7 +518,7 @@ async function batchTogglePoolProxies(enabled) {
       count++;
     } catch (e) {}
   }
-  toast(`已批量${enabled ? "启用" : "停用"} ${count} 个节点`, "ok");
+  toast(`Batch $ completed{enabled ? "Enable" : "Disable"} ${count}  nodes`, "ok");
   refreshProxies(); refreshAccounts();
 }
 async function batchDeletePoolProxies() {
@@ -526,10 +526,10 @@ async function batchDeletePoolProxies() {
   if (!rows.length) return;
   const boundTotal = rows.reduce((s, p) => s + Number(p.used_by || 0), 0);
   if (!await uiConfirm({
-    title: `批量删除代理（共 ${rows.length} 个）`,
-    okText: "确认批量删除",
+    title: `Bulk delete proxies (total ${rows.length} items)`,
+    okText: "Confirm batch delete",
     danger: true,
-    message: `确定从代理池删除已选的 ${rows.length} 个节点？` + (boundTotal ? `\n⚠️ 其中关联了 ${boundTotal} 个账号引用，删除后请核对相关账号代理设置。` : ""),
+    message: `Are you sure you want to remove the selected $ from the proxy pool?{rows.length}  nodes?` + (boundTotal ? `\n⚠️ Of which $ are linked{boundTotal}  accounts reference it. After deletion, please check the proxy settings of the related accounts.` : ""),
   })) return;
   let deleted = 0;
   for (const p of rows) {
@@ -539,7 +539,7 @@ async function batchDeletePoolProxies() {
       deleted++;
     } catch (e) {}
   }
-  toast(`已删除 ${deleted} 个代理节点`, "ok");
+  toast(`Deleted ${deleted}  proxy nodes`, "ok");
   refreshProxies(); refreshAccounts();
 }
 async function importProxies() {
@@ -552,35 +552,35 @@ async function importProxies() {
       <div class="stack" style="gap:12px">
         <div class="form-grid" style="grid-template-columns:1fr 1.3fr;gap:10px">
           <div class="form-field">
-            <label for="pxi-proto">未带协议时默认按</label>
+            <label for="pxi-proto">Defaults to this protocol when no scheme is specified</label>
             <select id="pxi-proto">
               <option value="http"${defaults.default_scheme === "http" ? " selected" : ""}>HTTP</option>
               <option value="socks5"${defaults.default_scheme === "socks5" ? " selected" : ""}>SOCKS5</option>
             </select>
           </div>
           <div class="form-field">
-            <label for="pxi-format">账密分隔格式</label>
+            <label for="pxi-format">Account:password separator format</label>
             <select id="pxi-format">
-              <option value="auto"${defaults.input_format === "auto" ? " selected" : ""}>自动识别（推荐）</option>
-              <option value="host_colon">主机:端口:用户名:密码</option>
-              <option value="host_csv">主机,端口,用户名,密码</option>
-              <option value="host_at">主机:端口@用户名:密码</option>
-              <option value="auth_colon">用户名:密码:主机:端口</option>
-              <option value="auth_at">用户名:密码@主机:端口</option>
-              <option value="host_hash">主机:端口##用户名##密码</option>
+              <option value="auto"${defaults.input_format === "auto" ? " selected" : ""}>Auto-detect (recommended)</option>
+              <option value="host_colon">Host:Port:Username:Password</option>
+              <option value="host_csv">Host,Port,Username,Password</option>
+              <option value="host_at">Host:Port@Username:Password</option>
+              <option value="auth_colon">Username:Password:Host:Port</option>
+              <option value="auth_at">Username:Password@Host:Port</option>
+              <option value="host_hash">Host:Port##Username##Password</option>
             </select>
           </div>
         </div>
         <div class="form-field">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
-            <label for="pxi-text" style="margin:0;color:var(--mut);font-size:12px;font-weight:550">粘贴代理列表（每行一条，可写「备注 | 地址」）</label>
-            <span class="mut" id="pxi-count" style="font-size:11.5px">待粘贴</span>
+            <label for="pxi-text" style="margin:0;color:var(--mut);font-size:12px;font-weight:550">Paste a proxy list (one per line, optionally \"label | address\")</label>
+            <span class="mut" id="pxi-count" style="font-size:11.5px">Pending paste</span>
           </div>
-          <textarea id="pxi-text" rows="7" spellcheck="false" style="font-family:var(--mono);font-size:12px" placeholder="美区静态-01 | socks5://user:pass@us.example.com:1080&#10;proxy.example.com:8080:USER:TOKEN&#10;proxy.example.com,8080,USER,TOKEN"></textarea>
+          <textarea id="pxi-text" rows="7" spellcheck="false" style="font-family:var(--mono);font-size:12px" placeholder="US static-01 | socks5://user:pass@us.example.com:1080&#10;proxy.example.com:8080:USER:TOKEN&#10;proxy.example.com,8080,USER,TOKEN"></textarea>
         </div>
         <label class="pxp-save-chk">
           <input type="checkbox" id="pxi-autotest" checked>
-          <span>导入后自动并发检测连通性与归属地（并为空备注节点自动按地区命名）</span>
+          <span>After import, automatically check connectivity and location concurrently (and auto-name nodes with empty remarks by region)</span>
         </label>
       </div>`;
     enhanceSelect($("pxi-proto"));
@@ -588,7 +588,7 @@ async function importProxies() {
     const txt = $("pxi-text"), cnt = $("pxi-count");
     txt.addEventListener("input", () => {
       const n = txt.value.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith("#")).length;
-      cnt.textContent = n ? `已识别 ${n} 行待导入` : "待粘贴";
+      cnt.textContent = n ? `Identified ${n} rows pending import` : "Pending paste";
     });
     _uiGetVal = () => ({
       text: txt.value,
@@ -596,14 +596,14 @@ async function importProxies() {
       input_format: $("pxi-format").value,
       autoTest: $("pxi-autotest").checked,
     });
-    _uiOpen("批量导入代理", "自动校验格式并过滤池内重复节点；已带 http:// 或 socks5:// 前缀的行会保留原协议。", {
-      okText: "开始导入",
+    _uiOpen("Bulk import proxies", "Auto-validates format and filters duplicate nodes in the pool; lines already prefixed with http:// or socks5:// keep their original protocol.", {
+      okText: "Start import",
       wide: true,
       icon: "i-plus",
-      busyText: "导入中",
+      busyText: "Importing",
       noticeText: "",
       submit: async payload => {
-        if (!payload.text.trim()) uiEditorError("请先粘贴至少一条代理记录", "pxi-text");
+        if (!payload.text.trim()) uiEditorError("Please paste at least one proxy entry first", "pxi-text");
         importRes = await api("/api/proxies/import", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -617,9 +617,9 @@ async function importProxies() {
     });
   });
   if (!result || !importRes) return;
-  let msg = `导入完成：新增 ${importRes.added} 条`;
-  if (importRes.skipped) msg += ` · 重复跳过 ${importRes.skipped} 条`;
-  if (importRes.invalid) msg += ` · 格式无效 ${importRes.invalid} 条`;
+  let msg = `Import complete: added ${importRes.added} items`;
+  if (importRes.skipped) msg += ` · Duplicate skip ${importRes.skipped} items`;
+  if (importRes.invalid) msg += ` · Invalid format ${importRes.invalid} items`;
   toast(msg, importRes.added ? "ok" : "info");
   if (importRes.invalid_samples?.length) toast(importRes.invalid_samples.join("\n"), "err", 10000);
   await refreshProxies();
@@ -630,42 +630,42 @@ async function importProxies() {
 async function assignAllProxies() {
   const poolTargets = (ALL_ACCOUNTS && ALL_ACCOUNTS.length) ? ALL_ACCOUNTS : ACCOUNTS;
   const noProxy = poolTargets.filter(a => !a.has_proxy).length;
-  if (!noProxy) { toast("所有账号都已配置代理", "info"); return; }
-  if (!await uiConfirm({ title: "批量分配代理", message: `将为 ${noProxy} 个尚未配置代理的账号从池内自动分配（优先空闲独立且地区匹配的节点，池余量不足时按最少占用复用）。是否继续？` })) return;
+  if (!noProxy) { toast("All accounts have proxies configured", "info"); return; }
+  if (!await uiConfirm({ title: "Batch assign proxies", message: `will be ${noProxy}  accounts without a configured proxy will be auto-assigned from the pool (preferring idle, dedicated, region-matched nodes; when pool capacity is insufficient, the least-occupied ones are reused). Continue?` })) return;
   const btn = typeof event !== "undefined" ? event?.target?.closest?.("button") : null;
   const oldHtml = btn ? btn.innerHTML : "";
-  if (btn) { btn.disabled = true; btn.textContent = "分配中…"; }
+  if (btn) { btn.disabled = true; btn.textContent = "Assigning…"; }
   try {
     const r = await api("/api/accounts/assign-proxies-all", { method: "POST" });
-    let msg = `已为 ${r.assigned} 个账号分配代理`;
-    if (r.unassigned) msg += `，仍有 ${r.unassigned} 个未分到`;
+    let msg = `Done for ${r.assigned}  accounts assigned proxies`;
+    if (r.unassigned) msg += `, $ still remaining{r.unassigned}  not assigned`;
     toast(msg, r.unassigned ? "info" : "ok");
     if (r.warning) setTimeout(() => toast("⚠️ " + r.warning, "info", 7000), 280);
     refreshAccounts(); refreshProxies();
     window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
-  } catch (e) { toast("分配失败：" + e.message, "err"); }
+  } catch (e) { toast("Assignment failed: " + e.message, "err"); }
   finally { if (btn) { btn.disabled = false; btn.innerHTML = oldHtml; } }
 }
 async function testProxy(id) {
   const btn = evtBtn();
-  await withBusy(btn, "测试中", async () => {
+  await withBusy(btn, "Testing", async () => {
     try {
       const r = await api("/api/accounts/" + id + "/test-proxy", { method: "POST" });
-      toast((r.ok ? "代理可用 ✓ " : "代理不可用 ✗ ") + (r.detail || ""), r.ok ? "ok" : "err");
-    } catch (e) { toast("测试失败:" + e.message, "err"); }
+      toast((r.ok ? "Proxy available ✓ " : "Proxy unavailable ✗ ") + (r.detail || ""), r.ok ? "ok" : "err");
+    } catch (e) { toast("Test failed:" + e.message, "err"); }
   });
   refreshAccounts();
   window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
 }
 async function relogin(id, scope = "auto") {
   const btn = evtBtn();
-  await withBusy(btn, "启动中", async () => {
+  await withBusy(btn, "Starting", async () => {
     try {
       const res = await api("/api/accounts/" + id + "/relogin/start?scope=" + encodeURIComponent(scope), { method: "POST" });
-      const label = res.login_scope === "creator" ? "创作平台" : "主站读取";
-      toast("已打开" + label + "浏览器窗口,请扫码登录该账号", "info");
+      const label = res.login_scope === "creator" ? "Creator platform" : "Main site reading";
+      toast("Opened" + label + "Browser window, please scan the QR code to log in to this account", "info");
       pollReloginTask(res.task_id);
-    } catch (e) { toast("启动失败:" + e.message, "err"); }
+    } catch (e) { toast("Failed to start:" + e.message, "err"); }
   });
 }
 function pollReloginTask(tid) {
@@ -676,16 +676,16 @@ function pollReloginTask(tid) {
       const r = await api("/api/login/browser/poll?task_id=" + tid);
       if (r.status === "persisted" && !persistedShown) {
         persistedShown = true;
-        toast("扫码已确认，正在校验登录态", "info");
+        toast("QR scan confirmed, verifying login state", "info");
         refreshAccounts();
         window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
       } else if (r.status === "confirmed") {
         clearTimeout(t);
         if (r.profile_status === "invalid") {
-          toast("登录校验未通过，请重新扫码", "err");
+          toast("Login verification failed, please scan the QR code again", "err");
         } else {
-          const suffix = ["error", "deferred"].includes(r.profile_status) ? "（资料可稍后刷新）" : "";
-          toast("重新登录成功 " + (r.nickname || "") + suffix, r.profile_status === "error" ? "info" : "ok");
+          const suffix = ["error", "deferred"].includes(r.profile_status) ? "(Profiles can be refreshed later)" : "";
+          toast("Re-login successful " + (r.nickname || "") + suffix, r.profile_status === "error" ? "info" : "ok");
           const pxWarn = r.warning || r.environment?.proxy_warning || "";
           if (pxWarn) setTimeout(() => toast("⚠️ " + pxWarn, "info", 6500), 320);
         }
@@ -693,9 +693,9 @@ function pollReloginTask(tid) {
         window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
         return;
       } else if (r.status === "expired") {
-        clearTimeout(t); toast("超时未登录,请重试", "err"); return;
+        clearTimeout(t); toast("Login timed out, please try again", "err"); return;
       } else if (r.status === "error") {
-        clearTimeout(t); toast("出错:" + (r.error || ""), "err"); return;
+        clearTimeout(t); toast("Error:" + (r.error || ""), "err"); return;
       }
       t = setTimeout(tick, 600);
     } catch (e) { clearTimeout(t); }
@@ -704,24 +704,24 @@ function pollReloginTask(tid) {
 }
 async function delAccount(id) {
   const a = findAnyAccount(id);
-  const warn = a && a.monitor_count > 0 ? `\n关联的 ${a.monitor_count} 个主页作品监控也会暂停。` : "";
-  if (!await uiConfirm({ title: "删除账号", message: "删除该账号将取消未执行任务、停用关联规则并清理独占登录环境；历史内容保留。执行中的操作需要先结束。" + warn, okText: "删除并停止关联任务", danger: true })) return;
+  const warn = a && a.monitor_count > 0 ? `\nAssociated ${a.monitor_count}  profile post monitors will also be paused.` : "";
+  if (!await uiConfirm({ title: "Delete account", message: "Deleting this account will cancel pending tasks, disable associated rules, and clean up the dedicated login environment; historical content is retained. Ongoing operations must finish first." + warn, okText: "Delete and stop linked tasks", danger: true })) return;
   try {
     const result = await api("/api/accounts/" + id, { method: "DELETE" });
-    toast(`账号已删除，取消 ${result.canceled_tasks || 0} 个任务，暂停 ${(result.disabled_rules || 0) + (result.disabled_monitors || 0)} 项规则/监控`, "ok", 6000);
+    toast(`Account deleted, cancelled ${result.canceled_tasks || 0}  tasks, pause ${(result.disabled_rules || 0) + (result.disabled_monitors || 0)} rules/monitors`, "ok", 6000);
     if (result.profile_cleanup_error) toast(result.profile_cleanup_error, "info", 7000);
     refreshAccounts(); refreshMonitors(); refreshCommentRules(); refreshCommentTasks(); refreshPublish();
     window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
   }
-  catch (e) { toast("删除失败:" + e.message, "err"); }
+  catch (e) { toast("Failed to delete:" + e.message, "err"); }
 }
 
-// ─── API 兼容矩阵 / 多账号环境隔离 ───
+// ─── API compatibility matrix / multi-account environment isolation ───
 let TRANSPORT_MATRIX = null;
 function transportModeLabel(mode) {
-  return ({ api: "API 直连", browser: "浏览器", hybrid: "API → 浏览器回退",
-    auto: "原生协议优先", protocol: "仅原生协议",
-    manual: "人工草稿", unavailable: "当前不可用", deferred: "已暂缓" })[mode] || mode || "未知";
+  return ({ api: "Direct API connection", browser: "Browser", hybrid: "API → Browser fallback",
+    auto: "Native protocol first", protocol: "Native protocol only",
+    manual: "Manual draft", unavailable: "Currently unavailable", deferred: "Deferred" })[mode] || mode || "Unknown";
 }
 function transportModeTag(mode) {
   const safe = ["api", "browser", "hybrid", "manual", "unavailable", "deferred"].includes(mode) ? mode : "manual";
@@ -729,41 +729,41 @@ function transportModeTag(mode) {
 }
 function transportSupportTag(enabled, label) {
   return enabled
-    ? `<span class="pill done bare">${esc(label)}可用</span>`
+    ? `<span class="pill done bare">${esc(label)}Available</span>`
     : `<span class="pill skipped bare">${esc(label)}—</span>`;
 }
 function transportRoute(platform, operation) {
   return TRANSPORT_MATRIX?.rows?.find(row => row.platform === platform && row.operation === operation) || null;
 }
 function transportSourceSuffix(source) {
-  const labels = { api: "API 直连", web_api: "API 直连", browser: "浏览器",
-    browser_fallback: "浏览器回退", api_browser_context: "浏览器上下文 API" };
+  const labels = { api: "Direct API connection", web_api: "Direct API connection", browser: "Browser",
+    browser_fallback: "Browser fallback", api_browser_context: "Browser context API" };
   return labels[source] ? ` · ${labels[source]}` : "";
 }
 function renderTransportMatrix(data) {
   const body = $("transport-matrix-body"), isolation = $("transport-isolation-body");
   if (!body || !isolation) return;
-  const platformNames = { douyin: "抖音", xhs: "小红书", rednote: "海外小红书", kuaishou: "快手", shipinhao: "视频号", tiktok: "TikTok", bilibili: "哔哩哔哩", instagram: "Instagram", twitter: "Twitter", facebook: "Facebook", youtube: "YouTube" };
+  const platformNames = { douyin: "Douyin", xhs: "Xiaohongshu", rednote: "Overseas Rednote", kuaishou: "Kuaishou", shipinhao: "Channels", tiktok: "TikTok", bilibili: "Bilibili", instagram: "Instagram", twitter: "Twitter", facebook: "Facebook", youtube: "YouTube" };
   const rows = Array.isArray(data?.rows) ? data.rows : [];
   body.innerHTML = rows.length ? rows.map(row => `<tr>
     <td><b>${esc(platformNames[row.platform] || row.platform)}</b></td>
     <td>${esc(row.label || row.operation)}</td>
     <td>${transportSupportTag(!!row.api, "API")}</td>
-    <td>${transportSupportTag(!!row.browser, "浏览器")}</td>
-    <td>${transportModeTag(row.effective_mode)}${row.configured_mode !== row.effective_mode ? `<div class="isolation-note">配置：${esc(transportModeLabel(row.configured_mode))}</div>` : ""}</td>
-    <td>${esc(row.reason || row.note || (row.fallback === "browser_on_confirmed_failure" ? "明确失败时回退；不确定写结果不重试" : "—"))}${row.platform === "shipinhao" && row.requires_channels_cdp ? `<div class="isolation-note"><a class="channels-inline-jump" href="#channels-protocol-card" onclick="event.preventDefault();openChannelsProtocolSettings()">${data?.settings?.channels_cdp_ready ? "管理本机微信通道 →" : "去配置本机微信通道 →"}</a></div>` : ""}</td>
-  </tr>`).join("") : empty(6, "尚无兼容矩阵", "i-info");
+    <td>${transportSupportTag(!!row.browser, "Browser")}</td>
+    <td>${transportModeTag(row.effective_mode)}${row.configured_mode !== row.effective_mode ? `<div class="isolation-note">Config: ${esc(transportModeLabel(row.configured_mode))}</div>` : ""}</td>
+    <td>${esc(row.reason || row.note || (row.fallback === "browser_on_confirmed_failure" ? "Roll back on definite failure; if uncertain, write the result and don't retry" : "—"))}${row.platform === "shipinhao" && row.requires_channels_cdp ? `<div class="isolation-note"><a class="channels-inline-jump" href="#channels-protocol-card" onclick="event.preventDefault();openChannelsProtocolSettings()">${data?.settings?.channels_cdp_ready ? "Manage local WeChat channels →" : "Go configure the local WeChat channel →"}</a></div>` : ""}</td>
+  </tr>`).join("") : empty(6, "No compatible matrix yet", "i-info");
   const accounts = Array.isArray(data?.accounts) ? data.accounts : [];
   isolation.innerHTML = accounts.length ? accounts.map(account => {
     const badge = (ok, yes, no) => `<span class="pill ${ok ? "done" : "pending"} bare">${esc(ok ? yes : no)}</span>`;
     return `<tr>
-      <td><b>${esc(account.nickname || `账号 #${account.account_id}`)}</b><div class="isolation-note">${esc(platformNames[account.platform] || account.platform)} · #${Number(account.account_id) || "-"}</div></td>
-      <td>${badge(account.profile_isolated, "独立", "缺失/重复")}</td>
-      <td><div class="isolation-stack">${badge(account.credential_isolated, "登录态独立", "登录态待检查")}${badge(account.api_session_isolated, "会话独立", "会话共享")}${badge(account.api_environment_aligned, "参数对齐", "参数未对齐")}</div></td>
-      <td>${badge(account.network_isolated, "专属代理", account.network_scope || "共享出口")}</td>
+      <td><b>${esc(account.nickname || `Account #${account.account_id}`)}</b><div class="isolation-note">${esc(platformNames[account.platform] || account.platform)} · #${Number(account.account_id) || "-"}</div></td>
+      <td>${badge(account.profile_isolated, "Standalone", "Missing/Duplicate")}</td>
+      <td><div class="isolation-stack">${badge(account.credential_isolated, "Independent login sessions", "Login state pending check")}${badge(account.api_session_isolated, "Independent sessions", "Shared sessions")}${badge(account.api_environment_aligned, "Parameters aligned", "Parameters not aligned")}</div></td>
+      <td>${badge(account.network_isolated, "Dedicated proxy", account.network_scope || "Shared exit")}</td>
       <td><code>${esc(account.environment_id || "-")}</code>${account.warnings?.length ? `<div class="isolation-note">${account.warnings.map(esc).join("；")}</div>` : ""}</td>
     </tr>`;
-  }).join("") : empty(5, "尚未添加账号", "i-user");
+  }).join("") : empty(5, "No accounts added yet", "i-user");
 }
 async function refreshTransportMatrix() {
   const status = $("transport-matrix-status");
@@ -772,16 +772,16 @@ async function refreshTransportMatrix() {
     TRANSPORT_MATRIX = data;
     renderTransportMatrix(data);
     globalThis.CreatorHubEngineSettings?.syncPlatforms?.(data?.accounts);
-    if (status) status.textContent = `已核对 ${data.rows?.length || 0} 项能力、${data.accounts?.length || 0} 个账号环境`;
+    if (status) status.textContent = `Checked ${data.rows?.length || 0} capabilities, ${data.accounts?.length || 0}  account environments`;
     return data;
   } catch (error) {
-    if (status) status.textContent = "兼容矩阵读取失败：" + error.message;
+    if (status) status.textContent = "Failed to read compatibility matrix:" + error.message;
     return null;
   }
 }
 globalThis.CreatorHubTransportMatrix = { load: refreshTransportMatrix, route: transportRoute };
 
-// ─── 下载与统一 AI 文案设置 ───
+// ─── Download & unified AI copy settings ───
 let AI_CONFIG_STATE = null;
 let AI_CHANNELS_STATE = { active_channel_id: "default", channels: [] };
 let AI_CUSTOM_PRESETS = [];
@@ -822,12 +822,12 @@ function populateAiChannelSelectors(selectedId = "") {
   const channels = AI_CHANNELS_STATE.channels || [];
   const active = channels.find(c => c.id === AI_CHANNELS_STATE.active_channel_id);
   const activeHint = active
-    ? `${active.display_name}${active.model ? `（${active.model}）` : "（未配模型）"}`
-    : "默认渠道";
-  const opts = [`<option value="">跟随 AI 助手当前渠道 · ${esc(activeHint)}</option>`];
+    ? `${active.display_name}${active.model ? `（${active.model}）` : "(No model configured)"}`
+    : "Default channel";
+  const opts = [`<option value="">Follow AI assistant's current channel · ${esc(activeHint)}</option>`];
   channels.forEach(c => {
-    const status = c.configured ? (AI_PROTO_LABELS[c.provider] || c.provider) : "未完成配置";
-    opts.push(`<option value="${esc(c.id)}">${esc(c.display_name)} · ${esc(c.model || "未选模型")}（${esc(status)}）</option>`);
+    const status = c.configured ? (AI_PROTO_LABELS[c.provider] || c.provider) : "Configuration incomplete";
+    opts.push(`<option value="${esc(c.id)}">${esc(c.display_name)} · ${esc(c.model || "No model selected")}（${esc(status)}）</option>`);
   });
   sel.innerHTML = opts.join("");
   if (selectedId && [...sel.options].some(o => o.value === selectedId)) sel.value = selectedId;
@@ -844,11 +844,11 @@ function onAiChannelChange() {
   const help = $("ai-channel-help");
   if (help) {
     if (!ch) {
-      help.textContent = "暂无可用共享渠道，请点击右上角「添加/编辑渠道」在 AI 助手中先配置一个模型渠道。";
+      help.textContent = "No available shared channels. Click \"Add/Edit Channel\" in the top right to configure a model channel in the AI assistant first.";
     } else if (!ch.configured) {
-      help.textContent = `当前渠道「${ch.display_name}」尚未配置接口地址或模型 ID，请先到 AI 助手模型设置中补全保存。`;
+      help.textContent = `Current channel "${ch.display_name}" has no API endpoint or model ID configured yet; please complete and save it in AI Assistant model settings first.`;
     } else {
-      help.textContent = `当前指向：${ch.display_name} · ${AI_PROTO_LABELS[ch.provider] || ch.provider} · 默认模型 ${ch.model}。`;
+      help.textContent = `Currently pointing to: ${ch.display_name} · ${AI_PROTO_LABELS[ch.provider] || ch.provider} · Default model ${ch.model}。`;
     }
   }
   syncAiStatusBanner();
@@ -858,7 +858,7 @@ function populateAiPresetSelect(selectedId = "") {
   const sel = $("ai-default-preset");
   if (!sel) return;
   sel.innerHTML = (AI_ALL_PRESETS || []).map(p =>
-    `<option value="${esc(p.id)}">${esc(p.name)}${p.builtin ? "" : "（自定义）"}</option>`
+    `<option value="${esc(p.id)}">${esc(p.name)}${p.builtin ? "" : "(Custom)"}</option>`
   ).join("");
   if (selectedId && [...sel.options].some(o => o.value === selectedId)) sel.value = selectedId;
   onAiPresetChange();
@@ -868,7 +868,7 @@ function onAiPresetChange() {
   const preset = (AI_ALL_PRESETS || []).find(p => p.id === pid);
   const desc = $("ai-preset-desc");
   if (desc && preset) {
-    desc.textContent = `${preset.description || preset.style_prompt.slice(0, 80)}（建议 ≤${preset.max_chars} 字；单条规则可单独覆盖）`;
+    desc.textContent = `${preset.description || preset.style_prompt.slice(0, 80)}(Suggested ≤${preset.max_chars}  chars; each rule can override individually)`;
   }
 }
 function onAiSourceChange() {
@@ -905,8 +905,8 @@ function syncAiStatusBanner() {
     const model = ($("ai-model")?.value || "").trim();
     const proto = AI_PROTO_LABELS[$("ai-provider")?.value || "openai_compatible"] || "OpenAI";
     ready = Boolean(base && model);
-    routeText = ready ? `独立接口 · ${proto} · ${model}` : "独立接口尚未填完地址或模型";
-    reason = ready ? "" : "请填写接口基础地址与模型名称";
+    routeText = ready ? `Standalone endpoint · ${proto} · ${model}` : "Standalone endpoint address or model incomplete";
+    reason = ready ? "" : "Enter the API base URL and model name";
   } else {
     const ch = _aiSelectedChannel();
     const ovModel = ($("ai-channel-model-override")?.value || "").trim();
@@ -914,21 +914,21 @@ function syncAiStatusBanner() {
     ready = Boolean(ch?.base_url && model);
     const proto = AI_PROTO_LABELS[ch?.provider || "openai_compatible"] || "";
     routeText = ch
-      ? `复用共享渠道「${ch.display_name}」· ${proto} · ${model || "未选模型"}`
-      : "尚未配置共享模型渠道";
-    reason = ready ? "" : "请先在「管理共享模型渠道」中配置接口地址与模型";
+      ? `Reuse shared channel 「${ch.display_name}」· ${proto} · ${model || "No model selected"}`
+      : "Shared model channel not configured yet";
+    reason = ready ? "" : "Please configure the API endpoint and model in \"Manage Shared Model Channels\" first";
   }
   if (!enabled) {
     strip.dataset.state = "off";
-    title.textContent = "AI 文案生成当前未启用";
-    desc.textContent = `当前路由：${routeText}。开启下方总开关并保存后，勾选 AI 的自动评论规则即可生效。`;
+    title.textContent = "AI copy generation is currently disabled";
+    desc.textContent = `Current route: ${routeText}. After turning on the master switch below and saving, the checked AI auto-comment rules will take effect.`;
   } else if (ready) {
     strip.dataset.state = "ready";
-    title.textContent = `AI 文案已就绪 · ${routeText}`;
-    desc.textContent = "自动评论规则可直接使用此配置，也可按单条规则覆盖人设预设或指定模型。";
+    title.textContent = `AI copywriting ready · ${routeText}`;
+    desc.textContent = "Auto-comment rules can use this configuration directly, or override the persona preset or specify a model per rule.";
   } else {
     strip.dataset.state = "warn";
-    title.textContent = "AI 文案已开启但模型未就绪";
+    title.textContent = "AI copywriting is on but the model isn't ready";
     desc.textContent = `${routeText} — ${reason}。`;
   }
 }
@@ -1003,7 +1003,7 @@ function applyAiSettingsData(s, { force = false } = {}) {
   if ($("ai-key")) {
     $("ai-key").value = "";
     $("ai-key").disabled = false;
-    $("ai-key").placeholder = cfg.api_key_set ? "已保存（留空保留原密钥）" : "输入 API Key；本地无鉴权服务可留空";
+    $("ai-key").placeholder = cfg.api_key_set ? "Saved (leave blank to keep the original key)" : "Enter the API Key; leave empty if the local service requires no authentication";
   }
   if ($("ai-clear-key")) $("ai-clear-key").checked = false;
   if ($("ai-clear-key-wrap")) $("ai-clear-key-wrap").style.display = cfg.api_key_set ? "flex" : "none";
@@ -1017,8 +1017,8 @@ async function refreshAiSharedChannels() {
     const s = await api("/api/settings");
     AI_CHANNELS_STATE = s.ai_channels || AI_CHANNELS_STATE;
     populateAiChannelSelectors($("ai-channel-id")?.value || "");
-    toast("已刷新共享模型渠道列表", "ok", 2200);
-  } catch (e) { toast("刷新渠道失败：" + e.message, "err"); }
+    toast("Refreshed shared model channel list", "ok", 2200);
+  } catch (e) { toast("Failed to refresh channel:" + e.message, "err"); }
 }
 async function loadSettings() {
   globalThis.CreatorHubEngineSettings?.load();
@@ -1039,9 +1039,9 @@ async function loadSettings() {
 }
 async function saveAiSettings() {
   if (!validateAiSettings(false)) return;
-  $("ai-msg").textContent = "保存中…";
+  $("ai-msg").textContent = "Saving…";
   const ai_config = buildAiConfigDraft();
-  await withBusy(evtBtn(), "保存中", async () => {
+  await withBusy(evtBtn(), "Saving", async () => {
     try {
       const s = await api("/api/settings", {
         method: "PUT",
@@ -1049,43 +1049,43 @@ async function saveAiSettings() {
         body: JSON.stringify({ ai_config }),
       });
       applyAiSettingsData(s, { force: true });
-      $("ai-msg").textContent = "已保存 ✓ " + (s.ai_config?.enabled ? "（已生效于自动评论规则）" : "（当前总开关未启用）");
-      toast("AI 文案设置已保存", "ok");
+      $("ai-msg").textContent = "Saved ✓ " + (s.ai_config?.enabled ? "(Applied to auto-comment rules)" : "(Master switch currently off)");
+      toast("AI copy settings saved", "ok");
       window.dispatchEvent(new Event("creatorhub:ai-config:updated"));
     } catch (e) {
-      $("ai-msg").textContent = "保存失败：" + e.message;
-      toast("保存失败：" + e.message, "err", 7000);
+      $("ai-msg").textContent = "Save failed:" + e.message;
+      toast("Save failed:" + e.message, "err", 7000);
     }
   });
 }
 async function migrateAiToChannel() {
   const name = await uiPrompt({
-    title: "转存为共享模型渠道",
-    hint: "将把当前独立接口的地址、协议、密钥和模型保存为一个共享渠道（与 AI 助手互通），并自动切换为「复用共享渠道」模式。",
-    value: "AI 文案渠道",
-    placeholder: "输入渠道显示名称",
+    title: "Save as shared model channel",
+    hint: "The current standalone endpoint's address, protocol, key, and model will be saved as a shared channel (shared with the AI assistant), and the mode will switch to \"Reuse shared channel\" automatically.",
+    value: "AI copywriting channel",
+    placeholder: "Enter channel display name",
   });
   if (name === null) return;
   try {
     const res = await api("/api/settings/ai-migrate-to-channel", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ display_name: name.trim() || "AI 文案渠道" }),
+      body: JSON.stringify({ display_name: name.trim() || "AI copywriting channel" }),
     });
     applyAiSettingsData({ ai_config: res.ai_config, ai_channels: res.ai_channels }, { force: true });
-    toast("已转存为共享渠道并自动切换 ✓", "ok", 5000);
+    toast("Saved to a shared channel and switched automatically ✓", "ok", 5000);
     window.dispatchEvent(new Event("creatorhub:ai-config:updated"));
   } catch (e) {
-    toast("转存失败：" + e.message, "err", 7000);
+    toast("Save failed:" + e.message, "err", 7000);
   }
 }
 async function testAi() {
   const btn = evtBtn();
   if (!validateAiSettings(true)) return;
   if ($("ai-test-drawer")) $("ai-test-drawer").open = true;
-  $("ai-msg").textContent = "实景测试生成中…";
+  $("ai-msg").textContent = "Generating real-scene test…";
   const out = $("ai-test-output");
-  if (out) { out.hidden = false; out.removeAttribute("data-tone"); out.textContent = "正在调用模型生成样例文案…"; }
+  if (out) { out.hidden = false; out.removeAttribute("data-tone"); out.textContent = "Calling the model to generate sample copy…"; }
   const payload = {
     ai_config: buildAiConfigDraft(),
     preset_id: $("ai-default-preset")?.value || "natural_cn",
@@ -1094,7 +1094,7 @@ async function testAi() {
     sample_work_desc: $("ai-test-work")?.value || "",
     sample_source_text: $("ai-test-source")?.value || "",
   };
-  await withBusy(btn, "测试中", async () => {
+  await withBusy(btn, "Testing", async () => {
     try {
       const r = await api("/api/settings/ai-test", {
         method: "POST",
@@ -1103,21 +1103,21 @@ async function testAi() {
       });
       if (r.ok) {
         const meta = [r.source_label, r.model, r.preset_name, r.elapsed_ms ? `${r.elapsed_ms}ms` : ""].filter(Boolean).join(" · ");
-        $("ai-msg").textContent = `测试成功 ✓（${r.elapsed_ms || 0}ms）`;
+        $("ai-msg").textContent = `Test successful ✓（${r.elapsed_ms || 0}ms）`;
         if (out) {
           out.dataset.tone = "ok";
           out.innerHTML = `<div class="mut" style="font-size:11.5px;margin-bottom:4px">${esc(meta)}</div><b>${esc(r.sample || "")}</b>`;
         }
-        toast("AI 实景生成正常 ✓", "ok", 5000);
+        toast("AI real-scene generation working normally ✓", "ok", 5000);
       } else {
-        $("ai-msg").textContent = "生成失败：" + (r.error || "");
-        if (out) { out.dataset.tone = "err"; out.textContent = "测试失败：" + (r.error || ""); }
-        toast("AI 测试失败：" + (r.error || ""), "err", 8000);
+        $("ai-msg").textContent = "Generation failed: " + (r.error || "");
+        if (out) { out.dataset.tone = "err"; out.textContent = "Test failed:" + (r.error || ""); }
+        toast("AI test failed: " + (r.error || ""), "err", 8000);
       }
     } catch (e) {
-      $("ai-msg").textContent = "失败：" + e.message;
-      if (out) { out.dataset.tone = "err"; out.textContent = "测试失败：" + e.message; }
-      toast("测试失败：" + e.message, "err", 8000);
+      $("ai-msg").textContent = "Failed:" + e.message;
+      if (out) { out.dataset.tone = "err"; out.textContent = "Test failed:" + e.message; }
+      toast("Test failed:" + e.message, "err", 8000);
     }
   });
 }
@@ -1132,29 +1132,29 @@ async function manageAiPresets() {
     body.innerHTML = `
       <div class="stack" style="gap:12px">
         <div class="ac-section-box">
-          <div class="ac-section-title"><span>${editingIndex >= 0 ? "编辑自定义人设" : "新建自定义人设"}</span></div>
+          <div class="ac-section-title"><span>${editingIndex >= 0 ? "Edit custom persona" : "New custom persona"}</span></div>
           <div class="form-grid">
-            <div class="form-field"><label for="ap-name">人设名称</label><input id="ap-name" maxlength="60" placeholder="例如：美妆博主闺蜜口吻 / 跨境独立站客服"></div>
-            <div class="form-field"><label for="ap-lang">语种</label><select id="ap-lang"><option value="auto">自动匹配</option><option value="zh">中文</option><option value="en">英文</option></select></div>
-            <div class="form-field"><label for="ap-chars">建议字数上限</label><input id="ap-chars" type="number" min="15" max="300" value="60"></div>
-            <div class="form-field"><label for="ap-desc">简短说明</label><input id="ap-desc" maxlength="200" placeholder="说明适用场景（可选）"></div>
+            <div class="form-field"><label for="ap-name">Persona name</label><input id="ap-name" maxlength="60" placeholder="e.g. beauty blogger bestie tone / cross-border indie-store customer service"></div>
+            <div class="form-field"><label for="ap-lang">Language</label><select id="ap-lang"><option value="auto">Auto-match</option><option value="zh">Chinese</option><option value="en">English</option></select></div>
+            <div class="form-field"><label for="ap-chars">Recommended character limit</label><input id="ap-chars" type="number" min="15" max="300" value="60"></div>
+            <div class="form-field"><label for="ap-desc">Brief description</label><input id="ap-desc" maxlength="200" placeholder="Describe applicable use cases (optional)"></div>
           </div>
-          <div class="form-field"><label for="ap-style">风格与人设要求</label><textarea id="ap-style" rows="3" maxlength="2000" placeholder="描述语气、口吻、禁忌词与互动策略…"></textarea></div>
+          <div class="form-field"><label for="ap-style">Style & persona requirements</label><textarea id="ap-style" rows="3" maxlength="2000" placeholder="Describe tone, style, forbidden words, and engagement strategy…"></textarea></div>
           <div style="display:flex;gap:8px;justify-content:flex-end">
-            ${editingIndex >= 0 ? `<button type="button" class="ghost sm" id="ap-cancel-edit">取消编辑</button>` : ""}
-            <button type="button" class="sm" id="ap-add-btn">${editingIndex >= 0 ? "更新此人设" : "添加到自定义人设"}</button>
+            ${editingIndex >= 0 ? `<button type="button" class="ghost sm" id="ap-cancel-edit">Cancel editing</button>` : ""}
+            <button type="button" class="sm" id="ap-add-btn">${editingIndex >= 0 ? "Update this persona" : "Add to custom persona"}</button>
           </div>
         </div>
         <div class="ac-section-box">
-          <div class="ac-section-title"><span>已保存的自定义人设（${working.length} / 20）</span></div>
+          <div class="ac-section-title"><span>Saved custom persona (${working.length} / 20）</span></div>
           ${working.length ? `<ul class="ai-preset-list">${working.map((p, idx) => `
             <li class="ai-preset-item">
-              <div style="min-width:0;flex:1"><b>${esc(p.name)}</b> <span class="mut" style="font-size:11px">≤${p.max_chars}字 · ${p.language_mode}</span><p>${esc(p.style_prompt || p.description || "")}</p></div>
+              <div style="min-width:0;flex:1"><b>${esc(p.name)}</b> <span class="mut" style="font-size:11px">≤${p.max_chars}chars · ${p.language_mode}</span><p>${esc(p.style_prompt || p.description || "")}</p></div>
               <div style="display:flex;gap:6px;flex:0 0 auto">
-                <button type="button" class="ghost sm" data-ap-edit="${idx}">编辑</button>
-                <button type="button" class="ghost sm danger" data-ap-del="${idx}">删除</button>
+                <button type="button" class="ghost sm" data-ap-edit="${idx}">Edit</button>
+                <button type="button" class="ghost sm danger" data-ap-del="${idx}">Delete</button>
               </div>
-            </li>`).join("")}</ul>` : `<div class="mut" style="font-size:12px">还没有自定义人设；内置的 ${builtins.length} 套常用预设可直接使用。</div>`}
+            </li>`).join("")}</ul>` : `<div class="mut" style="font-size:12px">No custom personas yet; built-in ${builtins.length} sets of common presets ready to use.</div>`}
         </div>
       </div>`;
     if (editingIndex >= 0 && working[editingIndex]) {
@@ -1170,8 +1170,8 @@ async function manageAiPresets() {
     $("ap-add-btn").onclick = () => {
       const name = ($("ap-name").value || "").trim();
       const style = ($("ap-style").value || "").trim();
-      if (!name) { toast("请填写人设名称", "err"); $("ap-name").focus(); return; }
-      if (!style) { toast("请填写风格与人设要求", "err"); $("ap-style").focus(); return; }
+      if (!name) { toast("Please enter a persona name", "err"); $("ap-name").focus(); return; }
+      if (!style) { toast("Please enter style and persona requirements", "err"); $("ap-style").focus(); return; }
       const item = {
         id: editingIndex >= 0 ? working[editingIndex].id : `custom_${Date.now().toString(36)}`,
         name: name.slice(0, 60),
@@ -1184,7 +1184,7 @@ async function manageAiPresets() {
       };
       if (editingIndex >= 0) { working[editingIndex] = item; editingIndex = -1; }
       else {
-        if (working.length >= 20) { toast("最多创建 20 个自定义人设", "err"); return; }
+        if (working.length >= 20) { toast("You can create up to 20 custom personas", "err"); return; }
         working.push(item);
       }
       renderModalBody();
@@ -1206,8 +1206,8 @@ async function manageAiPresets() {
     _uiResolve = resolve; _uiCancelVal = null;
     _uiGetVal = () => working;
     renderModalBody();
-    _uiOpen("管理自定义文案人设", "保存后会立即同步到 AI 文案设置与所有自动评论规则的人设下拉列表。", {
-      okText: "保存人设列表",
+    _uiOpen("Manage custom copywriting personas", "After saving, it syncs immediately to the AI copywriting settings and the persona dropdowns in all auto-comment rules.", {
+      okText: "Save persona list",
       wide: true,
       icon: "i-sparkles",
       submit: async list => {
@@ -1224,7 +1224,7 @@ async function manageAiPresets() {
     });
   });
   if (saved) {
-    toast("自定义人设已保存 ✓", "ok");
+    toast("Custom persona saved ✓", "ok");
     window.dispatchEvent(new Event("creatorhub:ai-config:updated"));
   }
 }
@@ -1235,8 +1235,8 @@ window.addEventListener("creatorhub:ai-channels:updated", () => {
   }).catch(() => {});
 });
 async function saveSettings() {
-  $("dl-msg").textContent = "保存中…";
-  await withBusy(evtBtn(), "保存中", async () => {
+  $("dl-msg").textContent = "Saving…";
+  await withBusy(evtBtn(), "Saving", async () => {
   try {
     const s = await api("/api/settings", {
       method: "PUT", headers: { "Content-Type": "application/json" },
@@ -1245,8 +1245,8 @@ async function saveSettings() {
     $("dl-dir").value = s.download_dir || "";
     $("dl-quality").value = s.video_quality || "highest";
     csSyncAll();
-    $("dl-msg").textContent = "已保存 ✓ 新作品将按此设置下载";
-    toast("下载设置已保存", "ok");
-  } catch (e) { $("dl-msg").textContent = "失败: " + e.message; toast("保存失败:" + e.message, "err"); }
+    $("dl-msg").textContent = "Saved ✓ New posts will be downloaded with these settings";
+    toast("Download settings saved", "ok");
+  } catch (e) { $("dl-msg").textContent = "Failed: " + e.message; toast("Save failed:" + e.message, "err"); }
   });
 }

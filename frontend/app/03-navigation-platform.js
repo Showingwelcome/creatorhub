@@ -1,10 +1,10 @@
-// 03-navigation-platform.js — 十一平台上下文切换、平台差异化表单显隐与工作台标签页导航。
-// ─── 平台切换(抖音 / 小红书) ───
+// 03-navigation-platform.js — Eleven-platform context switching, platform-specific form show/hide, and workspace tab navigation.
+// ─── Platform Switch (Douyin / Xiaohongshu) ───
 
 async function exportMonitorReport(explicitBtn = null) {
   const btn = explicitBtn || evtBtn();
   const params = new URLSearchParams({ platform: PLATFORM });
-  await withBusy(btn, "导出中", async () => {
+  await withBusy(btn, "Exporting", async () => {
     try {
       const response = await apiFetch("/api/reports/monitor.xlsx?" + params.toString());
       if (!response.ok) {
@@ -28,9 +28,9 @@ async function exportMonitorReport(explicitBtn = null) {
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast("Excel 监控报告已导出", "ok");
+      toast("Excel monitoring report exported", "ok");
     } catch (e) {
-      toast("报告导出失败: " + e.message, "err");
+      toast("Report export failed: " + e.message, "err");
     }
   });
 }
@@ -39,7 +39,7 @@ async function exportMonitorReport(explicitBtn = null) {
 async function _downloadExcelReport(path, fallbackName) {
   const response = await apiFetch(path);
   if (!response.ok) {
-    let message = response.status >= 500 ? `服务端异常 (${response.status})` : `HTTP ${response.status}`;
+    let message = response.status >= 500 ? `Server error (${response.status})` : `HTTP ${response.status}`;
     try {
       const body = await response.json();
       message = body.detail || message;
@@ -118,12 +118,12 @@ function _moduleReportParams(module, full) {
 }
 
 const _reportLabels = {
-  monitors: "监控列表",
-  contents: "作品数据",
-  "comment-watches": "评论监控",
-  comments: "评论数据",
-  "danmaku-watches": "弹幕监控",
-  danmaku: "弹幕数据",
+  monitors: "Monitoring List",
+  contents: "Post Data",
+  "comment-watches": "Comment monitoring",
+  comments: "Comment data",
+  "danmaku-watches": "Danmaku monitoring",
+  danmaku: "Danmaku data",
 };
 const _reportCountIds = {
   monitors: "mon-filter-count",
@@ -161,19 +161,19 @@ async function exportModuleReport(module, full = false, explicitBtn = null) {
   const btn = explicitBtn || evtBtn();
   const group = btn && btn.closest(".export-actions");
   const unlock = _lockExportGroup(group, btn);
-  const label = _reportLabels[module] || "模块数据";
+  const label = _reportLabels[module] || "Module data";
   const params = _moduleReportParams(module, full);
-  await withBusy(btn, full ? "全量导出" : "筛选导出", async () => {
+  await withBusy(btn, full ? "Full export" : "Filter export", async () => {
     try {
       await _downloadExcelReport(
         path + "?" + params.toString(),
         "creatorhub_" + module + "_report.xlsx",
       );
       const count = $( _reportCountIds[module] )?.textContent?.trim();
-      const scope = full ? "全量" : "筛选结果";
-      toast(`${label} ${scope} Excel 已导出${!full && count ? `（${count}）` : ""}`, "ok");
+      const scope = full ? "Full" : "Filter results";
+      toast(`${label} ${scope} Excel exported${!full && count ? `（${count}）` : ""}`, "ok");
     } catch (e) {
-      toast("报告导出失败: " + e.message, "err");
+      toast("Report export failed: " + e.message, "err");
     } finally {
       unlock();
     }
@@ -182,97 +182,97 @@ async function exportModuleReport(module, full = false, explicitBtn = null) {
 
 let PLATFORM = "douyin";
 let GLOBAL_MODE = true;
-const PF_NAME = { douyin: "抖音", xhs: "小红书", rednote: "海外小红书", kuaishou: "快手", shipinhao: "视频号", tiktok: "TikTok", bilibili: "哔哩哔哩", instagram: "Instagram", twitter: "Twitter", facebook: "Facebook", youtube: "YouTube" };
+const PF_NAME = { douyin: "Douyin", xhs: "Xiaohongshu", rednote: "Overseas Rednote", kuaishou: "Kuaishou", shipinhao: "Channels", tiktok: "TikTok", bilibili: "Bilibili", instagram: "Instagram", twitter: "Twitter", facebook: "Facebook", youtube: "YouTube" };
 let CURRENT_TAB = "overview";
 const PAGE_META = {
   overview: {
-    title: "指挥概览", desc: "跨平台查看账号健康态势、高赞内容快览与今日发布排期。"
+    title: "Command overview", desc: "View account health trends, top-liked content at a glance, and today's publishing schedule across platforms."
   },
   "media-hub": {
-    title: "汇总预览库", desc: "跨平台统一画廊预览主页作品监控、关键词采集、自有作品与本地下载素材，支持右侧分栏快览。"
+    title: "Summary preview library", desc: "Unified cross-platform gallery previewing profile post monitoring, keyword collection, your own posts, and locally downloaded assets, with a right-side split-pane quick view."
   },
   accounts: {
-    title: "账号矩阵", desc: "按跨平台人设组管理多账号，支持异常快筛、批量配代理与连续扫码补登。"
+    title: "Account matrix", desc: "Manage multiple accounts by cross-platform persona groups, with quick anomaly screening, batch proxy assignment, and continuous QR-code re-login."
   },
   "risk-control": {
-    title: "风控中心", desc: "统一管理风控规则，查看账号状态、触发原因、恢复进度与事件记录。"
+    title: "Risk Control Center", desc: "Centrally manage risk-control rules; view account status, trigger reasons, recovery progress, and event logs."
   },
   monitors: {
-    title: "主页作品监控", desc: "持续追踪关注的创作者主页新作品，检查采集进度与自动下载（单条作品请用「链接下载」）。"
+    title: "Profile post monitoring", desc: "Continuously track new posts from followed creators' profiles, checking collection progress and auto-download (use 'Link Download' for individual posts)."
   },
   collections: {
-    title: "关键词采集", desc: "按关键词批量搜索作品、抓取评论并按需下载媒体。"
+    title: "Keyword collection", desc: "Batch search works by keyword, scrape comments, and download media as needed."
   },
   comments: {
-    title: "评论监控", desc: "订阅作品或账号评论，按来源、分组和标签筛选。"
+    title: "Comment monitoring", desc: "Subscribe to posts or account comments, filterable by source, group, and tag."
   },
   danmaku: {
-    title: "弹幕监控", desc: "监控短视频播放器内的弹幕，保留每条弹幕在视频中的时间点。"
+    title: "Danmaku monitoring", desc: "Monitors danmaku in the short-video player, keeping the timestamp of each danmaku within the video."
   },
   hub: {
-    title: "矩阵数据与私信", desc: "横向对比全部账号涨粉、播放、0播异常与全平台聚合私信，或下钻单账号明细。"
+    title: "Matrix data & DMs", desc: "Compare follower growth, views, zero-view anomalies, and cross-platform aggregated DMs across all accounts, or drill down into a single account's details."
   },
   "tiktok-tools": {
-    title: "用户互动", desc: "搜索其他 TikTok 用户并创建关注、取关、私信、评论或回复任务。"
+    title: "User engagement", desc: "Search other TikTok users and create follow, unfollow, DM, comment, or reply tasks."
   },
   "youtube-tools": {
-    title: "互动与养号", desc: "执行 YouTube 视频/评论互动、按真实播放进度观看、关键词搜索养号、筛选发现与多品牌频道管理。"
+    title: "Interaction & Account Warming", desc: "Run YouTube video/comment engagement, watch with real playback progress, keyword-search account warming, Shorts feed filtering, and multi-brand channel management."
   },
   publish: {
-    title: "内容发布", desc: "支持单账号精细发布或跨平台多账号错峰矩阵群发。"
+    title: "Content publishing", desc: "Supports fine-grained posting on a single account or staggered matrix mass-posting across multiple accounts and platforms."
   },
   queue: {
-    title: "任务队列", desc: "统一查看采集、发布、评论、账号动作与下载任务的排队、执行和阻塞状态。"
+    title: "Task Queue", desc: "Centrally view queueing, execution, and blocking status of scraping, posting, commenting, account actions, and download tasks."
   },
   autocomment: {
-    title: "自动评论", desc: "配置评论与回复规则，并审核待发布文案。"
+    title: "Auto-comment", desc: "Configure comment and reply rules, and review copy pending publication."
   },
   "share-download": {
-    title: "链接下载", desc: "从分享文案识别链接，检查媒体信息并下载到本地。"
+    title: "Link Download", desc: "Detect links from share text, check media info, and download locally."
   },
   notifications: {
-    title: "通知渠道", desc: "配置 Bark、钉钉或 Telegram，及时接收任务提醒。"
+    title: "Notification Channel", desc: "Set up Bark, DingTalk, or Telegram to get task alerts in time."
   },
   settings: {
-    title: "设置", desc: "管理外观、下载、AI 文案与采集运行配置。"
+    title: "Settings", desc: "Manage appearance, downloads, AI copywriting, and collection run configuration."
   },
 };
 const SINGLE_PF_ONLY_TABS = ["monitors", "collections", "comments", "danmaku", "tiktok-tools", "youtube-tools", "autocomment"];
 function updatePageContext(name = CURRENT_TAB) {
   const meta = PAGE_META[name] || PAGE_META.overview;
   const showGlobalLabel = GLOBAL_MODE && !SINGLE_PF_ONLY_TABS.includes(name);
-  const pfName = PF_NAME[PLATFORM] || "当前平台";
+  const pfName = PF_NAME[PLATFORM] || "Current platform";
   let effectiveTitle = meta.title;
   let effectiveDesc = meta.desc;
   if (GLOBAL_MODE) {
     if (name === "publish") {
-      effectiveTitle = "矩阵群发与排期";
-      effectiveDesc = "一次上传素材与主文案，按跨平台矩阵组一键错峰群发，并统一追踪全平台发布进度。";
+      effectiveTitle = "Matrix mass messaging & scheduling";
+      effectiveDesc = "Upload assets and main copy once, then one-click staggered bulk posting by cross-platform matrix group, with unified tracking of publishing progress across all platforms.";
     }
   } else {
     if (name === "overview") {
-      effectiveDesc = `查看 ${pfName} 账号健康态势、高赞内容快览与今日发布排期。`;
+      effectiveDesc = `View ${pfName} Account health overview, top-liked content at a glance, and today's publishing schedule.`;
     } else if (name === "media-hub") {
-      effectiveDesc = `统一画廊预览 ${pfName} 主页作品监控、关键词采集、自有作品与本地下载素材，支持右侧分栏快览。`;
+      effectiveDesc = `Unified gallery preview ${pfName} Profile post monitoring, keyword collection, own posts, and local downloaded assets, with a right-side split-pane quick preview.`;
     } else if (name === "accounts") {
-      effectiveDesc = `管理 ${pfName} 账号登录态、分组归类、独立代理与浏览器指纹环境。`;
+      effectiveDesc = `Manage ${pfName} Account login state, grouping, dedicated proxies, and browser fingerprint environments.`;
     } else if (name === "hub") {
-      effectiveTitle = "数据与私信";
-      effectiveDesc = `对比 ${pfName} 各账号涨粉、播放、0播异常与聚合私信，或下钻单账号明细。`;
+      effectiveTitle = "Data & DMs";
+      effectiveDesc = `Compare ${pfName} Follower growth, plays, zero-play anomalies, and aggregated DMs for each account, or drill down to single-account details.`;
     } else if (name === "publish") {
-      effectiveDesc = `支持 ${pfName} 单账号精细发布或同平台多账号错峰群发。`;
+      effectiveDesc = `Supports ${pfName} Fine-grained publishing for a single account, or staggered bulk posting across multiple accounts on the same platform.`;
     }
   }
   if ($("page-title")) $("page-title").textContent = effectiveTitle;
   if ($("page-desc")) $("page-desc").textContent = effectiveDesc;
-  if ($("page-platform")) $("page-platform").textContent = showGlobalLabel ? "全平台矩阵" : pfName;
-  if ($("page-kicker")) $("page-kicker").textContent = showGlobalLabel ? "跨 11 大平台全局视角" : (pfIsChannels(PLATFORM) ? "本账号工作台" : "单平台精细工作台");
-  document.title = `${effectiveTitle} · ${showGlobalLabel ? "全平台" : (PF_NAME[PLATFORM] || "")} | CreatorHub`;
+  if ($("page-platform")) $("page-platform").textContent = showGlobalLabel ? "All-platform matrix" : pfName;
+  if ($("page-kicker")) $("page-kicker").textContent = showGlobalLabel ? "Global view across 11 major platforms" : (pfIsChannels(PLATFORM) ? "Workspace for this account" : "Fine-grained single-platform workspace");
+  document.title = `${effectiveTitle} · ${showGlobalLabel ? "All platforms" : (PF_NAME[PLATFORM] || "")} | CreatorHub`;
   globalThis.CreatorHubWorkbench?.navigate?.();
 }
-// 是否支持「发布」面板
+// Whether the 'Publish' panel is supported
 function pfHasPublish(pf) { return ["xhs", "rednote", "kuaishou", "douyin", "shipinhao", "tiktok", "bilibili", "instagram", "twitter", "facebook", "youtube"].includes(pf); }
-// 视频号只有「本账号」数据(助手接口本账号),不支持监控他人作品/评论
+// Channels only has "this account" data (assistant API, this account only); doesn't support monitoring others' works/comments
 function pfIsChannels(pf) { return pf === "shipinhao"; }
 function switchPlatform(pf) {
   const wantGlobal = pf === "all";
@@ -315,7 +315,7 @@ function switchPlatform(pf) {
   if (typeof selShareHistory !== "undefined") selShareHistory.clear();
   applyPlatformUI();
   ["t-interval", "w-interval", "d-w-interval"].forEach(id => $(id)?._monitorIntervalSync?.());
-  // 切换后立刻刷新对应数据
+  // Refresh the corresponding data immediately after switching
   refreshAccounts(); refreshMonitors(); refreshContents(); refreshWatches(); refreshComments(); refreshDanmakuWatches(); refreshDanmaku(); refreshCollections();
   updateTaskQueuePlatformLabel();
   if (CURRENT_TAB === "queue") refreshTaskQueue(true); else refreshTaskQueueBadge();
@@ -339,7 +339,7 @@ function applyPlatformUI() {
   document.body.classList.toggle("pf-twitter", !GLOBAL_MODE && PLATFORM === "twitter");
   document.body.classList.toggle("pf-facebook", !GLOBAL_MODE && PLATFORM === "facebook");
   document.body.classList.toggle("pf-youtube", !GLOBAL_MODE && PLATFORM === "youtube");
-  // 视频号:只有本账号数据,隐藏「监控他人作品/评论」相关入口(.notsh-only)
+  // Channels: only this account's data; hide entries for "monitor others' works/comments" (.notsh-only)
   document.body.classList.toggle("pf-channels", !GLOBAL_MODE && pfIsChannels(PLATFORM));
   if (!["douyin", "bilibili"].includes(PLATFORM) && CURRENT_TAB === "danmaku") switchTab("overview");
   document.querySelectorAll(".pswitch button").forEach(b => {
@@ -387,74 +387,74 @@ function applyPlatformUI() {
   });
   document.querySelectorAll(".collect-only").forEach(e => e.classList.toggle(
     "hidden", !["douyin", "xhs", "rednote", "kuaishou", "shipinhao", "tiktok", "bilibili", "instagram", "twitter", "facebook", "youtube"].includes(PLATFORM)));
-  // 全平台模式下隐藏所有单平台专属采集/监控/互动入口与分组标题
+  // In all-platform mode, hide all single-platform-specific collection/monitoring/interaction entries and group titles
   if (GLOBAL_MODE) {
     document.querySelectorAll(".single-pf-only").forEach(e => e.classList.add("hidden"));
   } else {
     document.querySelectorAll("#nav-sep-collect").forEach(e => e.classList.remove("hidden"));
   }
-  if ($("nav-publish-label")) $("nav-publish-label").textContent = GLOBAL_MODE ? "矩阵群发" : "内容发布";
-  if ($("nav-hub-label")) $("nav-hub-label").textContent = GLOBAL_MODE ? "矩阵数据与私信" : "数据与私信";
+  if ($("nav-publish-label")) $("nav-publish-label").textContent = GLOBAL_MODE ? "Matrix mass messaging" : "Content publishing";
+  if ($("nav-hub-label")) $("nav-hub-label").textContent = GLOBAL_MODE ? "Matrix data & DMs" : "Data & DMs";
   document.querySelectorAll(".meta-scope").forEach(e => {
-    e.textContent = (PF_NAME[PLATFORM] || "当前平台") + "内独立";
+    e.textContent = (PF_NAME[PLATFORM] || "Current platform") + "Independent (internal)";
   });
-  // 发布面板入口
+  // Publish panel entry
   document.querySelectorAll(".pub-only").forEach(e => e.classList.toggle("hidden", !GLOBAL_MODE && !pfHasPublish(PLATFORM)));
-  // 发布面板文案随平台切换
+  // Publish panel copy switches with the platform
   const ks = PLATFORM === "kuaishou", dy = PLATFORM === "douyin", sph = PLATFORM === "shipinhao", tk = PLATFORM === "tiktok", bili = PLATFORM === "bilibili", rn = PLATFORM === "rednote", ig = PLATFORM === "instagram", tw = PLATFORM === "twitter", fb = PLATFORM === "facebook", yt = PLATFORM === "youtube";
   const pubType = $("pub-type");
   if (pubType) {
     const before = pubType.value;
-    if (tk || yt) pubType.innerHTML = '<option value="video">视频</option>';
+    if (tk || yt) pubType.innerHTML = '<option value="video">Video</option>';
     else if (![...pubType.options].some(o => o.value === "images")) {
-      pubType.innerHTML = '<option value="images">图文（图集）</option><option value="video">视频</option>';
+      pubType.innerHTML = '<option value="images">Image-text (gallery)</option><option value="video">Video</option>';
       pubType.value = before === "video" ? "video" : "images";
     }
     if (tk || yt) pubType.value = "video";
     if (pubType.value !== before) onPubType();
   }
   const pubSub = $("pub-head-sub");
-  if (pubSub) pubSub.textContent = dy ? "上传图集 / 视频到抖音创作平台(实验性)"
-    : ks ? "上传图集 / 视频到快手创作平台(实验性)"
-    : sph ? "上传图集 / 视频到视频号助手(实验性)"
-    : tk ? "上传视频到 TikTok Studio(实验性)"
-    : bili ? "上传图文动态 / 视频稿件到哔哩哔哩创作中心"
-    : ig ? "上传单图 / 轮播 / Reels / Story 到 Instagram"
-    : tw ? "发布纯文本 / 图集（最多 4 图） / 视频推文到 X (Twitter)"
-    : fb ? "发布纯文本 / 图集（最多 20 图） / 视频到 Facebook 个人主页、公共主页、群组或 Story"
-    : yt ? "通过 YouTube Studio 上传常规视频或 Shorts（支持品牌频道切换、标签/播单/缩略图与首评）"
-    : rn ? "上传图集 / 视频到海外小红书 creator.rednote.com"
-    : "上传图集 / 视频到小红书(实验性)";
-  if ($("pub-head-lead")) $("pub-head-lead").textContent = tw ? "发布推文" : fb ? "发布帖子" : yt ? "上传视频" : (ks || dy || sph || tk || bili || ig) ? "发布作品" : "发布笔记";
+  if (pubSub) pubSub.textContent = dy ? "Upload image galleries / videos to Douyin Creator Platform (experimental)"
+    : ks ? "Upload image galleries / videos to Kuaishou Creator Platform (experimental)"
+    : sph ? "Upload image galleries / videos to WeChat Channels Assistant (experimental)"
+    : tk ? "Upload videos to TikTok Studio (experimental)"
+    : bili ? "Upload image-text posts / video submissions to Bilibili Creator Center"
+    : ig ? "Upload a single image / carousel / Reels / Story to Instagram"
+    : tw ? "Post plain text / image sets (up to 4 images) / video tweets to X (Twitter)"
+    : fb ? "Post plain text / image sets (up to 20 images) / videos to Facebook personal profiles, Pages, groups, or Stories"
+    : yt ? "Upload regular videos or Shorts via YouTube Studio (supports brand channel switching, tags/playlists/thumbnails, and first comment)"
+    : rn ? "Upload image galleries / videos to international Xiaohongshu creator.rednote.com"
+    : "Upload image galleries / videos to Xiaohongshu (experimental)";
+  if ($("pub-head-lead")) $("pub-head-lead").textContent = tw ? "Publish tweet" : fb ? "Publish post" : yt ? "Upload video" : (ks || dy || sph || tk || bili || ig) ? "Publish post" : "Publish note";
   const titleCap = fb ? 5000 : tw ? ($("pub-tw-long")?.value === "1" ? 4000 : 280) : ig ? 2200 : yt ? 100 : bili ? 80 : rn ? 40 : dy ? 30 : sph ? 16 : 20;
-  if ($("pub-title-label-text")) $("pub-title-label-text").textContent = fb ? `首行标题（可选，正文与话题合并 ≤${titleCap} 字）` : tw ? `推文首行标题（可选，合并总重 ≤${titleCap}）` : yt ? `视频标题（必填，≤${titleCap} 字符）` : rn ? "标题(≤20 汉字 / 40 英文字符)" : `标题(≤${titleCap} 字)`;
+  if ($("pub-title-label-text")) $("pub-title-label-text").textContent = fb ? `First-line title (optional, body and topics merged ≤${titleCap}  chars)` : tw ? `Tweet first-line title (optional, merged into total weight ≤${titleCap}）` : yt ? `Video title (required, ≤${titleCap}  characters)` : rn ? "Title (≤20 Chinese chars / 40 English chars)" : `Title (≤${titleCap}  chars)`;
   if ($("pub-title")) {
     $("pub-title").maxLength = titleCap;
-    $("pub-title").placeholder = fb ? "帖子首行标题（可选，正文与话题会自动合并，可纯文本发布）" : tw ? "推文首行（可选，直接填正文也可；URL 固定计 23 权重）" : yt ? "填写 YouTube 视频标题（最多 100 字符，Shorts 形态会自动追加 #Shorts）" : ig ? "Caption 首行标题（可选，正文与话题自动合并）" : bili ? "填写视频稿件标题（图文动态可选）" : tk ? "视频说明的首行标题" : (ks || dy || sph) ? "给作品起个标题" : "给笔记起个标题";
+    $("pub-title").placeholder = fb ? "Title from first line of post (optional; body and hashtags merge automatically; plain-text posting supported)" : tw ? "Tweet first line (optional, body text also works; URLs count as fixed 23 weight)" : yt ? "Enter the YouTube video title (up to 100 characters; #Shorts is appended automatically for Shorts format)" : ig ? "First-line caption title (optional; body and hashtags merged automatically)" : bili ? "Enter the video post title (optional for image/text posts)" : tk ? "First line of video description as title" : (ks || dy || sph) ? "Give your work a title" : "Give your note a title";
   }
   if ($("pub-dy-opts")) $("pub-dy-opts").classList.toggle("hidden", !["douyin", "xhs", "rednote", "kuaishou"].includes(PLATFORM));
   if (bili) { onBiliCopyrightChange(); if ($("pub-acc")?.value) loadBiliPartitions($("pub-acc").value); }
   const pubHintText = dy
-    ? "发布通过自动化抖音创作平台完成。首次登录或触发验证时，请在弹出窗口中完成短信验证或扫码；视频上传后还需等待转码。注意：定时发布可能因本人验证而暂停，建议发布时在场。"
+    ? "Publishing is done via the automated Douyin creator platform. On first login or when verification is triggered, complete SMS verification or QR code scanning in the popup window; after video upload, wait for transcoding. Note: scheduled publishing may pause pending in-person verification, so it is best to be present when publishing."
     : ks
-    ? "发布通过自动化快手创作平台完成。若遇验证码或需要补充封面，请在弹出窗口中手动处理；定时任务由后台引擎按计划执行。"
+    ? "Publishing is done via the automated Kuaishou creator platform. If a CAPTCHA appears or a cover image needs to be added, handle it manually in the popup window; scheduled tasks are executed by the background engine as planned."
     : sph
-    ? "发布通过自动化视频号助手完成。视频需等待转码，发布前可能要求补充封面、实名或人脸验证，请在弹出窗口中处理。注意：平台页面改版后可能需要重新适配。"
+    ? "Publishing is done via the automated WeChat Channels Assistant. Videos need to wait for transcoding; before publishing, you may be asked to add a cover or complete real-name or face verification—handle these in the popup window. Note: re-adaptation may be needed after platform page redesigns."
     : tk
-    ? "发布通过账号独立的可见 TikTok Studio 页面完成，目前支持单视频、话题、可见范围、评论、Duet 与 Stitch。提交只点击一次；若显示“结果待确认”，请先到 TikTok Studio 核对，系统不会自动重发。"
+    ? "Publishing is done via a visible TikTok Studio page dedicated to each account, currently supporting single videos, hashtags, visibility, comments, Duet, and Stitch. Submit is clicked only once; if it shows“Result pending confirmation”, please check in TikTok Studio first; the system won't repost automatically."
     : bili
-    ? "视频稿件通过哔哩哔哩创作中心完成上传，并按所选分区、自制/转载、创作者声明及弹幕/评论权限提交；图文通过动态页发布。提交只执行一次；若显示“结果待确认”，请先到创作中心核对，系统不会自动重发。"
+    ? "Video uploads are completed via the Bilibili Creator Center and submitted with the selected category, original/repost setting, creator declaration, and danmaku/comment permissions; image-text posts are published via the Dynamics page. Submission runs only once; if it shows“Result pending confirmation”, please check in the Creator Center first; the system won't repost automatically."
     : ig
-    ? "支持单图、混合多图轮播（最多 10 项）、Reels 短视频与 Story 快拍。默认优先走两阶段 rupload + configure 直连协议，并在普通兼容失败时回退独立浏览器 Create 弹窗；若显示“结果待确认”，请先到 Instagram 主页核对。"
+    ? "Supports single image, mixed multi-image carousels (up to 10 items), Reels short videos, and Stories. Defaults to the two-phase rupload + configure direct protocol, falling back to a standalone browser Create popup if standard compatibility fails; if shown“Result pending confirmation”, please check on the Instagram profile first."
     : tw
-    ? "支持纯文本推文、最多 4 张图片或单个视频/GIF，可配置回复权限与首评自回复串推。通过独立可见浏览器窗口完成上传并拦截 CreateTweet 响应确认，提交只执行一次；若显示“结果待确认”，请先到 x.com 主页核对。"
+    ? "Supports plain-text tweets, up to 4 images, or a single video/GIF, with configurable reply permissions and first-comment self-reply thread posting. Uploads run in a standalone visible browser window, confirming by intercepting the CreateTweet response; submission runs only once; if shown“Result pending confirmation”, please check on the x.com profile first."
     : fb
-    ? "支持纯文本、最多 20 张图片或单个视频，可发布到个人动态、公共主页（自动通过 i_user 切换身份并在完成后恢复）、Facebook 群组或 Story，支持可见范围与发布后自动首评。提交只执行一次；若显示“结果待确认”，请先到 facebook.com 主页核对。"
+    ? "Supports plain text, up to 20 images, or a single video; can post to personal timelines, Pages (automatically switching identity via i_user and restoring afterward), Facebook groups, or Stories, with audience settings and automatic first comment after posting. Submission runs only once; if shown“Result pending confirmation”, please check on the facebook.com profile first."
     : yt
-    ? "通过账号独立的可见浏览器窗口在 YouTube Studio 上传单个视频或 Shorts，支持切换品牌频道、设置标题/简介/Tags/播放列表/缩略图/儿童向声明/公开·不公开·私享·即时首映及发布后自动追加首评。提交只执行一次；若显示“结果待确认”，请先到 studio.youtube.com 核对。"
+    ? "Upload a single video or Shorts to YouTube Studio via a per-account visible browser window; supports switching brand channels and setting title/description/Tags/playlist/thumbnail/made-for-kids setting/Public·Unlisted·Private·Instant Premiere, plus auto-posting a first comment after publish. Submission runs only once; if it shows“Result pending confirmation”, please check at studio.youtube.com first."
     : rn
-    ? "发布通过海外小红书 creator.rednote.com 独立可见浏览器窗口完成（拦截 webapi.rednote.com/web_api/sns/v2/note 确认），不混用国内小红书会话。提交只点击一次；若显示“结果待确认”，请先到平台核对。"
-    : "发布通过账号独立的可见 Chrome 页面完成。提交只点击一次；若显示“结果待确认”，请先到小红书核对，系统不会自动重发。";
+    ? "Publishing is done via a dedicated visible browser window on overseas Xiaohongshu creator.rednote.com (confirmed by intercepting webapi.rednote.com/web_api/sns/v2/note), without mixing in domestic Xiaohongshu sessions. Submit is clicked only once; if it shows“Result pending confirmation”, please check on the platform first."
+    : "Publishing is done via a visible Chrome page dedicated to each account. Submit is clicked only once; if it shows“Result pending confirmation”, please check on Xiaohongshu first; the system won't repost automatically.";
   const pubHint = $("pub-hint");
   if (pubHint) {
     const copy = pubHint.querySelector("span");
@@ -464,7 +464,7 @@ function applyPlatformUI() {
   if (typeof updatePubCoverHelp === "function") updatePubCoverHelp();
   if (typeof onPubActionChange === "function") onPubActionChange();
   if (typeof syncPublishPlatformFields === "function") syncPublishPlatformFields();
-  // 评论监控「类型」下拉随平台改写文案
+  // The "Type" dropdown in comment monitoring rewrites its labels per platform
   const wk = $("w-kind");
   if (wk) {
     const cur = wk.value;
@@ -472,71 +472,71 @@ function applyPlatformUI() {
     const isTweetPf = PLATFORM === "twitter";
     const isPostPf = PLATFORM === "instagram" || PLATFORM === "facebook";
     const isYtPf = PLATFORM === "youtube";
-    const videoText = isNotePf ? "单条笔记" : isTweetPf ? "单条推文" : isPostPf ? "单条帖子" : "单条视频";
-    const userText = isNotePf ? "创作者近期笔记" : isTweetPf ? "账号近期推文" : isPostPf ? "主页近期帖子" : isYtPf ? "频道近期视频" : "账号近期作品";
-    wk.innerHTML = `<option value="auto">自动识别（粘贴链接自动联动）</option><option value="video">${videoText}</option><option value="user">${userText}</option>`;
+    const videoText = isNotePf ? "Per note" : isTweetPf ? "Per tweet" : isPostPf ? "Per post" : "Per video";
+    const userText = isNotePf ? "Recent notes by creator" : isTweetPf ? "Recent account tweets" : isPostPf ? "Profile Recent Posts" : isYtPf ? "Recent channel videos" : "Recent account posts";
+    wk.innerHTML = `<option value="auto">Auto-detect (auto-syncs when a link is pasted)</option><option value="video">${videoText}</option><option value="user">${userText}</option>`;
     if ([...wk.options].some(o => o.value === cur)) wk.value = cur;
     wk._csSync?.();
   }
   const wl = $("w-url-label");
   if (wl) wl.textContent = (PLATFORM === "xhs" || PLATFORM === "rednote")
-    ? "笔记 / 创作者主页 / 完整分享文案 / ID"
-    : PLATFORM === "kuaishou" ? "作品 / 创作者主页 / 完整分享文案 / ID"
-    : PLATFORM === "shipinhao" ? "分享链接 / 作品 objectId / 创作者 v2_...@finder"
-    : PLATFORM === "bilibili" ? "视频 BV/av / 图文动态 / 空间主页 / 完整分享文案"
-    : PLATFORM === "instagram" ? "帖子 /p/ / Reels /reel/ / 创作者 @username / 主页链接"
-    : PLATFORM === "twitter" ? "推文 /status/ / 创作者 @username / x.com 主页链接"
-    : PLATFORM === "facebook" ? "帖子 / Reel / Watch 链接或个人/公共主页/群组链接"
-    : PLATFORM === "youtube" ? "视频 watch / Shorts / youtu.be 或频道 /@handle 链接"
-    : "视频 / 账号主页 / 完整分享文案 / ID";
+    ? "Note / Creator profile / Full share text / ID"
+    : PLATFORM === "kuaishou" ? "Posts / creator profile / full share text / ID"
+    : PLATFORM === "shipinhao" ? "Share link / post objectId / creator v2_...@finder"
+    : PLATFORM === "bilibili" ? "Video BV/av / Image-text post / Space page / Full share text"
+    : PLATFORM === "instagram" ? "Post /p/ / Reels /reel/ / creator @username / profile link"
+    : PLATFORM === "twitter" ? "Tweet /status/ / creator @username / x.com profile link"
+    : PLATFORM === "facebook" ? "Post / Reel / Watch link, or profile / Page / group link"
+    : PLATFORM === "youtube" ? "Video watch / Shorts / youtu.be or channel /@handle links"
+    : "Video / Profile page / Full share text / ID";
   if ($("w-url")) $("w-url").placeholder = PLATFORM === "xhs"
-    ? "直接粘贴整段小红书分享文案，将自动提取笔记或主页链接"
-    : PLATFORM === "kuaishou" ? "直接粘贴整段快手分享文案，将自动提取作品或主页链接"
-    : PLATFORM === "shipinhao" ? "粘贴 weixin.qq.com/sph/... 分享链、视频号作品链接、objectId 或 v2_...@finder"
-    : PLATFORM === "tiktok" ? "直接粘贴整段 TikTok 分享文案，将自动提取视频或主页链接"
-    : PLATFORM === "rednote" ? "粘贴 www.rednote.com/zh/discovery/item/... 笔记链接、user/profile/... 主页链接或 24 位 ID"
-    : PLATFORM === "bilibili" ? "直接粘贴整段哔哩哔哩分享文案、BV/av 号、opus 动态链接或 space 主页"
-    : PLATFORM === "instagram" ? "粘贴 instagram.com/p/...、/reel/...、创作者主页链接或 @username"
-    : PLATFORM === "twitter" ? "粘贴 x.com/.../status/...、创作者主页链接或 @username"
-    : PLATFORM === "facebook" ? "粘贴 facebook.com 帖子/Reel/Watch 链接、fb.watch 短链、公共主页或群组链接"
-    : PLATFORM === "youtube" ? "粘贴 youtube.com/watch?v=...、youtu.be/...、/shorts/... 或频道 /@handle 链接"
-    : "直接粘贴整段抖音分享文案，将自动提取视频或主页链接";
+    ? "Paste the entire Xiaohongshu share text and the note or profile link will be extracted automatically"
+    : PLATFORM === "kuaishou" ? "Paste the entire Kuaishou share text and the video or profile link will be extracted automatically"
+    : PLATFORM === "shipinhao" ? "Paste a weixin.qq.com/sph/... share link, Channels video link, objectId, or v2_...@finder"
+    : PLATFORM === "tiktok" ? "Paste the entire TikTok share text directly; the video or profile link will be extracted automatically"
+    : PLATFORM === "rednote" ? "Paste a www.rednote.com/zh/discovery/item/... note link, user/profile/... profile link, or 24-character ID"
+    : PLATFORM === "bilibili" ? "Paste the entire Bilibili share text, BV/av ID, opus post link, or space profile directly"
+    : PLATFORM === "instagram" ? "Paste an instagram.com/p/..., /reel/..., creator profile link, or @username"
+    : PLATFORM === "twitter" ? "Paste an x.com/.../status/... link, creator profile link, or @username"
+    : PLATFORM === "facebook" ? "Paste a facebook.com post/Reel/Watch link, fb.watch short link, Page, or group link"
+    : PLATFORM === "youtube" ? "Paste a youtube.com/watch?v=..., youtu.be/..., /shorts/..., or channel /@handle link"
+    : "Paste the entire Douyin share text and the video or profile link will be extracted automatically";
   if (typeof applyWatchForm === "function") applyWatchForm(true);
   else resetWatchTargetState();
   const ckl = $("ck-label");
   if (ckl) ckl.textContent = PLATFORM === "xhs"
-    ? "完整 Cookie(含 a1;发布需创作者会话)"
-    : PLATFORM === "kuaishou" ? "完整 Cookie(含 userId 与 web_st)"
-    : PLATFORM === "rednote" ? "完整 rednote.com Cookie(含 web_session / a1;禁混用 xiaohongshu.com)"
-    : PLATFORM === "bilibili" ? "完整 Cookie(含 SESSDATA 与 bili_jct)"
-    : PLATFORM === "instagram" ? "完整 Cookie(含 sessionid、ds_user_id 与 csrftoken)"
-    : PLATFORM === "twitter" ? "Token (auth_token) / 多字段凭证 / 完整 Cookie"
-    : PLATFORM === "facebook" ? "完整 Facebook Cookie(必须含 c_user 与 xs)"
-    : PLATFORM === "youtube" ? "完整 YouTube Cookie(含 SAPISID / SID 等登录项)"
-    : "完整 Cookie(含 sessionid)";
+    ? "Full Cookie (including a1; posting requires creator session)"
+    : PLATFORM === "kuaishou" ? "Full Cookie (must include userId and web_st)"
+    : PLATFORM === "rednote" ? "Full rednote.com Cookie (must include web_session / a1; do not mix with xiaohongshu.com)"
+    : PLATFORM === "bilibili" ? "Full Cookie (including SESSDATA and bili_jct)"
+    : PLATFORM === "instagram" ? "Full Cookie (including sessionid, ds_user_id and csrftoken)"
+    : PLATFORM === "twitter" ? "Token (auth_token) / multi-field credentials / full Cookie"
+    : PLATFORM === "facebook" ? "Full Facebook Cookie (must include c_user and xs)"
+    : PLATFORM === "youtube" ? "Full YouTube Cookie (must include SAPISID / SID and other login items)"
+    : "Full Cookie (including sessionid)";
   if ($("ck-val")) $("ck-val").placeholder = PLATFORM === "xhs"
-    ? "从 creator.xiaohongshu.com 登录后复制完整 Cookie"
-    : PLATFORM === "kuaishou" ? "从 www.kuaishou.com 登录后复制完整 Cookie"
-    : PLATFORM === "rednote" ? "从 www.rednote.com 或 creator.rednote.com 登录后复制完整 Cookie"
-    : PLATFORM === "bilibili" ? "从 www.bilibili.com 或 member.bilibili.com 登录后复制完整 Cookie"
-    : PLATFORM === "instagram" ? "从 www.instagram.com 登录后复制完整 Cookie(含 sessionid)"
-    : PLATFORM === "twitter" ? "可直接粘贴 40 位 auth_token、账号----密码----Token 文本、JSON 数组或 x.com 完整 Cookie"
-    : PLATFORM === "facebook" ? "从 www.facebook.com 登录后复制完整 Cookie（含 c_user 与 xs）或粘贴 JSON Cookie 数组"
-    : PLATFORM === "youtube" ? "从 www.youtube.com 复制完整 Cookie（含 SAPISID 与 SID）、Netscape Cookie 文本或 JSON 数组"
-    : "从浏览器开发者工具复制完整 Cookie";
+    ? "Log in at creator.xiaohongshu.com and copy the full Cookie"
+    : PLATFORM === "kuaishou" ? "Log in at www.kuaishou.com and copy the full Cookie"
+    : PLATFORM === "rednote" ? "Log in at www.rednote.com or creator.rednote.com and copy the full Cookie"
+    : PLATFORM === "bilibili" ? "Log in at www.bilibili.com or member.bilibili.com and copy the full Cookie"
+    : PLATFORM === "instagram" ? "Log in at www.instagram.com and copy the full Cookie (including sessionid)"
+    : PLATFORM === "twitter" ? "Paste directly: 40-character auth_token, account----password----Token text, JSON array, or full x.com Cookie"
+    : PLATFORM === "facebook" ? "Log in at www.facebook.com and copy the full Cookie (including c_user and xs), or paste a JSON Cookie array"
+    : PLATFORM === "youtube" ? "Copy the full Cookie (including SAPISID and SID) from www.youtube.com, or paste Netscape cookie text or a JSON array"
+    : "Copy the full Cookie from your browser's DevTools";
   applyMonitorForm();
   applyCollectionForm();
   if (["douyin", "bilibili"].includes(PLATFORM)) applyDanmakuForm(true);
-  // 全平台视角下不展示单平台专属面板：若当前停留在单平台页，自动回到指挥概览
+  // In all-platform view, don't show single-platform-specific panels: if currently on a single-platform page, auto-return to the command overview
   if (GLOBAL_MODE && SINGLE_PF_ONLY_TABS.includes(CURRENT_TAB)) {
     switchTab("overview");
     return;
   }
-  // 视频号不支持自动评论规则:若正停在自动评论面板,切回本账号管理
+  // Channels doesn't support auto-comment rules: if on the auto-comment panel, switch back to this account's management
   if (!GLOBAL_MODE && pfIsChannels(PLATFORM)) {
     const cur = (document.querySelector('.navitem.active') || {}).dataset;
     if (cur && cur.tab === "autocomment") switchTab("hub");
-    // 视频号本账号只有「我的作品 / 数据」;若停在关注/粉丝/私信子页,切回我的作品
+    // For Channels, this account only has "My Works / Data"; if on a Following/Followers/DMs sub-tab, switch back to My Works
     if (["following", "fans", "dm"].includes(HUB_TAB)) switchHubTab("myworks");
   }
   if (!GLOBAL_MODE && PLATFORM === "tiktok" && CURRENT_TAB === "autocomment") switchTab("hub");
@@ -547,12 +547,12 @@ function applyPlatformUI() {
   if (!GLOBAL_MODE && PLATFORM === "rednote" && ["following", "fans", "dm"].includes(HUB_TAB)) switchHubTab("myworks");
   if (!GLOBAL_MODE && PLATFORM === "youtube" && ["fans", "dm"].includes(HUB_TAB)) switchHubTab("myworks");
   if (!GLOBAL_MODE && !["douyin", "xhs", "rednote", "kuaishou", "shipinhao", "tiktok", "bilibili", "instagram", "twitter", "facebook", "youtube"].includes(PLATFORM) && CURRENT_TAB === "collections") switchTab("overview");
-  // 不支持发布的平台:若正停在该面板则回到总览(当前十一平台均支持,兜底保留)
+  // Platforms that don't support publishing: if currently on that panel, return to Overview (all eleven platforms currently support it; kept as a fallback)
   if (!GLOBAL_MODE && !pfHasPublish(PLATFORM)) {
     const pub = document.querySelector('[data-panel="publish"]');
     if (pub && pub.style.display !== "none") switchTab("overview");
   }
-  csSyncAll();   // 平台切换可能改了下拉选项/值,同步自定义下拉显示
+  csSyncAll();   // platform switch may change dropdown options/values, sync custom dropdown display
   if (typeof syncShareHistoryPlatformControl === "function") syncShareHistoryPlatformControl();
   if (typeof updateTaskQueuePlatformLabel === "function") updateTaskQueuePlatformLabel();
   requestAnimationFrame(() => window.dispatchEvent(new Event("creatorhub:layout")));
@@ -561,7 +561,7 @@ function applyPlatformUI() {
 const SMART_TARGET_PARSE_SEQ = Object.create(null);
 
 function smartTargetPlatformName(platform = PLATFORM) {
-  return PF_NAME[platform] || (platform === "wechat" ? "微信/视频号" : platform === "generic" ? "其他站点" : String(platform || "当前平台"));
+  return PF_NAME[platform] || (platform === "wechat" ? "WeChat / Channels" : platform === "generic" ? "Other sites" : String(platform || "Current platform"));
 }
 
 function setSmartTargetFeedback(feedbackId, message, state = "") {
@@ -590,7 +590,7 @@ function isChannelsCreatorId(value) {
   return /^v2_[0-9a-f]{16,}(?:@finder)?$/i.test(text) || /^sph[0-9a-z_]{5,}$/i.test(text);
 }
 
-async function copyTextValue(value, okMsg = "已复制", errMsg = "复制失败，请手动复制") {
+async function copyTextValue(value, okMsg = "Copied", errMsg = "Copy failed, please copy manually") {
   const text = String(value || "").trim();
   if (!text) return false;
   try {
@@ -634,10 +634,10 @@ async function normalizePlatformShareTarget({
   const old = button && button.innerHTML;
   if (button) {
     button.disabled = true;
-    button.innerHTML = `<span class="spin"></span><span>识别中</span>`;
+    button.innerHTML = `<span class="spin"></span><span>Detecting</span>`;
   }
   input.removeAttribute("aria-invalid");
-  setSmartTargetFeedback(feedbackId, "正在识别链接与对象类型…", "parsing");
+  setSmartTargetFeedback(feedbackId, "Identifying links and object types…", "parsing");
   try {
     const accountId = accountSelectId && $(accountSelectId)?.value ? Number($(accountSelectId).value) : null;
     const result = await api("/api/targets/detect", {
@@ -651,7 +651,7 @@ async function normalizePlatformShareTarget({
     });
     if (seq !== SMART_TARGET_PARSE_SEQ[inputId]) return input.value.trim();
     if (result.mismatch) {
-      const message = result.error || `识别到其他平台链接，与当前${smartTargetPlatformName(platform)}页面不匹配`;
+      const message = result.error || `Detected a link from another platform, different from the current ${smartTargetPlatformName(platform)}Page mismatch`;
       input.setAttribute("aria-invalid", "true");
       setSmartTargetFeedback(feedbackId, message, "error");
       if (showErrorToast) toast(message, "err");
@@ -666,17 +666,17 @@ async function normalizePlatformShareTarget({
     const canExtractCreator = Boolean(result.can_extract_creator);
     const pfLabel = result.platform_name || smartTargetPlatformName(platform);
 
-    // 1) 视频号单条作品在「主页作品监控」或「账号评论监控」里自动反查创作者
+    // 1) A single Channels post auto-looks-up its creator in "Profile Post Monitor" or "Account Comment Monitor"
     if (platform === "shipinhao" && resolveChannelsCreator && (isChannelsWorkUrl(candidate) || detectedKind === "video")) {
       if (quiet) {
         setSmartTargetFeedback(
           feedbackId,
-          "已识别视频号作品链接，点击「识别」或提交后将自动反查作者 v2_...@finder ✓",
+          "Recognized a WeChat Channels post link; after clicking \"Recognize\" or submitting, the author v2_...@finder will be looked up automatically ✓",
           "success",
         );
         return candidate;
       }
-      setSmartTargetFeedback(feedbackId, "正在从视频号作品反查创作者 finderUsername…", "parsing");
+      setSmartTargetFeedback(feedbackId, "Reverse-looking up creator finderUsername from the Channels post…", "parsing");
       try {
         const resolved = await api("/api/channels/resolve-creator", {
           method: "POST", headers: { "Content-Type": "application/json" },
@@ -688,8 +688,8 @@ async function normalizePlatformShareTarget({
         if (username) {
           input.value = username;
           const label = nickname ? `${nickname} (${username})` : username;
-          setSmartTargetFeedback(feedbackId, `已反查到创作者：${label} ✓`, "success");
-          toast(`已反查到创作者：${label}`, "ok", 2400);
+          setSmartTargetFeedback(feedbackId, `Traced back to creator: ${label} ✓`, "success");
+          toast(`Traced back to creator: ${label}`, "ok", 2400);
           return username;
         }
       } catch (resolveErr) {
@@ -701,10 +701,10 @@ async function normalizePlatformShareTarget({
       }
     }
 
-    // 2) 主页作品监控联动：误贴单条作品链接给出明确提醒与引导
+    // 2) Profile-works monitoring linkage: show a clear reminder and guidance when a single work link is pasted by mistake
     if (mode === "monitor") {
       if (detectedKind === "video" && !canExtractCreator) {
-        const msg = `检测到${pfLabel}${kindLabel || "单条作品"}链接，不是创作者主页；主页作品监控请粘贴创作者主页链接（单条作品下载请用「链接下载」，单条评论请用「评论监控」）`;
+        const msg = `Detected ${pfLabel}${kindLabel || "Per post"}link, not a creator profile; for profile post monitoring, paste a creator profile link (use 'Link Download' to download a single post, 'Comment Monitoring' for a single comment)`;
         input.setAttribute("aria-invalid", "true");
         setSmartTargetFeedback(feedbackId, msg, "error");
         if (showErrorToast) toast(msg, "err", 5500);
@@ -713,7 +713,7 @@ async function normalizePlatformShareTarget({
       if (detectedKind === "video" && canExtractCreator) {
         setSmartTargetFeedback(
           feedbackId,
-          `已识别${pfLabel}${kindLabel || "作品"}链接，提交后将自动提取创作者主页并监控 ✓`,
+          `Identified ${pfLabel}${kindLabel || "Posts"}link; after submission, the creator profile will be extracted automatically and monitored ✓`,
           "success",
         );
         return candidate;
@@ -721,23 +721,23 @@ async function normalizePlatformShareTarget({
       if (detectedKind === "user") {
         setSmartTargetFeedback(
           feedbackId,
-          `${changed ? "已清洗文案并" : ""}识别为${pfLabel}${kindLabel || "创作者主页"} ✓`,
+          `${changed ? "Copy cleaned and" : ""}Detected as ${pfLabel}${kindLabel || "Creator profile"} ✓`,
           "success",
         );
         return candidate;
       }
       if (!links.length) {
         if (platform === "shipinhao" && isChannelsCreatorId(raw)) {
-          setSmartTargetFeedback(feedbackId, "视频号创作者标识已识别 ✓", "success");
+          setSmartTargetFeedback(feedbackId, "Channels creator badge identified ✓", "success");
           return raw;
         }
-        setSmartTargetFeedback(feedbackId, "未发现链接，将按创作者 ID 或主页标识直接解析");
-        if (!quiet) toast("未发现链接；也可以直接填写创作者 ID 或 @用户名", "info");
+        setSmartTargetFeedback(feedbackId, "No link found; will resolve directly by creator ID or profile identifier");
+        if (!quiet) toast("No link found; you can also enter a creator ID or @username directly", "info");
         return raw;
       }
     }
 
-    // 3) 评论监控联动：按识别出的单条作品/创作者主页自动切换「监控对象类型」并联动相关表单项
+    // 3) Comment monitoring linkage: auto-switch the "monitor target type" based on the detected single work/creator profile, and sync the related form fields
     if (mode === "watch") {
       const wk = $("w-kind");
       if (wk && (detectedKind === "video" || detectedKind === "user")) {
@@ -745,26 +745,26 @@ async function normalizePlatformShareTarget({
         wk.value = detectedKind;
         wk._csSync?.();
         if (typeof applyWatchForm === "function") applyWatchForm(false);
-        const optText = wk.selectedOptions?.[0]?.textContent || (detectedKind === "video" ? "单条作品" : "账号近期作品");
-        const switchedHint = prevKind !== detectedKind ? `，已自动切换监控对象为「${optText}」` : `（${optText}）`;
+        const optText = wk.selectedOptions?.[0]?.textContent || (detectedKind === "video" ? "Per post" : "Recent account posts");
+        const switchedHint = prevKind !== detectedKind ? `, monitoring target automatically switched to "{optText}」` : `（${optText}）`;
         setSmartTargetFeedback(
           feedbackId,
-          `已识别为${pfLabel}${kindLabel || (detectedKind === "video" ? "单条作品" : "创作者主页")}${switchedHint} ✓`,
+          `Identified as ${pfLabel}${kindLabel || (detectedKind === "video" ? "Per post" : "Creator profile")}${switchedHint} ✓`,
           "success",
         );
         return candidate;
       }
       if (!links.length) {
-        setSmartTargetFeedback(feedbackId, "未发现链接，将按作品或用户 ID 自动解析");
-        if (!quiet) toast("没有发现链接；也可以直接填写作品或用户 ID", "info");
+        setSmartTargetFeedback(feedbackId, "No link found; will auto-resolve by post or user ID");
+        if (!quiet) toast("No links found; you can also enter a post or user ID directly", "info");
         return raw;
       }
     }
 
-    // 4) 弹幕监控联动：按识别出的视频/账号自动切换「监控对象」，并拦截 B 站图文动态
+    // 4) Danmaku monitoring linkage: auto-switch the "monitor target" based on the detected video/account, and block Bilibili image-text posts
     if (mode === "danmaku") {
       if (result.is_bili_opus) {
-        const msg = "检测到哔哩哔哩图文动态链接；弹幕监控仅支持 BV 视频或 UP 主空间主页";
+        const msg = "Detected a Bilibili image-text post link; danmaku monitoring only supports BV videos or uploader space homepages";
         input.setAttribute("aria-invalid", "true");
         setSmartTargetFeedback(feedbackId, msg, "error");
         if (showErrorToast) toast(msg, "err", 4500);
@@ -776,18 +776,18 @@ async function normalizePlatformShareTarget({
         dk.value = detectedKind;
         dk._csSync?.();
         if (typeof applyDanmakuForm === "function") applyDanmakuForm(false);
-        const optText = dk.selectedOptions?.[0]?.textContent || (detectedKind === "video" ? "单条视频" : "账号近期作品");
-        const switchedHint = prevKind !== detectedKind ? `，已自动切换监控对象为「${optText}」` : `（${optText}）`;
+        const optText = dk.selectedOptions?.[0]?.textContent || (detectedKind === "video" ? "Per video" : "Recent account posts");
+        const switchedHint = prevKind !== detectedKind ? `, monitoring target automatically switched to "{optText}」` : `（${optText}）`;
         setSmartTargetFeedback(
           feedbackId,
-          `已识别为${pfLabel}${kindLabel || (detectedKind === "video" ? "单条视频" : "创作者主页")}${switchedHint} ✓`,
+          `Identified as ${pfLabel}${kindLabel || (detectedKind === "video" ? "Per video" : "Creator profile")}${switchedHint} ✓`,
           "success",
         );
         return candidate;
       }
       if (!links.length) {
-        setSmartTargetFeedback(feedbackId, "未发现链接，将按视频 BV/ID 或账号 UID 自动解析");
-        if (!quiet) toast("没有发现链接；也可以直接填写 BV 号、视频 ID 或账号 UID", "info");
+        setSmartTargetFeedback(feedbackId, "No link found; will auto-resolve by video BV/ID or account UID");
+        if (!quiet) toast("No links found; you can also enter a BV ID, video ID, or account UID directly", "info");
         return raw;
       }
     }
@@ -795,15 +795,15 @@ async function normalizePlatformShareTarget({
     setSmartTargetFeedback(
       feedbackId,
       changed
-        ? `已去除无关文案，提取出${pfLabel}链接 ✓`
-        : `${pfLabel}链接已识别 ✓`,
+        ? `Removed irrelevant text, extracted ${pfLabel}Link ✓`
+        : `${pfLabel}Link recognized ✓`,
       "success",
     );
     return candidate || raw;
   } catch (e) {
     if (seq !== SMART_TARGET_PARSE_SEQ[inputId]) return input.value.trim();
-    setSmartTargetFeedback(feedbackId, "自动识别暂未完成，提交时仍会在服务端解析", "error");
-    if (!quiet) toast("识别失败：" + e.message, "err");
+    setSmartTargetFeedback(feedbackId, "Auto-recognition isn't finished yet; it will still be parsed on the server when submitted", "error");
+    if (!quiet) toast("Detection failed:" + e.message, "err");
     return raw;
   } finally {
     if (button && button.isConnected) {
@@ -816,12 +816,12 @@ async function normalizePlatformShareTarget({
 function resetMonitorTargetState() {
   resetSmartTargetState("t-url", "t-url-feedback",
     PLATFORM === "shipinhao"
-    ? "支持视频号主页链接、v2_...@finder、sph 标识，或单条视频 weixin.qq.com/sph/... 链接（自动反查作者）"
+    ? "Supports Channels profile links, v2_...@finder, sph identifiers, or single-video weixin.qq.com/sph/... links (author auto-resolved)"
     : PLATFORM === "tiktok"
-    ? "支持 TikTok 创作者主页链接、@username，或单条视频分享链接（自动提取作者）"
+    ? "Supports TikTok creator profile links, @username, or a single video share link (author extracted automatically)"
     : PLATFORM === "bilibili"
-    ? "请粘贴 UP 主空间主页链接（space.bilibili.com/<mid>）、b23.tv 空间短链或纯数字 UID"
-    : "请粘贴创作者主页完整分享文案、主页长链、平台短链或用户 ID（单条作品请前往「链接下载」）");
+    ? "Please paste the uploader's space homepage link (space.bilibili.com/<mid>), b23.tv space short links, or plain numeric UIDs"
+    : "Paste the creator's full share text, profile long link, platform short link, or user ID (for a single post, go to \"Link Download\")");
 }
 
 async function normalizeMonitorTarget(button = null, { quiet = false, toastErrors = false } = {}) {
@@ -847,8 +847,8 @@ function resetWatchTargetState() {
   resetSmartTargetState(
     "w-url", "w-url-feedback",
     PLATFORM === "shipinhao" && $("w-kind")?.value === "user"
-      ? "已选「账号近期作品」：可粘贴 v2_...@finder、主页链接或单条视频 weixin.qq.com/sph/...（自动反查作者）"
-      : "粘贴单条作品或创作者主页链接，将自动识别并联动下方「监控对象类型」",
+      ? "Selected \"Account recent posts\": paste v2_...@finder, a profile link, or a single video weixin.qq.com/sph/... (author auto-resolved)"
+      : "Paste a single post or creator profile link; it will be auto-detected and sync with \"Monitor target type\" below",
   );
 }
 
@@ -876,8 +876,8 @@ function resetDanmakuTargetState() {
   resetSmartTargetState(
     "d-w-url", "d-w-url-feedback",
     PLATFORM === "bilibili"
-      ? "粘贴哔哩哔哩 BV 视频链接或 UP 主空间链接，将自动联动下方「监控对象」"
-      : "粘贴抖音视频或账号主页分享文案，将自动联动下方「监控对象」",
+      ? "Paste a Bilibili BV video link or uploader space link; it will auto-sync with \"Monitor target\" below"
+      : "Paste a Douyin video or profile share text; it will auto-sync with \"Monitor target\" below",
   );
 }
 
@@ -914,7 +914,7 @@ function applyMonitorDownloadLinkage() {
   if (conflictEl) {
     const warnings = [];
     if (!isNone && ((recMedia === "video" && dlMode === "images") || (recMedia === "images" && dlMode === "video"))) {
-      warnings.push(`高级筛选设为「${recMedia === "video" ? "仅视频入库" : "仅图文入库"}」，与自动下载范围「${dlMode === "images" ? "仅图集" : "仅视频"}」互斥，将不会下载任何媒体。`);
+      warnings.push(`Advanced filter set to "${recMedia === "video" ? "Store videos only" : "Image-text ingestion only"}」, matching the auto-download scope 「${dlMode === "images" ? "Gallery only" : "Videos only"}\" are mutually exclusive; no media will be downloaded.`);
     }
     if (!isNone && typeof parseDownloadKeywords === "function" && typeof parseDanmakuKeywords === "function") {
       const dlTerms = parseDownloadKeywords($("t-dl-keywords")?.value);
@@ -923,12 +923,12 @@ function applyMonitorDownloadLinkage() {
         const excSet = new Set(excTerms.map(x => x.toLocaleLowerCase()));
         const overlap = dlTerms.filter(x => excSet.has(x.toLocaleLowerCase()));
         if (overlap.length) {
-          warnings.push(`下载关键词「${overlap.join("、")}」同时位于入库排除关键词中，命中作品将在入库阶段被直接丢弃。`);
+          warnings.push(`Download keyword "${overlap.join("、")}\" is also in the intake exclusion keywords; matching works will be dropped outright at the intake stage.`);
         }
       }
     }
     conflictEl.hidden = !warnings.length;
-    conflictEl.textContent = warnings.length ? "提示：" + warnings.join(" ") : "";
+    conflictEl.textContent = warnings.length ? "Note: " + warnings.join(" ") : "";
   }
 }
 
@@ -956,60 +956,60 @@ function applyMonitorForm(resetFeedback = true) {
   const isYt = PLATFORM === "youtube";
   const isXhs = PLATFORM === "xhs";
   const isRn = PLATFORM === "rednote";
-  if (title) title.innerHTML = '添加主页作品监控 <span class="sub">持续追踪创作者主页新作品，单条作品请用「链接下载」</span>';
+  if (title) title.innerHTML = 'Add profile post monitoring <span class="sub">Continuously track new posts on creators\' profiles; use \'Link Download\' for individual posts</span>';
   if (lbl) lbl.textContent = isTikTok
-    ? "创作者主页 / 完整分享文案 / @username"
+    ? "Creator profile / full share text / @username"
     : isIg
-    ? "Instagram 主页链接 / @username / 数字 UID"
+    ? "Instagram profile link / @username / numeric UID"
     : isTw
-    ? "Twitter (X) 主页链接 / @username / 数字 UID"
+    ? "Twitter (X) profile link / @username / numeric UID"
     : isFb
-    ? "Facebook 个人主页 / 公共主页 / 群组链接或数字 ID"
+    ? "Facebook profile / Page / group link or numeric ID"
     : isYt
-    ? "YouTube 频道链接 / @handle / UC... 频道 ID"
+    ? "YouTube channel link / @handle / UC... channel ID"
     : isSph
-    ? "创作者主页 / v2_...@finder / 单条视频分享链接"
+    ? "Creator profile / v2_...@finder / single video share link"
     : isKs
-    ? "创作者主页 / 完整分享文案 / user_id"
+    ? "Creator profile / full share text / user_id"
     : isBili
-    ? "UP 主空间主页 / mid"
+    ? "Uploader space homepage / mid"
     : (isXhs || isRn)
-    ? "创作者主页 / 完整分享文案 / user_id"
-    : "创作者主页 / 完整分享文案 / sec_uid";
+    ? "Creator profile / full share text / user_id"
+    : "Creator profile / full share text / sec_uid";
   $("t-url").placeholder = isTikTok
-    ? "粘贴 TikTok 主页或作品分享文案，将自动提取 @username"
+    ? "Paste a TikTok profile or post share text; the @username will be extracted automatically"
     : isIg
-    ? "粘贴 https://www.instagram.com/<username>/ 或填写 @username"
+    ? "Paste https://www.instagram.com/<username>/ or enter @username"
     : isTw
-    ? "粘贴 https://x.com/<username> 或填写 @username"
+    ? "Paste https://x.com/<username> or enter @username"
     : isFb
-    ? "粘贴 https://www.facebook.com/<page>、/groups/<id> 或 profile.php?id=..."
+    ? "Paste https://www.facebook.com/<page>、/groups/<id> or profile.php?id=..."
     : isYt
-      ? "粘贴 https://www.youtube.com/@handle、/channel/UC... 或填写 @handle"
+      ? "Paste https://www.youtube.com/@handle, /channel/UC..., or enter @handle"
       : isSph
-      ? "粘贴视频号主页链接、v2_...@finder、sph 标识或单条视频 weixin.qq.com/sph/... 链接"
+      ? "Paste a Channels profile URL, v2_...@finder, sph ID, or a single-video weixin.qq.com/sph/... link"
       : isKs
-      ? "直接粘贴整段快手主页分享文案，将自动提取有效链接"
+      ? "Paste the entire Kuaishou profile share text and a valid link will be extracted automatically"
       : isBili
-      ? "粘贴 https://space.bilibili.com/<mid> 空间主页链接、b23.tv 空间短链或填写数字 mid"
+      ? "Paste https://space.bilibili.com/<mid> Space profile URL, b23.tv space short link, or numeric mid"
       : isRn
-      ? "粘贴 www.rednote.com/zh/user/profile/... 主页链接或 24 位 user_id"
+      ? "Paste a www.rednote.com/zh/user/profile/... profile link or 24-character user_id"
       : isXhs
-      ? "直接粘贴整段小红书主页分享文案，将自动提取有效链接"
-      : "直接粘贴整段抖音主页分享文案，将自动提取有效链接";
+      ? "Paste the entire Xiaohongshu profile share text directly; a valid link will be extracted automatically"
+      : "Paste the entire Douyin profile share text and a valid link will be extracted automatically";
   if (parseButton) parseButton.classList.remove("hidden");
   applyMonitorDownloadLinkage();
   if (resetFeedback) resetMonitorTargetState();
 }
 
-// ─── 标签页切换 ───
+// ─── Tab switching ───
 function switchTab(name, pushHistory = false) {
   if (name === "agent") {
     window.dispatchEvent(new Event("creatorhub:assistant:open"));
     return;
   }
   if (!PAGE_META[name]) name = "overview";
-  // 若从全平台入口主动跳转到某个单平台功能（如去添加作品监控），自动退出全平台模式聚焦当前底层平台
+  // If navigating from the all-platform entry to a single-platform feature (e.g., to add a work monitor), automatically exit all-platform mode and focus on the current underlying platform
   if (GLOBAL_MODE && SINGLE_PF_ONLY_TABS.includes(name)) {
     GLOBAL_MODE = false;
     try { localStorage.setItem("dym-global", "0"); } catch (e) {}
@@ -1051,7 +1051,7 @@ function switchTab(name, pushHistory = false) {
     if (title && (!activePanel || !activePanel.contains(document.activeElement))) title.focus({ preventScroll: true });
   });
   if (name === "hub") { refreshHubSummary(); refreshHubPanel(); }
-  else stopDmStream();   // 离开本账号管理即断开私信实时流
+  else stopDmStream();   // disconnect the live DM stream when leaving this account's management
   if (name === "share-download") {
     loadShareAccounts();
     refreshShareHistory();
@@ -1065,7 +1065,7 @@ function switchTab(name, pushHistory = false) {
 }
 
 
-// ── 单行自适应 Priority+ 平台栏：空间充足全展开，窄屏自动折叠尾部到「+N ▾」并始终保留当前平台可见 ──
+// ── Single-row adaptive Priority+ platform bar: fully expanded when space allows; on narrow screens, trailing items auto-collapse into '+N' ▾」 and always keep it visible on the current platform ──
 (() => {
   const host = document.getElementById("pswitch-host");
   const list = host ? host.querySelector(".pswitch") : document.querySelector(".pswitch");
@@ -1098,7 +1098,7 @@ function switchTab(name, pushHistory = false) {
     mo.disconnect();
     try {
       const candidates = allBtns.filter(b => !b.classList.contains("ps-idle-hidden"));
-      // 1. 先恢复全部可见以便准确测量自然宽度
+      // 1. Restore full visibility first to accurately measure natural width
       allBtns.forEach(b => b.classList.remove("ps-overflow-hidden"));
       moreBtn.hidden = true;
 
@@ -1113,7 +1113,7 @@ function switchTab(name, pushHistory = false) {
         return;
       }
 
-      // 2. 空间不足：按 Priority+ 折叠，保留「全平台」+ 尽可能多的平台 + 当前选中平台 + 「+N ▾」
+      // 2. Insufficient space: collapse by Priority+, keeping "All platforms" + as many platforms as possible + the currently selected platform + "+N ▾」
       moreBtn.hidden = false;
       if (moreLabel) moreLabel.textContent = `+${candidates.length}`;
       const moreW = Math.max(54, Math.ceil(moreBtn.getBoundingClientRect().width) + gap);
@@ -1161,7 +1161,7 @@ function switchTab(name, pushHistory = false) {
       } else {
         moreBtn.hidden = false;
         if (moreLabel) moreLabel.textContent = `+${hiddenCount}`;
-        moreBtn.title = `展开其余 ${hiddenCount} 个平台`;
+        moreBtn.title = `Expand remaining ${hiddenCount}  platforms`;
         if (moreDot) {
           moreDot.hidden = !(hiddenDanger || hiddenWarn);
           moreDot.className = "ps-more-dot" + (hiddenDanger ? " danger" : hiddenWarn ? " warn" : "");
@@ -1191,7 +1191,7 @@ function switchTab(name, pushHistory = false) {
       const cntHtml = cntEl ? cntEl.outerHTML : "";
       return `<button type="button" class="pswitch-pop-item${active ? " active" : ""}${folded ? " is-folded" : ""}" data-pf="${esc(pf)}"><span class="pswitch-pop-name">${esc(label)}</span>${cntHtml}</button>`;
     }).join("");
-    popover.innerHTML = `<div class="pswitch-pop-head"><b>全部平台</b><span class="mut">共 ${btns.length} 项</span></div><div class="pswitch-pop-grid">${items}</div>`;
+    popover.innerHTML = `<div class="pswitch-pop-head"><b>All platforms</b><span class="mut">Total ${btns.length} items</span></div><div class="pswitch-pop-grid">${items}</div>`;
     popover.querySelectorAll(".pswitch-pop-item").forEach(btn => {
       btn.addEventListener("click", () => {
         const pf = btn.dataset.pf;
@@ -1245,7 +1245,7 @@ function switchTab(name, pushHistory = false) {
     scheduleLayout();
     if (popOpen) positionPopover();
   }, { passive: true });
-  // 当 syncHeaderPlatformBadges 更新计数徽标后重新计算一次折叠
+  // Recompute collapse once after syncHeaderPlatformBadges updates the count badges
   mo.observe(list, moOpts);
 
   window._syncPlatformStripOverflow = () => { lastLayoutSig = ""; scheduleLayout(); };

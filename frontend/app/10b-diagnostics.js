@@ -1,4 +1,4 @@
-// 10b-diagnostics.js — 系统精简日志查看、运行期调试级别切换、一键复制排查摘要与脱敏诊断包导出。
+// 10b-diagnostics.js — Compact system log viewer, runtime debug level switching, one-click copy of troubleshooting summary, and sanitized diagnostic bundle export.
 function openDiagnosticsSettings() {
   switchTab("settings");
   globalThis.CreatorHubWorkbench?.showSection?.("settings", "diagnostics");
@@ -21,7 +21,7 @@ const CreatorHubDiagnostics = (() => {
 
   function compactTimestamp(ts) {
     const s = String(ts || "").trim();
-    // 2026-11-23 17:43:13.931 -> 11-23 17:43:13.931 (保留完整时间供悬浮提示)
+    // 2026-11-23 17:43:13.931 -> 11-23 17:43:13.931 (full timestamp kept for hover tooltip)
     return /^\d{4}-\d{2}-\d{2}\s+/.test(s) ? s.slice(5) : (s || "-");
   }
 
@@ -64,13 +64,13 @@ const CreatorHubDiagnostics = (() => {
     const warnPlusErr = warns + errs;
     const activeLvl = String(data?.level || "info").toLowerCase();
 
-    // 1. 记录模式卡片与分段开关
+    // 1. Record mode cards and segmented switches
     const lvlPill = $("diag-level-pill");
     if (lvlPill) {
       const modeMap = {
-        info: ["is-info", "INFO 精简"],
-        debug: ["is-debug", "DEBUG 调试"],
-        warning: ["is-warn", "WARN 仅告警"],
+        info: ["is-info", "Concise INFO"],
+        debug: ["is-debug", "DEBUG"],
+        warning: ["is-warn", "WARN: alert only"],
       };
       const [tone, label] = modeMap[activeLvl] || modeMap.info;
       lvlPill.className = "diag-mode-pill " + tone;
@@ -82,13 +82,13 @@ const CreatorHubDiagnostics = (() => {
     const modeHint = $("diag-mode-hint");
     if (modeHint) {
       modeHint.textContent = activeLvl === "debug"
-        ? "正在记录详细调试信息，复现后建议切回精简"
+        ? "Logging detailed debug info; switch back to concise after reproducing"
         : activeLvl === "warning"
-          ? "仅记录告警与异常错误，常规操作静默"
-          : "默认静默高频轮询，仅留存关键轨迹与异常";
+          ? "Log only alerts and errors; routine operations stay silent"
+          : "Silent high-frequency polling by default; only key traces and exceptions are kept";
     }
 
-    // 2. 告警与错误指标卡
+    // 2. Alert & error metric cards
     const warnNum = $("diag-warn-num");
     if (warnNum) warnNum.textContent = String(warns);
     const errNum = $("diag-err-num");
@@ -98,14 +98,14 @@ const CreatorHubDiagnostics = (() => {
     const errCard = $("diag-card-err");
     if (errCard) errCard.classList.toggle("has-err", errs > 0);
 
-    // 3. 本地存储占用卡
+    // 3. Local storage usage card
     const filesCount = Array.isArray(data?.files) ? data.files.length : 0;
     const fileCntEl = $("diag-file-cnt");
-    if (fileCntEl) fileCntEl.textContent = `${filesCount} 个文件`;
+    if (fileCntEl) fileCntEl.textContent = `${filesCount}  files`;
     const sizeValEl = $("diag-size-val");
     if (sizeValEl) sizeValEl.textContent = fmtBytes(data?.total_bytes || 0);
 
-    // 4. 控制台顶栏计数胶囊
+    // 4. Console top-bar count pills
     const cntWarn = $("diag-cnt-warn");
     if (cntWarn) cntWarn.textContent = String(warnPlusErr);
     const cntErr = $("diag-cnt-err");
@@ -113,7 +113,7 @@ const CreatorHubDiagnostics = (() => {
     const cntAll = $("diag-cnt-all");
     if (cntAll) cntAll.textContent = String(total);
 
-    // 5. 底部目录路径展示
+    // 5. Bottom directory path display
     if (data?.log_dir) {
       lastLogDir = String(data.log_dir);
       const dirCode = $("diag-dir-code");
@@ -134,20 +134,20 @@ const CreatorHubDiagnostics = (() => {
       if (hasQuery) {
         box.innerHTML = `<div class="diag-empty-state">
           <div class="diag-empty-halo is-neutral"><svg aria-hidden="true"><use href="#i-search"/></svg></div>
-          <div class="diag-empty-title">没有匹配的日志记录</div>
-          <div class="diag-empty-sub">请尝试缩短搜索关键字，或切换日志读取来源后重试。</div>
-          <div class="diag-empty-act"><button type="button" class="ghost sm" onclick="CreatorHubDiagnostics.clearSearch()">清除搜索条件</button></div>
+          <div class="diag-empty-title">No matching log entries</div>
+          <div class="diag-empty-sub">Try shortening the search keyword, or switch the log source and retry.</div>
+          <div class="diag-empty-act"><button type="button" class="ghost sm" onclick="CreatorHubDiagnostics.clearSearch()">Clear Search Criteria</button></div>
         </div>`;
         return;
       }
       const isFiltered = filterLevel !== "all";
       const actionBtn = isFiltered
-        ? `<div class="diag-empty-act"><button type="button" class="ghost sm" onclick="CreatorHubDiagnostics.setFilter('all')">查看全部精简运行记录${totalMemoryCount ? ` (${totalMemoryCount} 条)` : ""}</button></div>`
+        ? `<div class="diag-empty-act"><button type="button" class="ghost sm" onclick="CreatorHubDiagnostics.setFilter('all')">View all compact run logs${totalMemoryCount ? ` (${totalMemoryCount} items)` : ""}</button></div>`
         : "";
       box.innerHTML = `<div class="diag-empty-state">
         <div class="diag-empty-halo"><svg aria-hidden="true"><use href="#i-check"/></svg></div>
-        <div class="diag-empty-title">${filterLevel === "error" ? "当前暂无错误记录" : isFiltered ? "当前运行健康，暂无告警或错误" : "暂无运行日志"}</div>
-        <div class="diag-empty-sub">服务启动、写操作轨迹与后台调度均正常运作；高频页面轮询已自动静默，不会产生冗余刷屏。</div>
+        <div class="diag-empty-title">${filterLevel === "error" ? "No error records yet" : isFiltered ? "Running healthy, no alerts or errors" : "No run logs yet"}</div>
+        <div class="diag-empty-sub">Service startup, write-operation traces, and background scheduling are all running normally; high-frequency page polling has been auto-muted and won't cause redundant spam.</div>
         ${actionBtn}
       </div>`;
       return;
@@ -156,14 +156,14 @@ const CreatorHubDiagnostics = (() => {
     box.innerHTML = cachedEntries.map((item, idx) => {
       const reqBadge = item.req_id ? `<span class="diag-log-req">req=${esc(item.req_id)}</span>` : "";
       const excBlock = item.exception
-        ? `<details class="diag-log-exc"><summary>展开异常堆栈详情</summary><pre>${esc(item.exception)}</pre></details>`
+        ? `<details class="diag-log-exc"><summary>Expand exception stack details</summary><pre>${esc(item.exception)}</pre></details>`
         : "";
       return `<div class="diag-log-row${rowToneClass(item.level)}">
         <span class="diag-log-ts" title="${esc(item.timestamp || "")}">${esc(compactTimestamp(item.timestamp))}</span>
         <span>${levelBadge(item.level)}</span>
         <span><span class="diag-log-mod" title="${esc(item.logger || "")}">${esc(item.logger || "app")}</span></span>
         <span class="diag-log-msg">${reqBadge}${esc(item.message || "")}</span>
-        <button type="button" class="diag-row-copy" onclick="CreatorHubDiagnostics.copyEntry(${idx})" title="复制此条日志">复制</button>
+        <button type="button" class="diag-row-copy" onclick="CreatorHubDiagnostics.copyEntry(${idx})" title="Copy this log entry">Copy</button>
         ${excBlock}
       </div>`;
     }).join("");
@@ -189,7 +189,7 @@ const CreatorHubDiagnostics = (() => {
       if (box) {
         box.innerHTML = `<div class="diag-empty-state">
           <div class="diag-empty-halo is-neutral"><svg aria-hidden="true"><use href="#i-alert"/></svg></div>
-          <div class="diag-empty-title">读取日志失败</div>
+          <div class="diag-empty-title">Failed to read logs</div>
           <div class="diag-empty-sub">${esc(e.message)}</div>
         </div>`;
       }
@@ -231,10 +231,10 @@ const CreatorHubDiagnostics = (() => {
         body: JSON.stringify({ level: nextLevel }),
       });
       if (msgEl) msgEl.textContent = res.note || "";
-      toast(res.note || "日志级别已更新", nextLevel === "debug" ? "info" : "ok", 4200);
+      toast(res.note || "Log level updated", nextLevel === "debug" ? "info" : "ok", 4200);
       await load();
     } catch (e) {
-      toast("切换日志级别失败：" + e.message, "err");
+      toast("Failed to switch log level:" + e.message, "err");
       await load();
     }
   }
@@ -242,25 +242,25 @@ const CreatorHubDiagnostics = (() => {
   async function openDir() {
     try {
       await api("/api/diagnostics/open-dir", { method: "POST" });
-      toast("已在文件管理器打开日志目录", "ok", 2200);
+      toast("Log directory opened in file manager", "ok", 2200);
     } catch (e) {
-      toast("打开日志目录失败：" + e.message, "err");
+      toast("Failed to open log directory:" + e.message, "err");
     }
   }
 
   async function clearLogs() {
     if (!await uiConfirm({
-      title: "清理本地历史日志",
-      message: "确认清空当前 app.log、error.log 及历史滚动备份日志？不会影响任何账号资料、数据库或媒体文件。",
-      okText: "确认清理",
+      title: "Clean Up Local History Logs",
+      message: "Confirm clearing current app.log, error.log, and historical rolling backup logs? This will not affect any account profiles, databases, or media files.",
+      okText: "Confirm cleanup",
       danger: true,
     })) return;
     try {
       await api("/api/diagnostics/clear-logs", { method: "POST" });
-      toast("已清理历史日志文件", "ok");
+      toast("Historical log files cleaned", "ok");
       await load();
     } catch (e) {
-      toast("清理日志失败：" + e.message, "err");
+      toast("Failed to clean up logs:" + e.message, "err");
     }
   }
 
@@ -283,9 +283,9 @@ const CreatorHubDiagnostics = (() => {
     if (!lastLogDir) return;
     try {
       await copyTextFallback(lastLogDir);
-      toast("已复制日志目录路径", "ok", 2000);
+      toast("Copied the log directory path", "ok", 2000);
     } catch {
-      toast("复制路径失败", "err");
+      toast("Failed to copy path", "err");
     }
   }
 
@@ -297,16 +297,16 @@ const CreatorHubDiagnostics = (() => {
       + (item.exception ? `\n${item.exception}` : "");
     try {
       await copyTextFallback(text);
-      toast("已复制该条日志", "ok", 1800);
+      toast("Copied this log entry", "ok", 1800);
     } catch {
-      toast("复制失败", "err");
+      toast("Copy failed", "err");
     }
   }
 
   async function copyReport() {
     const btn = $("diag-copy-report-btn");
     const note = $("diag-issue-note")?.value?.trim() || "";
-    await withBusy(btn, "正在生成", async () => {
+    await withBusy(btn, "Generating", async () => {
       try {
         const res = await api("/api/diagnostics/report-text", {
           method: "POST",
@@ -314,9 +314,9 @@ const CreatorHubDiagnostics = (() => {
           body: JSON.stringify({ note }),
         });
         await copyTextFallback(res.text || "");
-        toast("已复制脱敏排查摘要，可直接粘贴发送给开发者", "ok", 4000);
+        toast("Copied the sanitized troubleshooting summary — paste and send it directly to the developer", "ok", 4000);
       } catch (e) {
-        toast("复制排查摘要失败：" + e.message, "err");
+        toast("Failed to copy troubleshooting summary: " + e.message, "err");
       }
     });
   }
@@ -332,7 +332,7 @@ const CreatorHubDiagnostics = (() => {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    toast("正在导出脱敏诊断压缩包 (.zip)…", "ok", 3200);
+    toast("Exporting anonymized diagnostic archive (.zip)…", "ok", 3200);
   }
 
   return {

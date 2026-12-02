@@ -1,115 +1,115 @@
   <section data-panel="monitors">
-  <!-- 监控列表 -->
+  <<!-- Monitor List -->>
   <div class="card" data-section="targets">
     <div class="card-head">
       <span class="card-ic"><svg><use href="#i-target"/></svg></span>
-      <h2>监控列表 <span class="sub">运行中</span></h2>
+      <h2>Monitoring List <span class="sub">Running</span></h2>
     </div>
     <div class="manage-toolbar">
-      <input type="search" id="mon-search" placeholder="搜索用户或别名" aria-label="搜索监控目标" oninput="onMonitorFilter()">
-      <select id="mon-group" aria-label="按分组筛选监控" onchange="onMonitorFilter()"><option value="">全部分组</option></select>
-      <select id="mon-tag" aria-label="按标签筛选监控" onchange="onMonitorFilter()"><option value="">全部标签</option></select>
-      <select id="mon-status" aria-label="按运行状态筛选监控" onchange="onMonitorFilter()"><option value="">全部状态</option><option value="enabled">监控中</option><option value="paused">已暂停</option><option value="error">有异常</option></select>
+      <input type="search" id="mon-search" placeholder="Search user or alias" aria-label="Search monitoring targets" oninput="onMonitorFilter()">
+      <select id="mon-group" aria-label="Filter monitors by group" onchange="onMonitorFilter()"><option value="">All groups</option></select>
+      <select id="mon-tag" aria-label="Filter monitors by tag" onchange="onMonitorFilter()"><option value="">All tags</option></select>
+      <select id="mon-status" aria-label="Filter monitors by run status" onchange="onMonitorFilter()"><option value="">All statuses</option><option value="enabled">Monitoring</option><option value="paused">Paused</option><option value="error">Has errors</option></select>
       <span class="filter-count" id="mon-filter-count" role="status" aria-live="polite"></span>
-      <div class="toolbar-actions"><span class="toolbar-actions-label">操作</span><div class="export-actions" role="group" aria-label="监控列表 Excel 导出"><span class="export-caption" title="导出当前模块数据"><svg aria-hidden="true"><use href="#i-download"/></svg>Excel</span><button type="button" class="export-btn filtered" onclick="exportModuleReport('monitors', false, this)" title="导出当前条件下的全部匹配记录" aria-label="导出监控列表当前结果"><svg aria-hidden="true"><use href="#i-download"/></svg>当前结果</button><button type="button" class="export-btn full" onclick="exportModuleReport('monitors', true, this)" title="导出当前平台全部记录" aria-label="导出监控列表全部数据"><svg aria-hidden="true"><use href="#i-download"/></svg>全部数据</button></div><button class="ghost sm" id="mon-selall-btn" type="button" onclick="monSelAllToggle()" disabled>全选</button><span id="mon-selbar" style="display:none;align-items:center;gap:8px"><span class="mut" id="mon-selcount">已选 0 项</span><button class="ghost sm" type="button" onclick="monSelClear()">取消</button><button class="sm danger" type="button" onclick="monBatchDelete()"><svg><use href="#i-trash"/></svg>批量删除</button></span></div>
+      <div class="toolbar-actions"><span class="toolbar-actions-label">Actions</span><div class="export-actions" role="group" aria-label="Monitoring List Excel Export"><span class="export-caption" title="Export current module data"><svg aria-hidden="true"><use href="#i-download"/></svg>Excel</span><button type="button" class="export-btn filtered" onclick="exportModuleReport('monitors', false, this)" title="Export all match records under the current conditions" aria-label="Export current monitoring list results"><svg aria-hidden="true"><use href="#i-download"/></svg>Current results</button><button type="button" class="export-btn full" onclick="exportModuleReport('monitors', true, this)" title="Export all records for current platform" aria-label="Export all monitoring list data"><svg aria-hidden="true"><use href="#i-download"/></svg>All data</button></div><button class="ghost sm" id="mon-selall-btn" type="button" onclick="monSelAllToggle()" disabled>Select all</button><span id="mon-selbar" style="display:none;align-items:center;gap:8px"><span class="mut" id="mon-selcount">0 selected</span><button class="ghost sm" type="button" onclick="monSelClear()">Cancel</button><button class="sm danger" type="button" onclick="monBatchDelete()"><svg><use href="#i-trash"/></svg>Batch delete</button></span></div>
     </div>
-    <div class="table-wrap"><table aria-label="主页作品监控列表"><thead><tr>
-      <th class="task-check-col"><input type="checkbox" id="mon-selall" onchange="monToggleAll(this.checked)" aria-label="全选当前显示的主页作品监控"></th>
-      <th>监控对象</th><th>分组 / 标签</th><th>已采记录</th><th>检查间隔</th><th>抓取与下载策略</th><th>上次扫描</th><th>状态</th><th style="text-align:right">操作</th>
+    <div class="table-wrap"><table aria-label="Profile Posts Monitor List"><thead><tr>
+      <th class="task-check-col"><input type="checkbox" id="mon-selall" onchange="monToggleAll(this.checked)" aria-label="Select all displayed profile post monitors"></th>
+      <th>Monitor Target</th><th>Group / tag</th><th>Records collected</th><th>Check interval</th><th>Fetch & download strategy</th><th>Last scan</th><th>Status</th><th style="text-align:right">Actions</th>
     </tr></thead><tbody id="mon-table"></tbody></table></div>
   </div>
 
-  <!-- 下载记录 -->
+  <<!-- Download History -->>
   <div class="card" data-section="records">
     <div class="card-head">
       <span class="card-ic"><svg><use href="#i-film"/></svg></span>
-      <h2 id="content-title">作品记录</h2>
-      <div class="right wb-inline-toggle" role="group" aria-label="作品展示模式">
-        <button type="button" class="ghost sm" id="content-view-cards" onclick="setContentViewMode('cards')"><svg><use href="#i-image"/></svg>封面画廊</button>
-        <button type="button" class="ghost sm" id="content-view-table" onclick="setContentViewMode('table')"><svg><use href="#i-list"/></svg>紧凑表格</button>
+      <h2 id="content-title">Post Records</h2>
+      <div class="right wb-inline-toggle" role="group" aria-label="Post display mode">
+        <button type="button" class="ghost sm" id="content-view-cards" onclick="setContentViewMode('cards')"><svg><use href="#i-image"/></svg>Cover gallery</button>
+        <button type="button" class="ghost sm" id="content-view-table" onclick="setContentViewMode('table')"><svg><use href="#i-list"/></svg>Compact table</button>
       </div>
     </div>
     <div class="content-scope">
-      <div class="content-scope-copy"><span class="content-origin-label">当前查看范围</span>
-        <h3 id="content-scope-name" tabindex="-1">全部监控任务</h3>
-        <p id="content-scope-hint">当前平台的任务汇总；点击来源任务可单独查看。抓取时间与作品发布时间分开记录。</p>
+      <div class="content-scope-copy"><span class="content-origin-label">Current view scope</span>
+        <h3 id="content-scope-name" tabindex="-1">All monitoring tasks</h3>
+        <p id="content-scope-hint">Task summary for the current platform; click a source task to view it individually. Scrape time and post publish time are recorded separately.</p>
       </div>
       <div class="content-scope-actions">
-        <button type="button" class="ghost sm" onclick="backToMonitorTasks()">返回任务列表</button>
-        <button type="button" class="ghost sm" id="content-show-all" onclick="showMonitorRecords(null)" hidden>查看全部任务</button>
-        <button type="button" class="ghost sm" onclick="showMonitorRecords(CONTENT_SRC || null)">清除筛选</button>
+        <button type="button" class="ghost sm" onclick="backToMonitorTasks()">Back to task list</button>
+        <button type="button" class="ghost sm" id="content-show-all" onclick="showMonitorRecords(null)" hidden>View all tasks</button>
+        <button type="button" class="ghost sm" onclick="showMonitorRecords(CONTENT_SRC || null)">Clear Filters</button>
       </div>
     </div>
     <div class="content-attribution-filters">
-      <div class="form-field"><label for="content-src">来源监控任务</label>
-        <select id="content-src" onchange="onContentSrc()" aria-label="按来源监控任务筛选"><option value="">全部监控任务</option></select>
+      <div class="form-field"><label for="content-src">Source monitoring task</label>
+        <select id="content-src" onchange="onContentSrc()" aria-label="Filter by source monitor task"><option value="">All monitoring tasks</option></select>
       </div>
-      <div class="form-field"><label for="content-captured-from">抓取开始日期</label>
+      <div class="form-field"><label for="content-captured-from">Fetch start date</label>
         <input id="content-captured-from" type="date" onchange="refreshContents(true)" aria-describedby="content-capture-help">
       </div>
-      <div class="form-field"><label for="content-captured-to">抓取结束日期</label>
+      <div class="form-field"><label for="content-captured-to">Fetch end date</label>
         <input id="content-captured-to" type="date" onchange="refreshContents(true)" aria-describedby="content-capture-help">
       </div>
-      <p id="content-capture-help" role="status" aria-live="polite">按当前设备时区筛选，包含结束当天；抓取时间为首次入库时间。</p>
+      <p id="content-capture-help" role="status" aria-live="polite">Filtered by device's current timezone, including the end day; capture time is the first time stored.</p>
     </div>
     <div class="manage-toolbar">
-      <input type="search" id="content-search" placeholder="搜索作品描述 / ID（逗号分隔多词 OR 筛选）" aria-label="搜索作品" oninput="refreshContents(true)">
-      <select id="content-group" onchange="onContentMetaFilter()" aria-label="按分组筛选作品"><option value="">全部分组</option></select>
-      <select id="content-tag" onchange="onContentMetaFilter()" aria-label="按标签筛选作品"><option value="">全部标签</option></select>
-      <select id="content-type" onchange="refreshContents(true)" aria-label="按作品类型筛选">
-        <option value="">全部类型</option><option value="video">视频</option><option value="images">图集 / 图文</option>
+      <input type="search" id="content-search" placeholder="Search work description / ID (comma-separated for OR filter)" aria-label="Search works" oninput="refreshContents(true)">
+      <select id="content-group" onchange="onContentMetaFilter()" aria-label="Filter works by group"><option value="">All groups</option></select>
+      <select id="content-tag" onchange="onContentMetaFilter()" aria-label="Filter works by tag"><option value="">All tags</option></select>
+      <select id="content-type" onchange="refreshContents(true)" aria-label="Filter by work type">
+        <option value="">All types</option><option value="video">Video</option><option value="images">Gallery / Image-text</option>
       </select>
-      <select id="content-status" onchange="refreshContents(true)" aria-label="按下载状态筛选">
-        <option value="">全部状态</option><option value="pending">等待中</option><option value="downloading">下载中</option>
-        <option value="done">已下载</option><option value="failed">失败</option><option value="skipped">仅记录</option>
+      <select id="content-status" onchange="refreshContents(true)" aria-label="Filter by download status">
+        <option value="">All statuses</option><option value="pending">Waiting</option><option value="downloading">Downloading</option>
+        <option value="done">Downloaded</option><option value="failed">Failed</option><option value="skipped">Log only</option>
       </select>
-      <input id="content-min-likes" type="number" min="0" step="1" placeholder="最低点赞" aria-label="最低点赞数" onchange="refreshContents(true)">
-      <input id="content-min-comments" type="number" min="0" step="1" placeholder="最低评论" aria-label="最低评论数" onchange="refreshContents(true)">
-      <select id="content-sort" onchange="refreshContents(true)" aria-label="作品排序">
-        <option value="captured_desc">最近抓取</option><option value="captured_asc">最早抓取</option>
-        <option value="create_desc">最新发布</option><option value="create_asc">最早发布</option>
-        <option value="likes_desc">点赞最多</option><option value="comments_desc">评论最多</option>
+      <input id="content-min-likes" type="number" min="0" step="1" placeholder="Minimum likes" aria-label="Minimum like count" onchange="refreshContents(true)">
+      <input id="content-min-comments" type="number" min="0" step="1" placeholder="Minimum comments" aria-label="Minimum comment count" onchange="refreshContents(true)">
+      <select id="content-sort" onchange="refreshContents(true)" aria-label="Post Sort Order">
+        <option value="captured_desc">Last crawl</option><option value="captured_asc">Earliest scrape</option>
+        <option value="create_desc">Newest posts</option><option value="create_asc">Earliest post</option>
+        <option value="likes_desc">Most likes</option><option value="comments_desc">Max comments</option>
       </select>
       <span class="filter-count" id="content-filter-count" role="status" aria-live="polite"></span>
-      <div class="toolbar-actions"><span class="toolbar-actions-label">操作</span>
-        <div class="export-actions" role="group" aria-label="作品数据 Excel 导出"><span class="export-caption" title="导出当前模块数据"><svg aria-hidden="true"><use href="#i-download"/></svg>Excel</span><button type="button" class="export-btn filtered" onclick="exportModuleReport('contents', false, this)" title="导出当前条件下的全部匹配记录" aria-label="导出作品数据当前结果"><svg aria-hidden="true"><use href="#i-download"/></svg>当前结果</button><button type="button" class="export-btn full" onclick="exportModuleReport('contents', true, this)" title="导出当前平台全部记录" aria-label="导出作品数据全部数据"><svg aria-hidden="true"><use href="#i-download"/></svg>全部数据</button></div>
-        <button class="ghost sm" id="content-selall-btn" onclick="contentSelAllToggle()">全选</button>
+      <div class="toolbar-actions"><span class="toolbar-actions-label">Actions</span>
+        <div class="export-actions" role="group" aria-label="Post Data Excel Export"><span class="export-caption" title="Export current module data"><svg aria-hidden="true"><use href="#i-download"/></svg>Excel</span><button type="button" class="export-btn filtered" onclick="exportModuleReport('contents', false, this)" title="Export all match records under the current conditions" aria-label="Export current work data results"><svg aria-hidden="true"><use href="#i-download"/></svg>Current results</button><button type="button" class="export-btn full" onclick="exportModuleReport('contents', true, this)" title="Export all records for current platform" aria-label="Export all work data"><svg aria-hidden="true"><use href="#i-download"/></svg>All data</button></div>
+        <button class="ghost sm" id="content-selall-btn" onclick="contentSelAllToggle()">Select all</button>
         <span id="content-selbar" style="display:none;align-items:center;gap:8px">
-          <span class="mut" id="content-selcount">已选 0</span>
-          <button class="ghost sm" onclick="contentSelClear()">取消</button>
-          <button class="ghost sm" type="button" onclick="batchExtractFromModule('monitor', selContent)"><svg><use href="#i-captions"/></svg>批量提文案</button>
-          <button class="sm" id="content-batch-dl-btn" onclick="contentBatchDownload()"><svg><use href="#i-download"/></svg>批量下载</button>
-          <button class="sm danger" onclick="contentBatchDelete()"><svg><use href="#i-trash"/></svg>批量删除</button>
+          <span class="mut" id="content-selcount">Selected 0</span>
+          <button class="ghost sm" onclick="contentSelClear()">Cancel</button>
+          <button class="ghost sm" type="button" onclick="batchExtractFromModule('monitor', selContent)"><svg><use href="#i-captions"/></svg>Bulk extract copy</button>
+          <button class="sm" id="content-batch-dl-btn" onclick="contentBatchDownload()"><svg><use href="#i-download"/></svg>Batch download</button>
+          <button class="sm danger" onclick="contentBatchDelete()"><svg><use href="#i-trash"/></svg>Batch delete</button>
         </span>
       </div>
     </div>
-    <div class="table-wrap" id="content-table-wrap"><table class="content-record-table" aria-label="作品记录、来源任务与抓取时间">
+    <div class="table-wrap" id="content-table-wrap"><table class="content-record-table" aria-label="Post Records, Source Tasks & Crawl Time">
       <colgroup>
         <col class="content-col-check"><col class="content-col-cover"><col class="content-col-desc">
         <col class="content-col-type"><col class="content-col-time"><col class="content-col-data">
         <col class="content-col-local"><col class="content-col-actions">
       </colgroup>
       <thead><tr>
-        <th><input type="checkbox" id="content-selall" onchange="contentToggleAll(this.checked)" aria-label="全选"></th>
-        <th>封面</th><th>作品 / 来源任务</th><th>规格</th><th>抓取 / 发布时间</th><th>互动数据</th><th>状态 / 本地文件</th><th style="text-align:right">操作</th>
+        <th><input type="checkbox" id="content-selall" onchange="contentToggleAll(this.checked)" aria-label="Select all"></th>
+        <th>Cover</th><th>Posts / source task</th><th>Specs</th><th>Fetch / post time</th><th>Interaction data</th><th>Status / Local file</th><th style="text-align:right">Actions</th>
       </tr></thead><tbody id="content-table"></tbody>
      </table></div>
     <div id="content-cards" class="xhs-grid" style="display:none"></div>
     <div id="content-pager" class="danmaku-pager" hidden>
       <div class="danmaku-pager-left">
-        <button id="content-first" class="ghost sm danmaku-page-icon" onclick="goContentPage(1)" title="第一页" aria-label="第一页"><svg aria-hidden="true"><use href="#i-first"/></svg></button>
-        <button id="content-prev" class="ghost sm" onclick="changeContentPage(-1)"><svg aria-hidden="true"><use href="#i-prev"/></svg>上一页</button>
+        <button id="content-first" class="ghost sm danmaku-page-icon" onclick="goContentPage(1)" title="First page" aria-label="First page"><svg aria-hidden="true"><use href="#i-first"/></svg></button>
+        <button id="content-prev" class="ghost sm" onclick="changeContentPage(-1)"><svg aria-hidden="true"><use href="#i-prev"/></svg>Previous page</button>
       </div>
       <div class="danmaku-pager-center">
         <span id="content-page-info" class="mut danmaku-page-info"></span>
-        <label class="danmaku-page-jump">跳至 <input id="content-page-input" type="number" min="1" step="1" inputmode="numeric" aria-label="跳转作品页码" onkeydown="handleContentPageInput(event)"> 页 <button class="ghost sm" onclick="jumpContentPage()">确定</button></label>
+        <label class="danmaku-page-jump">Go to <input id="content-page-input" type="number" min="1" step="1" inputmode="numeric" aria-label="Go to post page" onkeydown="handleContentPageInput(event)"> Page <button class="ghost sm" onclick="jumpContentPage()">OK</button></label>
       </div>
       <div class="danmaku-pager-right">
-        <button id="content-next" class="ghost sm" onclick="changeContentPage(1)">下一页<svg aria-hidden="true"><use href="#i-next"/></svg></button>
-        <button id="content-last" class="ghost sm danmaku-page-icon" onclick="goContentPage(0)" title="最后一页" aria-label="最后一页"><svg aria-hidden="true"><use href="#i-last"/></svg></button>
-        <select id="content-page-size" class="ghost sm danmaku-page-size" onchange="setContentPageSize()" aria-label="每页作品数">
-          <option value="10" selected>每页 10 条</option><option value="20">每页 20 条</option>
-          <option value="50">每页 50 条</option><option value="100">每页 100 条</option><option value="200">每页 200 条</option>
+        <button id="content-next" class="ghost sm" onclick="changeContentPage(1)">Next page<svg aria-hidden="true"><use href="#i-next"/></svg></button>
+        <button id="content-last" class="ghost sm danmaku-page-icon" onclick="goContentPage(0)" title="Last page" aria-label="Last page"><svg aria-hidden="true"><use href="#i-last"/></svg></button>
+        <select id="content-page-size" class="ghost sm danmaku-page-size" onchange="setContentPageSize()" aria-label="Posts per page">
+          <option value="10" selected>10 per page</option><option value="20">20 per page</option>
+          <option value="50">50 per page</option><option value="100">100 per page</option><option value="200">200 per page</option>
         </select>
       </div>
     </div>
@@ -117,172 +117,172 @@
   </section>
 
   <section data-panel="comments">
-    <!-- 添加评论监控 -->
+    <<!-- Add Comment Monitor -->>
     <div class="card">
       <div class="card-head">
         <span class="card-ic"><svg><use href="#i-plus"/></svg></span>
-        <h2>添加评论监控 <span class="sub">盯视频或账号的评论区</span></h2>
+        <h2>Add Comment Monitor <span class="sub">Monitor the comment section of a video or account</span></h2>
       </div>
       <div class="stack">
         <div>
-          <label class="field" for="w-url" id="w-url-label">作品 / 创作者主页 / 完整分享文案 / ID</label>
+          <label class="field" for="w-url" id="w-url-label">Posts / creator profile / full share text / ID</label>
           <div class="smart-target-input">
             <input id="w-url" maxlength="100000" autocomplete="off"
-              placeholder="直接粘贴整段分享文案，将自动提取作品或主页链接"
+              placeholder="Paste the entire share text directly; the post or profile link will be extracted automatically"
               onpaste="handleWatchTargetPaste()" oninput="resetWatchTargetState()"
               onkeydown="handleWatchTargetKeydown(event)">
             <button type="button" class="smart-target-action" onclick="normalizeWatchTarget(this)"
-              aria-label="识别并清洗评论监控分享文案" title="识别并清洗分享文案">
-              <svg><use href="#i-bolt"/></svg><span>识别</span>
+              aria-label="Detect and clean comment monitor share text" title="Detect and clean share text">
+              <svg><use href="#i-bolt"/></svg><span>Detect</span>
             </button>
           </div>
           <div class="smart-target-feedback" id="w-url-feedback" role="status" aria-live="polite">
-            支持完整分享文案、作品链接、创作者主页、平台短链或 ID
+            Supports full share text, post links, creator profiles, platform short links, or IDs
           </div>
         </div>
         <div class="form-grid cols-auto">
-          <div class="form-field"><label for="w-kind">监控对象类型</label><select id="w-kind" onchange="onWatchKindChange()">
-              <option value="auto">自动识别</option><option value="video">单条视频 / 作品</option><option value="user">账号近期作品</option>
+          <div class="form-field"><label for="w-kind">Monitor Target Type</label><select id="w-kind" onchange="onWatchKindChange()">
+              <option value="auto">Auto-detect</option><option value="video">Per video / post</option><option value="user">Recent account posts</option>
           </select></div>
-          <div class="form-field dy-only" id="w-mode-wrap"><label for="w-mode">评论来源</label><select id="w-mode" onchange="onWatchModeChange()">
-              <option value="public">公开评论区</option><option value="creator">创作中心（仅自有账号）</option>
+          <div class="form-field dy-only" id="w-mode-wrap"><label for="w-mode">Comment source</label><select id="w-mode" onchange="onWatchModeChange()">
+              <option value="public">Public comment section</option><option value="creator">Creator Center (own accounts only)</option>
           </select></div>
-          <div class="form-field" id="w-acc-wrap"><label for="w-acc">使用账号</label><select id="w-acc"></select></div>
-          <div class="form-field"><label for="w-interval">检查频率</label><select id="w-interval" aria-describedby="w-interval-help">
-              <option value="1">每 1 秒</option><option value="5">每 5 秒</option><option value="10">每 10 秒</option>
-              <option value="15">每 15 秒</option><option value="30">每 30 秒</option><option value="60">每 1 分钟</option>
-              <option value="300">每 5 分钟</option><option value="600" selected>每 10 分钟</option><option value="1800">每 30 分钟</option><option value="3600">每小时</option>
-              <option value="custom">自定义…</option>
-          </select><p id="w-interval-help" class="field-help">支持秒、分钟和自定义间隔；实际执行仍受任务耗时、错峰和账号限制影响。</p></div>
+          <div class="form-field" id="w-acc-wrap"><label for="w-acc">Use account</label><select id="w-acc"></select></div>
+          <div class="form-field"><label for="w-interval">Check frequency</label><select id="w-interval" aria-describedby="w-interval-help">
+              <option value="1">Every 1 second</option><option value="5">Every 5 seconds</option><option value="10">Every 10 seconds</option>
+              <option value="15">Every 15 seconds</option><option value="30">Every 30 seconds</option><option value="60">Every 1 minute</option>
+              <option value="300">Every 5 minutes</option><option value="600" selected>Every 10 minutes</option><option value="1800">Every 30 minutes</option><option value="3600">Every hour</option>
+              <option value="custom">Custom…</option>
+          </select><p id="w-interval-help" class="field-help">Supports seconds, minutes, and custom intervals; actual execution is still affected by task duration, staggered scheduling, and account limits.</p></div>
         </div>
         <div class="meta-fields">
           <div>
-            <label class="field" for="w-alias">管理别名(可选)</label>
-            <input id="w-alias" maxlength="60" placeholder="如：618活动评论">
+            <label class="field" for="w-alias">Manage aliases (optional)</label>
+            <input id="w-alias" maxlength="60" placeholder="e.g., 618 campaign comments">
           </div>
           <div>
-            <label class="field" for="w-group">分组名(可选)<span class="field-scope meta-scope">当前平台独立</span></label>
-            <input id="w-group" maxlength="40" autocomplete="off" data-meta-combo="group" placeholder="选择或输入新分组">
+            <label class="field" for="w-group">Group name (optional)<span class="field-scope meta-scope">Independent for the current platform</span></label>
+            <input id="w-group" maxlength="40" autocomplete="off" data-meta-combo="group" placeholder="Select or enter a new group">
           </div>
           <div>
-            <label class="field" for="w-tags">标签(可选)<span class="field-scope meta-scope">当前平台独立</span></label>
-            <input id="w-tags" autocomplete="off" data-meta-combo="tags" placeholder="选择或输入新标签">
+            <label class="field" for="w-tags">Tags (optional)<span class="field-scope meta-scope">Independent for the current platform</span></label>
+            <input id="w-tags" autocomplete="off" data-meta-combo="tags" placeholder="Select or enter a new tag">
           </div>
         </div>
         <div class="form-grid cols-auto">
-          <div class="form-field" id="w-recent-wrap"><label for="w-recent">近期作品数</label><select id="w-recent">
-              <option value="0">跟随全局设置</option><option value="3">最近 3 个作品</option>
-              <option value="5">最近 5 个作品</option><option value="10">最近 10 个作品</option><option value="20">最近 20 个作品</option>
+          <div class="form-field" id="w-recent-wrap"><label for="w-recent">Recent post count</label><select id="w-recent">
+              <option value="0">Follow global settings</option><option value="3">Last 3 posts</option>
+              <option value="5">Last 5 posts</option><option value="10">Last 10 posts</option><option value="20">Last 20 posts</option>
           </select></div>
-          <div class="form-field" id="w-days-wrap"><label for="w-days">作品时间范围</label><select id="w-days">
-              <option value="0">跟随全局设置</option><option value="3">最近 3 天</option>
-              <option value="7">最近 7 天</option><option value="14">最近 14 天</option><option value="30">最近 30 天</option>
+          <div class="form-field" id="w-days-wrap"><label for="w-days">Post Time Range</label><select id="w-days">
+              <option value="0">Follow global settings</option><option value="3">Last 3 days</option>
+              <option value="7">Last 7 days</option><option value="14">Last 14 days</option><option value="30">Last 30 days</option>
           </select></div>
-          <div class="form-field" id="w-depth-wrap"><label for="w-depth">评论抓取深度</label><select id="w-depth">
-              <option value="0">跟随全局设置</option><option value="3">浅层抓取</option>
-              <option value="6">标准抓取</option><option value="12">深度抓取</option><option value="20">最大抓取</option>
+          <div class="form-field" id="w-depth-wrap"><label for="w-depth">Comment scraping depth</label><select id="w-depth">
+              <option value="0">Follow global settings</option><option value="3">Shallow crawl</option>
+              <option value="6">Standard scraping</option><option value="12">Deep scraping</option><option value="20">Max scrape</option>
           </select></div>
         </div>
         <div class="form-actions">
           <span class="status-text" id="w-msg" role="status" aria-live="polite"></span>
-          <button onclick="addWatch()"><svg><use href="#i-msg"/></svg>开始监控评论</button>
+          <button onclick="addWatch()"><svg><use href="#i-msg"/></svg>Start monitoring comments</button>
         </div>
       </div>
     </div>
 
-    <!-- 评论监控列表 -->
+    <<!-- Comment Monitor List -->>
     <div class="card" data-section="targets">
       <div class="card-head">
         <span class="card-ic"><svg><use href="#i-list"/></svg></span>
-        <h2>评论监控列表</h2>
+        <h2>Comment monitoring list</h2>
       </div>
       <div class="manage-toolbar">
-      <input type="search" id="watch-search" placeholder="搜索对象或别名" aria-label="搜索评论监控" oninput="onWatchFilter()">
-      <select id="watch-group" aria-label="按分组筛选评论监控" onchange="onWatchFilter()"><option value="">全部分组</option></select>
-      <select id="watch-tag" aria-label="按标签筛选评论监控" onchange="onWatchFilter()"><option value="">全部标签</option></select>
-      <select id="watch-status" aria-label="按状态筛选评论监控" onchange="onWatchFilter()"><option value="">全部状态</option><option value="enabled">监控中</option><option value="paused">已暂停</option><option value="error">有异常</option></select>
+      <input type="search" id="watch-search" placeholder="Search target or alias" aria-label="Search comment monitoring" oninput="onWatchFilter()">
+      <select id="watch-group" aria-label="Filter comment monitors by group" onchange="onWatchFilter()"><option value="">All groups</option></select>
+      <select id="watch-tag" aria-label="Filter comment monitors by tag" onchange="onWatchFilter()"><option value="">All tags</option></select>
+      <select id="watch-status" aria-label="Filter comment monitors by status" onchange="onWatchFilter()"><option value="">All statuses</option><option value="enabled">Monitoring</option><option value="paused">Paused</option><option value="error">Has errors</option></select>
       <span class="filter-count" id="watch-filter-count" role="status" aria-live="polite"></span>
-      <div class="toolbar-actions"><span class="toolbar-actions-label">操作</span><div class="export-actions" role="group" aria-label="评论监控 Excel 导出"><span class="export-caption" title="导出当前模块数据"><svg aria-hidden="true"><use href="#i-download"/></svg>Excel</span><button type="button" class="export-btn filtered" onclick="exportModuleReport('comment-watches', false, this)" title="导出当前条件下的全部匹配记录" aria-label="导出评论监控当前结果"><svg aria-hidden="true"><use href="#i-download"/></svg>当前结果</button><button type="button" class="export-btn full" onclick="exportModuleReport('comment-watches', true, this)" title="导出当前平台全部记录" aria-label="导出评论监控全部数据"><svg aria-hidden="true"><use href="#i-download"/></svg>全部数据</button></div><button class="ghost sm" id="watch-selall-btn" type="button" onclick="watchSelAllToggle()" disabled>全选</button><span id="watch-selbar" style="display:none;align-items:center;gap:8px"><span class="mut" id="watch-selcount">已选 0 项</span><button class="ghost sm" type="button" onclick="watchSelClear()">取消</button><button class="sm danger" type="button" onclick="watchBatchDelete()"><svg><use href="#i-trash"/></svg>批量删除</button></span></div>
+      <div class="toolbar-actions"><span class="toolbar-actions-label">Actions</span><div class="export-actions" role="group" aria-label="Comment monitoring Excel export"><span class="export-caption" title="Export current module data"><svg aria-hidden="true"><use href="#i-download"/></svg>Excel</span><button type="button" class="export-btn filtered" onclick="exportModuleReport('comment-watches', false, this)" title="Export all match records under the current conditions" aria-label="Export current comment monitoring results"><svg aria-hidden="true"><use href="#i-download"/></svg>Current results</button><button type="button" class="export-btn full" onclick="exportModuleReport('comment-watches', true, this)" title="Export all records for current platform" aria-label="Export all comment monitoring data"><svg aria-hidden="true"><use href="#i-download"/></svg>All data</button></div><button class="ghost sm" id="watch-selall-btn" type="button" onclick="watchSelAllToggle()" disabled>Select all</button><span id="watch-selbar" style="display:none;align-items:center;gap:8px"><span class="mut" id="watch-selcount">0 selected</span><button class="ghost sm" type="button" onclick="watchSelClear()">Cancel</button><button class="sm danger" type="button" onclick="watchBatchDelete()"><svg><use href="#i-trash"/></svg>Batch delete</button></span></div>
       </div>
-      <div class="table-wrap"><table aria-label="评论监控列表"><thead><tr>
-        <th class="task-check-col"><input type="checkbox" id="watch-selall" onchange="watchToggleAll(this.checked)" aria-label="全选当前显示的评论监控"></th>
-        <th>监控对象</th><th>分组 / 标签</th><th>类型 / 来源</th><th>已采评论</th><th>检查间隔</th><th>上次扫描</th><th>状态</th><th style="text-align:right">操作</th>
+      <div class="table-wrap"><table aria-label="Comment monitoring list"><thead><tr>
+        <th class="task-check-col"><input type="checkbox" id="watch-selall" onchange="watchToggleAll(this.checked)" aria-label="Select all displayed comment monitors"></th>
+        <th>Monitor Target</th><th>Group / tag</th><th>Type / Source</th><th>Comments collected</th><th>Check interval</th><th>Last scan</th><th>Status</th><th style="text-align:right">Actions</th>
       </tr></thead><tbody id="watch-table"></tbody></table></div>
     </div>
 
-  <!-- 评论数据 -->
+  <<!-- Comment Data -->>
   <div class="card" data-section="records">
     <div class="card-head">
       <span class="card-ic"><svg><use href="#i-msg"/></svg></span>
-      <h2>评论记录 <span class="sub">按来源任务与入库时间检索</span></h2>
+      <h2>Comment history <span class="sub">Search by source task and storage time</span></h2>
     </div>
     <div class="content-scope">
-      <div class="content-scope-copy"><span class="content-origin-label">当前查看范围</span>
-        <h3 id="comment-scope-name" tabindex="-1">全部评论监控任务</h3>
-        <p id="comment-scope-hint">当前平台的评论记录汇总；点击来源任务可单独查看。抓取时间指首次入库。</p>
+      <div class="content-scope-copy"><span class="content-origin-label">Current view scope</span>
+        <h3 id="comment-scope-name" tabindex="-1">All comment monitoring tasks</h3>
+        <p id="comment-scope-hint">Comment record summary for the current platform; click a source task to view it individually. Scrape time refers to when it was first stored.</p>
       </div>
       <div class="content-scope-actions">
-        <button type="button" class="ghost sm" onclick="backToWatchTasks('comment')">返回任务列表</button>
-        <button type="button" class="ghost sm" id="comment-show-all" onclick="showWatchRecords('comment',null)" hidden>查看全部任务</button>
-        <button type="button" class="ghost sm" onclick="showWatchRecords('comment',COMMENT_SRC || null)">清除筛选</button>
+        <button type="button" class="ghost sm" onclick="backToWatchTasks('comment')">Back to task list</button>
+        <button type="button" class="ghost sm" id="comment-show-all" onclick="showWatchRecords('comment',null)" hidden>View all tasks</button>
+        <button type="button" class="ghost sm" onclick="showWatchRecords('comment',COMMENT_SRC || null)">Clear Filters</button>
       </div>
     </div>
     <div class="content-attribution-filters">
-      <div class="form-field"><label for="comment-src">来源评论监控任务</label>
-        <select id="comment-src" onchange="onCommentSrc()" aria-label="按来源评论监控筛选"><option value="">全部评论监控任务</option></select>
+      <div class="form-field"><label for="comment-src">Source comment monitoring task</label>
+        <select id="comment-src" onchange="onCommentSrc()" aria-label="Filter comment monitors by source"><option value="">All comment monitoring tasks</option></select>
       </div>
-      <div class="form-field"><label for="comment-captured-from">抓取开始日期</label>
+      <div class="form-field"><label for="comment-captured-from">Fetch start date</label>
         <input id="comment-captured-from" type="date" onchange="refreshComments(true)" aria-describedby="comment-capture-help">
       </div>
-      <div class="form-field"><label for="comment-captured-to">抓取结束日期</label>
+      <div class="form-field"><label for="comment-captured-to">Fetch end date</label>
         <input id="comment-captured-to" type="date" onchange="refreshComments(true)" aria-describedby="comment-capture-help">
       </div>
-      <p id="comment-capture-help" role="status" aria-live="polite">按当前设备时区筛选，包含结束当天；抓取时间为首次入库时间。</p>
+      <p id="comment-capture-help" role="status" aria-live="polite">Filtered by device's current timezone, including the end day; capture time is the first time stored.</p>
     </div>
     <div class="manage-toolbar">
-        <input type="search" id="comment-query" placeholder="搜索评论 / 用户 / 地区 / 作品 ID" aria-label="搜索评论内容" oninput="refreshComments(true)">
-        <input type="text" id="comment-ip-label" placeholder="地区（如：广东）" aria-label="按评论地区筛选" oninput="refreshComments(true)">
-        <select id="comment-group" onchange="onCommentMetaFilter()" aria-label="按分组筛选评论"><option value="">全部分组</option></select>
-        <select id="comment-tag" onchange="onCommentMetaFilter()" aria-label="按标签筛选评论"><option value="">全部标签</option></select>
-        <select id="comment-type" onchange="refreshComments(true)" aria-label="按评论类型筛选">
-          <option value="">全部评论</option><option value="top">仅主评论</option><option value="reply">仅回复</option>
+        <input type="search" id="comment-query" placeholder="Search comments / users / regions / post IDs" aria-label="Search comment content" oninput="refreshComments(true)">
+        <input type="text" id="comment-ip-label" placeholder="Region (e.g., Guangdong)" aria-label="Filter by comment region" oninput="refreshComments(true)">
+        <select id="comment-group" onchange="onCommentMetaFilter()" aria-label="Filter comments by group"><option value="">All groups</option></select>
+        <select id="comment-tag" onchange="onCommentMetaFilter()" aria-label="Filter comments by tag"><option value="">All tags</option></select>
+        <select id="comment-type" onchange="refreshComments(true)" aria-label="Filter by comment type">
+          <option value="">All comments</option><option value="top">Main comments only</option><option value="reply">Reply only</option>
         </select>
-        <input id="comment-min-likes" type="number" min="0" step="1" placeholder="最低点赞" aria-label="评论最低点赞数" onchange="refreshComments(true)">
-        <select id="comment-sort" onchange="refreshComments(true)" aria-label="评论排序">
-          <option value="captured_desc">最近抓取</option><option value="captured_asc">最早抓取</option>
-          <option value="latest">最新评论</option><option value="oldest">最早评论</option><option value="likes_desc">点赞最多</option>
+        <input id="comment-min-likes" type="number" min="0" step="1" placeholder="Minimum likes" aria-label="Min comment likes" onchange="refreshComments(true)">
+        <select id="comment-sort" onchange="refreshComments(true)" aria-label="Comment sorting">
+          <option value="captured_desc">Last crawl</option><option value="captured_asc">Earliest scrape</option>
+          <option value="latest">Newest comments</option><option value="oldest">Earliest comment</option><option value="likes_desc">Most likes</option>
         </select>
         <span class="filter-count" id="comment-filter-count" role="status" aria-live="polite"></span>
-        <div class="toolbar-actions"><span class="toolbar-actions-label">操作</span>
-          <div class="export-actions" role="group" aria-label="评论数据 Excel 导出"><span class="export-caption" title="导出当前模块数据"><svg aria-hidden="true"><use href="#i-download"/></svg>Excel</span><button type="button" class="export-btn filtered" onclick="exportModuleReport('comments', false, this)" title="导出当前条件下的全部匹配记录" aria-label="导出评论数据当前结果"><svg aria-hidden="true"><use href="#i-download"/></svg>当前结果</button><button type="button" class="export-btn full" onclick="exportModuleReport('comments', true, this)" title="导出当前平台全部记录" aria-label="导出评论数据全部数据"><svg aria-hidden="true"><use href="#i-download"/></svg>全部数据</button></div>
-          <button class="ghost sm" id="comment-selall-btn" onclick="commentSelAllToggle()">全选</button>
+        <div class="toolbar-actions"><span class="toolbar-actions-label">Actions</span>
+          <div class="export-actions" role="group" aria-label="Comment data Excel export"><span class="export-caption" title="Export current module data"><svg aria-hidden="true"><use href="#i-download"/></svg>Excel</span><button type="button" class="export-btn filtered" onclick="exportModuleReport('comments', false, this)" title="Export all match records under the current conditions" aria-label="Export current comment data results"><svg aria-hidden="true"><use href="#i-download"/></svg>Current results</button><button type="button" class="export-btn full" onclick="exportModuleReport('comments', true, this)" title="Export all records for current platform" aria-label="Export all comment data"><svg aria-hidden="true"><use href="#i-download"/></svg>All data</button></div>
+          <button class="ghost sm" id="comment-selall-btn" onclick="commentSelAllToggle()">Select all</button>
           <span id="comment-selbar" style="display:none;align-items:center;gap:8px">
-            <span class="mut" id="comment-selcount">已选 0</span>
-            <button class="ghost sm" type="button" onclick="commentSelClear()">取消</button>
-            <button class="sm danger" id="comment-batchbtn" onclick="commentBatchDelete()"><svg><use href="#i-trash"/></svg>批量删除</button>
+            <span class="mut" id="comment-selcount">Selected 0</span>
+            <button class="ghost sm" type="button" onclick="commentSelClear()">Cancel</button>
+            <button class="sm danger" id="comment-batchbtn" onclick="commentBatchDelete()"><svg><use href="#i-trash"/></svg>Batch delete</button>
           </span>
-          <button class="ghost sm danger" onclick="clearComments()"><svg><use href="#i-trash"/></svg>清空评论</button>
+          <button class="ghost sm danger" onclick="clearComments()"><svg><use href="#i-trash"/></svg>Clear Comments</button>
         </div>
     </div>
-    <div class="table-wrap" id="comment-table-wrap"><table class="watch-record-table comment-record-table" aria-label="已抓取评论、来源任务与抓取时间"><thead><tr>
-      <th><input type="checkbox" id="comment-selall" onchange="commentToggleAll(this.checked)" aria-label="全选"></th>
-      <th>评论 / 来源任务</th><th>用户</th><th>赞</th><th>抓取 / 评论时间</th><th>操作</th>
+    <div class="table-wrap" id="comment-table-wrap"><table class="watch-record-table comment-record-table" aria-label="Scraped comments, source task, and scrape time"><thead><tr>
+      <th><input type="checkbox" id="comment-selall" onchange="commentToggleAll(this.checked)" aria-label="Select all"></th>
+      <th>Comment / source task</th><th>Users</th><th>Likes</th><th>Fetch / comment time</th><th>Actions</th>
     </tr></thead><tbody id="comment-table"></tbody></table></div>
     <div id="comment-pager" class="danmaku-pager" hidden>
       <div class="danmaku-pager-left">
-        <button id="comment-first" class="ghost sm danmaku-page-icon" onclick="goCommentPage(1)" title="第一页" aria-label="第一页"><svg aria-hidden="true"><use href="#i-first"/></svg></button>
-        <button id="comment-prev" class="ghost sm" onclick="changeCommentPage(-1)"><svg aria-hidden="true"><use href="#i-prev"/></svg>上一页</button>
+        <button id="comment-first" class="ghost sm danmaku-page-icon" onclick="goCommentPage(1)" title="First page" aria-label="First page"><svg aria-hidden="true"><use href="#i-first"/></svg></button>
+        <button id="comment-prev" class="ghost sm" onclick="changeCommentPage(-1)"><svg aria-hidden="true"><use href="#i-prev"/></svg>Previous page</button>
       </div>
       <div class="danmaku-pager-center">
         <span id="comment-page-info" class="mut danmaku-page-info"></span>
-        <label class="danmaku-page-jump">跳至 <input id="comment-page-input" type="number" min="1" step="1" inputmode="numeric" aria-label="跳转评论页码" onkeydown="handleCommentPageInput(event)"> 页 <button class="ghost sm" onclick="jumpCommentPage()">确定</button></label>
+        <label class="danmaku-page-jump">Go to <input id="comment-page-input" type="number" min="1" step="1" inputmode="numeric" aria-label="Go to comment page" onkeydown="handleCommentPageInput(event)"> Page <button class="ghost sm" onclick="jumpCommentPage()">OK</button></label>
       </div>
       <div class="danmaku-pager-right">
-        <button id="comment-next" class="ghost sm" onclick="changeCommentPage(1)">下一页<svg aria-hidden="true"><use href="#i-next"/></svg></button>
-        <button id="comment-last" class="ghost sm danmaku-page-icon" onclick="goCommentPage(0)" title="最后一页" aria-label="最后一页"><svg aria-hidden="true"><use href="#i-last"/></svg></button>
-        <select id="comment-page-size" class="ghost sm danmaku-page-size" onchange="setCommentPageSize()" aria-label="每页评论数">
-          <option value="10" selected>每页 10 条</option><option value="20">每页 20 条</option>
-          <option value="50">每页 50 条</option><option value="100">每页 100 条</option><option value="200">每页 200 条</option>
+        <button id="comment-next" class="ghost sm" onclick="changeCommentPage(1)">Next page<svg aria-hidden="true"><use href="#i-next"/></svg></button>
+        <button id="comment-last" class="ghost sm danmaku-page-icon" onclick="goCommentPage(0)" title="Last page" aria-label="Last page"><svg aria-hidden="true"><use href="#i-last"/></svg></button>
+        <select id="comment-page-size" class="ghost sm danmaku-page-size" onchange="setCommentPageSize()" aria-label="Comments per page">
+          <option value="10" selected>10 per page</option><option value="20">20 per page</option>
+          <option value="50">50 per page</option><option value="100">100 per page</option><option value="200">200 per page</option>
         </select>
       </div>
     </div>
@@ -293,81 +293,81 @@
     <div class="card">
       <div class="card-head">
         <span class="card-ic"><svg><use href="#i-msg"/></svg></span>
-        <h2>添加弹幕监控 <span class="sub">监控视频内时间点弹幕，不是评论区评论</span></h2>
+        <h2>Add Danmaku Monitor <span class="sub">Monitors timestamped danmaku within the video, not comment-section comments</span></h2>
       </div>
       <div class="hint" style="margin-bottom:14px">
-        自己的抖音视频可选择「创作中心」并绑定创作者账号；抖音与哔哩哔哩公开视频选择「公开视频播放页」。首次扫描会建立历史基线，后续只推送新增弹幕。
+        For your own Douyin videos, select "Creator Center" and bind a creator account; for public Douyin and Bilibili videos, select "Public video playback page". The first scan builds a historical baseline; afterwards only new danmaku are pushed.
       </div>
       <div class="stack">
         <div>
-          <label class="field" for="d-w-url" id="d-w-url-label">视频 / 账号主页 / 完整分享文案 / ID</label>
+          <label class="field" for="d-w-url" id="d-w-url-label">Video / Profile page / Full share text / ID</label>
           <div class="smart-target-input">
             <input id="d-w-url" maxlength="100000" autocomplete="off"
-              placeholder="直接粘贴整段抖音或哔哩哔哩分享文案，将自动提取视频或主页链接"
+              placeholder="Paste the entire Douyin or Bilibili share text and the video or profile link will be extracted automatically"
               onpaste="handleDanmakuTargetPaste()" oninput="resetDanmakuTargetState()"
               onkeydown="handleDanmakuTargetKeydown(event)">
             <button type="button" class="smart-target-action" onclick="normalizeDanmakuTarget(this)"
-              aria-label="识别并清洗弹幕监控分享文案" title="识别并清洗分享文案">
-              <svg><use href="#i-bolt"/></svg><span>识别</span>
+              aria-label="Detect and clean live-chat monitor share text" title="Detect and clean share text">
+              <svg><use href="#i-bolt"/></svg><span>Detect</span>
             </button>
           </div>
           <div class="smart-target-feedback" id="d-w-url-feedback" role="status" aria-live="polite">
-            支持完整抖音 / 哔哩哔哩分享文案、BV/av 号、视频链接、空间主页或短链
+            Supports full Douyin/Bilibili share text, BV/av numbers, video links, space profile pages, or short links
           </div>
         </div>
         <div class="form-grid cols-auto">
-          <div class="form-field"><label for="d-w-kind">监控对象</label><select id="d-w-kind" onchange="applyDanmakuForm(false)">
-            <option value="auto">自动识别</option><option value="video">单条视频</option><option value="user">账号近期作品</option>
+          <div class="form-field"><label for="d-w-kind">Monitor Target</label><select id="d-w-kind" onchange="applyDanmakuForm(false)">
+            <option value="auto">Auto-detect</option><option value="video">Per video</option><option value="user">Recent account posts</option>
           </select></div>
-          <div class="form-field" id="d-w-mode-wrap"><label for="d-w-mode">弹幕来源</label><select id="d-w-mode" onchange="applyDanmakuForm(false)">
-            <option value="public">公开视频播放页</option><option value="creator" class="dy-only">创作中心（自己的视频）</option>
+          <div class="form-field" id="d-w-mode-wrap"><label for="d-w-mode">Danmaku source</label><select id="d-w-mode" onchange="applyDanmakuForm(false)">
+            <option value="public">Public video playback page</option><option value="creator" class="dy-only">Creator Center (own videos)</option>
           </select></div>
-          <div class="form-field"><label for="d-w-acc" id="d-w-acc-label">播放页账号（可选）</label><select id="d-w-acc"></select></div>
-          <div class="form-field"><label for="d-w-interval">检查频率</label><select id="d-w-interval" aria-describedby="d-w-interval-help">
-            <option value="0" selected>跟随全局设置</option>
-            <option value="1">每 1 秒</option><option value="5">每 5 秒</option><option value="10">每 10 秒</option>
-            <option value="15">每 15 秒</option><option value="30">每 30 秒</option><option value="60">每 1 分钟</option>
-            <option value="300">每 5 分钟</option><option value="600">每 10 分钟</option><option value="1800">每 30 分钟</option><option value="3600">每小时</option>
-            <option value="custom">自定义…</option>
-          </select><p id="d-w-interval-help" class="field-help">支持秒、分钟和自定义间隔；实际执行仍受任务耗时、错峰和账号限制影响。</p></div>
+          <div class="form-field"><label for="d-w-acc" id="d-w-acc-label">Play page account (optional)</label><select id="d-w-acc"></select></div>
+          <div class="form-field"><label for="d-w-interval">Check frequency</label><select id="d-w-interval" aria-describedby="d-w-interval-help">
+            <option value="0" selected>Follow global settings</option>
+            <option value="1">Every 1 second</option><option value="5">Every 5 seconds</option><option value="10">Every 10 seconds</option>
+            <option value="15">Every 15 seconds</option><option value="30">Every 30 seconds</option><option value="60">Every 1 minute</option>
+            <option value="300">Every 5 minutes</option><option value="600">Every 10 minutes</option><option value="1800">Every 30 minutes</option><option value="3600">Every hour</option>
+            <option value="custom">Custom…</option>
+          </select><p id="d-w-interval-help" class="field-help">Supports seconds, minutes, and custom intervals; actual execution is still affected by task duration, staggered scheduling, and account limits.</p></div>
         </div>
         <div class="meta-fields">
-          <div><label class="field" for="d-w-alias">管理别名(可选)</label><input id="d-w-alias" maxlength="60" placeholder="如：新品视频弹幕"></div>
-          <div><label class="field" for="d-w-group">分组(可选)</label><input id="d-w-group" data-meta-combo="group" placeholder="选择或输入新分组"></div>
-          <div><label class="field" for="d-w-tags">标签(可选)</label><input id="d-w-tags" data-meta-combo="tags" placeholder="选择或输入标签"></div>
+          <div><label class="field" for="d-w-alias">Manage aliases (optional)</label><input id="d-w-alias" maxlength="60" placeholder="e.g., new product video bullet comments"></div>
+          <div><label class="field" for="d-w-group">Group (optional)</label><input id="d-w-group" data-meta-combo="group" placeholder="Select or enter a new group"></div>
+          <div><label class="field" for="d-w-tags">Tags (optional)</label><input id="d-w-tags" data-meta-combo="tags" placeholder="Select or enter a tag"></div>
         </div>
         <div class="form-grid cols-auto">
-          <div class="form-field" id="d-w-recent-wrap"><label for="d-w-recent">账号模式作品数</label><select id="d-w-recent">
-            <option value="0" selected>跟随全局设置</option><option value="3">最近 3 个作品</option><option value="5">最近 5 个作品</option><option value="10">最近 10 个作品</option><option value="20">最近 20 个作品</option>
+          <div class="form-field" id="d-w-recent-wrap"><label for="d-w-recent">Account mode post count</label><select id="d-w-recent">
+            <option value="0" selected>Follow global settings</option><option value="3">Last 3 posts</option><option value="5">Last 5 posts</option><option value="10">Last 10 posts</option><option value="20">Last 20 posts</option>
           </select></div>
-          <div class="form-field" id="d-w-days-wrap"><label for="d-w-days">作品时间范围</label><select id="d-w-days">
-            <option value="0" selected>跟随全局设置</option><option value="3">最近 3 天</option><option value="7">最近 7 天</option><option value="14">最近 14 天</option><option value="30">最近 30 天</option>
+          <div class="form-field" id="d-w-days-wrap"><label for="d-w-days">Post Time Range</label><select id="d-w-days">
+            <option value="0" selected>Follow global settings</option><option value="3">Last 3 days</option><option value="7">Last 7 days</option><option value="14">Last 14 days</option><option value="30">Last 30 days</option>
           </select></div>
-          <div class="form-field"><label for="d-w-depth" id="d-w-depth-label">弹幕加载轮次</label><select id="d-w-depth">
-            <option value="0" selected>跟随全局设置</option><option value="3">浅层</option><option value="6">标准</option><option value="12">深度</option><option value="20">最大</option>
+          <div class="form-field"><label for="d-w-depth" id="d-w-depth-label">Danmaku loading rounds</label><select id="d-w-depth">
+            <option value="0" selected>Follow global settings</option><option value="3">Shallow</option><option value="6">Standard</option><option value="12">Deep</option><option value="20">Max</option>
           </select></div>
         </div>
         <div class="form-grid cols-auto">
-          <div class="form-field"><label for="d-w-time-start">视频内起点(秒)</label><input id="d-w-time-start" type="number" min="0" max="86400" step="0.1" value="0" placeholder="0=从头"></div>
-          <div class="form-field"><label for="d-w-time-end">视频内终点(秒)</label><input id="d-w-time-end" type="number" min="0" max="86400" step="0.1" value="0" placeholder="0=到结尾"></div>
-          <div class="form-field" id="d-w-probe-wrap"><label for="d-w-probe-step">时间轴扫描步长</label><select id="d-w-probe-step">
-            <option value="0" selected>跟随全局设置</option><option value="0.5">每 0.5 秒</option><option value="1">每 1 秒</option><option value="2">每 2 秒</option><option value="5">每 5 秒</option>
+          <div class="form-field"><label for="d-w-time-start">In-video start (sec)</label><input id="d-w-time-start" type="number" min="0" max="86400" step="0.1" value="0" placeholder="0=from beginning"></div>
+          <div class="form-field"><label for="d-w-time-end">In-video end (sec)</label><input id="d-w-time-end" type="number" min="0" max="86400" step="0.1" value="0" placeholder="0=to end"></div>
+          <div class="form-field" id="d-w-probe-wrap"><label for="d-w-probe-step">Timeline scan step size</label><select id="d-w-probe-step">
+            <option value="0" selected>Follow global settings</option><option value="0.5">Every 0.5 seconds</option><option value="1">Every 1 second</option><option value="2">Every 2 seconds</option><option value="5">Every 5 seconds</option>
           </select></div>
-          <div class="form-field"><label for="d-w-min-like">最少点赞数</label><input id="d-w-min-like" type="number" min="0" max="1000000" value="0" placeholder="0=不限"></div>
+          <div class="form-field"><label for="d-w-min-like">Min likes</label><input id="d-w-min-like" type="number" min="0" max="1000000" value="0" placeholder="0=no limit"></div>
         </div>
         <div class="form-grid cols-auto">
-          <div class="form-field"><label for="d-w-min-len">最短文本长度</label><input id="d-w-min-len" type="number" min="0" max="200" value="0" placeholder="0=不限"></div>
-          <div class="form-field"><label for="d-w-max-len">最长文本长度</label><input id="d-w-max-len" type="number" min="0" max="200" value="0" placeholder="0=不限"></div>
-          <div class="form-field"><label for="d-w-scan-cap">单轮入库上限</label><input id="d-w-scan-cap" type="number" min="0" max="100000" value="0" placeholder="0=跟随全局"></div>
-          <div class="form-field"><label for="d-w-total-cap">总保留上限</label><input id="d-w-total-cap" type="number" min="0" max="1000000" value="0" placeholder="0=跟随全局"></div>
+          <div class="form-field"><label for="d-w-min-len">Min text length</label><input id="d-w-min-len" type="number" min="0" max="200" value="0" placeholder="0=no limit"></div>
+          <div class="form-field"><label for="d-w-max-len">Max text length</label><input id="d-w-max-len" type="number" min="0" max="200" value="0" placeholder="0=no limit"></div>
+          <div class="form-field"><label for="d-w-scan-cap">Max items stored per round</label><input id="d-w-scan-cap" type="number" min="0" max="100000" value="0" placeholder="0 = Follow global"></div>
+          <div class="form-field"><label for="d-w-total-cap">Total retention cap</label><input id="d-w-total-cap" type="number" min="0" max="1000000" value="0" placeholder="0 = Follow global"></div>
         </div>
         <div class="meta-fields">
-          <div><label class="field" for="d-w-include">包含关键词(可选)</label><input id="d-w-include" placeholder="逗号分隔，命中任一项才保留"></div>
-          <div><label class="field" for="d-w-exclude">排除关键词(可选)</label><input id="d-w-exclude" placeholder="逗号分隔，命中任一项则丢弃"></div>
+          <div><label class="field" for="d-w-include">Contains keywords (optional)</label><input id="d-w-include" placeholder="Comma-separated; keep only if any item matches"></div>
+          <div><label class="field" for="d-w-exclude">Excluded keywords (optional)</label><input id="d-w-exclude" placeholder="Comma-separated; discard if any item matches"></div>
         </div>
         <div class="form-actions">
           <span class="status-text" id="d-w-msg" role="status" aria-live="polite"></span>
-          <button onclick="addDanmakuWatch()"><svg><use href="#i-msg"/></svg>开始监控弹幕</button>
+          <button onclick="addDanmakuWatch()"><svg><use href="#i-msg"/></svg>Start danmaku monitoring</button>
         </div>
       </div>
     </div>
@@ -375,128 +375,128 @@
     <div class="card" data-section="targets">
       <div class="card-head">
         <span class="card-ic"><svg><use href="#i-list"/></svg></span>
-        <h2>弹幕监控列表</h2>
+        <h2>Danmaku Monitoring List</h2>
       </div>
       <div class="manage-toolbar">
-        <input type="search" id="danmaku-watch-search" placeholder="搜索对象或别名" aria-label="搜索弹幕监控" oninput="renderDanmakuWatchRows()">
-        <select id="danmaku-watch-group" aria-label="按分组筛选弹幕监控" onchange="renderDanmakuWatchRows()"><option value="">全部分组</option></select>
-        <select id="danmaku-watch-tag" aria-label="按标签筛选弹幕监控" onchange="renderDanmakuWatchRows()"><option value="">全部标签</option></select>
-        <select id="danmaku-watch-status" aria-label="按状态筛选弹幕监控" onchange="renderDanmakuWatchRows()"><option value="">全部状态</option><option value="enabled">监控中</option><option value="paused">已暂停</option><option value="error">有异常</option></select>
+        <input type="search" id="danmaku-watch-search" placeholder="Search target or alias" aria-label="Search danmaku monitoring" oninput="renderDanmakuWatchRows()">
+        <select id="danmaku-watch-group" aria-label="Filter danmaku monitors by group" onchange="renderDanmakuWatchRows()"><option value="">All groups</option></select>
+        <select id="danmaku-watch-tag" aria-label="Filter danmaku monitors by tag" onchange="renderDanmakuWatchRows()"><option value="">All tags</option></select>
+        <select id="danmaku-watch-status" aria-label="Filter danmaku monitors by status" onchange="renderDanmakuWatchRows()"><option value="">All statuses</option><option value="enabled">Monitoring</option><option value="paused">Paused</option><option value="error">Has errors</option></select>
         <span class="filter-count" id="danmaku-watch-filter-count"></span>
-        <div class="toolbar-actions"><span class="toolbar-actions-label">操作</span><div class="export-actions" role="group" aria-label="弹幕监控 Excel 导出"><span class="export-caption" title="导出当前模块数据"><svg aria-hidden="true"><use href="#i-download"/></svg>Excel</span><button type="button" class="export-btn filtered" onclick="exportModuleReport('danmaku-watches', false, this)" title="导出当前条件下的全部匹配记录" aria-label="导出弹幕监控当前结果"><svg aria-hidden="true"><use href="#i-download"/></svg>当前结果</button><button type="button" class="export-btn full" onclick="exportModuleReport('danmaku-watches', true, this)" title="导出当前平台全部记录" aria-label="导出弹幕监控全部数据"><svg aria-hidden="true"><use href="#i-download"/></svg>全部数据</button></div><button class="ghost sm" id="danmaku-watch-selall-btn" type="button" onclick="danmakuWatchSelAllToggle()" disabled>全选</button><span id="danmaku-watch-selbar" style="display:none;align-items:center;gap:8px"><span class="mut" id="danmaku-watch-selcount">已选 0 项</span><button class="ghost sm" type="button" onclick="danmakuWatchSelClear()">取消</button><button class="sm danger" type="button" onclick="danmakuWatchBatchDelete()"><svg><use href="#i-trash"/></svg>批量删除</button></span></div>
+        <div class="toolbar-actions"><span class="toolbar-actions-label">Actions</span><div class="export-actions" role="group" aria-label="Danmaku monitoring Excel export"><span class="export-caption" title="Export current module data"><svg aria-hidden="true"><use href="#i-download"/></svg>Excel</span><button type="button" class="export-btn filtered" onclick="exportModuleReport('danmaku-watches', false, this)" title="Export all match records under the current conditions" aria-label="Export current danmaku monitoring results"><svg aria-hidden="true"><use href="#i-download"/></svg>Current results</button><button type="button" class="export-btn full" onclick="exportModuleReport('danmaku-watches', true, this)" title="Export all records for current platform" aria-label="Export all danmaku monitoring data"><svg aria-hidden="true"><use href="#i-download"/></svg>All data</button></div><button class="ghost sm" id="danmaku-watch-selall-btn" type="button" onclick="danmakuWatchSelAllToggle()" disabled>Select all</button><span id="danmaku-watch-selbar" style="display:none;align-items:center;gap:8px"><span class="mut" id="danmaku-watch-selcount">0 selected</span><button class="ghost sm" type="button" onclick="danmakuWatchSelClear()">Cancel</button><button class="sm danger" type="button" onclick="danmakuWatchBatchDelete()"><svg><use href="#i-trash"/></svg>Batch delete</button></span></div>
       </div>
-      <div class="table-wrap"><table aria-label="弹幕监控列表"><thead><tr>
-        <th class="task-check-col"><input type="checkbox" id="danmaku-watch-selall" onchange="danmakuWatchToggleAll(this.checked)" aria-label="全选当前显示的弹幕监控"></th>
-        <th>监控对象</th><th>分组 / 标签</th><th>类型 / 来源</th><th>已采弹幕</th><th>检查间隔</th><th>上次扫描</th><th>状态</th><th style="text-align:right">操作</th>
+      <div class="table-wrap"><table aria-label="Danmaku Monitoring List"><thead><tr>
+        <th class="task-check-col"><input type="checkbox" id="danmaku-watch-selall" onchange="danmakuWatchToggleAll(this.checked)" aria-label="Select all displayed danmaku monitors"></th>
+        <th>Monitor Target</th><th>Group / tag</th><th>Type / Source</th><th>Danmaku collected</th><th>Check interval</th><th>Last scan</th><th>Status</th><th style="text-align:right">Actions</th>
       </tr></thead><tbody id="danmaku-watch-table"></tbody></table></div>
     </div>
 
     <div class="card" data-section="records">
       <div class="card-head">
         <span class="card-ic"><svg><use href="#i-msg"/></svg></span>
-        <h2>弹幕记录 <span class="sub">按视频时间点与来源任务检索</span></h2>
+        <h2>Danmaku Records <span class="sub">Search by video timestamp and source task</span></h2>
       </div>
       <div class="content-scope">
-        <div class="content-scope-copy"><span class="content-origin-label">当前查看范围</span>
-          <h3 id="danmaku-scope-name" tabindex="-1">全部弹幕监控任务</h3>
-          <p id="danmaku-scope-hint">当前平台的弹幕记录汇总；点击来源任务可单独查看。抓取时间指首次入库。</p>
+        <div class="content-scope-copy"><span class="content-origin-label">Current view scope</span>
+          <h3 id="danmaku-scope-name" tabindex="-1">All danmaku monitoring tasks</h3>
+          <p id="danmaku-scope-hint">Danmaku record summary for the current platform; click a source task to view it individually. Scrape time refers to when it was first stored.</p>
         </div>
         <div class="content-scope-actions">
-          <button type="button" class="ghost sm" onclick="backToWatchTasks('danmaku')">返回任务列表</button>
-          <button type="button" class="ghost sm" id="danmaku-show-all" onclick="showWatchRecords('danmaku',null)" hidden>查看全部任务</button>
-          <button type="button" class="ghost sm" onclick="showWatchRecords('danmaku',DANMAKU_SRC || null)">清除筛选</button>
+          <button type="button" class="ghost sm" onclick="backToWatchTasks('danmaku')">Back to task list</button>
+          <button type="button" class="ghost sm" id="danmaku-show-all" onclick="showWatchRecords('danmaku',null)" hidden>View all tasks</button>
+          <button type="button" class="ghost sm" onclick="showWatchRecords('danmaku',DANMAKU_SRC || null)">Clear Filters</button>
         </div>
       </div>
       <div class="content-attribution-filters">
-        <div class="form-field"><label for="danmaku-src">来源弹幕监控任务</label>
-          <select id="danmaku-src" aria-label="按来源弹幕监控筛选" onchange="onDanmakuSrc()"><option value="">全部弹幕监控任务</option></select>
+        <div class="form-field"><label for="danmaku-src">Source danmaku monitoring task</label>
+          <select id="danmaku-src" aria-label="Filter danmaku monitors by source" onchange="onDanmakuSrc()"><option value="">All danmaku monitoring tasks</option></select>
         </div>
-        <div class="form-field"><label for="danmaku-captured-from">抓取开始日期</label>
+        <div class="form-field"><label for="danmaku-captured-from">Fetch start date</label>
           <input id="danmaku-captured-from" type="date" onchange="refreshDanmaku(true)" aria-describedby="danmaku-capture-help">
         </div>
-        <div class="form-field"><label for="danmaku-captured-to">抓取结束日期</label>
+        <div class="form-field"><label for="danmaku-captured-to">Fetch end date</label>
           <input id="danmaku-captured-to" type="date" onchange="refreshDanmaku(true)" aria-describedby="danmaku-capture-help">
         </div>
-        <p id="danmaku-capture-help" role="status" aria-live="polite">按当前设备时区筛选，包含结束当天；抓取时间为首次入库时间。</p>
+        <p id="danmaku-capture-help" role="status" aria-live="polite">Filtered by device's current timezone, including the end day; capture time is the first time stored.</p>
       </div>
       <div class="manage-toolbar">
-        <input id="danmaku-query" type="search" placeholder="筛选文本 / 用户 ID" aria-label="筛选弹幕文本或用户" oninput="refreshDanmaku(true)">
-        <input id="danmaku-time-start" type="number" min="0" step="0.1" placeholder="起点秒" aria-label="视频内起点秒" onchange="refreshDanmaku(true)">
-        <input id="danmaku-time-end" type="number" min="0" step="0.1" placeholder="终点秒" aria-label="视频内终点秒" onchange="refreshDanmaku(true)">
-        <select id="danmaku-sort" onchange="refreshDanmaku(true)" aria-label="弹幕排序">
-          <option value="captured_desc">最近抓取</option><option value="captured_asc">最早抓取</option>
-          <option value="video_asc">视频内时间正序</option><option value="video_desc">视频内时间倒序</option>
+        <input id="danmaku-query" type="search" placeholder="Filter text / user ID" aria-label="Filter danmaku text or users" oninput="refreshDanmaku(true)">
+        <input id="danmaku-time-start" type="number" min="0" step="0.1" placeholder="Start (sec)" aria-label="In-video start sec" onchange="refreshDanmaku(true)">
+        <input id="danmaku-time-end" type="number" min="0" step="0.1" placeholder="End second" aria-label="In-video end sec" onchange="refreshDanmaku(true)">
+        <select id="danmaku-sort" onchange="refreshDanmaku(true)" aria-label="Danmaku sorting">
+          <option value="captured_desc">Last crawl</option><option value="captured_asc">Earliest scrape</option>
+          <option value="video_asc">In-video time, ascending</option><option value="video_desc">In-video time, descending</option>
         </select>
         <span class="filter-count" id="danmaku-filter-count" role="status" aria-live="polite"></span>
-        <div class="toolbar-actions"><span class="toolbar-actions-label">操作</span>
-          <div class="export-actions" role="group" aria-label="弹幕数据 Excel 导出"><span class="export-caption" title="导出当前模块数据"><svg aria-hidden="true"><use href="#i-download"/></svg>Excel</span><button type="button" class="export-btn filtered" onclick="exportModuleReport('danmaku', false, this)" title="导出当前条件下的全部匹配记录" aria-label="导出弹幕数据当前结果"><svg aria-hidden="true"><use href="#i-download"/></svg>当前结果</button><button type="button" class="export-btn full" onclick="exportModuleReport('danmaku', true, this)" title="导出当前平台全部记录" aria-label="导出弹幕数据全部数据"><svg aria-hidden="true"><use href="#i-download"/></svg>全部数据</button></div>
-          <button class="ghost sm danger" onclick="clearDanmaku()"><svg><use href="#i-trash"/></svg>清空弹幕</button>
+        <div class="toolbar-actions"><span class="toolbar-actions-label">Actions</span>
+          <div class="export-actions" role="group" aria-label="Danmaku data Excel export"><span class="export-caption" title="Export current module data"><svg aria-hidden="true"><use href="#i-download"/></svg>Excel</span><button type="button" class="export-btn filtered" onclick="exportModuleReport('danmaku', false, this)" title="Export all match records under the current conditions" aria-label="Export current danmaku data results"><svg aria-hidden="true"><use href="#i-download"/></svg>Current results</button><button type="button" class="export-btn full" onclick="exportModuleReport('danmaku', true, this)" title="Export all records for current platform" aria-label="Export all danmaku data"><svg aria-hidden="true"><use href="#i-download"/></svg>All data</button></div>
+          <button class="ghost sm danger" onclick="clearDanmaku()"><svg><use href="#i-trash"/></svg>Clear Danmaku</button>
         </div>
       </div>
-      <div class="table-wrap" id="danmaku-table-wrap"><table class="watch-record-table danmaku-record-table" aria-label="已抓取弹幕、来源任务与抓取时间"><thead><tr>
-        <th title="弹幕文本与抓取该记录的监控任务">弹幕 / 来源任务</th><th>用户</th><th title="弹幕在视频播放轴中的出现位置">视频内时间</th><th title="公开视频播放页或创作者中心">获取渠道</th><th>抓取 / 发送时间</th><th style="text-align:right">操作</th>
+      <div class="table-wrap" id="danmaku-table-wrap"><table class="watch-record-table danmaku-record-table" aria-label="Scraped bullet comments, source task, and scrape time"><thead><tr>
+        <th title="Danmaku text and the monitoring task that captured this record">Danmaku / Source task</th><th>Users</th><th title="Position of danmaku on the video playback timeline">In-video time</th><th title="Public video playback page or Creator Center">Acquisition channel</th><th>Fetch / send time</th><th style="text-align:right">Actions</th>
       </tr></thead><tbody id="danmaku-table"></tbody></table></div>
       <div id="danmaku-pager" class="danmaku-pager" hidden>
         <div class="danmaku-pager-left">
-          <button id="danmaku-first" class="ghost sm danmaku-page-icon" onclick="goDanmakuPage(1)" title="第一页" aria-label="第一页"><svg aria-hidden="true"><use href="#i-first"/></svg></button>
-          <button id="danmaku-prev" class="ghost sm" onclick="changeDanmakuPage(-1)"><svg aria-hidden="true"><use href="#i-prev"/></svg>上一页</button>
+          <button id="danmaku-first" class="ghost sm danmaku-page-icon" onclick="goDanmakuPage(1)" title="First page" aria-label="First page"><svg aria-hidden="true"><use href="#i-first"/></svg></button>
+          <button id="danmaku-prev" class="ghost sm" onclick="changeDanmakuPage(-1)"><svg aria-hidden="true"><use href="#i-prev"/></svg>Previous page</button>
         </div>
         <div class="danmaku-pager-center">
           <span id="danmaku-page-info" class="mut danmaku-page-info"></span>
-          <label class="danmaku-page-jump">跳至 <input id="danmaku-page-input" type="number" min="1" step="1" inputmode="numeric" aria-label="跳转页码" onkeydown="handleDanmakuPageInput(event)"> 页 <button class="ghost sm" onclick="jumpDanmakuPage()">确定</button></label>
+          <label class="danmaku-page-jump">Go to <input id="danmaku-page-input" type="number" min="1" step="1" inputmode="numeric" aria-label="Go to page" onkeydown="handleDanmakuPageInput(event)"> Page <button class="ghost sm" onclick="jumpDanmakuPage()">OK</button></label>
         </div>
         <div class="danmaku-pager-right">
-          <button id="danmaku-next" class="ghost sm" onclick="changeDanmakuPage(1)">下一页<svg aria-hidden="true"><use href="#i-next"/></svg></button>
-          <button id="danmaku-last" class="ghost sm danmaku-page-icon" onclick="goDanmakuPage(0)" title="最后一页" aria-label="最后一页"><svg aria-hidden="true"><use href="#i-last"/></svg></button>
-          <select id="danmaku-page-size" class="ghost sm danmaku-page-size" onchange="setDanmakuPageSize()" aria-label="每页条数">
-            <option value="10" selected>每页 10 条</option><option value="20">每页 20 条</option>
-            <option value="50">每页 50 条</option><option value="100">每页 100 条</option>
-            <option value="200">每页 200 条</option>
+          <button id="danmaku-next" class="ghost sm" onclick="changeDanmakuPage(1)">Next page<svg aria-hidden="true"><use href="#i-next"/></svg></button>
+          <button id="danmaku-last" class="ghost sm danmaku-page-icon" onclick="goDanmakuPage(0)" title="Last page" aria-label="Last page"><svg aria-hidden="true"><use href="#i-last"/></svg></button>
+          <select id="danmaku-page-size" class="ghost sm danmaku-page-size" onchange="setDanmakuPageSize()" aria-label="Items per page">
+            <option value="10" selected>10 per page</option><option value="20">20 per page</option>
+            <option value="50">50 per page</option><option value="100">100 per page</option>
+            <option value="200">200 per page</option>
           </select>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ───────── 账号管理(矩阵跨号对比大盘 + 聚合私信 + 单账号明细) ───────── -->
+  <!-- ───────── Account management (cross-account matrix dashboard + aggregated DMs + per-account details) ───────── -->
   <section data-panel="hub">
     <div id="wb-hub-matrix-root" class="wb-react-island"></div>
     <div class="card" id="hub-single-account-card">
       <div class="card-head">
         <span class="card-ic"><svg><use href="#i-user"/></svg></span>
-        <h2>单账号精细管理 <span class="sub">所选账号的作品、关注、粉丝、私信与趋势</span></h2>
+        <h2>Fine-grained single-account management <span class="sub">Selected account's posts, following, followers, DMs, and trends</span></h2>
         <div class="right" style="display:flex;gap:8px;align-items:center">
-          <select id="hub-acc" onchange="onHubAcc()" style="width:auto;min-width:190px" aria-label="选择账号"></select>
+          <select id="hub-acc" onchange="onHubAcc()" style="width:auto;min-width:190px" aria-label="Select account"></select>
         </div>
       </div>
       <div class="tabbar" style="position:static;margin-bottom:14px">
-        <button class="tab active" data-hubtab="myworks" onclick="switchHubTab('myworks')"><svg><use href="#i-film"/></svg>我的作品 <span class="tab-badge" id="hb-myworks">0</span></button>
-        <button class="tab notsh-only tk-hide rn-hide" data-hubtab="following" onclick="switchHubTab('following')"><svg><use href="#i-user"/></svg>关注 <span class="tab-badge" id="hb-following">0</span></button>
-        <button class="tab notsh-only tk-hide rn-hide yt-hide" data-hubtab="fans" onclick="switchHubTab('fans')"><svg><use href="#i-heart"/></svg>粉丝 <span class="tab-badge" id="hb-fans">0</span></button>
-        <button class="tab notsh-only tk-hide rn-hide yt-hide" data-hubtab="dm" onclick="switchHubTab('dm')"><svg><use href="#i-send"/></svg>私信 <span class="tab-badge" id="hb-dm">0</span></button>
-        <button class="tab" data-hubtab="stats" onclick="switchHubTab('stats')"><svg><use href="#i-eye"/></svg>数据 <span class="tab-badge" id="hb-stats">0</span></button>
+        <button class="tab active" data-hubtab="myworks" onclick="switchHubTab('myworks')"><svg><use href="#i-film"/></svg>My Posts <span class="tab-badge" id="hb-myworks">0</span></button>
+        <button class="tab notsh-only tk-hide rn-hide" data-hubtab="following" onclick="switchHubTab('following')"><svg><use href="#i-user"/></svg>Follow <span class="tab-badge" id="hb-following">0</span></button>
+        <button class="tab notsh-only tk-hide rn-hide yt-hide" data-hubtab="fans" onclick="switchHubTab('fans')"><svg><use href="#i-heart"/></svg>Followers <span class="tab-badge" id="hb-fans">0</span></button>
+        <button class="tab notsh-only tk-hide rn-hide yt-hide" data-hubtab="dm" onclick="switchHubTab('dm')"><svg><use href="#i-send"/></svg>DM <span class="tab-badge" id="hb-dm">0</span></button>
+        <button class="tab" data-hubtab="stats" onclick="switchHubTab('stats')"><svg><use href="#i-eye"/></svg>Data <span class="tab-badge" id="hb-stats">0</span></button>
       </div>
 
       <div data-hubpanel="myworks">
         <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:12px">
-          <div class="hint" style="margin:0;flex:1">点「同步作品」用当前账号登录态读取自己的已发布作品。TikTok 会打开本账号公开主页，并同时读取作品接口、页面内嵌数据和可见作品卡。计数只统计当前所选账号。</div>
-          <button class="ghost sm" style="flex:0 0 auto" onclick="syncMyWorks()"><svg><use href="#i-download"/></svg>同步作品</button>
+          <div class="hint" style="margin:0;flex:1">Click “Sync Posts” to read your published posts using the current account's login state. TikTok will open this account's public profile and also read the posts API, embedded page data, and visible post cards. Counts only include the currently selected account.</div>
+          <button class="ghost sm" style="flex:0 0 auto" onclick="syncMyWorks()"><svg><use href="#i-download"/></svg>Sync posts</button>
         </div>
         <div id="mw-grid" class="xhs-grid"></div>
       </div>
 
       <div data-hubpanel="following" style="display:none">
         <div class="follow-toolbar">
-          <input id="following-search" type="search" placeholder="搜索关注用户" aria-label="搜索关注用户" oninput="queueFollowSearch('following')">
-          <button class="ghost sm" onclick="syncFollows('following')"><svg><use href="#i-download"/></svg>同步关注</button>
+          <input id="following-search" type="search" placeholder="Search followed users" aria-label="Search followed users" oninput="queueFollowSearch('following')">
+          <button class="ghost sm" onclick="syncFollows('following')"><svg><use href="#i-download"/></svg>Sync follows</button>
         </div>
         <div id="following-sync-status" class="follow-sync-status" hidden></div>
-        <div class="table-wrap"><table aria-label="关注列表"><thead><tr><th>用户</th><th>关系</th><th>操作</th></tr></thead><tbody id="following-table"></tbody></table></div>
+        <div class="table-wrap"><table aria-label="Following list"><thead><tr><th>Users</th><th>Relationship</th><th>Actions</th></tr></thead><tbody id="following-table"></tbody></table></div>
         <div id="following-pager" class="danmaku-pager" hidden>
           <div class="danmaku-pager-left"><span id="following-page-info" class="danmaku-page-info"></span></div>
           <div class="danmaku-pager-center">
-            <button class="ghost sm danmaku-page-icon" data-tip="上一页" aria-label="关注列表上一页" onclick="changeFollowPage('following',-1)"><svg><use href="#i-prev"/></svg></button>
-            <button class="ghost sm danmaku-page-icon" data-tip="下一页" aria-label="关注列表下一页" onclick="changeFollowPage('following',1)"><svg><use href="#i-next"/></svg></button>
+            <button class="ghost sm danmaku-page-icon" data-tip="Previous page" aria-label="Following list previous page" onclick="changeFollowPage('following',-1)"><svg><use href="#i-prev"/></svg></button>
+            <button class="ghost sm danmaku-page-icon" data-tip="Next page" aria-label="Following list next page" onclick="changeFollowPage('following',1)"><svg><use href="#i-next"/></svg></button>
           </div>
           <div class="danmaku-pager-right"><span id="following-synced-at" class="follow-pager-time"></span></div>
         </div>
@@ -504,16 +504,16 @@
 
       <div data-hubpanel="fans" style="display:none">
         <div class="follow-toolbar">
-          <input id="fan-search" type="search" placeholder="搜索粉丝" aria-label="搜索粉丝" oninput="queueFollowSearch('fan')">
-          <button class="ghost sm" onclick="syncFollows('fan')"><svg><use href="#i-download"/></svg>同步粉丝</button>
+          <input id="fan-search" type="search" placeholder="Search fans" aria-label="Search fans" oninput="queueFollowSearch('fan')">
+          <button class="ghost sm" onclick="syncFollows('fan')"><svg><use href="#i-download"/></svg>Sync followers</button>
         </div>
         <div id="fan-sync-status" class="follow-sync-status" hidden></div>
-        <div class="table-wrap"><table aria-label="粉丝列表"><thead><tr><th>用户</th><th>关系</th><th>操作</th></tr></thead><tbody id="fans-table"></tbody></table></div>
+        <div class="table-wrap"><table aria-label="Follower list"><thead><tr><th>Users</th><th>Relationship</th><th>Actions</th></tr></thead><tbody id="fans-table"></tbody></table></div>
         <div id="fan-pager" class="danmaku-pager" hidden>
           <div class="danmaku-pager-left"><span id="fan-page-info" class="danmaku-page-info"></span></div>
           <div class="danmaku-pager-center">
-            <button class="ghost sm danmaku-page-icon" data-tip="上一页" aria-label="粉丝列表上一页" onclick="changeFollowPage('fan',-1)"><svg><use href="#i-prev"/></svg></button>
-            <button class="ghost sm danmaku-page-icon" data-tip="下一页" aria-label="粉丝列表下一页" onclick="changeFollowPage('fan',1)"><svg><use href="#i-next"/></svg></button>
+            <button class="ghost sm danmaku-page-icon" data-tip="Previous page" aria-label="Follower list previous page" onclick="changeFollowPage('fan',-1)"><svg><use href="#i-prev"/></svg></button>
+            <button class="ghost sm danmaku-page-icon" data-tip="Next page" aria-label="Follower list next page" onclick="changeFollowPage('fan',1)"><svg><use href="#i-next"/></svg></button>
           </div>
           <div class="danmaku-pager-right"><span id="fan-synced-at" class="follow-pager-time"></span></div>
         </div>
@@ -521,39 +521,39 @@
 
       <div data-hubpanel="dm" style="display:none">
         <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:12px">
-          <div class="hint" style="margin:0;flex:1"><span class="ic-text"><svg aria-hidden="true"><use href="#i-msg"/></svg><b>网页私信</b></span>：抖音与小红书均可同步会话和历史。小红书复用账号 Chrome 的原生实时推送，并以低频检查补偿漏推；自动回复默认先生成待审核草稿。</div>
-          <button class="ghost sm" style="flex:0 0 auto" onclick="syncDm()"><svg><use href="#i-download"/></svg>同步</button>
-          <button class="ghost sm dy-only" style="flex:0 0 auto" onclick="startNewDm()"><svg><use href="#i-plus"/></svg>新私信</button>
-          <button style="flex:0 0 auto" onclick="openHubAccountBrowser()"><svg><use href="#i-send"/></svg>打开浏览器收发</button>
+          <div class="hint" style="margin:0;flex:1"><span class="ic-text"><svg aria-hidden="true"><use href="#i-msg"/></svg><b>Web DM</b></span>: session and history sync are supported for both Douyin and Xiaohongshu. Xiaohongshu reuses the account's Chrome native real-time push, with low-frequency checks to catch missed pushes; auto-replies are saved as pending-review drafts by default.</div>
+          <button class="ghost sm" style="flex:0 0 auto" onclick="syncDm()"><svg><use href="#i-download"/></svg>Sync</button>
+          <button class="ghost sm dy-only" style="flex:0 0 auto" onclick="startNewDm()"><svg><use href="#i-plus"/></svg>New DM</button>
+          <button style="flex:0 0 auto" onclick="openHubAccountBrowser()"><svg><use href="#i-send"/></svg>Open browser to send/receive</button>
         </div>
         <details class="dm-auto" id="dm-auto-panel">
-          <summary>自动回复规则与待审核回复</summary>
-          <div class="hint" style="margin-top:8px">仅处理建立监控基线后收到的新消息。默认先生成草稿；自动发送仍受活跃时段、15 分钟私信间隔、小时/每日配额和风险冷却控制。</div>
-          <div class="hint" id="dm-monitor-status" style="margin-top:8px">正在读取账号级实时监听状态…</div>
+          <summary>Auto-reply rules & replies pending review</summary>
+          <div class="hint" style="margin-top:8px">Process only new messages received after the monitoring baseline is established. Drafts are generated by default; auto-send is still subject to active hours, 15-minute DM interval, hourly/daily quotas, and risk cooldown.</div>
+          <div class="hint" id="dm-monitor-status" style="margin-top:8px">Reading account-level real-time monitoring status…</div>
           <div class="dm-auto-grid">
-            <label>规则名称<input id="dm-rule-name" value="常用问询"></label>
-            <label>关键词（逗号分隔）<input id="dm-rule-keywords" placeholder="价格,合作,购买"></label>
-            <label>回复模板（每行一条）<textarea id="dm-rule-templates" rows="2" placeholder="你好 {nickname}，已收到你的消息，我们稍后回复。"></textarea></label>
+            <label>Rule name<input id="dm-rule-name" value="Common Queries"></label>
+            <label>Keywords (comma-separated)<input id="dm-rule-keywords" placeholder="price, cooperation, purchase"></label>
+            <label>Reply templates (one per line)<textarea id="dm-rule-templates" rows="2" placeholder="Hello {nickname}, we've received your message and will reply shortly."></textarea></label>
             <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap">
-              <label style="flex-direction:row"><input id="dm-rule-auto" type="checkbox">免审核自动发送</label>
-              <button class="sm" onclick="saveDmRule()">新增规则</button>
+              <label style="flex-direction:row"><input id="dm-rule-auto" type="checkbox">Auto-send without review</label>
+              <button class="sm" onclick="saveDmRule()">Add rule</button>
             </div>
-            <label>排除词（逗号分隔）<input id="dm-rule-excludes" placeholder="停止,不要联系"></label>
-            <label>最短延迟（秒）<input id="dm-rule-delay-min" type="number" min="15" max="3600" value="75"></label>
-            <label>最长延迟（秒）<input id="dm-rule-delay-max" type="number" min="15" max="7200" value="300"></label>
-            <label>同会话冷却（小时）<input id="dm-rule-cooldown" type="number" min="1" max="168" value="6"></label>
+            <label>Excluded words (comma-separated)<input id="dm-rule-excludes" placeholder="Stop, do not contact"></label>
+            <label>Min delay (sec)<input id="dm-rule-delay-min" type="number" min="15" max="3600" value="75"></label>
+            <label>Max delay (seconds)<input id="dm-rule-delay-max" type="number" min="15" max="7200" value="300"></label>
+            <label>Same-session cooldown (hours)<input id="dm-rule-cooldown" type="number" min="1" max="168" value="6"></label>
           </div>
           <div class="dm-auto-rules" id="dm-auto-rules"></div>
-          <div style="font-weight:650;margin-top:12px">待审核回复</div>
+          <div style="font-weight:650;margin-top:12px">Replies pending review</div>
           <div class="dm-auto-tasks" id="dm-auto-tasks"></div>
         </details>
         <div class="dm-wrap">
           <div class="dm-list" id="dm-convs"></div>
           <div class="dm-main">
-            <div class="dm-thread" id="dm-thread"><div class="empty"><div class="empty-ic"><svg><use href="#i-send"/></svg></div><div class="empty-t">选择左侧会话查看消息</div></div></div>
+            <div class="dm-thread" id="dm-thread"><div class="empty"><div class="empty-ic"><svg><use href="#i-send"/></svg></div><div class="empty-t">Select a conversation on the left to view messages</div></div></div>
             <div class="dm-composer">
-              <input id="dm-input" placeholder="输入私信内容…" aria-label="私信内容" onkeydown="if(event.key==='Enter')sendDm()">
-              <button onclick="sendDm()"><svg><use href="#i-send"/></svg>发送</button>
+              <input id="dm-input" placeholder="Enter DM content…" aria-label="DM content" onkeydown="if(event.key==='Enter')sendDm()">
+              <button onclick="sendDm()"><svg><use href="#i-send"/></svg>Send</button>
             </div>
           </div>
         </div>
@@ -561,12 +561,12 @@
 
       <div data-hubpanel="stats" style="display:none">
         <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:12px">
-          <div class="hint" style="margin:0;flex:1">本账号数据趋势(粉丝 / 作品互动)由后台引擎在账号体检时逐日快照;单篇明细来自「我的作品」。作品健康监控(持续0播/违规告警)可在 <code>config.yaml</code> 打开 <code>engine.work_health_enabled</code>。趋势需运行若干天才有多点。</div>
-          <button class="ghost sm" style="flex:0 0 auto" onclick="loadHubStats()"><svg><use href="#i-download"/></svg>刷新数据</button>
+          <div class="hint" style="margin:0;flex:1">Account Data trends (Followers / Posts engagement) are snapshotted daily by the background engine during account health checks; per-post details come from "My Posts". Posts health monitoring (persistent zero-play / violation alerts) can be enabled in <code>config.yaml</code> by opening <code>engine.work_health_enabled</code>. Trends need several days of running before multiple data points appear.</div>
+          <button class="ghost sm" style="flex:0 0 auto" onclick="loadHubStats()"><svg><use href="#i-download"/></svg>Refresh data</button>
         </div>
         <div id="stats-kpi" class="kpi-grid"></div>
         <div id="stats-trend"></div>
-        <div class="table-wrap"><table aria-label="账号作品数据"><thead><tr><th>作品</th><th>播放</th><th>点赞</th><th>评论</th><th>状态</th></tr></thead><tbody id="stats-works"></tbody></table></div>
+        <div class="table-wrap"><table aria-label="Account post data"><thead><tr><th>Posts</th><th>Plays</th><th>Like</th><th>Comment</th><th>Status</th></tr></thead><tbody id="stats-works"></tbody></table></div>
       </div>
     </div>
   </section>

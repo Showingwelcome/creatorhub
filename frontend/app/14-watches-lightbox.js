@@ -1,11 +1,11 @@
-// 14-watches-lightbox.js — 独立弹幕监控、独立评论监控及作品图集/视频预览灯箱。
-// ─── 短视频弹幕监控(独立) ───
+// 14-watches-lightbox.js — Standalone danmaku monitor, standalone comment monitor, and post gallery/video preview lightbox.
+// ─── Short-video danmaku monitor (standalone) ───
 function danmakuWatchBaseName(w) {
   return w.title || w.aweme_id || (w.sec_uid || "").slice(0, 12);
 }
 function populateDanmakuFacets() {
-  setFacetOptions("danmaku-watch-group", "全部分组", DANMAKU_WATCHES.map(x => x.group_name));
-  setFacetOptions("danmaku-watch-tag", "全部标签", DANMAKU_WATCHES.flatMap(itemTags));
+  setFacetOptions("danmaku-watch-group", "All groups", DANMAKU_WATCHES.map(x => x.group_name));
+  setFacetOptions("danmaku-watch-tag", "All tags", DANMAKU_WATCHES.flatMap(itemTags));
   populateWatchRecordSource("danmaku");
 }
 const selDanmakuWatch = new Set();
@@ -46,14 +46,14 @@ function updateDanmakuWatchSelBar() {
   const countEl = $("danmaku-watch-selcount"), bar = $("danmaku-watch-selbar");
   if (countEl) {
     countEl.textContent = (n && selectedInView !== n)
-      ? `已选 ${n} 项（当前视图 ${selectedInView} 项）`
-      : `已选 ${n} 项`;
+      ? `Selected ${n}  items (current view ${selectedInView}  items)`
+      : `Selected ${n} items`;
   }
   if (bar) bar.style.display = n ? "inline-flex" : "none";
   const barWrap = bar?.closest?.(".wb-bulk-bar");
   if (barWrap) barWrap.hidden = !n;
   const btn = $("danmaku-watch-selall-btn");
-  if (btn) { btn.textContent = allSel ? "取消全选" : "全选"; btn.disabled = ids.length === 0; }
+  if (btn) { btn.textContent = allSel ? "Deselect all" : "Select all"; btn.disabled = ids.length === 0; }
   const sa = $("danmaku-watch-selall");
   if (sa) { sa.checked = allSel; sa.indeterminate = selectedInView > 0 && !allSel; sa.disabled = ids.length === 0; }
 }
@@ -62,27 +62,27 @@ async function danmakuWatchBatchDelete() {
   const ids = [...selDanmakuWatch];
   const btn = evtBtn();
   if (!await uiConfirm({
-    title: "批量删除弹幕监控",
-    message: `确认删除选中的 ${ids.length} 个弹幕监控配置吗？已抓取的弹幕记录会保留，并标注原任务已删除。`,
-    okText: "删除",
+    title: "Bulk delete danmaku monitoring",
+    message: `Are you sure you want to delete the selected $?{ids.length}  danmaku monitoring configs? Collected danmaku records will be kept and marked that the original task has been deleted.`,
+    okText: "Delete",
     danger: true,
   })) return;
-  await withBusy(btn, "删除中", async () => {
+  await withBusy(btn, "Deleting…", async () => {
     try {
       const r = await api("/api/danmaku-watches/batch-delete", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids, with_records: false }),
       });
-      toast(`已删除 ${r.deleted || 0} 个弹幕监控，弹幕记录已保留`, "ok");
+      toast(`Deleted ${r.deleted || 0}  danmaku monitors; danmaku records retained`, "ok");
       selDanmakuWatch.clear();
       await refreshDanmakuWatches();
       await refreshDanmaku(true);
-    } catch (e) { toast("批量删除失败:" + e.message, "err"); }
+    } catch (e) { toast("Bulk delete failed:" + e.message, "err"); }
   });
 }
 function danmakuWatchRow(w) {
   const base = esc(danmakuWatchBaseName(w));
-  const source = w.mode === "creator" ? "创作中心" : "公开视频";
+  const source = w.mode === "creator" ? "Creator Center" : "Public videos";
   const error = w.last_error
     ? ' <span class="warn-ic" title="' + esc(w.last_error) + '">' + ic("i-info") + "</span>" : "";
   const avatar = w.avatar
@@ -90,30 +90,30 @@ function danmakuWatchRow(w) {
   const alias = w.alias ? '<div class="alias-line">' + esc(w.alias) + "</div>" : "";
   const interval = w.interval_seconds
     ? monitorIntervalText(w.interval_seconds)
-    : "跟随全局" + (w.effective_interval_seconds ? "（" + monitorIntervalText(w.effective_interval_seconds) + "）" : "");
+    : "Follow global" + (w.effective_interval_seconds ? "（" + monitorIntervalText(w.effective_interval_seconds) + "）" : "");
   const scope = w.kind === "user"
     ? '<div class="mut" style="font-size:11px;margin-top:2px">' +
-      (w.recent_works ? "近 " + w.recent_works + " 个" : "全局 " + (w.effective_recent_works || "") + " 个") +
-      " · " + (w.recent_days ? "近 " + w.recent_days + " 天" : "全局 " + (w.effective_recent_days || "") + " 天") +
+      (w.recent_works ? "Last " + w.recent_works + " " : "Global " + (w.effective_recent_works || "") + " ") +
+      " · " + (w.recent_days ? "Last " + w.recent_days + " days" : "Global " + (w.effective_recent_days || "") + " days") +
       "</div>" : "";
   const selected = selDanmakuWatch.has(w.id);
   return '<tr' + (selected ? ' class="is-selected"' : '') + '>' +
-    '<td class="task-check-cell"><label class="task-selection" title="选择此弹幕监控"><input type="checkbox" data-id="' + w.id + '" aria-label="选择弹幕监控 ' + base + '" onchange="danmakuWatchToggleOne(' + w.id + ', this.checked)"' + (selected ? ' checked' : '') + '></label></td>' +
+    '<td class="task-check-cell"><label class="task-selection" title="Select this danmaku monitor"><input type="checkbox" data-id="' + w.id + '" aria-label="Select danmaku monitor ' + base + '" onchange="danmakuWatchToggleOne(' + w.id + ', this.checked)"' + (selected ? ' checked' : '') + '></label></td>' +
     '<td><div class="user-cell">' + avatar + '<div><span title="' + base + '">' + base + "</span>" + alias + scope + "</div></div></td>" +
     "<td>" + metaChips(w) + "</td>" +
-    "<td>" + (w.kind === "video" ? "单条视频" : "账号作品") + ' · <span class="mut">' + source + "</span></td>" +
-    `<td class="num"><button type="button" class="ghost sm monitor-record-link" data-danmaku-records="${w.id}" onclick="showWatchRecords('danmaku',${w.id})">查看记录 <span>${fmtNum(w.danmaku_count || 0)}</span></button></td>` +
+    "<td>" + (w.kind === "video" ? "Per video" : "Account posts") + ' · <span class="mut">' + source + "</span></td>" +
+    `<td class="num"><button type="button" class="ghost sm monitor-record-link" data-danmaku-records="${w.id}" onclick="showWatchRecords('danmaku',${w.id})">View logs <span>${fmtNum(w.danmaku_count || 0)}</span></button></td>` +
     '<td class="num">' + interval + "</td>" +
     '<td class="mut">' + (w.last_scan_at ? new Date(w.last_scan_at + "Z").toLocaleString() : "—") + error + autoRunHint(w.next_auto_run_at) + "</td>" +
     '<td><span class="pill ' + (w.enabled ? "active" : "paused") + '">' +
-      (w.enabled ? "监控中" : "已暂停") + "</span></td>" +
+      (w.enabled ? "Monitoring" : "Paused") + "</span></td>" +
     '<td class="acttd">' +
-      '<button class="ghost sm" onclick="scanDanmakuWatch(' + w.id + ')">立即抓取</button>' +
-      '<button class="ghost sm" onclick="editDanmakuWatch(' + w.id + ')">编辑</button>' +
+      '<button class="ghost sm" onclick="scanDanmakuWatch(' + w.id + ')">Fetch Now</button>' +
+      '<button class="ghost sm" onclick="editDanmakuWatch(' + w.id + ')">Edit</button>' +
       '<button class="ghost sm" onclick="toggleDanmakuWatch(' + w.id + ", " + (!w.enabled) + ')">' +
-        (w.enabled ? "暂停" : "启用") + "</button>" +
+        (w.enabled ? "Pause" : "Enable") + "</button>" +
       '<button class="ghost sm danger" onclick="delDanmakuWatch(' + w.id + ')">' +
-        ic("i-trash") + "删除</button></td></tr>";
+        ic("i-trash") + "Delete</button></td></tr>";
 }
 function renderDanmakuWatchRows() {
   const group = $("danmaku-watch-group") ? $("danmaku-watch-group").value : "";
@@ -131,27 +131,27 @@ function renderDanmakuWatchRows() {
   });
   if ($("danmaku-watch-filter-count")) {
     $("danmaku-watch-filter-count").textContent =
-      "显示 " + rows.length + " / " + DANMAKU_WATCHES.length;
+      "Show " + rows.length + " / " + DANMAKU_WATCHES.length;
   }
   $("danmaku-watch-table").innerHTML = rows.map(danmakuWatchRow).join("") ||
-    empty(9, "没有匹配的弹幕监控", "i-msg",
-          DANMAKU_WATCHES.length ? "调整筛选条件" : "添加目标后，在这里查看弹幕监控状态。", DANMAKU_WATCHES.length ? "" : "danmaku");
+    empty(9, "No matching danmaku monitors", "i-msg",
+          DANMAKU_WATCHES.length ? "Adjust filters" : "After adding a target, view danmaku monitor status here.", DANMAKU_WATCHES.length ? "" : "danmaku");
   updateDanmakuWatchSelBar();
 }
 async function addDanmakuWatch() {
   const btn = evtBtn() || document.querySelector('button[onclick="addDanmakuWatch()"]');
   if (btn?.disabled) return;
-  await withBusy(btn, "识别中", async () => {
+  await withBusy(btn, "Detecting", async () => {
   const normalizedTarget = await normalizeDanmakuTarget(null, { quiet: true, toastErrors: true });
   if (normalizedTarget === null) return;
   const url = $("d-w-url").value.trim();
-  if (!url) { toast("请粘贴视频链接 / 账号主页 / aweme_id", "err"); return; }
+  if (!url) { toast("Paste a video link / account profile / aweme_id", "err"); return; }
   const mode = $("d-w-mode").value;
   if (mode === "creator" && !$("d-w-acc").value) {
-    toast("创作中心模式需要选择创作者账号", "err"); return;
+    toast("Creator Center mode requires selecting a creator account", "err"); return;
   }
-  $("d-w-msg").textContent = "解析中…";
-  await withBusy(btn, "解析中", async () => {
+  $("d-w-msg").textContent = "Parsing…";
+  await withBusy(btn, "Parsing", async () => {
     try {
       await api("/api/danmaku-watches", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -179,12 +179,12 @@ async function addDanmakuWatch() {
       ["d-w-time-start", "d-w-time-end", "d-w-min-len", "d-w-max-len", "d-w-min-like", "d-w-scan-cap", "d-w-total-cap"].forEach(id => $(id).value = "0");
       setMetaValue("d-w-group", ""); setMetaValue("d-w-tags", "");
       resetDanmakuTargetState();
-      $("d-w-msg").textContent = "已添加 ✓";
-      toast("已开始监控弹幕", "ok");
+      $("d-w-msg").textContent = "Added ✓";
+      toast("Started monitoring bullet comments", "ok");
       globalThis.CreatorHubWorkbench?.completed?.("danmaku");
     } catch (e) {
-      $("d-w-msg").textContent = "失败: " + e.message;
-      toast("添加失败:" + e.message, "err");
+      $("d-w-msg").textContent = "Failed: " + e.message;
+      toast("Add failed:" + e.message, "err");
     }
   });
   refreshDanmakuWatches();
@@ -210,19 +210,19 @@ async function editDanmakuWatch(id) {
   if (!item) return;
   const intervalOptions = monitorIntervalOptions(item.interval_seconds || 0, true);
   const recentOptions = numericSelectOptions(item.recent_works || 0, [
-    [0, "跟随全局设置"], [3, "最近 3 个作品"], [5, "最近 5 个作品"],
-    [10, "最近 10 个作品"], [20, "最近 20 个作品"], [50, "最近 50 个作品"],
+    [0, "Follow global settings"], [3, "Last 3 posts"], [5, "Last 5 posts"],
+    [10, "Last 10 posts"], [20, "Last 20 posts"], [50, "Last 50 posts"],
   ]);
   const dayOptions = numericSelectOptions(item.recent_days || 0, [
-    [0, "跟随全局设置"], [3, "最近 3 天"], [7, "最近 7 天"],
-    [14, "最近 14 天"], [30, "最近 30 天"], [90, "最近 90 天"],
+    [0, "Follow global settings"], [3, "Last 3 days"], [7, "Last 7 days"],
+    [14, "Last 14 days"], [30, "Last 30 days"], [90, "Last 90 days"],
   ]);
   const depthOptions = numericSelectOptions(item.max_scrolls || 0, [
-    [0, "跟随全局设置"], [3, "浅层"], [6, "标准"], [12, "深度"], [20, "最大"],
+    [0, "Follow global settings"], [3, "Shallow"], [6, "Standard"], [12, "Deep"], [20, "Max"],
   ]);
   const probeOptions = numericSelectOptions(item.probe_step_seconds || 0, [
-    [0, "跟随全局设置"], [0.5, "每 0.5 秒"], [1, "每 1 秒"], [2, "每 2 秒"], [5, "每 5 秒"],
-  ], " 秒");
+    [0, "Follow global settings"], [0.5, "Every 0.5 seconds"], [1, "Every 1 second"], [2, "Every 2 seconds"], [5, "Every 5 seconds"],
+  ], " sec");
   const isUserKind = item.kind === "user";
   const showProbe = item.platform === "douyin" && item.mode !== "creator";
   const value = await new Promise(res => {
@@ -244,33 +244,33 @@ async function editDanmakuWatch(id) {
       max_records_total: Math.max(0, +$("edw-total-cap").value || 0),
     });
     $("ui-body").innerHTML = `
-      <fieldset class="monitor-config-group"><legend>扫描范围</legend>
+      <fieldset class="monitor-config-group"><legend>Scan range</legend>
         <div class="row">
-          <div><label class="field" for="edw-start">视频内起点(秒)</label><input id="edw-start" type="number" min="0" step="0.1" value="${(item.time_start_ms || 0) / 1000}"></div>
-          <div><label class="field" for="edw-end">视频内终点(秒)</label><input id="edw-end" type="number" min="0" step="0.1" value="${(item.time_end_ms || 0) / 1000}"></div>
-          ${showProbe ? `<div><label class="field" for="edw-probe">时间轴扫描步长</label><select id="edw-probe">${probeOptions}</select></div>` : ""}
-          <div><label class="field" for="edw-interval">检查频率</label><select id="edw-interval">${intervalOptions}</select></div>
+          <div><label class="field" for="edw-start">In-video start (sec)</label><input id="edw-start" type="number" min="0" step="0.1" value="${(item.time_start_ms || 0) / 1000}"></div>
+          <div><label class="field" for="edw-end">In-video end (sec)</label><input id="edw-end" type="number" min="0" step="0.1" value="${(item.time_end_ms || 0) / 1000}"></div>
+          ${showProbe ? `<div><label class="field" for="edw-probe">Timeline scan step size</label><select id="edw-probe">${probeOptions}</select></div>` : ""}
+          <div><label class="field" for="edw-interval">Check frequency</label><select id="edw-interval">${intervalOptions}</select></div>
         </div>
       </fieldset>
-      <fieldset class="monitor-config-group"><legend>${isUserKind ? "账号模式与容量" : "抓取深度与容量"}</legend>
+      <fieldset class="monitor-config-group"><legend>${isUserKind ? "Account mode & capacity" : "Fetch depth & capacity"}</legend>
         <div class="row">
-          ${isUserKind ? `<div><label class="field" for="edw-recent">近期作品数</label><select id="edw-recent">${recentOptions}</select></div>
-          <div><label class="field" for="edw-days">作品时间范围</label><select id="edw-days">${dayOptions}</select></div>` : ""}
-          <div><label class="field" for="edw-depth">${item.mode === "creator" ? "创作中心翻页深度" : "弹幕加载轮次"}</label><select id="edw-depth">${depthOptions}</select></div>
+          ${isUserKind ? `<div><label class="field" for="edw-recent">Recent post count</label><select id="edw-recent">${recentOptions}</select></div>
+          <div><label class="field" for="edw-days">Post Time Range</label><select id="edw-days">${dayOptions}</select></div>` : ""}
+          <div><label class="field" for="edw-depth">${item.mode === "creator" ? "Creator Center pagination depth" : "Danmaku loading rounds"}</label><select id="edw-depth">${depthOptions}</select></div>
         </div>
         <div class="row">
-          <div><label class="field" for="edw-scan-cap">单轮入库上限</label><input id="edw-scan-cap" type="number" min="0" value="${item.max_records_per_scan || 0}"></div>
-          <div><label class="field" for="edw-total-cap">总保留上限</label><input id="edw-total-cap" type="number" min="0" value="${item.max_records_total || 0}"></div>
-          <div><label class="field" for="edw-min-like">最少点赞数</label><input id="edw-min-like" type="number" min="0" value="${item.min_like_count || 0}"></div>
+          <div><label class="field" for="edw-scan-cap">Max items stored per round</label><input id="edw-scan-cap" type="number" min="0" value="${item.max_records_per_scan || 0}"></div>
+          <div><label class="field" for="edw-total-cap">Total retention cap</label><input id="edw-total-cap" type="number" min="0" value="${item.max_records_total || 0}"></div>
+          <div><label class="field" for="edw-min-like">Min likes</label><input id="edw-min-like" type="number" min="0" value="${item.min_like_count || 0}"></div>
         </div>
       </fieldset>
-      <fieldset class="monitor-config-group"><legend>内容过滤</legend>
+      <fieldset class="monitor-config-group"><legend>Content filtering</legend>
         <div class="row">
-          <div><label class="field" for="edw-min-len">最短文本长度</label><input id="edw-min-len" type="number" min="0" max="200" value="${item.min_text_length || 0}"></div>
-          <div><label class="field" for="edw-max-len">最长文本长度</label><input id="edw-max-len" type="number" min="0" max="200" value="${item.max_text_length || 0}"></div>
+          <div><label class="field" for="edw-min-len">Min text length</label><input id="edw-min-len" type="number" min="0" max="200" value="${item.min_text_length || 0}"></div>
+          <div><label class="field" for="edw-max-len">Max text length</label><input id="edw-max-len" type="number" min="0" max="200" value="${item.max_text_length || 0}"></div>
         </div>
-        <div><label class="field" for="edw-include">包含关键词</label><input id="edw-include" value="${esc((item.include_keywords || []).join(","))}" placeholder="逗号分隔，命中任一项才保留"></div>
-        <div><label class="field" for="edw-exclude">排除关键词</label><input id="edw-exclude" value="${esc((item.exclude_keywords || []).join(","))}" placeholder="逗号分隔，命中任一项则丢弃"></div>
+        <div><label class="field" for="edw-include">Contains keywords</label><input id="edw-include" value="${esc((item.include_keywords || []).join(","))}" placeholder="Comma-separated; keep only if any item matches"></div>
+        <div><label class="field" for="edw-exclude">Excluded keywords</label><input id="edw-exclude" value="${esc((item.exclude_keywords || []).join(","))}" placeholder="Comma-separated; discard if any item matches"></div>
       </fieldset>`;
     setupMonitorInterval("edw-interval", item.interval_seconds || 0, true);
     ["edw-interval", "edw-recent", "edw-days", "edw-depth", "edw-probe"].forEach(key => {
@@ -283,24 +283,24 @@ async function editDanmakuWatch(id) {
     ["edw-interval", "edw-recent", "edw-days", "edw-depth", "edw-probe"].forEach(key => {
       const el = $(key); if (el && el._csSync) el._csSync();
     });
-    _uiOpen("编辑弹幕监控", "监控对象保持不变。调整抓取范围、过滤条件和容量上限。", {
-      okText: "保存修改", wide: true, icon: "i-captions",
+    _uiOpen("Edit danmaku monitoring", "The monitor target stays the same. Adjust the scrape scope, filter conditions, and capacity limit.", {
+      okText: "Save changes", wide: true, icon: "i-captions",
       submit: value => api("/api/danmaku-watches/" + id, {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(value),
       }),
     });
   });
   if (value === null) return;
-  toast("弹幕监控配置已更新", "ok"); refreshDanmakuWatches(); refreshDanmaku();
+  toast("Danmaku monitoring configuration updated", "ok"); refreshDanmakuWatches(); refreshDanmaku();
 }
 async function scanDanmakuWatch(id) {
   const btn = evtBtn();
-  toast("抓取中…正在加载视频弹幕", "info", 7000);
-  await withBusy(btn, "抓取中", async () => {
+  toast("Fetching… loading video danmaku", "info", 7000);
+  await withBusy(btn, "Fetching", async () => {
     try {
       const result = await api("/api/danmaku-watches/" + id + "/scan-now", { method: "POST" });
-      toast("弹幕抓取完成,新增 " + (result.new_danmaku ?? 0) + " 条", "ok");
-    } catch (e) { toast("抓取失败:" + e.message, "err"); }
+      toast("Danmaku scraping completed, added " + (result.new_danmaku ?? 0) + " items", "ok");
+    } catch (e) { toast("Fetch failed:" + e.message, "err"); }
   });
   refreshDanmakuWatches(); refreshDanmaku();
 }
@@ -311,16 +311,16 @@ async function toggleDanmakuWatch(id, on) {
       body: JSON.stringify({ enabled: on }),
     });
     refreshDanmakuWatches();
-  } catch (e) { toast("操作失败:" + e.message, "err"); }
+  } catch (e) { toast("Operation failed:" + e.message, "err"); }
 }
 async function delDanmakuWatch(id) {
-  if (!await uiConfirm({ title: "删除弹幕监控", message: "仅删除该监控配置，已抓取的弹幕记录会保留，并标注原任务已删除。",
-                         okText: "删除", danger: true })) return;
+  if (!await uiConfirm({ title: "Delete danmaku monitor", message: "Delete only this monitoring config; captured danmaku records will be kept and marked as from a deleted task.",
+                         okText: "Delete", danger: true })) return;
   try {
     await api("/api/danmaku-watches/" + id + "?with_records=false", { method: "DELETE" });
     selDanmakuWatch.delete(id);
-    toast("监控已删除，弹幕记录已保留", "ok"); await refreshDanmakuWatches(); await refreshDanmaku(true);
-  } catch (e) { toast("删除失败:" + e.message, "err"); }
+    toast("Monitor deleted, danmaku records retained", "ok"); await refreshDanmakuWatches(); await refreshDanmaku(true);
+  } catch (e) { toast("Failed to delete:" + e.message, "err"); }
 }
 function danmakuTime(ms) {
   const value = Math.max(0, Math.floor(ms || 0));
@@ -351,7 +351,7 @@ function renderDanmakuPager(meta) {
     $("danmaku-page-input").value = String(page);
     $("danmaku-page-input").max = String(pages);
   }
-  $("danmaku-page-info").textContent = "第 " + page + " / " + pages + " 页 · 共 " + fmtNum(total) + " 条";
+  $("danmaku-page-info").textContent = "No. " + page + " / " + pages + " Page · of " + fmtNum(total) + " items";
   if ($("danmaku-first")) $("danmaku-first").disabled = page <= 1;
   $("danmaku-prev").disabled = page <= 1;
   $("danmaku-next").disabled = page >= pages;
@@ -391,18 +391,18 @@ async function refreshDanmaku(resetPage = false) {
   const rows = Array.isArray(meta.items) ? meta.items : [];
   cacheWatchRecordSources("danmaku", meta, rows);
   if ($("danmaku-filter-count")) {
-    $("danmaku-filter-count").textContent = `显示 ${rows.length} / ${Number(meta.total || rows.length)}`;
+    $("danmaku-filter-count").textContent = `Show ${rows.length} / ${Number(meta.total || rows.length)}`;
   }
   $("danmaku-table").innerHTML = rows.map(r => '<tr>' +
     '<td class="watch-record-main"><div class="watch-record-text">' + esc(r.text || "") + "</div>" + watchRecordSourceMarkup("danmaku", r) + "</td>" +
-    '<td class="mut watch-record-user" data-label="用户" title="' + esc(r.user_id || "") + '">' +
-      esc(r.user_nickname || (r.user_id ? "用户 ID " + r.user_id : "用户")) + "</td>" +
-    '<td class="num watch-record-point" data-label="视频内时间"><code>' + danmakuTime(r.video_time_ms) + "</code></td>" +
-    '<td class="watch-record-channel" data-label="获取渠道">' + (r.source === "creator" ? "创作中心" : r.source === "public" ? "播放页" : "未记录") + "</td>" +
+    '<td class="mut watch-record-user" data-label="Users" title="' + esc(r.user_id || "") + '">' +
+      esc(r.user_nickname || (r.user_id ? "User ID " + r.user_id : "Users")) + "</td>" +
+    '<td class="num watch-record-point" data-label="In-video time"><code>' + danmakuTime(r.video_time_ms) + "</code></td>" +
+    '<td class="watch-record-channel" data-label="Acquisition channel">' + (r.source === "creator" ? "Creator Center" : r.source === "public" ? "Play page" : "Not recorded") + "</td>" +
     '<td class="watch-record-time">' + watchRecordTimeMarkup("danmaku", r) + "</td>" +
-    '<td class="acttd watch-record-actions"><button class="ghost sm danger" onclick="deleteDanmaku(' + r.id + ')" aria-label="删除这条弹幕">' +
-      ic("i-trash") + "删除</button></td></tr>").join("") ||
-    empty(6, "暂无弹幕", "i-msg", "添加弹幕监控后，带视频时间点的弹幕会显示在这里");
+    '<td class="acttd watch-record-actions"><button class="ghost sm danger" onclick="deleteDanmaku(' + r.id + ')" aria-label="Delete this danmaku">' +
+      ic("i-trash") + "Delete</button></td></tr>").join("") ||
+    empty(6, "No danmaku", "i-msg", "After adding a danmaku monitor, danmaku with video timestamps will appear here");
   renderDanmakuPager(meta);
 }
 function danmakuPageCount() {
@@ -440,43 +440,43 @@ function setDanmakuPageSize() {
   refreshDanmaku();
 }
 async function deleteDanmaku(id) {
-  if (!await uiConfirm({ title: "删除弹幕记录", message: "确认删除这条弹幕记录吗？", okText: "删除", danger: true })) return;
-  try { await api("/api/danmaku/" + id, { method: "DELETE" }); toast("弹幕记录已删除", "ok"); refreshDanmaku(); }
-  catch (e) { toast("删除失败:" + e.message, "err"); }
+  if (!await uiConfirm({ title: "Delete danmaku records", message: "Are you sure you want to delete this bullet comment record?", okText: "Delete", danger: true })) return;
+  try { await api("/api/danmaku/" + id, { method: "DELETE" }); toast("Danmaku record deleted", "ok"); refreshDanmaku(); }
+  catch (e) { toast("Failed to delete:" + e.message, "err"); }
 }
 async function clearDanmaku() {
-  if (!await uiConfirm({ title: "清空弹幕", message: "清空所有弹幕记录?",
-                         okText: "清空", danger: true })) return;
+  if (!await uiConfirm({ title: "Clear Danmaku", message: "Clear all danmaku records?",
+                         okText: "Clear All", danger: true })) return;
   try {
     const result = await api("/api/danmaku?platform=" + encodeURIComponent(PLATFORM), { method: "DELETE" });
-    toast("已清空 " + result.deleted + " 条弹幕", "ok");
+    toast("Cleared " + result.deleted + " danmaku comments", "ok");
     refreshDanmaku(); refreshDanmakuWatches();
-  } catch (e) { toast("清空失败:" + e.message, "err"); }
+  } catch (e) { toast("Failed to clear:" + e.message, "err"); }
 }
 
-// ─── 评论监控(独立) ───
-const SRC = { public: "公开", creator: "创作中心" };
+// ─── Comment monitoring (standalone) ───
+const SRC = { public: "Public", creator: "Creator Center" };
 async function addWatch() {
   const btn = evtBtn() || document.querySelector('button[onclick="addWatch()"]');
   if (btn?.disabled) return;
-  await withBusy(btn, "识别中", async () => {
+  await withBusy(btn, "Detecting", async () => {
   const normalizedTarget = await normalizeWatchTarget(null, { quiet: true, toastErrors: true });
   if (normalizedTarget === null) return;
   const url_or_id = $("w-url").value.trim();
-  if (!url_or_id) { toast("请粘贴作品链接 / 账号主页 / ID", "err"); return; }
+  if (!url_or_id) { toast("Please paste a post link / account profile / ID", "err"); return; }
   const kind = $("w-kind").value;
   const mode = PLATFORM === "douyin" && kind !== "video" ? $("w-mode").value : "public";
   if (mode === "creator" && !$("w-acc").value) {
-    toast("创作中心模式必须选择一个已完成创作者登录的抖音账号", "err"); return;
+    toast("Creator Center mode requires a Douyin account that has completed creator login", "err"); return;
   }
   if (WATCH_ACCOUNT_REQUIRED.includes(PLATFORM) && !$("w-acc").value) {
-    const platformName = PF_NAME[PLATFORM] || "当前平台";
+    const platformName = PF_NAME[PLATFORM] || "Current platform";
     const available = ACCOUNTS.filter(a => a.status === "active" && (a.has_storage || a.has_creator));
-    if (!available.length) { toast("请先在「账号矩阵」里完成" + platformName + "登录", "err"); switchTab("accounts"); return; }
-    toast(platformName + "评论监控必须选择一个已登录账号", "err"); return;
+    if (!available.length) { toast("Please complete this in \"Account Matrix\" first" + platformName + "Log in", "err"); switchTab("accounts"); return; }
+    toast(platformName + "Comment monitoring requires a logged-in account", "err"); return;
   }
-  $("w-msg").textContent = "解析中…";
-  await withBusy(btn, "解析中", async () => {
+  $("w-msg").textContent = "Parsing…";
+  await withBusy(btn, "Parsing", async () => {
     try {
       await api("/api/comment-watches", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -495,9 +495,9 @@ async function addWatch() {
       ["w-url", "w-alias"].forEach(id => $(id).value = "");
       setMetaValue("w-group", ""); setMetaValue("w-tags", "");
       resetWatchTargetState();
-      $("w-msg").textContent = "已添加 ✓"; toast("已开始监控评论", "ok");
+      $("w-msg").textContent = "Added ✓"; toast("Started monitoring comments", "ok");
       globalThis.CreatorHubWorkbench?.completed?.("comments");
-    } catch (e) { $("w-msg").textContent = "失败: " + e.message; toast("添加失败:" + e.message, "err"); }
+    } catch (e) { $("w-msg").textContent = "Failed: " + e.message; toast("Add failed:" + e.message, "err"); }
   });
   refreshWatches();
   });
@@ -540,14 +540,14 @@ function updateWatchSelBar() {
   const countEl = $("watch-selcount"), bar = $("watch-selbar");
   if (countEl) {
     countEl.textContent = (n && selectedInView !== n)
-      ? `已选 ${n} 项（当前视图 ${selectedInView} 项）`
-      : `已选 ${n} 项`;
+      ? `Selected ${n}  items (current view ${selectedInView}  items)`
+      : `Selected ${n} items`;
   }
   if (bar) bar.style.display = n ? "inline-flex" : "none";
   const barWrap = bar?.closest?.(".wb-bulk-bar");
   if (barWrap) barWrap.hidden = !n;
   const btn = $("watch-selall-btn");
-  if (btn) { btn.textContent = allSel ? "取消全选" : "全选"; btn.disabled = ids.length === 0; }
+  if (btn) { btn.textContent = allSel ? "Deselect all" : "Select all"; btn.disabled = ids.length === 0; }
   const sa = $("watch-selall");
   if (sa) { sa.checked = allSel; sa.indeterminate = selectedInView > 0 && !allSel; sa.disabled = ids.length === 0; }
 }
@@ -556,45 +556,45 @@ async function watchBatchDelete() {
   const ids = [...selWatch];
   const btn = evtBtn();
   if (!await uiConfirm({
-    title: "批量删除评论监控",
-    message: `确认删除选中的 ${ids.length} 个评论监控配置吗？已抓取的评论记录会保留，并标注原任务已删除。`,
-    okText: "删除",
+    title: "Bulk delete comment monitoring",
+    message: `Are you sure you want to delete the selected $?{ids.length}  comment monitoring configurations? Fetched comment records will be kept and marked that the original task has been deleted.`,
+    okText: "Delete",
     danger: true,
   })) return;
-  await withBusy(btn, "删除中", async () => {
+  await withBusy(btn, "Deleting…", async () => {
     try {
       const r = await api("/api/comment-watches/batch-delete", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids, with_comments: false }),
       });
-      toast(`已删除 ${r.deleted || 0} 个评论监控，评论记录已保留`, "ok");
+      toast(`Deleted ${r.deleted || 0}  comment monitors; comment records kept`, "ok");
       selWatch.clear();
       await refreshWatches();
       await refreshComments(true);
-    } catch (e) { toast("批量删除失败:" + e.message, "err"); }
+    } catch (e) { toast("Bulk delete failed:" + e.message, "err"); }
   });
 }
 function watchRow(w) {
   const base = esc(watchBaseName(w));
   const isNotePlatform = w.platform === "xhs" || w.platform === "rednote";
-  const kindLabel = w.kind === "video" ? (isNotePlatform ? "笔记" : "视频") : (isNotePlatform ? "创作者" : "账号");
-  const srcLabel = isNotePlatform ? "公开" : (SRC[w.mode] || w.mode);
+  const kindLabel = w.kind === "video" ? (isNotePlatform ? "Note" : "Video") : (isNotePlatform ? "Creator" : "Account");
+  const srcLabel = isNotePlatform ? "Public" : (SRC[w.mode] || w.mode);
   const selected = selWatch.has(w.id);
   return `<tr${selected ? ' class="is-selected"' : ""}>
-    <td class="task-check-cell"><label class="task-selection" title="选择此评论监控"><input type="checkbox" data-id="${w.id}" aria-label="选择评论监控 ${base}" onchange="watchToggleOne(${w.id}, this.checked)"${selected ? " checked" : ""}></label></td>
-    <td><div class="user-cell">${w.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(w.avatar))}" referrerpolicy="no-referrer">` : `<span class="wb-avatar-fallback" style="width:30px;height:30px;flex:0 0 30px;font-size:13px;border-radius:50%" aria-hidden="true">${esc((watchBaseName(w) || "评").slice(0, 1))}</span>`}<div><span title="${base}">${base}</span>${w.alias ? `<div class="alias-line" title="${esc(w.alias)}">${esc(w.alias)}</div>` : ""}</div></div></td>
+    <td class="task-check-cell"><label class="task-selection" title="Select this comment monitor"><input type="checkbox" data-id="${w.id}" aria-label="Select comment monitor ${base}" onchange="watchToggleOne(${w.id}, this.checked)"${selected ? " checked" : ""}></label></td>
+    <td><div class="user-cell">${w.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(w.avatar))}" referrerpolicy="no-referrer">` : `<span class="wb-avatar-fallback" style="width:30px;height:30px;flex:0 0 30px;font-size:13px;border-radius:50%" aria-hidden="true">${esc((watchBaseName(w) || "Comment").slice(0, 1))}</span>`}<div><span title="${base}">${base}</span>${w.alias ? `<div class="alias-line" title="${esc(w.alias)}">${esc(w.alias)}</div>` : ""}</div></div></td>
     <td>${metaChips(w)}</td>
     <td>${kindLabel} · <span class="mut">${srcLabel}</span></td>
-    <td class="num"><button type="button" class="ghost sm monitor-record-link" data-comment-records="${w.id}" onclick="showWatchRecords('comment',${w.id})">查看记录 <span>${fmtNum(w.comment_count || 0)}</span></button></td>
+    <td class="num"><button type="button" class="ghost sm monitor-record-link" data-comment-records="${w.id}" onclick="showWatchRecords('comment',${w.id})">View logs <span>${fmtNum(w.comment_count || 0)}</span></button></td>
     <td class="num">${monitorIntervalText(w.interval_seconds)}
-      ${w.kind === "user" && (w.recent_works || w.recent_days) ? `<div class="mut" style="font-size:11px">${w.recent_works ? `近 ${w.recent_works} 个` : "全局作品数"} · ${w.recent_days ? `${w.recent_days} 天` : "全局天数"}</div>` : ""}</td>
+      ${w.kind === "user" && (w.recent_works || w.recent_days) ? `<div class="mut" style="font-size:11px">${w.recent_works ? `Last ${w.recent_works} ` : "Global content count"} · ${w.recent_days ? `${w.recent_days} days` : "Global days"}</div>` : ""}</td>
     <td class="mut">${w.last_scan_at ? new Date(w.last_scan_at + "Z").toLocaleString() : "—"}${w.last_error ? ` <span class="warn-ic" title="${esc(w.last_error)}">${ic("i-info")}</span>` : ""}${autoRunHint(w.next_auto_run_at)}</td>
-    <td><span class="pill ${w.enabled ? "active" : "paused"}">${w.enabled ? "监控中" : "已暂停"}</span></td>
+    <td><span class="pill ${w.enabled ? "active" : "paused"}">${w.enabled ? "Monitoring" : "Paused"}</span></td>
     <td class="acttd">
-      <button class="ghost sm" onclick="scanWatch(${w.id})">立即抓取</button>
-      <button class="ghost sm" onclick="editWatchMeta(${w.id})">编辑</button>
-      <button class="ghost sm" onclick="toggleWatch(${w.id}, ${!w.enabled})">${w.enabled ? "暂停" : "启用"}</button>
-      <button class="ghost sm danger" onclick="delWatch(${w.id})">${ic("i-trash")}删除</button>
+      <button class="ghost sm" onclick="scanWatch(${w.id})">Fetch Now</button>
+      <button class="ghost sm" onclick="editWatchMeta(${w.id})">Edit</button>
+      <button class="ghost sm" onclick="toggleWatch(${w.id}, ${!w.enabled})">${w.enabled ? "Pause" : "Enable"}</button>
+      <button class="ghost sm danger" onclick="delWatch(${w.id})">${ic("i-trash")}Delete</button>
     </td></tr>`;
 }
 function renderWatchRows() {
@@ -611,9 +611,9 @@ function renderWatchRows() {
     return [watchBaseName(w), w.alias, w.group_name, ...itemTags(w)]
       .join(" ").toLocaleLowerCase().includes(query);
   });
-  if ($("watch-filter-count")) $("watch-filter-count").textContent = `显示 ${rows.length} / ${WATCHES.length}`;
+  if ($("watch-filter-count")) $("watch-filter-count").textContent = `Show ${rows.length} / ${WATCHES.length}`;
   $("watch-table").innerHTML = rows.map(watchRow).join("")
-    || empty(9, "没有匹配的评论监控", "i-msg", WATCHES.length ? "调整分组、标签或搜索条件" : "添加作品或账号，开始收集新评论。", WATCHES.length ? "" : "comments");
+    || empty(9, "No matching comment monitors", "i-msg", WATCHES.length ? "Adjust groups, tags, or search criteria" : "Add posts or accounts to start collecting new comments.", WATCHES.length ? "" : "comments");
   updateWatchSelBar();
 }
 async function refreshWatches() {
@@ -632,23 +632,23 @@ async function editWatchMeta(id) {
     const creatorOnly = canCreator && modeVal === "creator";
     const list = creatorOnly ? allAccounts.filter(a => a.has_creator) : _preferCrawlAccounts(allAccounts);
     const ph = creatorOnly
-      ? (list.length ? "请选择创作者账号(必选)" : "无创作者账号，请先创作者登录")
-      : (item.account_id ? "保持当前绑定" : "不指定账号");
+      ? (list.length ? "Select a creator account (required)" : "No creator account; please log in as a creator first")
+      : (item.account_id ? "Keep current binding" : "No account specified");
     return accOptions(list, ph, { preferCrawler: !creatorOnly });
   };
   const initialMode = canCreator ? (item.mode || "public") : "public";
   const intervalOptions = monitorIntervalOptions(item.interval_seconds || 600);
   const recentOptions = numericSelectOptions(item.recent_works || 0, [
-    [0, "跟随全局设置"], [3, "最近 3 个作品"], [5, "最近 5 个作品"],
-    [10, "最近 10 个作品"], [20, "最近 20 个作品"], [50, "最近 50 个作品"],
+    [0, "Follow global settings"], [3, "Last 3 posts"], [5, "Last 5 posts"],
+    [10, "Last 10 posts"], [20, "Last 20 posts"], [50, "Last 50 posts"],
   ]);
   const dayOptions = numericSelectOptions(item.recent_days || 0, [
-    [0, "跟随全局设置"], [3, "最近 3 天"], [7, "最近 7 天"],
-    [14, "最近 14 天"], [30, "最近 30 天"], [90, "最近 90 天"],
+    [0, "Follow global settings"], [3, "Last 3 days"], [7, "Last 7 days"],
+    [14, "Last 14 days"], [30, "Last 30 days"], [90, "Last 90 days"],
   ]);
   const depthOptions = numericSelectOptions(item.max_scrolls || 0, [
-    [0, "跟随全局设置"], [3, "浅层抓取"], [6, "标准抓取"],
-    [12, "深度抓取"], [20, "最大抓取"],
+    [0, "Follow global settings"], [3, "Shallow crawl"], [6, "Standard scraping"],
+    [12, "Deep scraping"], [20, "Max scrape"],
   ]);
   const value = await new Promise(res => {
     _uiResolve = res; _uiCancelVal = null;
@@ -667,30 +667,30 @@ async function editWatchMeta(id) {
     });
     $("ui-body").innerHTML = `
       <fieldset class="monitor-config-group">
-        <legend>标识与归类</legend>
-        <div><label class="field" for="ew-alias">管理别名</label>
-          <input id="ew-alias" maxlength="60" value="${esc(item.alias || "")}" placeholder="便于快速识别"></div>
+        <legend>Labeling & categorization</legend>
+        <div><label class="field" for="ew-alias">Manage aliases</label>
+          <input id="ew-alias" maxlength="60" value="${esc(item.alias || "")}" placeholder="For quick identification"></div>
         <div class="row">
-          <div><label class="field" for="ew-group">分组</label><input id="ew-group" data-meta-combo="group"></div>
-          <div><label class="field" for="ew-tags">标签</label><input id="ew-tags" data-meta-combo="tags"></div>
+          <div><label class="field" for="ew-group">Group</label><input id="ew-group" data-meta-combo="group"></div>
+          <div><label class="field" for="ew-tags">Tags</label><input id="ew-tags" data-meta-combo="tags"></div>
         </div>
       </fieldset>
       <fieldset class="monitor-config-group">
-        <legend>抓取策略</legend>
+        <legend>Fetch strategy</legend>
         <div class="row">
-          <div><label class="field" for="ew-interval">抓取频率</label>
+          <div><label class="field" for="ew-interval">Fetch frequency</label>
             <select id="ew-interval">${intervalOptions}</select></div>
           ${item.platform === "shipinhao"
             ? ""
-            : `<div><label class="field" for="ew-account">抓取账号</label><select id="ew-account">${buildWatchAccountOptions(initialMode)}</select></div>`}
+            : `<div><label class="field" for="ew-account">Fetch account</label><select id="ew-account">${buildWatchAccountOptions(initialMode)}</select></div>`}
         </div>
-        ${canCreator ? `<div><label class="field" for="ew-mode">评论来源</label>
-          <select id="ew-mode"><option value="public">公开评论区</option><option value="creator">创作中心（仅自有账号）</option></select></div>` : ""}
+        ${canCreator ? `<div><label class="field" for="ew-mode">Comment source</label>
+          <select id="ew-mode"><option value="public">Public comment section</option><option value="creator">Creator Center (own accounts only)</option></select></div>` : ""}
         ${item.kind === "user" ? `<div class="row">
-          <div><label class="field" for="ew-recent">检查近期作品数</label><select id="ew-recent">${recentOptions}</select></div>
-          <div><label class="field" for="ew-days">作品时间范围</label><select id="ew-days">${dayOptions}</select></div>
+          <div><label class="field" for="ew-recent">Check recent post count</label><select id="ew-recent">${recentOptions}</select></div>
+          <div><label class="field" for="ew-days">Post Time Range</label><select id="ew-days">${dayOptions}</select></div>
         </div>` : ""}
-        ${item.platform === "xhs" ? "" : `<div><label class="field" for="ew-depth">评论区抓取深度</label>
+        ${item.platform === "xhs" ? "" : `<div><label class="field" for="ew-depth">Comment section crawl depth</label>
           <select id="ew-depth">${depthOptions}</select></div>`}
       </fieldset>`;
     enhanceMetaControl($("ew-group"), "group"); enhanceMetaControl($("ew-tags"), "tags");
@@ -715,33 +715,33 @@ async function editWatchMeta(id) {
     if ($("ew-depth")) $("ew-depth").value = String(item.max_scrolls || 0);
     ["ew-interval", "ew-account", "ew-mode", "ew-recent", "ew-days", "ew-depth"]
       .forEach(key => { const el = $(key); if (el) enhanceSelect(el); });
-    _uiOpen("编辑评论监控", "监控对象保持不变。更换作品或创作者，请新建评论监控。", {
-      okText: "保存修改", wide: true, icon: "i-msg",
+    _uiOpen("Edit comment monitoring", "The monitor target stays the same. To monitor a different work or creator, please create a new comment monitor.", {
+      okText: "Save changes", wide: true, icon: "i-msg",
       submit: value => api("/api/comment-watches/" + id, {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(value),
       }),
     });
   });
   if (value === null) return;
-  toast("评论监控配置已更新", "ok"); refreshWatches(); refreshComments();
+  toast("Comment monitoring settings updated", "ok"); refreshWatches(); refreshComments();
 }
 async function scanWatch(id) {
   const btn = evtBtn();
-  toast("抓取中…正在拉取评论区", "info", 7000);
-  await withBusy(btn, "抓取中", async () => {
-    try { const r = await api("/api/comment-watches/" + id + "/scan-now", { method: "POST" }); toast(`评论抓取完成,新增 ${r.new_comments ?? 0} 条`, "ok"); }
-    catch (e) { toast("抓取失败:" + e.message, "err"); }
+  toast("Fetching… pulling comment section", "info", 7000);
+  await withBusy(btn, "Fetching", async () => {
+    try { const r = await api("/api/comment-watches/" + id + "/scan-now", { method: "POST" }); toast(`Comment scraping complete, added ${r.new_comments ?? 0} items`, "ok"); }
+    catch (e) { toast("Fetch failed:" + e.message, "err"); }
   });
   refreshWatches(); refreshComments();
 }
-async function toggleWatch(id, on) { try { await api("/api/comment-watches/" + id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: on }) }); refreshWatches(); } catch (e) { toast("操作失败:" + e.message, "err"); } }
+async function toggleWatch(id, on) { try { await api("/api/comment-watches/" + id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: on }) }); refreshWatches(); } catch (e) { toast("Operation failed:" + e.message, "err"); } }
 async function delWatch(id) {
-  if (!await uiConfirm({ title: "删除评论监控", message: "仅删除该监控配置，已抓取的评论记录会保留，并标注原任务已删除。", okText: "删除", danger: true })) return;
+  if (!await uiConfirm({ title: "Delete comment monitor", message: "Delete only this monitoring config; captured comment records will be kept and marked as from a deleted task.", okText: "Delete", danger: true })) return;
   try {
     await api("/api/comment-watches/" + id + "?with_comments=false", { method: "DELETE" });
     selWatch.delete(id);
-    toast("监控已删除，评论记录已保留", "ok"); await refreshWatches(); await refreshComments(true);
-  } catch (e) { toast("删除失败:" + e.message, "err"); }
+    toast("Monitor deleted, comment records retained", "ok"); await refreshWatches(); await refreshComments(true);
+  } catch (e) { toast("Failed to delete:" + e.message, "err"); }
 }
 
 function renderCommentPager(meta) {
@@ -760,7 +760,7 @@ function renderCommentPager(meta) {
     $("comment-page-input").max = String(pages);
   }
   if ($("comment-page-info")) $("comment-page-info").textContent =
-    "第 " + page + " / " + pages + " 页 · 共 " + fmtNum(total) + " 条";
+    "No. " + page + " / " + pages + " Page · of " + fmtNum(total) + " items";
   if ($("comment-first")) $("comment-first").disabled = page <= 1;
   if ($("comment-prev")) $("comment-prev").disabled = page <= 1;
   if ($("comment-next")) $("comment-next").disabled = page >= pages;
@@ -829,31 +829,31 @@ async function refreshComments(resetPage = false) {
   const rows = Array.isArray(meta.items) ? meta.items : [];
   cacheWatchRecordSources("comment", meta, rows);
   if ($("comment-filter-count")) $("comment-filter-count").textContent =
-    `显示 ${rows.length} / ${Number(meta.total || rows.length)}`;
+    `Show ${rows.length} / ${Number(meta.total || rows.length)}`;
   $("comment-table").innerHTML = rows.map(r => {
     return `<tr>
-    <td class="watch-record-check"><label class="watch-record-selection" title="选择这条评论"><input type="checkbox" data-id="${r.id}" aria-label="选择这条评论" onchange="commentToggleOne(${r.id}, this.checked)" ${selComment.has(r.id) ? "checked" : ""}></label></td>
-    <td class="watch-record-main"><div class="watch-record-text">${r.is_reply ? '<span class="mut">回复 · </span>' : ""}${esc(r.text || "")}</div>${watchRecordSourceMarkup("comment", r)}</td>
-    <td class="mut comment-user watch-record-user" data-label="用户"><div>${esc(r.user_nickname || "")}${r.ip_label ? ` · ${esc(r.ip_label)}` : ""}</div>${r.user_sec_uid ? `<div class="comment-user-sec" title="${esc(r.user_sec_uid)}">sec_uid: ${esc(r.user_sec_uid)}</div>` : ""}</td>
-    <td class="mut num watch-record-likes" data-label="赞">${fmtNum(r.like_count)}</td>
+    <td class="watch-record-check"><label class="watch-record-selection" title="Select this comment"><input type="checkbox" data-id="${r.id}" aria-label="Select this comment" onchange="commentToggleOne(${r.id}, this.checked)" ${selComment.has(r.id) ? "checked" : ""}></label></td>
+    <td class="watch-record-main"><div class="watch-record-text">${r.is_reply ? '<span class="mut">Reply · </span>' : ""}${esc(r.text || "")}</div>${watchRecordSourceMarkup("comment", r)}</td>
+    <td class="mut comment-user watch-record-user" data-label="Users"><div>${esc(r.user_nickname || "")}${r.ip_label ? ` · ${esc(r.ip_label)}` : ""}</div>${r.user_sec_uid ? `<div class="comment-user-sec" title="${esc(r.user_sec_uid)}">sec_uid: ${esc(r.user_sec_uid)}</div>` : ""}</td>
+    <td class="mut num watch-record-likes" data-label="Likes">${fmtNum(r.like_count)}</td>
     <td class="watch-record-time">${watchRecordTimeMarkup("comment", r)}</td>
-    <td class="acttd watch-record-actions"><button class="ghost sm danger" onclick="delComment(${r.id})">${ic("i-trash")}删除</button></td>
+    <td class="acttd watch-record-actions"><button class="ghost sm danger" onclick="delComment(${r.id})">${ic("i-trash")}Delete</button></td>
   </tr>`;
-  }).join("") || empty(6, "暂无评论", "i-msg", "添加评论监控后,抓到的新评论会显示在这里,并可推送通知");
+  }).join("") || empty(6, "No comments", "i-msg", "After adding a comment monitor, newly captured comments will appear here and can trigger notifications");
   updateCommentSelBar(); renderCommentPager(meta);
 }
 async function delComment(id) {
-  if (!await uiConfirm({ title: "删除评论记录", message: "确认删除这条评论记录吗？", okText: "删除", danger: true })) return;
-  try { await api("/api/comments/" + id, { method: "DELETE" }); toast("评论记录已删除", "ok"); selComment.delete(id); refreshComments(); }
-  catch (e) { toast("删除失败:" + e.message, "err"); }
+  if (!await uiConfirm({ title: "Delete comment record", message: "Are you sure you want to delete this comment record?", okText: "Delete", danger: true })) return;
+  try { await api("/api/comments/" + id, { method: "DELETE" }); toast("Comment history deleted", "ok"); selComment.delete(id); refreshComments(); }
+  catch (e) { toast("Failed to delete:" + e.message, "err"); }
 }
 async function clearComments() {
-  if (!await uiConfirm({ title: "清空评论", message: "清空所有评论记录?", okText: "清空", danger: true })) return;
-  try { const r = await api("/api/comments", { method: "DELETE" }); toast(`已清空 ${r.deleted} 条评论`, "ok"); refreshComments(); }
-  catch (e) { toast("清空失败:" + e.message, "err"); }
+  if (!await uiConfirm({ title: "Clear Comments", message: "Clear all comment records?", okText: "Clear All", danger: true })) return;
+  try { const r = await api("/api/comments", { method: "DELETE" }); toast(`Cleared ${r.deleted}  comments`, "ok"); refreshComments(); }
+  catch (e) { toast("Failed to clear:" + e.message, "err"); }
 }
 
-// ─── 预览 lightbox(图集左右翻动)───
+// ─── Preview lightbox (swipe left/right for gallery)───
 let PV_N = 0, PV_I = 0, PV_REQ = 0;
 function _pvRender(d) {
   const box = $("pv-media"), cap = $("pv-cap");
@@ -872,21 +872,21 @@ function _pvRender(d) {
         return;
       }
       const reason = d.local_url && vid && vid.url
-        ? "本地文件和原始链接均不可用"
-        : (d.local_url ? "请检查本地文件是否完整" : "原始视频链接可能已失效");
-      box.innerHTML = `<div class="pv-loading">视频加载失败,${reason}</div>`;
+        ? "Neither local file nor original link is available"
+        : (d.local_url ? "Please check that the local file is complete" : "The original video link may have expired");
+      box.innerHTML = `<div class="pv-loading">Failed to load video,${reason}</div>`;
     });
   } else {
     const imgs = (d.medias || []).filter(m => m.kind === "image");
     const list = imgs.length ? imgs : (d.cover_url ? [{ url: d.cover_url }] : []);
     if (!list.length) {
-      box.innerHTML = `<div class="pv-loading">暂无可预览的媒体</div>`;
+      box.innerHTML = `<div class="pv-loading">No media to preview</div>`;
     } else {
       PV_N = list.length; PV_I = 0;
       const slides = list.map(m => `<div class="pv-slide"><img src="${esc(safeMediaUrl(m.url))}" referrerpolicy="no-referrer" alt=""></div>`).join("");
       const nav = PV_N > 1 ? `
-        <button class="pv-arrow left" id="pv-prev" onclick="pvNav(-1)" aria-label="上一张">${ic("i-prev")}</button>
-        <button class="pv-arrow right" id="pv-next" onclick="pvNav(1)" aria-label="下一张">${ic("i-next")}</button>
+        <button class="pv-arrow left" id="pv-prev" onclick="pvNav(-1)" aria-label="Previous image">${ic("i-prev")}</button>
+        <button class="pv-arrow right" id="pv-next" onclick="pvNav(1)" aria-label="Next image">${ic("i-next")}</button>
         <div class="pv-counter" id="pv-counter"></div>` : "";
       box.innerHTML = `<div class="pv-carousel"><div class="pv-track" id="pv-track">${slides}</div>${nav}</div>`;
       _pvBindSwipe();
@@ -899,7 +899,7 @@ async function _pvOpen(fetcher, startIdx) {
   const ov = $("preview"), box = $("pv-media");
   const req = ++PV_REQ;
   PV_N = 0; PV_I = 0;
-  box.innerHTML = `<div class="pv-loading">加载中…</div>`; $("pv-cap").textContent = "";
+  box.innerHTML = `<div class="pv-loading">Loading…</div>`; $("pv-cap").textContent = "";
   ov.style.display = "flex";
   modalOpened(ov);
   setTimeout(() => ov.querySelector(".pv-close").focus(), 0);
@@ -910,7 +910,7 @@ async function _pvOpen(fetcher, startIdx) {
     if (startIdx && PV_N > 1) { PV_I = Math.max(0, Math.min(startIdx, PV_N - 1)); pvUpdate(); }
   }
   catch (e) {
-    if (req === PV_REQ) box.innerHTML = `<div class="pv-loading">预览失败:${esc(e.message)}</div>`;
+    if (req === PV_REQ) box.innerHTML = `<div class="pv-loading">Preview failed: ${esc(e.message)}</div>`;
   }
 }
 function openPreview(id, startIdx) {
@@ -923,21 +923,21 @@ async function openPubComments(accId, noteId, tok, src) {
   const ov = $("preview"), box = $("pv-media"), cap = $("pv-cap");
   const req = ++PV_REQ;
   PV_N = 0; PV_I = 0;
-  box.innerHTML = `<div class="pv-loading">加载评论…</div>`; cap.textContent = ""; ov.style.display = "flex";
+  box.innerHTML = `<div class="pv-loading">Loading comments…</div>`; cap.textContent = ""; ov.style.display = "flex";
   modalOpened(ov);
   setTimeout(() => ov.querySelector(".pv-close").focus(), 0);
   try {
     const d = await api(`/api/publish/note-comments?account_id=${accId}&note_id=${encodeURIComponent(noteId)}&xsec_token=${encodeURIComponent(tok || "")}&xsec_source=${encodeURIComponent(src || "")}`);
     if (req !== PV_REQ) return;
-    cap.textContent = `共 ${d.total} 条评论` + (d.has_more ? "(仅首页)" : "");
+    cap.textContent = `Total ${d.total}  comments` + (d.has_more ? "(Home page only)" : "");
     box.innerHTML = `<div class="cmt-wrap">` + ((d.comments || []).map(c => `
       <div class="cmt-item">
-        <div class="cmt-head"><b>${esc(c.user_nickname || "用户")}</b><span class="like">${ic("i-heart")}${fmtNum(c.like_count)}</span></div>
+        <div class="cmt-head"><b>${esc(c.user_nickname || "Users")}</b><span class="like">${ic("i-heart")}${fmtNum(c.like_count)}</span></div>
         <div class="cmt-text">${c.is_reply ? '<span class="mut">↳ </span>' : ""}${esc(c.text || "")}</div>
         <div class="cmt-time">${fmtTime(c.create_time)}</div>
-      </div>`).join("") || `<div class="pv-loading">暂无评论</div>`) + `</div>`;
+      </div>`).join("") || `<div class="pv-loading">No comments</div>`) + `</div>`;
   } catch (e) {
-    if (req === PV_REQ) box.innerHTML = `<div class="pv-loading">加载失败:${esc(e.message)}</div>`;
+    if (req === PV_REQ) box.innerHTML = `<div class="pv-loading">Failed to load: ${esc(e.message)}</div>`;
   }
 }
 function pvUpdate() {
@@ -982,7 +982,7 @@ document.addEventListener("keydown", e => {
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     return;
   }
-  if (modal === $("uimodal")) return; // 通用模态由 _uiKey 处理确认与取消
+  if (modal === $("uimodal")) return; // Generic modal handles confirm/cancel via _uiKey
   if (e.key === "Escape") {
     e.preventDefault();
     if (modal === $("repost")) hideRepost();

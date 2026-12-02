@@ -1,5 +1,5 @@
-// 10-channels-bridge.js — 微信视频号本地通道引导、系统代理与证书安装及桌面微信控制。
-// ─── 视频号本机微信通道可视化配置 ───
+// 10-channels-bridge.js — WeChat Channels local channel setup, system proxy & certificate installation, and desktop WeChat control.
+// ─── Visual configuration for the Channels local WeChat channel ───
 function openChannelsProtocolSettings() {
   switchTab("settings");
   globalThis.CreatorHubWorkbench?.showSection?.("settings", "channels");
@@ -70,8 +70,8 @@ const CreatorHubChannelsProtocol = (() => {
       applyConfigToForm(data, false);
       renderStatus(data);
       if (wasWaiting && nowReady > 0) {
-        setMsg("已自动检测到微信桥接页面接入 ✓ 现在可直接使用搜索、主页采集、二级评论与视频解密", "success");
-        toast("微信视频号通道已自动连通 ✓", "ok");
+        setMsg("Automatically detected WeChat bridge page connection ✓ Search, profile scraping, second-level comments, and video decryption are now ready to use", "success");
+        toast("WeChat Channels channel connected automatically ✓", "ok");
         globalThis.CreatorHubTransportMatrix?.load?.();
       }
     } catch {
@@ -129,18 +129,18 @@ const CreatorHubChannelsProtocol = (() => {
     if (!box) return;
     const c = caps || {};
     const items = [
-      ["account_works", "本账号作品同步"],
-      ["keyword_search", "关键词搜索"],
-      ["creator_works", "任意创作者主页"],
-      ["full_comment_threads", "全量二级评论"],
-      ["encrypted_video_decode", "WxIsaac64 视频解密"],
-      ["share_preview", "公开分享预览"],
+      ["account_works", "Content sync for this account"],
+      ["keyword_search", "Keyword search"],
+      ["creator_works", "Any creator profile"],
+      ["full_comment_threads", "All second-level comments"],
+      ["encrypted_video_decode", "WxIsaac64 video decryption"],
+      ["share_preview", "Public share preview"],
     ];
     box.innerHTML = items.map(([key, label]) => {
       const ok = !!c[key];
       const cls = ok ? "done" : "skipped";
       const suffix = !ok && readMode === "browser" && ["keyword_search", "creator_works", "full_comment_threads"].includes(key)
-        ? " · 浏览器模式禁用"
+        ? " · Browser mode disabled"
         : "";
       return `<span class="pill ${cls} bare">${esc(label)}${esc(suffix)}</span>`;
     }).join("");
@@ -164,23 +164,23 @@ const CreatorHubChannelsProtocol = (() => {
           ? rawCaps.map(x => String(x || "").trim()).filter(Boolean)
           : Object.entries(rawCaps || {}).filter(([, v]) => !!v).map(([k]) => k);
         const cleanProbeUrl = cleanFinderUrl(probe.url || "https://channels.weixin.qq.com/web/pages/");
-        box.innerHTML = `<b>握手成功 · 内置微信视频号代理已就绪</b>`
-          + `<div>页面：<code>${esc(cleanProbeUrl)}</code>`
-          + (probe.title ? ` · 标题：<b>${esc(probe.title)}</b>` : "")
-          + ` · 已连接页面数：<b>${Number(probe.connected_pages || 1)}</b></div>`
-          + (capList.length ? `<div>已挂载服务：<code>${esc(capList.join(" / "))}</code></div>` : "");
+        box.innerHTML = `<b>Handshake successful · Built-in WeChat Channels proxy ready</b>`
+          + `<div>Page:<code>${esc(cleanProbeUrl)}</code>`
+          + (probe.title ? ` · Title:<b>${esc(probe.title)}</b>` : "")
+          + ` · Connected pages:<b>${Number(probe.connected_pages || 1)}</b></div>`
+          + (capList.length ? `<div>Mounted services:<code>${esc(capList.join(" / "))}</code></div>` : "");
         return;
       }
       const env = probe.environment || {};
       const methods = Array.isArray(probe.service?.capabilities) ? probe.service.capabilities : [];
-      box.innerHTML = `<b>握手成功 · 微信原生视频号页面就绪</b>`
-        + `<div>页面：<code>${esc((env.host || "channels.weixin.qq.com") + (env.path || ""))}</code>`
-        + ` · WeixinJSBridge：<b>${env.nativeBridge ? "可用" : "缺失"}</b>`
-        + ` · 微信 UA：<b>${env.wechatUA ? "匹配" : "不匹配"}</b></div>`
-        + (methods.length ? `<div>已挂载服务：<code>${esc(methods.join(" / "))}</code></div>` : "");
+      box.innerHTML = `<b>Handshake successful · WeChat native Channels page ready</b>`
+        + `<div>Page:<code>${esc((env.host || "channels.weixin.qq.com") + (env.path || ""))}</code>`
+        + ` · WeixinJSBridge：<b>${env.nativeBridge ? "Available" : "Missing"}</b>`
+        + ` · WeChat UA:<b>${env.wechatUA ? "Match" : "No match"}</b></div>`
+        + (methods.length ? `<div>Mounted services:<code>${esc(methods.join(" / "))}</code></div>` : "");
     } else {
       box.dataset.state = "error";
-      box.innerHTML = `<b>通道未就绪</b><div>${esc(probe.error || "无法连接本地微信 Finder 通道")}</div>`;
+      box.innerHTML = `<b>Channel not ready</b><div>${esc(probe.error || "Cannot connect to local WeChat Finder channel")}</div>`;
     }
   }
 
@@ -189,13 +189,13 @@ const CreatorHubChannelsProtocol = (() => {
     if (!box) return;
     const list = Array.isArray(procs) ? procs : [];
     if (!list.length) {
-      box.innerHTML = '<span class="field-help" style="margin:0">当前未检测到运行中的桌面微信（Weixin.exe / WeChat.exe / WeChatAppEx.exe）进程。</span>';
+      box.innerHTML = '<span class="field-help" style="margin:0">No running desktop WeChat (Weixin.exe / WeChat.exe / WeChatAppEx.exe) process detected.</span>';
       return;
     }
     const preview = list.slice(0, 12).map(p =>
       `<span class="pill bare">${esc(p.name)} · PID ${Number(p.pid)}</span>`
     ).join("");
-    const extra = list.length > 12 ? `<span class="field-help" style="margin:0">等共 ${list.length} 个微信相关进程</span>` : "";
+    const extra = list.length > 12 ? `<span class="field-help" style="margin:0">etc., $ in total{list.length}  WeChat-related processes</span>` : "";
     box.innerHTML = preview + extra;
   }
 
@@ -220,46 +220,46 @@ const CreatorHubChannelsProtocol = (() => {
     if (badge) {
       if (!running) {
         badge.className = "pill skipped";
-        badge.textContent = "未启动";
+        badge.textContent = "Not started";
       } else if (readyPages > 0) {
         badge.className = "pill done";
-        badge.textContent = "运行中 · 页面就绪";
+        badge.textContent = "Running · Page ready";
       } else if (connectedPages > 0) {
         badge.className = "pill pending";
-        badge.textContent = "运行中 · 加载中";
+        badge.textContent = "Running · Loading";
       } else {
         badge.className = "pill pending";
-        badge.textContent = "运行中 · 待开微信";
+        badge.textContent = "Running · Awaiting WeChat";
       }
     }
     if (statusText) {
       if (running) {
         const sysProxy = proxy.system_proxy || {};
         const sysLabel = proxy.system_proxy_managed && sysProxy.proxy_enable
-          ? `WinINet 系统代理已指向 ${sysProxy.proxy_server || ("127.0.0.1:" + (proxy.proxy_port || 2023))}`
-          : "系统代理未托管（手动模式）";
+          ? `WinINet system proxy now points to ${sysProxy.proxy_server || ("127.0.0.1:" + (proxy.proxy_port || 2023))}`
+          : "System proxy not managed (manual mode)";
         const upProxy = proxy.upstream_proxy || {};
         const upLabel = upProxy.enabled && upProxy.server
-          ? ` · 链式上游 ${upProxy.server}`
+          ? ` · Chained upstream ${upProxy.server}`
           : "";
         const connLabel = readyPages > 0
-          ? `已就绪 ${readyPages} 个视频号页面`
-          : (connectedPages > 0 ? `已接入 ${connectedPages} 页，等待模块加载` : "请在微信内打开桥接链接或视频号网页");
-        statusText.textContent = `监听 127.0.0.1:${proxy.proxy_port || 2023} · ${sysLabel}${upLabel} · ${connLabel} · 已转发 ${Number(proxy.commands_forwarded || 0)} 条请求`;
+          ? `$ is ready{readyPages}  Channels pages`
+          : (connectedPages > 0 ? `Connected ${connectedPages} page, waiting for module to load` : "Open the bridge link or WeChat Channels page in WeChat");
+        statusText.textContent = `Listening on 127.0.0.1:${proxy.proxy_port || 2023} · ${sysLabel}${upLabel} · ${connLabel} · Reposted ${Number(proxy.commands_forwarded || 0)}  requests`;
       } else if (proxy.system_proxy?.low_integrity) {
-        statusText.textContent = "检测到后端处于 Windows 低完整性级别（Low IL），无法自动改写系统代理；建议用外部 Python 启动 uvicorn，或取消勾选下方开关后手动将系统代理指向 127.0.0.1:" + (proxy.proxy_port || 2023) + "。";
+        statusText.textContent = "Detected that the backend is running at Windows Low Integrity Level (Low IL) and cannot automatically rewrite the system proxy; it is recommended to launch uvicorn with an external Python, or uncheck the toggle below and manually point the system proxy to 127.0.0.1:" + (proxy.proxy_port || 2023) + "。";
       } else {
-        statusText.textContent = "仅拦截 channels.weixin.qq.com，其余网站流量原样加密直通（自动链式复用原本地代理），停止或退出软件时自动恢复系统代理。";
+        statusText.textContent = "Only intercepts channels.weixin.qq.com; all other site traffic passes through encrypted as-is (automatically chained to reuse the original local proxy). The system proxy is restored automatically when the software stops or exits.";
       }
     }
     if (startBtn) {
       startBtn.disabled = running;
       if (!running) {
-        startBtn.innerHTML = '<svg aria-hidden="true"><use href="#i-play"/></svg>一键连接本机微信';
+        startBtn.innerHTML = '<svg aria-hidden="true"><use href="#i-play"/></svg>One-click connect to local WeChat';
       } else if (readyPages > 0) {
-        startBtn.innerHTML = '<svg aria-hidden="true"><use href="#i-check"/></svg>已连通（重启自动恢复）';
+        startBtn.innerHTML = '<svg aria-hidden="true"><use href="#i-check"/></svg>Connected (auto-restores after restart)';
       } else {
-        startBtn.innerHTML = '<svg aria-hidden="true"><use href="#i-refresh"/></svg>正在自动等待微信接入…';
+        startBtn.innerHTML = '<svg aria-hidden="true"><use href="#i-refresh"/></svg>Auto-waiting for WeChat to connect…';
       }
     }
     if (stopBtn) {
@@ -270,20 +270,20 @@ const CreatorHubChannelsProtocol = (() => {
     if (caBadge) {
       if (caTrusted) {
         caBadge.className = "pill done";
-        caBadge.textContent = "根证书已受信任";
+        caBadge.textContent = "Root certificate is trusted";
       } else if (ca.exists) {
         caBadge.className = "pill pending";
-        caBadge.textContent = "证书已生成 · 未信任";
+        caBadge.textContent = "Certificate generated · Not trusted";
       } else {
         caBadge.className = "pill skipped";
-        caBadge.textContent = "根证书未安装";
+        caBadge.textContent = "Root certificate not installed";
       }
     }
     if (caText) {
       if (caTrusted) {
-        caText.textContent = `已安装到 ${ca.store || "CurrentUser\\Root"}（指纹 ${String(ca.thumbprint || "").slice(0, 12)}…）。`;
+        caText.textContent = `Installed to ${ca.store || "CurrentUser\\Root"}(Fingerprint ${String(ca.thumbprint || "").slice(0, 12)}…）。`;
       } else {
-        caText.textContent = "点击上方「一键连接本机微信」会自动安装本机根证书；安装时请在 Windows 安全弹窗点击「是」。";
+        caText.textContent = "Clicking “One-Click Connect to Local WeChat” above will automatically install the local root certificate; when prompted, click “Yes” in the Windows security pop-up.";
       }
     }
     if (caInstallBtn) caInstallBtn.disabled = caTrusted;
@@ -298,30 +298,30 @@ const CreatorHubChannelsProtocol = (() => {
       } else if (!pages.length) {
         pagesBox.hidden = false;
         if (!caTrusted && proxy.system_proxy_managed) {
-          pagesBox.innerHTML = `<div class="channels-proxy-page-row" data-guide="waiting"><div class="channels-proxy-page-copy"><span class="field-help" style="margin:0"><b>需要信任本机证书</b>：点击右侧按钮并在系统弹窗点击「是」，即可让微信信任本地视频号桥接。</span></div><div class="channels-proxy-page-meta"><button type="button" class="sm" onclick="CreatorHubChannelsProtocol.installProxyCert()"><svg aria-hidden="true"><use href="#i-shield"/></svg>安装根证书</button></div></div>`;
+          pagesBox.innerHTML = `<div class="channels-proxy-page-row" data-guide="waiting"><div class="channels-proxy-page-copy"><span class="field-help" style="margin:0"><b>This device's certificate must be trusted</b>: click the button on the right, then click \"Yes\" in the system dialog, to let WeChat trust the local Channels bridge.</span></div><div class="channels-proxy-page-meta"><button type="button" class="sm" onclick="CreatorHubChannelsProtocol.installProxyCert()"><svg aria-hidden="true"><use href="#i-shield"/></svg>Install root certificate</button></div></div>`;
         } else if (proxy.wechat_needs_restart) {
-          const tipHtml = `<b>开启前微信已在运行 · 按顺序点右侧两步即可</b>：先点「<b>① 一键重开微信</b>」让微信加载新代理，登录后点「<b>② 复制桥接链接并打开微信</b>」发到「文件传输助手」点开一次（点开即自动变绿，以后重启自动恢复）。`;
-          pagesBox.innerHTML = `<div class="channels-proxy-page-row" data-guide="waiting"><div class="channels-proxy-page-copy"><span class="field-help" style="margin:0">${tipHtml}</span></div><div class="channels-proxy-page-meta"><button type="button" class="ghost sm" onclick="CreatorHubChannelsProtocol.restartWechat()">① 一键重开微信</button><button type="button" class="sm" onclick="CreatorHubChannelsProtocol.copyAndOpenWechat(${jsArg(bridgeUrl)})"><svg aria-hidden="true"><use href="#i-copy"/></svg>② 复制桥接链接并打开微信</button></div></div>`;
+          const tipHtml = `<b>WeChat already running before enabling · Just click the two steps on the right in order</b>: first click "<b>① One-click restart WeChat</b>」 to let WeChat load the new proxy; after logging in, click 「<b>② Copy bridge link and open WeChat</b>" to "File Transfer Assistant" and open it once (it turns green automatically once opened, and will auto-restore after future restarts).`;
+          pagesBox.innerHTML = `<div class="channels-proxy-page-row" data-guide="waiting"><div class="channels-proxy-page-copy"><span class="field-help" style="margin:0">${tipHtml}</span></div><div class="channels-proxy-page-meta"><button type="button" class="ghost sm" onclick="CreatorHubChannelsProtocol.restartWechat()">① One-click restart WeChat</button><button type="button" class="sm" onclick="CreatorHubChannelsProtocol.copyAndOpenWechat(${jsArg(bridgeUrl)})"><svg aria-hidden="true"><use href="#i-copy"/></svg>② Copy bridge link and open WeChat</button></div></div>`;
         } else {
           const tipHtml = proxy.liteapp_detected
-            ? `<b>已检测到微信 4.2+ LiteApp 流量 · 最后一步</b>：点击右侧按钮自动复制 <code>${esc(bridgeUrl)}</code> 并唤起微信，粘贴到「文件传输助手」发送并点开一次即可（点开后本页自动变绿，保持窗口最小化即可）。`
-            : `<b>最后一步：在电脑微信点开一次桥接链接</b>：点击右侧按钮自动复制 <code>${esc(bridgeUrl)}</code> 并唤起微信，粘贴到「文件传输助手」发送并点开一次即可（点开后本页自动变绿；保留该链接下次点一下即可连）。`;
+            ? `<b>Detected WeChat 4.2+ LiteApp traffic · Final step</b>: click the button on the right to copy automatically <code>${esc(bridgeUrl)}</code> And open WeChat, paste into "File Transfer Assistant", send and open once (the page turns green automatically after opening; just keep the window minimized).`
+            : `<b>Final step: open the bridge link once in desktop WeChat</b>: click the button on the right to copy automatically <code>${esc(bridgeUrl)}</code> And open WeChat, paste into "File Transfer Assistant", send and open once (the page turns green automatically after opening; keep the link and click it next time to connect).`;
           const restartBtn = proxy.wechat_running
-            ? `<button type="button" class="ghost sm" onclick="CreatorHubChannelsProtocol.restartWechat()">重开微信</button>`
+            ? `<button type="button" class="ghost sm" onclick="CreatorHubChannelsProtocol.restartWechat()">Reopen WeChat</button>`
             : "";
-          pagesBox.innerHTML = `<div class="channels-proxy-page-row" data-guide="waiting"><div class="channels-proxy-page-copy"><span class="field-help" style="margin:0">${tipHtml}</span></div><div class="channels-proxy-page-meta"><button type="button" class="sm" onclick="CreatorHubChannelsProtocol.copyAndOpenWechat(${jsArg(bridgeUrl)})"><svg aria-hidden="true"><use href="#i-copy"/></svg>复制桥接链接并打开微信</button>${restartBtn}<button type="button" class="ghost sm" onclick="CreatorHubChannelsProtocol.copyPageUrl(${jsArg(bridgeUrl)})">仅复制链接</button></div></div>`;
+          pagesBox.innerHTML = `<div class="channels-proxy-page-row" data-guide="waiting"><div class="channels-proxy-page-copy"><span class="field-help" style="margin:0">${tipHtml}</span></div><div class="channels-proxy-page-meta"><button type="button" class="sm" onclick="CreatorHubChannelsProtocol.copyAndOpenWechat(${jsArg(bridgeUrl)})"><svg aria-hidden="true"><use href="#i-copy"/></svg>Copy bridge link and open WeChat</button>${restartBtn}<button type="button" class="ghost sm" onclick="CreatorHubChannelsProtocol.copyPageUrl(${jsArg(bridgeUrl)})">Copy link only</button></div></div>`;
         }
       } else {
         pagesBox.hidden = false;
         pagesBox.innerHTML = pages.map(p => {
           const cleanUrl = cleanFinderUrl(p.url);
           const pill = p.ready
-            ? '<span class="pill done bare">协议就绪 · 自动重连</span>'
-            : `<span class="pill pending bare">${esc(p.reason || "等待加载")}</span>`;
+            ? '<span class="pill done bare">Protocol ready · Auto-reconnect</span>'
+            : `<span class="pill pending bare">${esc(p.reason || "Waiting to load")}</span>`;
           const copyBtn = cleanUrl
-            ? `<button type="button" class="ghost sm" onclick="CreatorHubChannelsProtocol.copyPageUrl(${jsArg(cleanUrl)})">复制链接</button>`
+            ? `<button type="button" class="ghost sm" onclick="CreatorHubChannelsProtocol.copyPageUrl(${jsArg(cleanUrl)})">Copy link</button>`
             : "";
-          return `<div class="channels-proxy-page-row" data-guide="${p.ready ? "ready" : "waiting"}"><div class="channels-proxy-page-copy"><b>${esc(p.title || "微信视频号页面")}</b> <code>${esc(cleanUrl)}</code></div><div class="channels-proxy-page-meta">${copyBtn}${pill}</div></div>`;
+          return `<div class="channels-proxy-page-row" data-guide="${p.ready ? "ready" : "waiting"}"><div class="channels-proxy-page-copy"><b>${esc(p.title || "WeChat Channels page")}</b> <code>${esc(cleanUrl)}</code></div><div class="channels-proxy-page-meta">${copyBtn}${pill}</div></div>`;
         }).join("");
       }
     }
@@ -336,14 +336,14 @@ const CreatorHubChannelsProtocol = (() => {
     const running = !!bridge.running;
     if (badge) {
       badge.className = `pill ${running ? "done" : "skipped"}`;
-      badge.textContent = running ? "运行中" : "未启动";
+      badge.textContent = running ? "Running" : "Not started";
     }
     if (statusText) {
       if (running) {
-        const nativeState = bridge.native_connected ? "微信已接入" : "等待微信接入";
-        statusText.textContent = `监听 127.0.0.1:${bridge.debug_listening_port || "-"} → CDP :${bridge.cdp_listening_port || "-"} · ${nativeState} · 已转发 ${Number(bridge.commands_forwarded || 0)} 条命令 / ${Number(bridge.results_forwarded || 0)} 条结果`;
+        const nativeState = bridge.native_connected ? "WeChat connected" : "Waiting for WeChat connection";
+        statusText.textContent = `Listening on 127.0.0.1:${bridge.debug_listening_port || "-"} → CDP :${bridge.cdp_listening_port || "-"} · ${nativeState} · Reposted ${Number(bridge.commands_forwarded || 0)} commands / ${Number(bridge.results_forwarded || 0)} results`;
       } else {
-        statusText.textContent = "仅在需要由 CreatorHub 托管本机 127.0.0.1 WMPF 转发桥时启动。";
+        statusText.textContent = "Start only when the local 127.0.0.1 WMPF forwarding bridge needs to be hosted by CreatorHub.";
       }
     }
     if (startBtn) startBtn.disabled = running;
@@ -365,42 +365,42 @@ const CreatorHubChannelsProtocol = (() => {
       const proxyReady = cfgState.connection_mode === "proxy" && proxyState.running && Number(proxyState.ready_pages || 0) > 0;
       if ((probe && probe.ok && probe.ready) || proxyReady) {
         badge.className = "pill done";
-        badge.textContent = "已连通微信视频号";
-        summaryText.textContent = "本机桌面微信通道运行正常，可执行搜索、创作者主页采集、全量二级评论与视频解密（下次打开软件自动恢复）。";
+        badge.textContent = "Connected to WeChat Channels";
+        summaryText.textContent = "Local desktop WeChat channel is running normally; search, creator profile collection, full second-level comments, and video decryption are available (auto-restored next time the app opens).";
       } else if (probe && !probe.ok) {
         badge.className = "pill failed";
-        badge.textContent = "连接未就绪";
-        summaryText.textContent = probe.error || "本地微信 Finder 通道暂不可达";
+        badge.textContent = "Connection not ready";
+        summaryText.textContent = probe.error || "Local WeChat Finder channel is currently unreachable";
       } else if (data.configured) {
         if (cfgState.connection_mode === "proxy") {
           if (proxyState.running) {
             badge.className = "pill pending";
-            badge.textContent = "等待微信点开链接";
-            summaryText.textContent = "本地代理已就绪并正在实时监听，请在电脑微信「文件传输助手」点开桥接链接（点开后自动变绿，无需手动检测）。";
+            badge.textContent = "Waiting for WeChat to open the link";
+            summaryText.textContent = "Local proxy is ready and listening in real time. Open the bridge link in WeChat's \"File Transfer\" on your PC (it turns green automatically once opened, no manual check needed).";
           } else {
             badge.className = "pill pending";
-            badge.textContent = "已保存 · 未启动";
-            summaryText.textContent = "点击下方「一键连接本机微信」即可立即开启通道。";
+            badge.textContent = "Saved · Not started";
+            summaryText.textContent = "Click “One-Click Connect to Local WeChat” below to open the channel immediately.";
           }
         } else if (cfgState.connection_mode === "endpoint_file" && epInfo && !epInfo.exists) {
           badge.className = "pill pending";
-          badge.textContent = "口令文件未就绪";
-          summaryText.textContent = "已配置口令文件路径，但文件尚不存在；请先启动对应 WMPF 桥接。";
+          badge.textContent = "Passphrase file not ready";
+          summaryText.textContent = "Credential file path configured, but the file doesn't exist yet; start the corresponding WMPF bridge first.";
         } else if (cfgState.connection_mode === "endpoint_file" && epInfo && !epInfo.valid) {
           badge.className = "pill failed";
-          badge.textContent = "口令文件无效";
-          summaryText.textContent = epInfo.error || "口令文件未通过回环校验";
+          badge.textContent = "Passphrase file invalid";
+          summaryText.textContent = epInfo.error || "Passphrase file failed loopback verification";
         } else {
           badge.className = "pill pending";
-          badge.textContent = "已配置 · 待测试";
+          badge.textContent = "Configured · Pending test";
           summaryText.textContent = cfgState.connection_mode === "endpoint_file"
-            ? "已绑定 WMPF 控制口令文件；点击「测试通道连接」校验桌面微信页面。"
-            : `已配置端点 ${cfgState.cdp_endpoint}；点击「测试通道连接」校验桌面微信页面。`;
+            ? "WMPF control token file bound; click \"Test Channel Connection\" to verify the desktop WeChat page."
+            : `Configured endpoint: ${cfgState.cdp_endpoint}; click "Test Channel Connection" to verify the desktop WeChat page.`;
         }
       } else {
         badge.className = "pill skipped";
-        badge.textContent = "未配置";
-        summaryText.textContent = "点击下方「一键连接本机微信」，一键完成证书检查、本地代理与开机恢复（仅本账号同步与发布可直接使用创作者助手）。";
+        badge.textContent = "Not configured";
+        summaryText.textContent = "Click “One-Click Connect to Local WeChat” below to complete certificate check, local proxy, and startup recovery in one click (Creator Assistant can be used directly only for syncing and publishing this account).";
       }
     }
 
@@ -408,10 +408,10 @@ const CreatorHubChannelsProtocol = (() => {
     if (fileHelp) {
       if (epInfo && epInfo.path) {
         fileHelp.textContent = epInfo.exists
-          ? (epInfo.valid ? `口令文件有效（server PID ${epInfo.server_pid || "未知"}${epInfo.server_running === false ? "，进程已退出" : ""}）。` : `口令文件异常：${epInfo.error}`)
-          : "当前路径尚未生成口令文件；可先启动下方 WMPF 托管桥接。";
+          ? (epInfo.valid ? `Passphrase file valid (server PID ${epInfo.server_pid || "Unknown"}${epInfo.server_running === false ? ", the process has exited" : ""}）。` : `Passphrase file error: ${epInfo.error}`)
+          : "No passphrase file generated for the current path yet; you can start the WMPF hosted bridge below first.";
       } else {
-        fileHelp.innerHTML = "指向 <code>wmpf_cdp.LoopbackBridge</code> 生成的 JSON 描述文件；若使用下方托管桥接会自动填入。";
+        fileHelp.innerHTML = "Points to <code>wmpf_cdp.LoopbackBridge</code> The generated JSON description file; auto-filled if you use the hosted bridge below.";
       }
     }
 
@@ -453,7 +453,7 @@ const CreatorHubChannelsProtocol = (() => {
       renderStatus(data);
       return data;
     } catch (e) {
-      setMsg("读取通道状态失败：" + e.message, "error");
+      setMsg("Failed to read channel status:" + e.message, "error");
       return null;
     }
   }
@@ -463,13 +463,13 @@ const CreatorHubChannelsProtocol = (() => {
     if ($("ch-proto-endpoint")) $("ch-proto-endpoint").value = url;
     onModeChange();
     csSyncAll();
-    setMsg(`已填入端点 ${url}，点击「测试通道连接」或「保存通道配置」`, "warning");
+    setMsg(`Endpoint $ filled in{url}, click "Test Channel Connection" or "Save Channel Configuration"`, "warning");
   }
 
   async function discover() {
     const btn = $("ch-proto-scan-btn");
     const box = $("ch-proto-discovered");
-    await withBusy(btn, "扫描中", async () => {
+    await withBusy(btn, "Scanning", async () => {
       try {
         const res = await api("/api/channels/protocol/discover");
         renderProcesses(res.wechat_processes);
@@ -478,26 +478,26 @@ const CreatorHubChannelsProtocol = (() => {
         if (box) {
           box.hidden = false;
           if (!list.length) {
-            box.innerHTML = '<div class="field-help" style="margin:0">未扫描到本机回环 CDP HTTP 端口（已检查 9222/9223/9229/9333）。标准零售版桌面微信默认不开放 CDP 端口，建议直接使用「内置本机微信代理桥接」。</div>';
+            box.innerHTML = '<div class="field-help" style="margin:0">No local loopback CDP HTTP port detected (checked 9222/9223/9229/9333). The standard retail desktop WeChat does not open a CDP port by default; it is recommended to use \"Built-in Local WeChat Proxy Bridge\" directly.</div>';
           } else {
             box.innerHTML = list.map(item => {
               const targets = Array.isArray(item.finder_targets) ? item.finder_targets : [];
               const tag = item.has_finder_page
-                ? `<span class="pill done bare">发现 ${targets.length} 个视频号页</span>`
-                : `<span class="pill skipped bare">${Number(item.total_pages || 0)} 个非视频号页</span>`;
+                ? `<span class="pill done bare">Found ${targets.length}  Channels pages</span>`
+                : `<span class="pill skipped bare">${Number(item.total_pages || 0)}  non-Channels pages</span>`;
               const detail = targets.length
-                ? targets.map(t => `${t.title || "视频号"} (${t.path})`).join("、")
-                : "当前端口暂无 channels.weixin.qq.com/web/pages/* 页面";
+                ? targets.map(t => `${t.title || "Channels"} (${t.path})`).join("、")
+                : "No channels.weixin.qq.com/web/pages/* pages on the current port";
               return `<div class="channels-proto-port">
                 <div class="channels-proto-port-copy"><div><code>${esc(item.endpoint)}</code> ${tag}</div><div class="field-help" style="margin:2px 0 0">${esc(detail)}</div></div>
-                <button type="button" class="ghost sm" onclick="CreatorHubChannelsProtocol.fillEndpoint(${jsArg(item.endpoint)})">选用此端点</button>
+                <button type="button" class="ghost sm" onclick="CreatorHubChannelsProtocol.fillEndpoint(${jsArg(item.endpoint)})">Use this endpoint</button>
               </div>`;
             }).join("");
           }
         }
-        setMsg(list.some(x => x.has_finder_page) ? "已发现本机微信视频号 CDP 端口" : "端口扫描完成", list.some(x => x.has_finder_page) ? "success" : "");
+        setMsg(list.some(x => x.has_finder_page) ? "Detected local WeChat Channels CDP port" : "Port scan complete", list.some(x => x.has_finder_page) ? "success" : "");
       } catch (e) {
-        setMsg("端口扫描失败：" + e.message, "error");
+        setMsg("Port scan failed: " + e.message, "error");
       }
     });
   }
@@ -510,8 +510,8 @@ const CreatorHubChannelsProtocol = (() => {
     const mode = useProxyDirect ? "proxy" : ($("ch-proto-mode")?.value || "none");
     const endpoint = $("ch-proto-endpoint")?.value.trim() || "";
     const endpointFile = $("ch-proto-endpoint-file")?.value.trim() || "";
-    setMsg("正在握手探测本机微信 Finder 页面…");
-    await withBusy(btn, "探测中", async () => {
+    setMsg("Handshaking to detect the local WeChat Finder page…");
+    await withBusy(btn, "Probing", async () => {
       try {
         const res = await api("/api/channels/protocol/probe", {
           method: "POST",
@@ -531,15 +531,15 @@ const CreatorHubChannelsProtocol = (() => {
           renderProbeBox(probeObj);
         }
         if (probeObj.ok && probeObj.ready) {
-          setMsg("通道握手成功 ✓ 已命中微信原生视频号页面", "success");
-          toast("微信视频号通道连通正常 ✓", "ok");
+          setMsg("Channel handshake successful ✓ Matched native WeChat Channels page", "success");
+          toast("WeChat Channels connection is working normally ✓", "ok");
         } else {
-          setMsg(probeObj.error || "通道未就绪", "error");
-          toast(probeObj.error || "通道未就绪", "err", 6000);
+          setMsg(probeObj.error || "Channel not ready", "error");
+          toast(probeObj.error || "Channel not ready", "err", 6000);
         }
       } catch (e) {
-        setMsg("探测失败：" + e.message, "error");
-        toast("探测失败：" + e.message, "err", 6000);
+        setMsg("Probe failed:" + e.message, "error");
+        toast("Probe failed:" + e.message, "err", 6000);
       }
     });
   }
@@ -553,23 +553,23 @@ const CreatorHubChannelsProtocol = (() => {
     const endpointFile = $("ch-proto-endpoint-file")?.value.trim() || "";
 
     if (mode === "proxy" && (!Number.isInteger(proxyPort) || proxyPort < 1024 || proxyPort > 65535)) {
-      setMsg("内置代理端口必须是 1024-65535 之间的整数", "error");
+      setMsg("Built-in proxy port must be an integer between 1024 and 65535", "error");
       $("ch-proto-proxy-port")?.focus();
       return;
     }
     if (mode === "endpoint" && !endpoint) {
-      setMsg("直连模式下请先填写本机回环 CDP 端点地址", "error");
+      setMsg("In direct-connect mode, enter the local loopback CDP endpoint address first", "error");
       $("ch-proto-endpoint")?.focus();
       return;
     }
     if (mode === "endpoint_file" && !endpointFile) {
-      setMsg("口令文件模式下请填写 WMPF 控制口令文件路径", "error");
+      setMsg("In passphrase file mode, please enter the WMPF control passphrase file path", "error");
       $("ch-proto-endpoint-file")?.focus();
       return;
     }
 
-    setMsg("正在保存…");
-    await withBusy(btn, "保存中", async () => {
+    setMsg("Saving…");
+    await withBusy(btn, "Saving", async () => {
       try {
         const payload = {
           channels_read_mode: readMode,
@@ -587,13 +587,13 @@ const CreatorHubChannelsProtocol = (() => {
         });
         applyConfigToForm(data, true);
         renderStatus(data);
-        setMsg("已保存 ✓ 后续视频号采集、监控与分享下载将按此配置执行", "success");
-        toast("视频号微信通道配置已保存", "ok");
+        setMsg("Saved ✓ Subsequent Channels collection, monitoring, and share downloads will use this configuration", "success");
+        toast("Channels WeChat channel configuration saved", "ok");
         globalThis.CreatorHubEngineSettings?.load?.();
         globalThis.CreatorHubTransportMatrix?.load?.();
       } catch (e) {
-        setMsg("保存失败：" + e.message, "error");
-        toast("保存失败：" + e.message, "err", 6000);
+        setMsg("Save failed:" + e.message, "error");
+        toast("Save failed:" + e.message, "err", 6000);
       }
     });
     if (lastStatus?.proxy) renderProxy(lastStatus.proxy);
@@ -602,18 +602,18 @@ const CreatorHubChannelsProtocol = (() => {
 
   async function reset() {
     const btn = $("ch-proto-reset-btn");
-    setMsg("正在恢复默认配置…");
-    await withBusy(btn, "恢复中", async () => {
+    setMsg("Restoring default configuration…");
+    await withBusy(btn, "Restoring", async () => {
       try {
         const data = await api("/api/channels/protocol/config", { method: "DELETE" });
         applyConfigToForm(data, true);
         renderStatus(data);
-        setMsg("已恢复 config.yaml / 环境变量默认配置", "success");
-        toast("已恢复默认配置", "ok");
+        setMsg("Restored default config.yaml / environment variable configuration", "success");
+        toast("Restored default configuration", "ok");
         globalThis.CreatorHubEngineSettings?.load?.();
         globalThis.CreatorHubTransportMatrix?.load?.();
       } catch (e) {
-        setMsg("恢复失败：" + e.message, "error");
+        setMsg("Restore failed: " + e.message, "error");
       }
     });
     if (lastStatus?.proxy) renderProxy(lastStatus.proxy);
@@ -638,17 +638,17 @@ const CreatorHubChannelsProtocol = (() => {
     const sysProxyCheck = $("ch-proxy-manage-sysproxy");
     const manageSysProxy = sysProxyCheck ? !!sysProxyCheck.checked : true;
     if (!Number.isInteger(proxyPort) || proxyPort < 1024 || proxyPort > 65535) {
-      setMsg("内置代理端口必须是 1024-65535 之间的整数", "error");
+      setMsg("Built-in proxy port must be an integer between 1024 and 65535", "error");
       $("ch-proto-proxy-port")?.focus();
       return;
     }
     const caAlreadyTrusted = !!lastStatus?.proxy?.ca?.trusted;
     setMsg(
       manageSysProxy && !caAlreadyTrusted
-        ? "正在自动检查根证书（首次请在系统弹窗点「是」）并开启微信通道…"
-        : (manageSysProxy ? "正在一键开启本地视频号通道并保存自动恢复…" : "正在启动内置本地视频号代理（不修改系统代理）…")
+        ? "Auto-checking the root certificate (click \"Yes\" on the system prompt the first time) and enabling the WeChat channel…"
+        : (manageSysProxy ? "Enabling local Channels tunnel with one click and saving auto-recovery…" : "Starting built-in local WeChat Channels proxy (does not modify system proxy)…")
     );
-    await withBusy(btn, "连接中", async () => {
+    await withBusy(btn, "Connecting", async () => {
       try {
         const data = await api("/api/channels/protocol/proxy/start", {
           method: "POST",
@@ -665,25 +665,25 @@ const CreatorHubChannelsProtocol = (() => {
         const readyNow = Number(data?.proxy?.ready_pages || 0) > 0;
         const bridgeUrl = String(data?.proxy?.bridge_entry_url || "https://channels.weixin.qq.com/platform/bridge");
         if (readyNow) {
-          setMsg("微信视频号通道已连通 ✓ 下次打开软件将自动恢复", "success");
-          toast("微信视频号通道已连通 ✓", "ok");
+          setMsg("WeChat Channels channel connected ✓ Auto-restore on next launch", "success");
+          toast("WeChat Channels channel connected ✓", "ok");
         } else {
           const copied = await silentCopyText(bridgeUrl);
-          const copyNote = copied ? "（桥接链接已自动复制）" : "";
+          const copyNote = copied ? "(Bridge link auto-copied)" : "";
           if (!manageSysProxy) {
-            setMsg(`内置视频号代理已监听 127.0.0.1:${proxyPort}${copyNote}，请将 channels.weixin.qq.com 分流至该端口`, "success");
+            setMsg(`Built-in Channels proxy is listening on 127.0.0.1:${proxyPort}${copyNote}, please route channels.weixin.qq.com traffic to this port`, "success");
           } else if (data?.proxy?.wechat_needs_restart) {
-            setMsg(`通道已开启${copyNote} ✓ 请按上方引导点「① 一键重开微信」→「② 复制桥接链接并打开微信」`, "success");
+            setMsg(`Channel enabled ${copyNote} ✓ Follow the guide above and tap "① One-click restart WeChat”→「② Copy bridge link and open WeChat」`, "success");
           } else {
-            setMsg(`通道已开启${copyNote} ✓ 点击上方「复制桥接链接并打开微信」，在「文件传输助手」粘贴点开即自动连通`, "success");
+            setMsg(`Channel enabled ${copyNote} ✓ Click “Copy Bridge Link and Open WeChat” above, then paste and open it in “File Transfer Assistant” to connect automatically`, "success");
           }
-          toast("本地通道已开启，请在微信点开桥接链接", "ok");
+          toast("Local channel is open; open the bridge link in WeChat", "ok");
         }
         globalThis.CreatorHubEngineSettings?.load?.();
         globalThis.CreatorHubTransportMatrix?.load?.();
       } catch (e) {
-        setMsg("一键连接失败：" + e.message, "error");
-        toast("一键连接失败：" + e.message, "err", 7000);
+        setMsg("One-click connect failed:" + e.message, "error");
+        toast("One-click connect failed:" + e.message, "err", 7000);
       }
     });
     if (lastStatus?.proxy) renderProxy(lastStatus.proxy);
@@ -692,8 +692,8 @@ const CreatorHubChannelsProtocol = (() => {
   async function stopProxy() {
     const btn = $("ch-proxy-stop-btn");
     stopAutoPoll();
-    setMsg("正在断开通道并恢复 Windows 系统代理…");
-    await withBusy(btn, "断开中", async () => {
+    setMsg("Disconnecting channel and restoring Windows system proxy…");
+    await withBusy(btn, "Disconnecting", async () => {
       try {
         const data = await api("/api/channels/protocol/proxy/stop", {
           method: "POST",
@@ -702,12 +702,12 @@ const CreatorHubChannelsProtocol = (() => {
         });
         applyConfigToForm(data, true);
         renderStatus(data);
-        setMsg("已关闭视频号微信通道，系统代理已恢复原状", "");
-        toast("视频号微信通道已关闭", "info");
+        setMsg("Closed WeChat Channels WeChat channel; system proxy restored to original state", "");
+        toast("Channels WeChat channel disabled", "info");
         globalThis.CreatorHubEngineSettings?.load?.();
         globalThis.CreatorHubTransportMatrix?.load?.();
       } catch (e) {
-        setMsg("关闭通道失败：" + e.message, "error");
+        setMsg("Failed to close channel:" + e.message, "error");
       }
     });
     if (lastStatus?.proxy) renderProxy(lastStatus.proxy);
@@ -724,25 +724,25 @@ const CreatorHubChannelsProtocol = (() => {
       }
       if (res?.ok) {
         setMsg(
-          (copied ? "桥接链接已复制，已唤起电脑微信 ✓ " : "已唤起电脑微信 ✓ ")
-            + "请在「文件传输助手」粘贴发送并点击打开一次，本页将自动变绿",
+          (copied ? "Bridge link copied; desktop WeChat has been launched ✓ " : "Launched desktop WeChat ✓ ")
+            + "Paste and send via 'File Transfer' and click to open it once; this page will turn green automatically",
           "success"
         );
-        toast("链接已复制并已打开微信，请在「文件传输助手」粘贴点开", "ok", 4500);
+        toast("Link copied and WeChat opened. Please paste it in 'File Transfer' and tap to open", "ok", 4500);
       } else {
         setMsg(
-          (copied ? "桥接链接已复制 ✓ " : "")
-            + (res?.error || "请手动切换到电脑微信，在「文件传输助手」粘贴发送并点开"),
+          (copied ? "Bridge link copied ✓ " : "")
+            + (res?.error || "Please manually switch to WeChat on PC, paste and send it via \"File Transfer\", then open it"),
           copied ? "success" : "warning"
         );
-        toast(copied ? "桥接链接已复制，请切到微信粘贴点开" : (res?.error || "请手动打开电脑微信"), copied ? "ok" : "err", 4500);
+        toast(copied ? "Bridge link copied. Switch to WeChat, paste it, and open it" : (res?.error || "Please open WeChat on PC manually"), copied ? "ok" : "err", 4500);
       }
     } catch (e) {
       if (copied) {
-        setMsg("桥接链接已复制 ✓ 请切换到电脑微信「文件传输助手」粘贴发送并点开", "success");
-        toast("桥接链接已复制，请切到微信粘贴点开", "ok", 4000);
+        setMsg("Bridge link copied ✓ Switch to 'File Transfer' on desktop WeChat, paste and send, then open it", "success");
+        toast("Bridge link copied. Switch to WeChat, paste it, and open it", "ok", 4000);
       } else {
-        setMsg("唤起微信失败：" + e.message, "error");
+        setMsg("Failed to launch WeChat:" + e.message, "error");
       }
     }
   }
@@ -750,7 +750,7 @@ const CreatorHubChannelsProtocol = (() => {
   async function restartWechat() {
     const bridgeUrl = String(lastStatus?.proxy?.bridge_entry_url || "https://channels.weixin.qq.com/platform/bridge").trim();
     await silentCopyText(bridgeUrl);
-    setMsg("正在重启电脑微信以应用新代理…");
+    setMsg("Restarting desktop WeChat to apply the new proxy…");
     try {
       const res = await api("/api/channels/protocol/wechat/restart", { method: "POST" });
       if (lastStatus && res?.proxy) {
@@ -758,22 +758,22 @@ const CreatorHubChannelsProtocol = (() => {
         renderStatus(lastStatus);
       }
       if (res?.ok) {
-        setMsg(res.message || "已重开电脑微信 ✓ 点击「进入微信」后在「文件传输助手」粘贴并点开桥接链接", "success");
-        toast("电脑微信已重开（桥接链接已复制）✓", "ok", 5000);
+        setMsg(res.message || "Desktop WeChat restarted ✓ After clicking “Open WeChat”, paste and open the bridge link in “File Transfer Assistant”", "success");
+        toast("Desktop WeChat has been restarted (bridge link copied)✓", "ok", 5000);
       } else {
-        setMsg(res?.error || "未能自动重开微信，请手动在右下角托盘退出微信后重新打开", "warning");
-        toast(res?.error || "请手动退出并重开电脑微信", "err", 6000);
+        setMsg(res?.error || "Failed to automatically restart WeChat. Please manually quit WeChat from the bottom-right system tray and reopen it", "warning");
+        toast(res?.error || "Please manually quit and restart WeChat on PC", "err", 6000);
       }
     } catch (e) {
-      setMsg("重启微信失败：" + e.message, "error");
-      toast("重启微信失败：" + e.message, "err", 6000);
+      setMsg("Failed to restart WeChat:" + e.message, "error");
+      toast("Failed to restart WeChat:" + e.message, "err", 6000);
     }
   }
 
   async function installProxyCert() {
     const btn = $("ch-proxy-ca-install-btn");
-    setMsg("正在请求安装本地 CA 根证书（请在 Windows 安全弹窗点击「是」）…");
-    await withBusy(btn, "安装中", async () => {
+    setMsg("Requesting to install the local CA root certificate (please click \"Yes\" in the Windows security prompt)…");
+    await withBusy(btn, "Installing", async () => {
       try {
         const res = await api("/api/channels/protocol/proxy/cert/install", { method: "POST" });
         if (lastStatus && res.proxy) {
@@ -783,15 +783,15 @@ const CreatorHubChannelsProtocol = (() => {
           renderProxy(res.proxy);
         }
         if (res.ok) {
-          setMsg(res.message || "本地 CA 根证书已受信任 ✓", "success");
-          toast("根证书安装成功 ✓", "ok");
+          setMsg(res.message || "Local CA root certificate is trusted ✓", "success");
+          toast("Root certificate installed successfully ✓", "ok");
         } else {
-          setMsg(res.error || "根证书未完成安装", "error");
-          toast(res.error || "根证书未完成安装", "err", 7000);
+          setMsg(res.error || "Root certificate installation incomplete", "error");
+          toast(res.error || "Root certificate installation incomplete", "err", 7000);
         }
       } catch (e) {
-        setMsg("安装根证书失败：" + e.message, "error");
-        toast("安装根证书失败：" + e.message, "err", 7000);
+        setMsg("Failed to install root certificate: " + e.message, "error");
+        toast("Failed to install root certificate: " + e.message, "err", 7000);
       }
     });
     if (lastStatus?.proxy) renderProxy(lastStatus.proxy);
@@ -799,8 +799,8 @@ const CreatorHubChannelsProtocol = (() => {
 
   async function uninstallProxyCert() {
     const btn = $("ch-proxy-ca-uninstall-btn");
-    setMsg("正在从当前用户受信任根证书卸载…");
-    await withBusy(btn, "卸载中", async () => {
+    setMsg("Uninstalling from the current user's Trusted Root Certificates…");
+    await withBusy(btn, "Uninstalling", async () => {
       try {
         const res = await api("/api/channels/protocol/proxy/cert/uninstall", { method: "POST" });
         if (lastStatus && res.proxy) {
@@ -810,14 +810,14 @@ const CreatorHubChannelsProtocol = (() => {
           renderProxy(res.proxy);
         }
         if (res.ok) {
-          setMsg(res.message || "已卸载本地根证书", "");
-          toast("已卸载本地根证书", "info");
+          setMsg(res.message || "Local root certificate uninstalled", "");
+          toast("Local root certificate uninstalled", "info");
         } else {
-          setMsg(res.error || "卸载根证书失败", "error");
-          toast(res.error || "卸载根证书失败", "err", 7000);
+          setMsg(res.error || "Failed to uninstall root certificate", "error");
+          toast(res.error || "Failed to uninstall root certificate", "err", 7000);
         }
       } catch (e) {
-        setMsg("卸载根证书失败：" + e.message, "error");
+        setMsg("Failed to uninstall root certificate:" + e.message, "error");
       }
     });
     if (lastStatus?.proxy) renderProxy(lastStatus.proxy);
@@ -842,14 +842,14 @@ const CreatorHubChannelsProtocol = (() => {
       const parts = rawPids.split(/[\s,，]+/).filter(Boolean);
       const parsed = parts.map(Number);
       if (parsed.some(n => !Number.isInteger(n) || n <= 0)) {
-        setMsg("允许的 PID 格式有误，请填写正整数（多个用逗号分隔）", "error");
+        setMsg("Invalid PID format; enter positive integers (separate multiple entries with commas)", "error");
         $("ch-bridge-pids")?.focus();
         return;
       }
       allowedPids = parsed;
     }
-    setMsg("正在启动本地 WMPF 回环桥接…");
-    await withBusy(btn, "启动中", async () => {
+    setMsg("Starting local WMPF loopback bridge…");
+    await withBusy(btn, "Starting", async () => {
       try {
         const data = await api("/api/channels/protocol/bridge/start", {
           method: "POST",
@@ -863,12 +863,12 @@ const CreatorHubChannelsProtocol = (() => {
         });
         applyConfigToForm(data, true);
         renderStatus(data);
-        setMsg("WMPF 本地回环桥接已启动并写入当前配置 ✓", "success");
-        toast("WMPF 本地桥接已启动", "ok");
+        setMsg("WMPF local loopback bridge started and current config written ✓", "success");
+        toast("WMPF local bridge started", "ok");
         globalThis.CreatorHubTransportMatrix?.load?.();
       } catch (e) {
-        setMsg("启动桥接失败：" + e.message, "error");
-        toast("启动桥接失败：" + e.message, "err", 7000);
+        setMsg("Failed to start bridge:" + e.message, "error");
+        toast("Failed to start bridge:" + e.message, "err", 7000);
       }
     });
     if (lastStatus?.bridge) renderBridge(lastStatus.bridge);
@@ -876,17 +876,17 @@ const CreatorHubChannelsProtocol = (() => {
 
   async function stopBridge() {
     const btn = $("ch-bridge-stop-btn");
-    setMsg("正在停止桥接…");
-    await withBusy(btn, "停止中", async () => {
+    setMsg("Stopping bridge…");
+    await withBusy(btn, "Stopping", async () => {
       try {
         const data = await api("/api/channels/protocol/bridge/stop", { method: "POST" });
         applyConfigToForm(data, true);
         renderStatus(data);
-        setMsg("WMPF 本地回环桥接已停止", "");
-        toast("WMPF 本地桥接已停止", "info");
+        setMsg("WMPF local loopback bridge stopped", "");
+        toast("WMPF local bridge stopped", "info");
         globalThis.CreatorHubTransportMatrix?.load?.();
       } catch (e) {
-        setMsg("停止桥接失败：" + e.message, "error");
+        setMsg("Failed to stop bridging:" + e.message, "error");
       }
     });
     if (lastStatus?.bridge) renderBridge(lastStatus.bridge);
@@ -896,14 +896,14 @@ const CreatorHubChannelsProtocol = (() => {
     const text = String(url || "").trim();
     if (!text) return false;
     if (typeof copyTextValue === "function") {
-      return copyTextValue(text, "视频号页面链接已复制", "复制失败，请手动复制链接");
+      return copyTextValue(text, "Channels page link copied", "Copy failed. Please copy the link manually");
     }
     try {
       await navigator.clipboard.writeText(text);
-      toast("视频号页面链接已复制", "ok", 1800);
+      toast("Channels page link copied", "ok", 1800);
       return true;
     } catch (e) {
-      toast("复制失败，请手动复制链接", "err");
+      toast("Copy failed. Please copy the link manually", "err");
       return false;
     }
   }
@@ -931,4 +931,4 @@ const CreatorHubChannelsProtocol = (() => {
   };
 })();
 globalThis.CreatorHubChannelsProtocol = CreatorHubChannelsProtocol;
-const QMAP = { "": "默认", highest: "原画", "1080": "1080P", "720": "720P", "540": "540P", lowest: "省流" };
+const QMAP = { "": "Default", highest: "Original", "1080": "1080P", "720": "720P", "540": "540P", lowest: "Data saver" };

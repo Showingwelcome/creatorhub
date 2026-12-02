@@ -1,65 +1,65 @@
-// 07-account-hub.js — 账号中心（本账号作品、关注列表、粉丝列表与异步同步进度）。
-// ═══════════ 账号管理(独立面板:我的作品 / 关注 / 粉丝 / 私信)═══════════
-// 当前操作的账号 id —— 按平台各记各的,切平台不串号、不串数
+// 07-account-hub.js — Account hub (own posts, following list, follower list, and async sync progress).
+// ═══════════ Account management (standalone panel: my posts / following / followers / DMs)═══════════
+// ID of the account in use — tracked per platform, so switching platforms never mixes up accounts or counts
 let HUB_ACC = "";
 let HUB_TAB = (() => { try { return localStorage.getItem("dym-hubtab") || "myworks"; } catch (e) { return "myworks"; } })();
-let DM_CONV = null;     // 当前打开的会话 id
-let DM_CONVS = [];      // 会话缓存(供发送时取 peer 信息)
-let DM_NEW_TARGET = ""; // 尚未建会的抖音号或 sec_uid
+let DM_CONV = null;     // currently open conversation id
+let DM_CONVS = [];      // conversation cache (to get peer info when sending)
+let DM_NEW_TARGET = ""; // Douyin account or sec_uid that hasn't joined a guild yet
 function hubAccKey() { return "dym-hubacc:" + PLATFORM; }
 function loadHubAcc() { try { HUB_ACC = localStorage.getItem(hubAccKey()) || ""; } catch (e) { HUB_ACC = ""; } }
 function setHubAcc(id) { HUB_ACC = String(id || ""); try { localStorage.setItem(hubAccKey(), HUB_ACC); } catch (e) {} if (HUB_TAB === "dm") startDmStream(); }
 
-// 用该账号登录态弹出真实浏览器窗口,留给用户手动操作(收发私信 / 维护 / F12 抓接口)
+// Open a real browser window with this account's login state for manual use (DMs / maintenance / F12 to inspect APIs)
 async function openAccountBrowser(id, url = "") {
-  await withBusy(evtBtn(), "打开中", async () => {
+  await withBusy(evtBtn(), "Opening…", async () => {
     try {
       const qs = url ? "?url=" + encodeURIComponent(url) : "";
       const result = await api("/api/accounts/" + id + "/open-browser" + qs, { method: "POST" });
       const checkHint = result.environment_check_opened
-        ? " 已同时打开浏览器环境体检标签。" : "";
+        ? " Browser environment check tab opened as well." : "";
       if (result.logged_out) {
-        toast("该账号登录态已失效，请关闭当前窗口后点「重新登录」完成扫码。" + checkHint, "err", 8000);
+        toast("This account's login session has expired. Close the current window and click “Re-login” to scan the QR code." + checkHint, "err", 8000);
         refreshAccounts();
       } else if (result.login_state === "verification") {
-        toast("浏览器已打开；小红书要求安全验证，请在窗口中按提示完成。" + checkHint, "info", 8000);
+        toast("Browser is open; Xiaohongshu requires security verification. Please follow the prompts in the window to complete it." + checkHint, "info", 8000);
       } else if (result.login_state === "unconfirmed") {
-        toast("浏览器已打开；页面尚未返回登录校验结果，不会因此把账号标记为登录失败。" + checkHint, "info", 7000);
+        toast("Browser is open; the page hasn't returned a login verification result yet, so the account won't be marked as a login failure because of this." + checkHint, "info", 7000);
       } else {
-        const scope = result.login_scope === "creator" ? "创作平台" : "主站读取";
-        toast("已弹出该账号" + scope + "浏览器窗口;用完请关窗(关窗即保存登录态)。窗口开着时该账号后台同步会暂停。" + checkHint, "ok", 7000);
+        const scope = result.login_scope === "creator" ? "Creator platform" : "Main site reading";
+        toast("This account has been popped out" + scope + "Browser window; please close it when done (closing the window saves the login state). While the window is open, background sync for this account will be paused." + checkHint, "ok", 7000);
       }
       window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
-    } catch (e) { toast("打开失败:" + e.message, "err"); }
+    } catch (e) { toast("Failed to open:" + e.message, "err"); }
   });
 }
 
 async function checkBrowserEnvironment(id) {
   const btn = evtBtn();
   const confirmed = await uiConfirm({
-    title: "打开浏览器环境检测",
-    message: "将在该账号的独立指纹环境中打开外部环境检测页。检测站点会读取当前出口 IP 和浏览器特征；结果仅用于环境核对，不代表平台风控一定通过。",
-    okText: "打开检测页",
+    title: "Open browser environment check",
+    message: "The external environment check page will open in this account's isolated fingerprint environment. The check site reads the current exit IP and browser fingerprint; results are for environment verification only and do not guarantee passing platform risk control.",
+    okText: "Open check page",
   });
   if (!confirmed) return;
-  await withBusy(btn, "打开中", async () => {
+  await withBusy(btn, "Opening…", async () => {
     try {
       await api("/api/accounts/" + id + "/environment-check", { method: "POST" });
-      toast("环境检测页已在该账号独立环境中打开，请核对 IP、时区、WebRTC 与指纹一致性", "ok", 8000);
+      toast("Environment check page opened in this account's standalone environment; verify IP, timezone, WebRTC, and fingerprint consistency", "ok", 8000);
       await refreshAccounts();
     } catch (e) {
-      toast("环境检测打开失败:" + e.message, "err", 8000);
+      toast("Failed to open environment check:" + e.message, "err", 8000);
     }
   });
 }
 
-// 私信页:用当前选中账号打开真实浏览器手动收发。
+// DM page: open a real browser with the currently selected account to manually send/receive.
 function openHubAccountBrowser() {
-  if (!HUB_ACC) { toast("请先选择账号", "err"); return; }
+  if (!HUB_ACC) { toast("Please select an account first", "err"); return; }
   openAccountBrowser(+HUB_ACC);
 }
 
-// 从「账号」面板或跨平台矩阵跳转查看该账号的本账号数据(作品/关注/粉丝/私信)
+// Jump from the "Accounts" panel or the cross-platform matrix to view this account's own data (works/following/followers/DMs)
 function openAccountHub(id) {
   const targetAcc = typeof findAnyAccount === "function" ? findAnyAccount(id) : null;
   if (targetAcc && targetAcc.platform && (GLOBAL_MODE || targetAcc.platform !== PLATFORM)) {
@@ -80,7 +80,7 @@ function openAccountHub(id) {
   window.dispatchEvent(new CustomEvent("creatorhub:hub-mode", { detail: { mode: "single", accountId: Number(id) } }));
   refreshHubSummary();
   switchTab("hub", true);
-  switchHubTab("myworks");   // 默认落到「我的作品」,可再切关注/粉丝/私信
+  switchHubTab("myworks");   // Default to \"My Posts\"; can switch to Following/Followers/DMs
 }
 function openAggregatedDm(accountId, convId) {
   const targetAcc = typeof findAnyAccount === "function" ? findAnyAccount(accountId) : null;
@@ -106,14 +106,14 @@ function openAggregatedDm(accountId, convId) {
 function populateHubAccounts() {
   const sel = $("hub-acc"); if (!sel) return;
   const list = ACCOUNTS;
-  loadHubAcc();   // 账号按平台各记各的:先取当前平台上次选中的
+  loadHubAcc();   // accounts are tracked per platform: load the last selected one on the current platform first
   if (!list.some(a => String(a.id) === HUB_ACC)) setHubAcc(list.length ? list[0].id : "");
   sel.innerHTML = list.length
-    ? list.map(a => `<option value="${a.id}">${esc(a.nickname || ("账号#" + a.id))}${a.status === "invalid" ? " · 登录失效" : ""}</option>`).join("")
-    : `<option value="">无已登录账号</option>`;
+    ? list.map(a => `<option value="${a.id}">${esc(a.nickname || ("Account #" + a.id))}${a.status === "invalid" ? " · Login expired" : ""}</option>`).join("")
+    : `<option value="">No logged-in accounts</option>`;
   sel.value = HUB_ACC;
   if (sel._csSync) sel._csSync();
-  refreshHubSummary();   // 账号列表/选中账号变了(含切平台)→ 立刻刷新计数徽章
+  refreshHubSummary();   // account list/selected account changed (including platform switch)→ Refresh count badges now
 }
 function onHubAcc() {
   const sel = $("hub-acc"); if (!sel) return;
@@ -130,7 +130,7 @@ function onHubAcc() {
   refreshHubSummary();
   refreshHubPanel();
 }
-// 面板内子标签(我的作品/关注/粉丝/私信)切换
+// Sub-tab switching within the panel (My Works/Following/Followers/DMs)
 function switchHubTab(name) {
   if (PLATFORM === "tiktok" && ["following", "fans", "dm"].includes(name)) name = "myworks";
   if (PLATFORM === "youtube" && ["fans", "dm"].includes(name)) name = "myworks";
@@ -141,7 +141,7 @@ function switchHubTab(name) {
   if (name === "dm") startDmStream(); else stopDmStream();
   refreshHubPanel();
 }
-// 计数徽章:纯查库汇总,进面板/换账号/切平台即刷新,不用点进子页才有数
+// Count badges: pure DB-query aggregation; refresh on entering the panel/switching account/switching platform — no need to open sub-pages to see counts
 async function refreshHubSummary() {
   const isCurrent = beginViewRequest("hub-summary", () => String(HUB_ACC));
   const ids = { works: "hb-myworks", following: "hb-following", fans: "hb-fans", dm: "hb-dm", stats: "hb-stats" };
@@ -160,17 +160,17 @@ function refreshHubPanel() {
   else if (HUB_TAB === "stats") loadHubStats();
 }
 
-// ── 本账号数据分析 ──
+// ── Data analytics for this account ──
 function _kpiCard(label, val, delta) {
   const d = (delta === undefined || delta === null || delta === 0) ? ""
-    : `<span class="kpi-delta ${delta > 0 ? "pos" : "neg"}">较上次 ${delta > 0 ? "+" : "−"}${fmtNum(Math.abs(delta))}</span>`;
+    : `<span class="kpi-delta ${delta > 0 ? "pos" : "neg"}">vs. previous ${delta > 0 ? "+" : "−"}${fmtNum(Math.abs(delta))}</span>`;
   return `<div class="kpi-card"><div class="kpi-label">${esc(label)}</div>`
     + `<div class="kpi-value">${fmtNum(val)}${d}</div></div>`;
 }
 function _spark(vals) {
-  // 极简 SVG 折线(粉丝趋势),无外部依赖
+  // Minimal SVG line chart (follower trend), no external dependencies
   vals = vals.filter(v => typeof v === "number");
-  if (vals.length < 2) return '<div class="empty" style="padding:18px 8px"><div class="empty-t">趋势数据不足</div><div class="empty-sub">运行几天后会生成连续曲线</div></div>';
+  if (vals.length < 2) return '<div class="empty" style="padding:18px 8px"><div class="empty-t">Not enough trend data</div><div class="empty-sub">A continuous curve will appear after a few days of running</div></div>';
   const w = 480, h = 60, mn = Math.min(...vals), mx = Math.max(...vals), rng = (mx - mn) || 1;
   const points = vals.map((v, i) => ({ x: +(i / (vals.length - 1) * w).toFixed(1), y: +(h - (v - mn) / rng * (h - 10) - 5).toFixed(1) }));
   const pts = points.map(p => `${p.x},${p.y}`).join(" "), last = points[points.length - 1];
@@ -186,30 +186,30 @@ async function loadHubStats() {
   const isCurrent = beginViewRequest("hub-stats", () => String(HUB_ACC));
   const kpi = $("stats-kpi"), tr = $("stats-trend"), wb = $("stats-works");
   if (!kpi) return;
-  if (!HUB_ACC) { kpi.innerHTML = ""; if (tr) tr.innerHTML = ""; if (wb) wb.innerHTML = `<tr><td colspan="5" class="mut">请先选择账号</td></tr>`; return; }
+  if (!HUB_ACC) { kpi.innerHTML = ""; if (tr) tr.innerHTML = ""; if (wb) wb.innerHTML = `<tr><td colspan="5" class="mut">Please select an account first</td></tr>`; return; }
   try {
     const d = await api("/api/account-stats/" + HUB_ACC + "?days=30");
     if (!isCurrent()) return;
     if ($("hb-stats")) $("hb-stats").textContent = (d.works || []).length;
-    kpi.innerHTML = _kpiCard("粉丝", d.account.follower_count || 0, d.fans_delta)
-      + _kpiCard("作品数", d.account.aweme_count || 0)
-      + _kpiCard("近30天快照", (d.trend || []).length);
+    kpi.innerHTML = _kpiCard("Followers", d.account.follower_count || 0, d.fans_delta)
+      + _kpiCard("Post Count", d.account.aweme_count || 0)
+      + _kpiCard("Last 30 days snapshot", (d.trend || []).length);
     if (tr) {
       const vals = (d.trend || []).map(x => x.follower_count);
-      const summary = vals.length > 1 ? `粉丝数从 ${fmtNum(vals[0])} 变化到 ${fmtNum(vals[vals.length - 1])}` : "粉丝趋势数据不足";
-      tr.innerHTML = `<div class="trend-panel"><div class="trend-head"><b>粉丝趋势</b><span>近 30 天</span></div>`
+      const summary = vals.length > 1 ? `Followers from ${fmtNum(vals[0])} Changed to ${fmtNum(vals[vals.length - 1])}` : "Not enough data for follower trend";
+      tr.innerHTML = `<div class="trend-panel"><div class="trend-head"><b>Follower trend</b><span>Last 30 days</span></div>`
         + `<div class="spark-wrap" role="img" aria-label="${summary}">${_spark(vals)}</div></div>`;
     }
     if (wb) wb.innerHTML = (d.works || []).length
       ? d.works.map(w => {
-        const fullTitle = w.desc || w.item_id || "无描述";
+        const fullTitle = w.desc || w.item_id || "No description";
         return `<tr><td class="wrap" style="max-width:340px"><span class="content-desc-text clickable" title="${esc(fullTitle)}" onclick="openWork(${jsArg(w.platform || PLATFORM)},${jsArg(w.item_id)})">${esc(fullTitle)}</span></td>`
           + `<td class="num">${fmtNum(w.play_count || 0)}</td><td class="num">${fmtNum(w.like_count || 0)}</td><td class="num">${fmtNum(w.comment_count || 0)}</td>`
           + `<td><span class="pill bare">${esc(w.status || "—")}</span></td></tr>`;
       }).join("")
-      : `<tr><td colspan="5" class="mut">暂无作品数据,先到「我的作品」点「同步作品」</td></tr>`;
+      : `<tr><td colspan="5" class="mut">No post data yet. Go to \"My Posts\" and click \"Sync Posts\" first</td></tr>`;
   } catch (e) { if (!isCurrent()) return;
-    kpi.innerHTML = `<div class="mut">加载失败:${esc(e.message)}</div>`;
+    kpi.innerHTML = `<div class="mut">Failed to load: ${esc(e.message)}</div>`;
   }
 }
 function hubGridEmpty(text, sub = "") {
@@ -217,18 +217,18 @@ function hubGridEmpty(text, sub = "") {
     `<div class="empty-t">${esc(text)}</div>${sub ? `<div class="empty-sub">${esc(sub)}</div>` : ""}</div>`;
 }
 
-// ── 我的作品 ──
+// ── My Posts ──
 async function refreshMyWorks() {
   const isCurrent = beginViewRequest("my-works", () => String(HUB_ACC));
   const grid = $("mw-grid"); if (!grid) return;
-  if (!HUB_ACC) { grid.innerHTML = hubGridEmpty("请先选择已登录账号"); return; }
+  if (!HUB_ACC) { grid.innerHTML = hubGridEmpty("Please select a logged-in account first"); return; }
   try {
     const list = await api("/api/account-works?account_id=" + HUB_ACC);
     if (!isCurrent()) return;
     if ($("hb-myworks")) $("hb-myworks").textContent = list.length;
     grid.innerHTML = list.length ? list.map(workCard).join("")
-      : hubGridEmpty("暂无作品", "点右上「同步作品」抓取本账号已发布作品");
-  } catch (e) { if (!isCurrent()) return; grid.innerHTML = hubGridEmpty("加载失败:" + e.message); }
+      : hubGridEmpty("No posts", "Click \"Sync Works\" at the top right to fetch this account's published works");
+  } catch (e) { if (!isCurrent()) return; grid.innerHTML = hubGridEmpty("Failed to load:" + e.message); }
 }
 function workLink(platform, id) {
   id = encodeURIComponent(id);
@@ -270,15 +270,15 @@ function workLink(platform, id) {
 function openWork(platform, id) { try { window.open(workLink(platform, id), "_blank", "noopener"); } catch (e) {} }
 function workCard(w) {
   const oc = `onclick="openWork(${jsArg(w.platform)},${jsArg(w.item_id)})"`;
-  // 图裂时回退占位(onerror 换成灰底图标),避免绝对角标压到标题
+  // Fall back to a placeholder on broken image (onerror swaps in a gray icon) so the absolute corner badge doesn't overlap the title
   const cover = w.cover_url
     ? `<img class="ncard-cover" src="${esc(safeMediaUrl(w.cover_url))}" referrerpolicy="no-referrer" loading="lazy" alt="" ${oc}
          onerror="this.onerror=null;this.removeAttribute('src');this.style.visibility='hidden'">`
     : `<div class="ncard-cover ph" ${oc}>${ic("i-image")}</div>`;
-  const title = esc(w.desc || "无描述");
+  const title = esc(w.desc || "No description");
   return `<div class="ncard">
     ${cover}
-    <span class="ncard-type">${ic(w.media_type === "video" ? "i-play" : "i-image")}${w.media_type === "video" ? "视频" : "图文"}</span>
+    <span class="ncard-type">${ic(w.media_type === "video" ? "i-play" : "i-image")}${w.media_type === "video" ? "Video" : "Image-text"}</span>
     <div class="ncard-body">
       <p class="ncard-title" style="cursor:pointer" title="${title}" ${oc}>${title}</p>
       <div class="ncard-foot">
@@ -288,9 +288,9 @@ function workCard(w) {
         <span class="like">${fmtTime(w.create_time)}</span>
       </div>
       <div class="ncard-actions">
-        ${w.platform === "douyin" ? `<button class="ghost sm" onclick="monitorOwnWorkDanmaku(${jsArg(w.item_id)},${Number(w.account_id) || "null"})">${ic("i-msg")}弹幕</button>` : ""}
-        <button class="ghost sm" onclick="openWorkComments(${Number(w.id)},${jsArg(w.platform)},${jsArg(w.desc || "无描述")})">${ic("i-msg")}评论</button>
-        ${w.platform === "rednote" ? `<button class="ghost sm" onclick="toggleRednoteWorkVisibility(${Number(w.id)},${jsArg(w.status || "")})">${w.status === "仅自己可见" ? "设为公开" : "设为私密"}</button><button type="button" class="ghost sm danger ncard-icon-btn" onclick="deleteRednoteWork(${Number(w.id)})" title="删除" aria-label="删除">${ic("i-trash")}</button>` : ""}
+        ${w.platform === "douyin" ? `<button class="ghost sm" onclick="monitorOwnWorkDanmaku(${jsArg(w.item_id)},${Number(w.account_id) || "null"})">${ic("i-msg")}Danmaku</button>` : ""}
+        <button class="ghost sm" onclick="openWorkComments(${Number(w.id)},${jsArg(w.platform)},${jsArg(w.desc || "No description")})">${ic("i-msg")}Comment</button>
+        ${w.platform === "rednote" ? `<button class="ghost sm" onclick="toggleRednoteWorkVisibility(${Number(w.id)},${jsArg(w.status || "")})">${w.status === "Visible to me only" ? "Set to public" : "Set to private"}</button><button type="button" class="ghost sm danger ncard-icon-btn" onclick="deleteRednoteWork(${Number(w.id)})" title="Delete" aria-label="Delete">${ic("i-trash")}</button>` : ""}
       </div>
     </div>
   </div>`;
@@ -303,26 +303,26 @@ function monitorOwnWorkDanmaku(itemId, accountId) {
   if ($("d-w-mode")) $("d-w-mode").value = "creator";
   applyDanmakuForm();
   if ($("d-w-acc") && accountId) $("d-w-acc").value = String(accountId);
-  toast("已填入作品 ID，请确认后开始弹幕监控", "info", 5000);
+  toast("Post ID filled in. Please confirm before starting danmaku monitoring", "info", 5000);
 }
 async function toggleRednoteWorkVisibility(workId, currentStatus) {
-  const nextVis = currentStatus === "仅自己可见" ? "public" : "private";
+  const nextVis = currentStatus === "Visible to me only" ? "public" : "private";
   try {
     await api(`/api/account-works/${workId}/rednote-visibility`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ visibility: nextVis }),
     });
-    toast(nextVis === "private" ? "已设为仅自己可见" : "已设为公开可见", "ok");
+    toast(nextVis === "private" ? "Set to visible only to me" : "Set to public", "ok");
     refreshMyWorks();
-  } catch (e) { toast("修改可见性失败:" + e.message, "err"); }
+  } catch (e) { toast("Failed to update visibility:" + e.message, "err"); }
 }
 async function deleteRednoteWork(workId) {
-  if (!await uiConfirm({ title: "删除海外小红书笔记", message: "确定从海外小红书平台删除这条已发布笔记吗？删除后不可恢复。", okText: "删除笔记", danger: true })) return;
+  if (!await uiConfirm({ title: "Delete overseas Xiaohongshu notes", message: "Are you sure you want to delete this published note from the overseas Xiaohongshu platform? This action cannot be undone.", okText: "Delete note", danger: true })) return;
   try {
     await api(`/api/account-works/${workId}/rednote-delete`, { method: "DELETE" });
-    toast("已从海外小红书删除该笔记", "ok");
+    toast("Note deleted from overseas Xiaohongshu", "ok");
     refreshMyWorks();
-  } catch (e) { toast("删除失败:" + e.message, "err"); }
+  } catch (e) { toast("Failed to delete:" + e.message, "err"); }
 }
 const _WATCHED_WORKS_SYNCS = new Set();
 window.addEventListener("creatorhub:progress:update", e => {
@@ -333,11 +333,11 @@ window.addEventListener("creatorhub:progress:update", e => {
   _WATCHED_WORKS_SYNCS.delete(task.task_key);
   const r = task.extra?.result;
   if (task.status === "failed") {
-    toast("同步失败:" + (task.error || task.phase_label || "未知错误"), "err", 7000);
+    toast("Sync failed:" + (task.error || task.phase_label || "Unknown error"), "err", 7000);
   } else if (r && r.skipped) {
-    toast(`同步暂缓:${r.reason || "操作间隔尚未结束"}`, "info", 5000);
+    toast(`Sync paused: ${r.reason || "Action interval has not ended yet"}`, "info", 5000);
   } else if (r) {
-    toast(`同步完成:抓到 ${Number(r.fetched) || 0} 条,新增 ${Number(r.added) || 0}${transportSourceSuffix(r.source)}`, "ok");
+    toast(`Sync complete: fetched ${Number(r.fetched) || 0} items, added ${Number(r.added) || 0}${transportSourceSuffix(r.source)}`, "ok");
   }
   refreshMyWorks();
   refreshHubSummary();
@@ -345,32 +345,32 @@ window.addEventListener("creatorhub:progress:update", e => {
   window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
 });
 async function syncMyWorks() {
-  if (!HUB_ACC) { toast("请先选择账号", "err"); return; }
-  await withBusy(evtBtn(), "发起中", async () => {
+  if (!HUB_ACC) { toast("Please select an account first", "err"); return; }
+  await withBusy(evtBtn(), "Initiating", async () => {
     try {
       const r = await api("/api/accounts/" + HUB_ACC + "/works/sync?async_mode=true", { method: "POST" });
       if (r.async && r.queued) {
         if (r.task_key) _WATCHED_WORKS_SYNCS.add(r.task_key);
-        toast("已开始后台同步本账号作品，可在右上角「活动中心」查看进度", "info", 4500);
+        toast("Started syncing this account's posts in the background. Check progress in \"Activity Center\" at the top right", "info", 4500);
         return;
       }
-      if (r.skipped) { toast(`同步暂缓:${r.reason || "操作间隔尚未结束"}`, "info", 5000); return; }
-      toast(`同步完成:抓到 ${Number(r.fetched) || 0} 条,新增 ${Number(r.added) || 0}${transportSourceSuffix(r.source)}`, "ok");
+      if (r.skipped) { toast(`Sync paused: ${r.reason || "Action interval has not ended yet"}`, "info", 5000); return; }
+      toast(`Sync complete: fetched ${Number(r.fetched) || 0} items, added ${Number(r.added) || 0}${transportSourceSuffix(r.source)}`, "ok");
       refreshMyWorks();
       refreshHubSummary();
       if (typeof refreshAccounts === "function") refreshAccounts();
       window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
     }
-    catch (e) { toast("同步失败:" + e.message, "err"); }
+    catch (e) { toast("Sync failed:" + e.message, "err"); }
   });
 }
 
-// ── 作品评论(弹窗:抖音直连分页 / 小红书客户端 / 快手拦截,落库后展示)──
-let WC_WORK = null;   // 当前查看评论的作品 {id, platform, title}
+// ── Post Comments (popup: Douyin direct pagination / Xiaohongshu client / Kuaishou interception; shown after saving to DB)──
+let WC_WORK = null;   // post whose comments are being viewed {id, platform, title}
 async function openWorkComments(workId, platform, title) {
   WC_WORK = { id: workId, platform, title: title || "" };
-  $("wc-title").textContent = "评论 · " + (title || "");
-  $("wc-count").textContent = "加载中…";
+  $("wc-title").textContent = "Comment · " + (title || "");
+  $("wc-count").textContent = "Loading…";
   $("wc-list").innerHTML = "";
   $("wcmodal").style.display = "flex";
   modalOpened($("wcmodal"));
@@ -385,38 +385,38 @@ async function loadWorkComments() {
   if (!WC_WORK) return;
   try {
     const list = await api("/api/account-works/" + WC_WORK.id + "/comments");
-    $("wc-count").textContent = list.length ? (list.length + " 条(含回复)") : "暂无评论";
+    $("wc-count").textContent = list.length ? (list.length + " items (including replies)") : "No comments";
     $("wc-list").innerHTML = list.length ? list.map(cmtRow).join("")
-      : `<div class="empty" style="padding:26px"><div class="empty-ic">${ic("i-msg")}</div><div class="empty-t">还没抓到评论</div><div class="empty-sub">点右上「抓取评论」用该账号登录态拉取</div></div>`;
+      : `<div class="empty" style="padding:26px"><div class="empty-ic">${ic("i-msg")}</div><div class="empty-t">No comments captured yet</div><div class="empty-sub">Click \"Fetch Comments\" at the top right to pull using this account's login session</div></div>`;
   } catch (e) {
     $("wc-count").textContent = "—";
-    $("wc-list").innerHTML = `<div class="empty" style="padding:24px"><div class="empty-t">加载失败:${esc(e.message)}</div></div>`;
+    $("wc-list").innerHTML = `<div class="empty" style="padding:24px"><div class="empty-t">Failed to load: ${esc(e.message)}</div></div>`;
   }
 }
 function cmtRow(c) {
   return `<div class="wc-item${c.is_reply ? " reply" : ""}">
-    <div class="wc-head"><b>${esc(c.user_nickname || "匿名")}</b><span class="wc-time">${fmtTime(c.create_time)}</span></div>
+    <div class="wc-head"><b>${esc(c.user_nickname || "Anonymous")}</b><span class="wc-time">${fmtTime(c.create_time)}</span></div>
     ${c.user_sec_uid ? `<div class="comment-user-sec" title="${esc(c.user_sec_uid)}">sec_uid: ${esc(c.user_sec_uid)}</div>` : ""}
     <div class="wc-text">${esc(c.text || "")}</div>
-    <div class="wc-meta">${ic("i-heart")}${fmtNum(c.like_count)}${c.is_reply ? " · 回复" : ""}</div>
+    <div class="wc-meta">${ic("i-heart")}${fmtNum(c.like_count)}${c.is_reply ? " · Reply" : ""}</div>
   </div>`;
 }
 async function syncWorkComments() {
   if (!WC_WORK) return;
-  await withBusy(evtBtn(), "抓取中", async () => {
+  await withBusy(evtBtn(), "Fetching", async () => {
     try {
       const r = await api("/api/account-works/" + WC_WORK.id + "/comments/sync", { method: "POST" });
-      if (r.skipped) { toast(`抓取暂缓:${r.reason || "操作间隔尚未结束"}`, "info", 5000); return; }
-      toast(`抓到 ${Number(r.fetched) || 0} 条,新增 ${Number(r.added) || 0}${transportSourceSuffix(r.source)}`, "ok");
+      if (r.skipped) { toast(`Fetch deferred: ${r.reason || "Action interval has not ended yet"}`, "info", 5000); return; }
+      toast(`Captured ${Number(r.fetched) || 0} items, added ${Number(r.added) || 0}${transportSourceSuffix(r.source)}`, "ok");
     }
-    catch (e) { toast("抓取失败:" + e.message, "err"); }
+    catch (e) { toast("Fetch failed:" + e.message, "err"); }
   });
   await loadWorkComments();
 }
 
-// ── 关注 / 粉丝 ──
-// 小红书网页端不提供关注/粉丝列表(App 专属:实测无接口、无弹层),不做无用的同步
-const XHS_FOLLOW_NA = "小红书网页端不提供关注 / 粉丝列表(仅 App 可见),无法同步。抖音 / 快手可正常同步。";
+// ── Following / Followers ──
+// Xiaohongshu web doesn't offer following/follower lists (App-only: no API or popup found in testing); skip the pointless sync
+const XHS_FOLLOW_NA = "Xiaohongshu web doesn't provide following/follower lists (visible only in the App), so sync isn't possible. Douyin/Kuaishou can sync normally.";
 const FOLLOW_PAGE_SIZE = 50;
 const FOLLOW_STATE = {
   following: { page: 1, pages: 1, total: 0, query: "" },
@@ -442,12 +442,12 @@ function renderFollowPager(direction, payload) {
   state.total = Math.max(0, Number(payload.total || 0));
   const pager = $(`${prefix}-pager`), info = $(`${prefix}-page-info`);
   if (!pager || !info) return;
-  info.textContent = `第 ${state.page} / ${state.pages} 页 · 共 ${fmtNum(state.total)} 条`;
+  info.textContent = `No. ${state.page} / ${state.pages} Page · of ${fmtNum(state.total)} items`;
   const buttons = pager.querySelectorAll("button");
   if (buttons[0]) buttons[0].disabled = state.page <= 1;
   if (buttons[1]) buttons[1].disabled = state.page >= state.pages;
   const synced = $(`${prefix}-synced-at`);
-  if (synced) synced.textContent = payload.synced_at ? `同步于 ${fmtTime(payload.synced_at)}` : "";
+  if (synced) synced.textContent = payload.synced_at ? `Synced at ${fmtTime(payload.synced_at)}` : "";
   pager.hidden = state.total <= 0;
 }
 function changeFollowPage(direction, delta) {
@@ -462,24 +462,24 @@ function renderFollowSyncStatus(direction, job) {
   }
   FOLLOW_JOB_IDS[direction] = job.id || FOLLOW_JOB_IDS[direction];
   const phase = {
-    queued: "等待同步", fetching: "正在获取", saving: "正在写入",
-    completed: "同步完成", failed: "同步失败", canceled: "已取消",
-    canceling: "正在取消", deferred: "同步暂缓",
-  }[job.phase || job.status] || "同步中";
+    queued: "Waiting to sync", fetching: "Fetching", saving: "Writing",
+    completed: "Sync complete", failed: "Sync failed", canceled: "Canceled",
+    canceling: "Cancelling", deferred: "Sync paused",
+  }[job.phase || job.status] || "Syncing";
   const fetched = Math.max(0, Number(job.fetched || 0));
   const expected = Math.max(0, Number(job.expected_total || 0));
   const saved = Math.max(0, Number(job.saved || 0));
   const cappedNote = job.status === "completed" && (job.capped || (expected > fetched && fetched > 0))
-    ? "（平台仅返回可见用户）" : "";
+    ? "(Platform only returns visible users)" : "";
   const detail = job.phase === "saving"
-    ? `已写入 ${fmtNum(saved)} / ${fmtNum(fetched)} 条`
-    : expected ? `已获取 ${fmtNum(fetched)} / 约 ${fmtNum(expected)} 条${cappedNote} · ${fmtNum(job.pages || 0)} 页`
-      : `已获取 ${fmtNum(fetched)} 条 · ${fmtNum(job.pages || 0)} 页`;
+    ? `Written ${fmtNum(saved)} / ${fmtNum(fetched)} items`
+    : expected ? `Fetched ${fmtNum(fetched)} / Approx. ${fmtNum(expected)} items${cappedNote} · ${fmtNum(job.pages || 0)} Page`
+      : `Fetched ${fmtNum(fetched)} items · ${fmtNum(job.pages || 0)} Page`;
   const percent = job.percent == null ? 0 : Math.max(0, Math.min(100, Number(job.percent)));
   const error = job.error ? `<div class="mut" style="margin-top:6px;color:var(--danger)">${esc(job.error)}</div>` : "";
   box.innerHTML = `<div><div class="follow-sync-copy"><b>${esc(phase)}</b><span>${esc(detail)}</span></div>`
     + `<div class="progress-track" role="progressbar" aria-label="${esc(phase)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><div class="progress-fill" style="width:${percent}%"></div></div>${error}</div>`
-    + (job.cancelable ? `<button class="ghost sm danger" onclick="cancelFollowSync(${jsArg(direction)})">${ic("i-x")}取消</button>` : "");
+    + (job.cancelable ? `<button class="ghost sm danger" onclick="cancelFollowSync(${jsArg(direction)})">${ic("i-x")}Cancel</button>` : "");
   box.hidden = false;
 }
 async function pollFollowSync(direction, jobId) {
@@ -492,19 +492,19 @@ async function pollFollowSync(direction, jobId) {
       renderFollowSyncStatus(direction, job);
       if (["completed", "failed", "canceled", "deferred"].includes(job.status)) {
         if (job.status === "completed") {
-          toast(`同步完成:共 ${fmtNum(job.saved || job.fetched || 0)} 条,新增 ${fmtNum(job.added || 0)}${transportSourceSuffix(job.source)}`, "ok", 5000);
+          toast(`Sync complete: total ${fmtNum(job.saved || job.fetched || 0)} items, added ${fmtNum(job.added || 0)}${transportSourceSuffix(job.source)}`, "ok", 5000);
           await refreshFollows(direction, 1);
           refreshHubSummary();
           if (typeof refreshAccounts === "function") refreshAccounts();
           window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
-        } else if (job.status === "failed") toast("同步失败:" + (job.error || "未知错误"), "err");
-        else if (job.status === "deferred") toast("同步暂缓:" + (job.error || "操作间隔尚未结束"), "info", 5000);
+        } else if (job.status === "failed") toast("Sync failed:" + (job.error || "Unknown error"), "err");
+        else if (job.status === "deferred") toast("Sync paused:" + (job.error || "Action interval has not ended yet"), "info", 5000);
         return;
       }
       await new Promise(resolve => setTimeout(resolve, 1200));
     }
   } catch (e) {
-    if (HUB_ACC === accountId) toast("读取同步进度失败:" + e.message, "err");
+    if (HUB_ACC === accountId) toast("Failed to read sync progress:" + e.message, "err");
   } finally {
     if (FOLLOW_JOB_POLLING[direction] === jobId) FOLLOW_JOB_POLLING[direction] = "";
   }
@@ -524,11 +524,11 @@ async function refreshFollows(direction, page = null) {
     const badge = $(direction === "fan" ? "hb-fans" : "hb-following");
     if (badge) badge.textContent = "—";
     const pager = $(`${followElementPrefix(direction)}-pager`); if (pager) pager.hidden = true;
-    tbody.innerHTML = empty(3, direction === "fan" ? "粉丝列表网页端不可用" : "关注列表网页端不可用",
+    tbody.innerHTML = empty(3, direction === "fan" ? "Follower list unavailable on web" : "Following list unavailable on web",
       "i-info", XHS_FOLLOW_NA);
     return;
   }
-  if (!HUB_ACC) { tbody.innerHTML = empty(3, "请先选择已登录账号", "i-user"); return; }
+  if (!HUB_ACC) { tbody.innerHTML = empty(3, "Please select a logged-in account first", "i-user"); return; }
   const state = FOLLOW_STATE[direction];
   if (page != null) state.page = Math.max(1, Number(page || 1));
   try {
@@ -541,21 +541,21 @@ async function refreshFollows(direction, page = null) {
     const badge = $(direction === "fan" ? "hb-fans" : "hb-following");
     if (badge && !state.query) badge.textContent = payload.total || 0;
     tbody.innerHTML = list.length ? list.map(f => followRow(f, direction)).join("")
-      : empty(3, state.query ? "没有匹配用户" : (direction === "fan" ? "暂无粉丝数据" : "暂无关注数据"), "i-user");
+      : empty(3, state.query ? "No matching users" : (direction === "fan" ? "No follower data" : "No following data"), "i-user");
     renderFollowPager(direction, payload);
     refreshFollowSyncJob(direction);
-  } catch (e) { if (!isCurrent()) return; tbody.innerHTML = empty(3, "加载失败:" + e.message, "i-info"); }
+  } catch (e) { if (!isCurrent()) return; tbody.innerHTML = empty(3, "Failed to load:" + e.message, "i-info"); }
 }
 function followRow(f, direction) {
-  const rel = f.is_mutual ? `<span class="pill active bare">互相关注</span>`
-    : f.is_following ? `<span class="pill bare">已关注</span>`
-      : `<span class="pill bare" style="color:var(--mut)">未关注</span>`;
+  const rel = f.is_mutual ? `<span class="pill active bare">Mutual follow</span>`
+    : f.is_following ? `<span class="pill bare">Followed</span>`
+      : `<span class="pill bare" style="color:var(--mut)">Not followed</span>`;
   const act = f.is_following
-    ? `<button class="ghost sm" onclick="actFollow('unfollow',${f.id})">取关</button>`
-    : `<button class="ghost sm" onclick="actFollow('follow',${f.id})">回关</button>`;
+    ? `<button class="ghost sm" onclick="actFollow('unfollow',${f.id})">Unfollow</button>`
+    : `<button class="ghost sm" onclick="actFollow('follow',${f.id})">Follow back</button>`;
   return `<tr>
     <td><div class="fu-cell">
-      ${f.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(f.avatar))}" referrerpolicy="no-referrer" alt="">` : `<span class="wb-avatar-fallback" style="width:36px;height:36px;flex:0 0 36px;font-size:15px" aria-hidden="true">${esc((f.nickname || "用").slice(0, 1))}</span>`}
+      ${f.avatar ? `<img class="avatar" src="${esc(safeMediaUrl(f.avatar))}" referrerpolicy="no-referrer" alt="">` : `<span class="wb-avatar-fallback" style="width:36px;height:36px;flex:0 0 36px;font-size:15px" aria-hidden="true">${esc((f.nickname || "Use").slice(0, 1))}</span>`}
       <div><div><b>${esc(f.nickname)}</b></div>${f.signature ? `<div class="fu-sign">${esc(f.signature)}</div>` : ""}</div>
     </div></td>
     <td>${rel}</td>
@@ -564,15 +564,15 @@ function followRow(f, direction) {
 }
 async function syncFollows(direction) {
   if (PLATFORM === "xhs") { toast(XHS_FOLLOW_NA, "info", 6000); return; }
-  if (!HUB_ACC) { toast("请先选择账号", "err"); return; }
+  if (!HUB_ACC) { toast("Please select an account first", "err"); return; }
   let job = null;
   try {
-    await withBusy(evtBtn(), "启动中", async () => {
+    await withBusy(evtBtn(), "Starting", async () => {
       job = await api(`/api/accounts/${HUB_ACC}/follows/sync-jobs?direction=${direction}`, { method: "POST" });
     });
-  } catch (e) { toast("同步失败:" + e.message, "err"); return; }
+  } catch (e) { toast("Sync failed:" + e.message, "err"); return; }
   renderFollowSyncStatus(direction, job);
-  toast(job.status === "queued" ? "同步任务已创建" : "同步任务正在运行", "info");
+  toast(job.status === "queued" ? "Sync task created" : "Sync task is running", "info");
   pollFollowSync(direction, job.id);
 }
 async function cancelFollowSync(direction) {
@@ -580,36 +580,36 @@ async function cancelFollowSync(direction) {
   try {
     const job = await api(`/api/follow-sync-jobs/${encodeURIComponent(jobId)}/cancel`, { method: "POST" });
     renderFollowSyncStatus(direction, job);
-  } catch (e) { toast("取消失败:" + e.message, "err"); }
+  } catch (e) { toast("Cancel failed:" + e.message, "err"); }
 }
 async function actFollow(action, edgeId) {
-  // 取该行 follow 边的目标信息(从已渲染列表里拿)
+  // Get the target info of the row's follow edge (taken from the rendered list)
   const accountId = HUB_ACC;
   const dir = HUB_TAB === "fans" ? "fan" : "following";
   let edge = null;
   try { edge = await api(`/api/follows/${edgeId}?account_id=${accountId}`); } catch (e) {}
   if (HUB_ACC !== accountId) return;
-  if (!edge) { toast("找不到该用户,请重新同步", "err"); return; }
-  const label = action === "unfollow" ? "取关" : "回关";
+  if (!edge) { toast("User not found, please resync", "err"); return; }
+  const label = action === "unfollow" ? "Unfollow" : "Follow back";
   // Keep the confirmation flow usable in lightweight/offline embeds where
   // the optional transport-matrix module has not been loaded yet.
   const route = typeof transportRoute === "function"
     ? transportRoute("douyin", "follow_write") : null;
   const routeHint = route?.effective_mode === "api"
-    ? "将通过该账号的独立 API 会话执行，不会打开浏览器。"
+    ? "Will run via this account's standalone API session without opening a browser."
     : route?.effective_mode === "hybrid"
-      ? "将优先通过该账号的独立 API 会话执行；仅明确拒绝时回退账号浏览器。"
-      : "将打开该账号自己的浏览器 Profile 执行。";
-  if (!await uiConfirm({ title: label + "确认", message: `确认对「${edge.nickname}」${label}?${routeHint}`, danger: action === "unfollow" })) return;
-  if (HUB_ACC !== accountId) { toast("账号已切换，本次操作已取消", "info"); return; }
-  await withBusy(evtBtn(), label + "中", async () => {
+      ? "Will run via the account's dedicated API session first; falls back to the account browser only when explicitly rejected."
+      : "Will run in the account's own browser profile.";
+  if (!await uiConfirm({ title: label + "Confirm", message: `Confirm action on "${edge.nickname}」${label}?${routeHint}`, danger: action === "unfollow" })) return;
+  if (HUB_ACC !== accountId) { toast("Account switched; this operation has been cancelled", "info"); return; }
+  await withBusy(evtBtn(), label + "Medium", async () => {
     try {
       const result = await api("/api/account-actions", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ account_id: +accountId, action, target_uid: edge.uid, target_sec_uid: edge.sec_uid || "", target_nick: edge.nickname, run_now: true })
       });
-      toast(result.ran ? `${label}成功${transportSourceSuffix(result.method)}` : `任务 #${result.id} 已保留：${result.execution_error || "等待队列执行"}`, result.ran ? "ok" : "info", 6000);
-    } catch (e) { toast(label + "失败:" + e.message, "err"); }
+      toast(result.ran ? `${label}Success ${transportSourceSuffix(result.method)}` : `Task #${result.id} Kept: ${result.execution_error || "Waiting for queue execution"}`, result.ran ? "ok" : "info", 6000);
+    } catch (e) { toast(label + "Failed:" + e.message, "err"); }
   });
   if (HUB_ACC === accountId) refreshFollows(dir);
 }

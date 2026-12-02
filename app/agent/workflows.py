@@ -39,12 +39,12 @@ class WorkflowStep(BaseModel):
         self.target = self.target.strip()
         if self.kind == "create_collection":
             if not self.keywords or any(len(value) > 80 for value in self.keywords):
-                raise ValueError("采集需填写 1–10 个关键词，每项最多 80 字")
+                raise ValueError("Collection requires 1–10 keywords, each up to 80 characters")
             if self.target:
-                raise ValueError("关键词采集不接受监控目标")
+                raise ValueError("Keyword collection does not accept monitoring targets")
         else:
             if not self.target or self.keywords:
-                raise ValueError("主页作品监控需填写创作者主页目标，关键词列表仅用于「关键词采集」")
+                raise ValueError("Profile post monitoring requires a creator profile target; the keyword list is only for \"Keyword Collection\"")
             if "://" in self.target:
                 parsed = urlsplit(self.target)
                 domains = {"douyin": ("douyin.com", "iesdouyin.com"), "xhs": ("xiaohongshu.com", "xhslink.com"),
@@ -60,9 +60,9 @@ class WorkflowStep(BaseModel):
                 if (parsed.scheme not in {"http", "https"} or parsed.username or parsed.password
                         or parsed.port not in {None, 80, 443}
                         or not any(host == domain or host.endswith("." + domain) for domain in domains)):
-                    raise ValueError("监控目标须为对应平台的主页链接或账号 ID")
+                    raise ValueError("Monitor target must be a profile link or account ID for the corresponding platform")
             elif not re.fullmatch(r"[A-Za-z0-9_@.\-]{1,200}", self.target):
-                raise ValueError("请使用完整平台主页链接或账号 ID")
+                raise ValueError("Please use the full platform homepage link or account ID")
         return self
 
     def payload(self) -> dict:
@@ -86,10 +86,10 @@ class WorkflowPlan(BaseModel):
     @model_validator(mode="after")
     def bounded_notes(self):
         if any(len(item) > 500 for item in self.notes + self.unsupported):
-            raise ValueError("计划说明过长")
+            raise ValueError("Plan description is too long")
         canonical = [json.dumps(step.model_dump(), sort_keys=True) for step in self.steps]
         if len(set(canonical)) != len(canonical):
-            raise ValueError("计划包含重复步骤")
+            raise ValueError("Plan contains duplicate steps")
         return self
 
 
@@ -98,10 +98,10 @@ def validate_plan(arguments: dict, platform: str = "", account_id: int | None = 
     with get_session() as s:
         for step in plan.steps:
             if platform and step.platform != platform or account_id and step.account_id != account_id:
-                raise ValueError("计划超出本次选择的平台或账号范围")
+                raise ValueError("The plan is outside the platforms or accounts selected this time")
             account = s.get(DouyinAccount, step.account_id)
             if not account or account.platform != step.platform or account.status != "active":
-                raise ValueError("计划中的账号不存在、非活跃状态或与平台不匹配")
+                raise ValueError("The account in the plan does not exist, is inactive, or does not match the platform")
     return plan
 
 
@@ -125,16 +125,16 @@ def public_plan(row: AgentWorkflow) -> dict:
     return {"id": row.id, "run_id": row.run_id, "plan": json.loads(row.plan_json),
             "plan_hash": row.plan_hash, "status": row.status,
             "results": json.loads(row.results_json), "error": row.error,
-            "effect": "确认后创建采集/持续监控任务，由现有引擎执行；不发布、不发送消息。"}
+            "effect": "After confirmation, a collection/continuous monitoring task will be created and run by the existing engine; nothing will be published and no messages will be sent."}
 
 
 async def apply_plan(plan_id: str, plan_hash: str, executors: dict) -> dict:
     with get_session() as s:
         row = s.get(AgentWorkflow, plan_id)
         if row is None:
-            raise HTTPException(404, "工作流草稿不存在")
+            raise HTTPException(404, "Workflow draft does not exist")
         if row.plan_hash != plan_hash:
-            raise HTTPException(409, "计划版本已变化，请重新查看并确认")
+            raise HTTPException(409, "The plan version has changed. Please review and confirm again.")
         if row.status == "applied":
             return public_plan(row)
         plan = WorkflowPlan.model_validate_json(row.plan_json)
@@ -142,7 +142,7 @@ async def apply_plan(plan_id: str, plan_hash: str, executors: dict) -> dict:
             AgentWorkflow.id == plan_id, AgentWorkflow.status.in_(["draft", "partial", "interrupted"])
         ).values(status="applying", error="", updated_at=datetime.utcnow())).rowcount
         if changed != 1:
-            raise HTTPException(409, "该计划正在执行，请刷新查看结果")
+            raise HTTPException(409, "This plan is currently running; refresh to view the results")
         s.commit()
         results = json.loads(row.results_json)
     try:
@@ -169,9 +169,9 @@ async def apply_plan(plan_id: str, plan_hash: str, executors: dict) -> dict:
             if isinstance(exc, HTTPException) and isinstance(exc.detail, str):
                 row.error = redact(exc.detail)[:500]
             elif isinstance(exc, ValueError):
-                row.error = "账号或计划校验未通过，请检查账号状态和参数"
+                row.error = "Account or plan validation failed. Please check the account status and parameters"
             else:
-                row.error = "执行中断；已创建的任务保留，再次确认会复用原提交编号"
+                row.error = "Execution interrupted; created tasks are kept. Confirming again will reuse the original submission ID"
             row.updated_at = datetime.utcnow()
             s.add(row); s.commit(); s.refresh(row)
             result = public_plan(row)

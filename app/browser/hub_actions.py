@@ -41,10 +41,10 @@ _FOLLOW_BTN_FALLBACK = [
 
 
 # 按钮文案 → 当前是否已关注。含「已/互相/相互」的先判,否则「已关注」会被「关注」吃掉。
-_FOLLOWING_TEXTS = ("已关注", "相互关注", "互相关注")
+_FOLLOWING_TEXTS = ("Followed", "Mutual follow", "Mutually following")
 
 
-_FOLLOW_TEXTS = ("关注", "回关")
+_FOLLOW_TEXTS = ("Follow", "Follow back")
 
 
 _PROFILE_URL = {
@@ -152,7 +152,7 @@ async def _wait_flip(page, want_following: bool, timeout_ms: int = 6000,
 async def _dismiss_confirm(page, interaction=None) -> bool:
     """取关有时弹二次确认。只点按钮:'text=确定' 是子串匹配,会点中标题
     「确定要取消关注吗」这类纯文本节点,点了等于没点。"""
-    for c in ("确定", "取消关注", "不再关注"):
+    for c in ("OK", "Unfollow", "Unfollow"):
         cc = await _first_visible(page, f'button:has-text("{c}")')
         if cc is not None:
             try:
@@ -180,7 +180,7 @@ async def do_follow(mgr: BrowserManager, identity, platform: str, target_uid: st
     入口同一个 hydrate 病)。所以点不动就重点,而不是直接判失败。
     """
     if platform == "rednote":
-        return False, "unavailable:海外小红书暂未开放自动关注/取关"
+        return False, "unavailable:Overseas Xiaohongshu does not yet support auto follow/unfollow"
     if platform == "twitter":
         from app.browser.twitter_actions import do_twitter_follow
         return await do_twitter_follow(
@@ -200,7 +200,7 @@ async def do_follow(mgr: BrowserManager, identity, platform: str, target_uid: st
         from app.platforms.instagram import InstagramClient
         cookie_s = await _ig_cookie_str(mgr, identity)
         if not cookie_s:
-            return False, "logged_out:账号未登录"
+            return False, "logged_out:Account not logged in"
         client = InstagramClient(
             cookie_s,
             getattr(identity, "ua", "") or getattr(identity, "user_agent", ""),
@@ -216,7 +216,7 @@ async def do_follow(mgr: BrowserManager, identity, platform: str, target_uid: st
         from app.platforms.bilibili import BilibiliClient
         cookie_s = await _bili_cookie_str(mgr, identity)
         if not cookie_s:
-            return False, "logged_out:账号未登录"
+            return False, "logged_out:Account not logged in"
         client = BilibiliClient(
             cookie_s,
             getattr(identity, "ua", "") or getattr(identity, "user_agent", ""),
@@ -234,13 +234,13 @@ async def do_follow(mgr: BrowserManager, identity, platform: str, target_uid: st
                 _xhs_visible=True)
     ctx = None
     page = None
-    want = "取关" if unfollow else "关注"
+    want = "Unfollow" if unfollow else "Follow"
     want_following = not unfollow
     try:
         ctx, page = await _open_target_profile(mgr, identity, platform,
                                                target_uid, target_sec_uid)
         if "passport" in page.url or "/login" in page.url:
-            return False, "logged_out:账号未登录"
+            return False, "logged_out:Account not logged in"
 
         interaction = mgr.xhs_interaction if platform == "xhs" else None
         btn, text = await _await_follow_button(
@@ -329,9 +329,9 @@ async def send_dm_api(mgr: BrowserManager, identity, conv_id: str,
     from app.browser.douyin_im_pb import build_send_request, parse_send_response
     text = (text or "").strip()
     if not text:
-        return False, "空内容"
+        return False, "Empty content"
     if not (conv_id and conv_short_id and ticket):
-        return False, "缺 conv_id/short_id/ticket(先同步会话列表)"
+        return False, "Missing conv_id/short_id/ticket (sync the conversation list first)"
     try:
         ctx = await mgr.context_for(identity)
         cmid = str(_uuid.uuid4())
@@ -347,15 +347,15 @@ async def send_dm_api(mgr: BrowserManager, identity, conv_id: str,
         r = parse_send_response(body)
         if not (resp.status == 200 and r["ok"] and r["cmd"] == 100):
             _log.warning(
-                "抖音私信发送异常: status=%s ok=%s code=%s msg=%r",
+                "Douyin DM send error: status=%s ok=%s code=%s msg=%r",
                 resp.status, r["ok"], r["error_code"], r["msg"],
             )
         else:
-            _log.debug("抖音私信已发送: status=%s resp_len=%d", resp.status, len(body))
+            _log.debug("Douyin DM sent: status=%s resp_len=%d", resp.status, len(body))
         if resp.status == 200 and r["ok"] and r["cmd"] == 100:
             return True, ""
         if resp.status == 200 and r["ok"]:
-            return False, "write_uncertain:发送回包命令不匹配"
+            return False, "write_uncertain:Response command mismatch"
         return False, f"发送被拒 status={resp.status} msg={r['msg']} code={r['error_code']}"
     except Exception as e:
         return False, f"发送失败: {e!r}"
@@ -369,10 +369,10 @@ async def send_dm(mgr: BrowserManager, identity, platform: str, target_uid: str 
     ⚠️ 各平台私信入口/选择器差异大,首版尽力而为,失败有诊断。"""
     text = (text or "").strip()
     if not text:
-        return False, "空内容"
+        return False, "Empty content"
     sec = target_sec_uid or target_uid
     if platform == "rednote":
-        return False, "unavailable:海外小红书暂未开放自动私信发送"
+        return False, "unavailable:Overseas Xiaohongshu does not yet support automatic DM sending"
     if platform == "twitter":
         from app.browser.twitter_actions import send_twitter_dm
         return await send_twitter_dm(
@@ -384,14 +384,14 @@ async def send_dm(mgr: BrowserManager, identity, platform: str, target_uid: str 
             mgr, identity, target_sec_uid or target_uid, text, on_submit=on_submit
         )
     if platform == "youtube":
-        return False, "unavailable:YouTube 平台暂不提供站内私信功能"
+        return False, "unavailable:YouTube does not currently offer on-platform direct messaging"
     url = _DM_ENTRY_URL.get(platform, _DM_ENTRY_URL["douyin"]).format(
         sec=sec, uid=target_uid or sec)
     if platform == "instagram":
         from app.platforms.instagram import InstagramClient
         cookie_s = await _ig_cookie_str(mgr, identity)
         if not cookie_s:
-            return False, "logged_out:缺少 Instagram 登录 Cookie"
+            return False, "logged_out:Missing Instagram login cookies"
         client = InstagramClient(
             cookie_s,
             getattr(identity, "ua", "") or getattr(identity, "user_agent", ""),
@@ -408,7 +408,7 @@ async def send_dm(mgr: BrowserManager, identity, platform: str, target_uid: str 
         from app.platforms.bilibili import BilibiliClient
         cookie_s = await _bili_cookie_str(mgr, identity)
         if not cookie_s:
-            return False, "logged_out:缺少 B 站登录 Cookie"
+            return False, "logged_out:Missing Bilibili login Cookie"
         client = BilibiliClient(
             cookie_s,
             getattr(identity, "ua", "") or getattr(identity, "user_agent", ""),
@@ -425,7 +425,7 @@ async def send_dm(mgr: BrowserManager, identity, platform: str, target_uid: str 
             await page.goto(url, wait_until="domcontentloaded", timeout=30000)
             await mgr.xhs_interaction.pause(0.25, 0.55)
             if "passport" in page.url or "/login" in page.url:
-                return False, "logged_out:账号未登录"
+                return False, "logged_out:Account not logged in"
             return await send_xhs_dm_page(
                 mgr, page, text, on_submit=on_submit)
 
@@ -474,13 +474,13 @@ async def send_dm(mgr: BrowserManager, identity, platform: str, target_uid: str 
         else:
             await human_wait(page, 1800)
         if "passport" in page.url or "/login" in page.url:
-            return False, "logged_out:账号未登录"
+            return False, "logged_out:Account not logged in"
         if platform == "xhs":
             return await send_xhs_dm_page(
                 mgr, page, text, on_submit=on_submit)
         # 点开「私信」入口
         opened = False
-        for label in ("私信", "发消息", "发私信"):
+        for label in ("DMs", "Send message", "Send DM"):
             try:
                 el = page.get_by_text(label, exact=False).first
                 if await el.count():
@@ -542,7 +542,7 @@ async def send_dm(mgr: BrowserManager, identity, platform: str, target_uid: str 
             await mgr.xhs_interaction.pause(0.25, 0.55)
         else:
             await human_wait(page, 1200)
-        return (sent, "" if sent else "未找到发送方式")
+        return (sent, "" if sent else "No send method found")
     except Exception as e:
         return False, f"发私信异常: {e!r}"
     finally:

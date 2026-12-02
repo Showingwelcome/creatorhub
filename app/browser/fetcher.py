@@ -243,23 +243,23 @@ def douyin_search_empty_error(page_title: str, page_text: str,
     # 登录弹窗本身包含“验证码登录”字样，必须先识别“扫码登录”等登录墙信号，
     # 否则会被下面的安全验证码分支误报成风控验证。
     if any(token in diagnostic for token in (
-            "扫码登录", "登录后即可", "登录后查看", "立即登录", "/login")):
-        return "抖音登录态已失效；请重新扫码登录后再续跑"
+            "QR code login", "Available after login", "Log in to view", "Log in now", "/login")):
+        return "Douyin login state has expired; please scan QR code to log in again before resuming"
     if any(token in diagnostic for token in (
-            "验证码", "安全验证", "访问频繁", "环境异常",
+            "Verification code", "Security verification", "Too many requests", "Environment anomaly",
             "captcha", "verify")):
         return ("抖音触发验证码/安全验证；请在账号页点击“打开浏览器”完成验证并关窗保存登录态，"
                 "再到「风控中心」点击“解除”后即可恢复续跑")
     if api_seen:
-        return "抖音搜索接口有响应，但没有可解析的作品（关键词可能无结果或接口结构已变化）"
-    return "抖音搜索页没有发出作品搜索接口（页面可能未完整加载或平台页面已变化）"
+        return "Douyin search API responded but no parseable posts (keyword may have no results or API structure has changed)"
+    return "Douyin search page did not issue the post search API request (page may not have fully loaded or platform page has changed)"
 
 
 def douyin_search_exception_error(exc: Exception) -> str:
     """把用户主动关窗与真正的页面异常分开，避免向界面泄漏超长堆栈文本。"""
     detail = repr(exc)
     if "TargetClosedError" in detail or "has been closed" in detail:
-        return "抖音采集窗口被关闭；请续跑任务，并在任务结束前保持窗口打开"
+        return "The Douyin collection window was closed; resume the task and keep the window open until it finishes"
     return f"打开抖音搜索页失败: {detail}"
 
 
@@ -467,7 +467,7 @@ async def fetch_videos(mgr: BrowserManager, identity: Identity, sec_uid: str,
             else:
                 stagnant = 0
         if not collected:
-            error = "未拦截到作品数据(可能未登录/被风控/该用户无公开作品)"
+            error = "No post data intercepted (may not be logged in / blocked by risk control / user has no public posts)"
     except Exception as e:
         error = f"打开主页失败: {e!r}"
     finally:
@@ -485,13 +485,13 @@ async def fetch_videos(mgr: BrowserManager, identity: Identity, sec_uid: str,
 
     if not collected:
         _log.warning(
-            "抖音主页未拦截到作品: sec_uid=%s… final_url=%s post_hits=%d",
+            "No posts intercepted on Douyin profile: sec_uid=%s… final_url=%s post_hits=%d",
             sec_uid[:20], final_url, len(post_hits),
         )
-        _log.debug("抖音主页作品诊断: dom=%s api_seen(%d)=%s", dom, len(api_seen), api_seen[:30])
+        _log.debug("Douyin profile post diagnostics: dom=%s api_seen(%d)=%s", dom, len(api_seen), api_seen[:30])
     elif pagination_stalled:
         _log.info(
-            "抖音主页分页提前停滞: sec_uid=%s… collected=%d pages=%d has_more=%s post_hits=%s",
+            "Douyin profile pagination stalled early: sec_uid=%s… collected=%d pages=%d has_more=%s post_hits=%s",
             sec_uid[:20], len(collected), len(post_pages), last_has_more, post_hits[-3:],
         )
     new_items = [it for aid, it in collected.items() if aid not in known_ids]
@@ -712,7 +712,7 @@ async def fetch_douyin_search(mgr: BrowserManager, identity: Identity, keyword: 
             except Exception:
                 pass
             filter_error = (
-                "抖音搜索有结果，但当前内容类型、发布时间或数据门槛下没有符合条件的作品"
+                "Douyin search returned results, but no posts match the current content type, publish time, or data thresholds"
                 if search_candidates_seen else "")
             error = challenge_error or filter_error or (
                 "抖音触发验证码/安全验证；本次任务已停止后续请求，"
@@ -732,13 +732,13 @@ async def fetch_douyin_search(mgr: BrowserManager, identity: Identity, keyword: 
 
     if not collected:
         _log.warning(
-            "抖音页面搜索无结果: final_url=%r title=%r api_seen=%d raw_unique=%d",
+            "Douyin page search returned no results: final_url=%r title=%r api_seen=%d raw_unique=%d",
             final_url, page_title, len(api_seen), len(seen_raw_ids),
         )
-        _log.debug("抖音页面搜索 api_seen=%s", api_seen[:10])
+        _log.debug("Douyin page search api_seen=%s", api_seen[:10])
     else:
         _log.info(
-            "抖音页面搜索完成: keyword=%r api_responses=%d raw_unique=%d matched=%d",
+            "Douyin page search finished: keyword=%r api_responses=%d raw_unique=%d matched=%d",
             keyword, search_api_responses, len(seen_raw_ids), min(len(collected), max_results),
         )
     return _sort_douyin_search_items(list(collected.values()), search_sort)[:max_results], error
@@ -816,7 +816,7 @@ async def fetch_comments(mgr: BrowserManager, identity: Identity, aweme_id: str,
             pass
 
     if not collected and not error:
-        error = "未拦截到评论(可能未登录/评论区未加载/作品无评论)"
+        error = "No comments intercepted (may not be logged in / comment section not loaded / post has no comments)"
     new = [c for cid, c in collected.items() if cid not in known_cids]
     return new, error
 
@@ -982,7 +982,7 @@ async def fetch_danmaku(mgr: BrowserManager, identity: Identity, aweme_id: str,
             pass
 
     if not collected and not error:
-        error = "未拦截到视频弹幕(可能未开启弹幕/页面未加载/接口已改版)"
+        error = "No video danmaku intercepted (danmaku may be disabled / page not loaded / API has changed)"
     new = [row for key, row in collected.items() if key not in known_ids]
     new.sort(key=lambda row: (_danmaku_position_ms(row), danmaku_key(row)))
     if max_items > 0:
@@ -1039,7 +1039,7 @@ async def fetch_creator_danmaku(mgr: BrowserManager, identity: Identity,
         await page.goto(page_url, wait_until="domcontentloaded", timeout=30000)
         await human_wait(page, settle_ms)
         if "/login" in page.url or "passport" in page.url:
-            error = "创作者登录态已失效,请重新创作者登录"
+            error = "Creator session expired, please log in as creator again"
         else:
             stagnant = 0
             for _ in range(max(1, min(max_scrolls, 20))):
@@ -1053,7 +1053,7 @@ async def fetch_creator_danmaku(mgr: BrowserManager, identity: Identity,
                 else:
                     stagnant = 0
             if not collected:
-                error = error or "未拦截到创作中心弹幕(页面/接口可能已改版)"
+                error = error or "No danmaku intercepted from Creator Center (page/API may have changed)"
     except Exception as e:
         error = f"打开创作中心弹幕页失败: {e!r}"
     finally:
@@ -1062,7 +1062,7 @@ async def fetch_creator_danmaku(mgr: BrowserManager, identity: Identity,
                 with open(capture_path, "w", encoding="utf-8") as f:
                     json.dump(captured_requests, f, ensure_ascii=False, indent=2)
             except Exception as exc:
-                _log.debug("创作中心弹幕抓包落盘失败: %r", exc)
+                _log.debug("Failed to write Creator Center danmaku capture to disk: %r", exc)
         try:
             await page.close()
         except Exception:
@@ -1125,9 +1125,9 @@ async def post_comment_browser(mgr: BrowserManager, identity: Identity, aweme_id
     返回 (ok, error)。⚠️ 选择器随抖音改版可能失效,集中在 _COMMENT_INPUT/_COMMENT_SUBMIT。"""
     content = (content or "").strip()
     if not content:
-        return False, "空文案"
+        return False, "Empty caption"
     if require_reply and not (reply_to_text or "").strip():
-        return False, "缺少目标评论原文，已跳过回复"
+        return False, "Missing target comment text; reply skipped"
     ctx = None
     if headed:
         ctx = await mgr.open_headed(identity)   # 同 profile 有头窗口(关闭即落盘 Cookie)
@@ -1154,7 +1154,7 @@ async def post_comment_browser(mgr: BrowserManager, identity: Identity, aweme_id
                         wait_until="domcontentloaded", timeout=30000)
         await human_wait(page, settle_ms)
         if "passport" in page.url or "/login" in page.url:
-            return False, "logged_out:账号未登录,无法发评论"
+            return False, "logged_out:Account not logged in, cannot post comments"
 
         # 评论区懒加载:显式等输入框出现(全是 CSS 选择器,可合并等待),并轻滚一下触发渲染
         try:
@@ -1179,7 +1179,7 @@ async def post_comment_browser(mgr: BrowserManager, identity: Identity, aweme_id
             except Exception:
                 editor = None  # 回退到顶层评论框
             if editor is None and require_reply:
-                return False, "未找到目标评论回复区，未发送成顶层评论"
+                return False, "Target comment reply area not found; not sent as a top-level comment"
 
         if editor is None:
             for sel in _COMMENT_INPUT:
@@ -1196,7 +1196,7 @@ async def post_comment_browser(mgr: BrowserManager, identity: Identity, aweme_id
                 diag = await page.evaluate(_DIAG_INPUTS)
             except Exception:
                 pass
-            _log.warning("抖音发评论未找到输入框: aweme=%s diag=%s", aweme_id, diag[:240])
+            _log.warning("Douyin comment input box not found: aweme=%s diag=%s", aweme_id, diag[:240])
             return False, ("未找到评论输入框(评论区可能未加载/被关闭/页面改版)。"
                            f"页面诊断: {diag[:300]}")
 
@@ -1221,7 +1221,7 @@ async def post_comment_browser(mgr: BrowserManager, identity: Identity, aweme_id
             except Exception:
                 pass
         if not sent:
-            return False, "未找到发送按钮且回车提交失败"
+            return False, "Send button not found and Enter submission failed"
 
         # 等抖音的发表接口回包(权威判据),最多 ~8s
         for _ in range(27):
@@ -1242,8 +1242,8 @@ async def post_comment_browser(mgr: BrowserManager, identity: Identity, aweme_id
         except Exception:
             left = ""
         if content[:8] in left:
-            return False, "已输入但未触发发表(可能弹了验证码/发送按钮未激活)"
-        return False, "未捕获到抖音发表接口响应,无法确认是否成功(请人工核对该作品评论区)"
+            return False, "Text entered but publish not triggered (a captcha may have popped up / send button not active)"
+        return False, "No response captured from the Douyin publish API; unable to confirm success (please manually check the post’s comment section)"
     except Exception as e:
         return False, f"发评论异常: {e!r}"
     finally:
@@ -1376,7 +1376,7 @@ async def _refetch_in_page(page, full_url: str) -> Optional[dict]:
               } catch (e) { return null; }
             }""", path)
     except Exception as e:
-        _log.debug("抖音本人资料页内重拉失败: %r", e)
+        _log.debug("Douyin own profile in-page refetch failed: %r", e)
         return None
 
 
@@ -1561,12 +1561,12 @@ async def fetch_self_profile(mgr: BrowserManager, identity: Identity,
             error = "logged_out"
         elif not error:
             # 区分「接口没发出来」和「发了但取不到 user」——之前一律报后者,误导排查
-            error = ("profile/self 命中但取不到 user" if hit_apis else "no_profile_xhr")
+            error = ("profile/self matched but user could not be fetched" if hit_apis else "no_profile_xhr")
         _log.warning(
-            "抖音本人资料未获取: err=%s final_url=%s login_btn=%s login_cookie=%s hit=%s",
+            "Douyin own profile not fetched: err=%s final_url=%s login_btn=%s login_cookie=%s hit=%s",
             error, final_url, has_login_btn, has_login_cookie, hit_apis,
         )
-        _log.debug("抖音本人资料诊断: shapes=%s api_seen(%d)=%s", shapes, len(api_seen), api_seen[:25])
+        _log.debug("Douyin own profile diagnostics: shapes=%s api_seen(%d)=%s", shapes, len(api_seen), api_seen[:25])
     return result, error
 
 
@@ -1617,7 +1617,7 @@ async def fetch_creator_comments(mgr: BrowserManager, identity: Identity,
         await human_wait(page, settle_ms)
         # 若被重定向到登录页,说明创作者登录态失效
         if "/login" in page.url or "passport" in page.url:
-            error = "创作者登录态已失效,请重新创作者登录"
+            error = "Creator session expired, please log in as creator again"
         else:
             stagnant = 0
             for _ in range(max_scrolls):
@@ -1631,7 +1631,7 @@ async def fetch_creator_comments(mgr: BrowserManager, identity: Identity,
                 else:
                     stagnant = 0
             if not collected:
-                error = error or "未拦截到创作中心评论(页面/接口可能已改版,见 README)"
+                error = error or "No comments intercepted from Creator Center (page/API may have changed, see README)"
     except Exception as e:
         error = f"打开创作中心失败: {e!r}"
     finally:

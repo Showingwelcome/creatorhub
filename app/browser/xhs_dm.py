@@ -146,7 +146,7 @@ async def send_xhs_dm_page(
     """Send one visible DM once and require explicit post-submit evidence."""
     text = str(text or "").strip()
     if not text:
-        return False, "空内容"
+        return False, "Empty content"
 
     interaction = mgr.xhs_interaction
     submitted = {"dispatched": False}
@@ -233,9 +233,9 @@ async def send_xhs_dm_page(
             await interaction.pause(0.2, 0.45)
 
         detail = (
-            "平台返回了业务拒绝结果，但提交状态仍需核对"
+            "The platform returned a business rejection result, but the submission status still needs to be verified"
             if evidence["business_rejected"]
-            else "私信已提交一次，但未取得明确成功证据"
+            else "DM was submitted once, but there is no clear evidence of success"
         )
         return False, f"write_uncertain:{detail}，请到平台核对"
     except Exception as exc:

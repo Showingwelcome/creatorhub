@@ -38,7 +38,7 @@ def ensure_chromium(executable, *, timeout=600):
             return
         raw_home = os.environ.get("CREATORHUB_DESKTOP_HOME")
         if not raw_home:
-            raise RuntimeError("浏览器组件缺失，请安装 Chrome 或运行 patchright install chromium。")
+            raise RuntimeError("Browser components missing. Install Chrome or run patchright install chromium.")
         runtime = Path(raw_home) / "runtime"
         runtime.mkdir(parents=True, exist_ok=True)
         status_file = runtime / "browser-component.json"
@@ -52,7 +52,7 @@ def ensure_chromium(executable, *, timeout=600):
             temp.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
             temp.replace(status_file)
 
-        report("downloading", "正在准备浏览器组件；工作台仍可使用，可在启动中心取消。")
+        report("downloading", "Preparing browser components; the workbench remains available, and you can cancel from the Launch Center.")
         process = None
         reader = None
         try:
@@ -74,7 +74,7 @@ def ensure_chromium(executable, *, timeout=600):
                         matches = re.findall(rb"\b(\d{1,3})%", pending)
                         if matches:
                             progress = min(100, int(matches[-1]))
-                            report("downloading", "正在下载并校验浏览器组件（各组件分别显示进度）。", progress)
+                            report("downloading", "Downloading and verifying browser components (progress shown for each component).", progress)
                         pending = b""
 
             reader = threading.Thread(target=read_progress, daemon=True)
@@ -82,20 +82,20 @@ def ensure_chromium(executable, *, timeout=600):
             deadline = time.monotonic() + timeout
             while process.poll() is None:
                 if cancel_file.exists():
-                    raise InterruptedError("浏览器准备已取消；下次使用时可重试。")
+                    raise InterruptedError("Browser preparation was canceled; you can retry next time.")
                 if time.monotonic() >= deadline:
-                    raise TimeoutError("浏览器下载超时，请检查网络后重试。")
+                    raise TimeoutError("Browser download timed out. Please check your network and try again.")
                 time.sleep(.2)
             reader.join(timeout=5)
             if process.returncode or not executable.is_file():
-                raise RuntimeError("浏览器组件准备未完成，请检查网络后重试，或安装系统 Chrome。")
-            report("ready", "浏览器组件已就绪，后续启动直接复用。", 100)
+                raise RuntimeError("Browser component preparation incomplete. Check your network and try again, or install system Chrome.")
+            report("ready", "Browser components are ready; subsequent launches will reuse them directly.", 100)
         except Exception as exc:
             if process and process.poll() is None:
                 terminate_owned(process)
             if reader:
                 reader.join(timeout=5)
-            message = str(exc) if isinstance(exc, (InterruptedError, TimeoutError, RuntimeError)) else "浏览器组件准备失败，请检查网络后重试。"
+            message = str(exc) if isinstance(exc, (InterruptedError, TimeoutError, RuntimeError)) else "Failed to prepare browser components. Check your network and try again."
             report("cancelled" if isinstance(exc, InterruptedError) else "error", message)
             raise RuntimeError(message) from exc
         finally:

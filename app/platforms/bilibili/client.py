@@ -381,14 +381,14 @@ class BilibiliClient:
         try:
             payload = resp.json()
         except Exception:
-            err = "write_uncertain:写请求返回非 JSON，结果未确认"
+            err = "write_uncertain:Write request returned non-JSON; result unconfirmed"
             self.last_error = err
             return None, err
         if not isinstance(payload, dict):
-            return None, "write_uncertain:响应结构异常"
+            return None, "write_uncertain:Unexpected response structure"
         code = payload.get("code")
         if code == -101:
-            return payload, "logged_out:登录态失效，请重新登录"
+            return payload, "logged_out:Session expired, please log in again"
         if code not in (0, "0"):
             msg = str(payload.get("message") or payload.get("msg") or f"code={code}")
             return payload, msg
@@ -415,7 +415,7 @@ class BilibiliClient:
             self._mid = str(data["mid"])
         wbi_img = data.get("wbi_img") if isinstance(data.get("wbi_img"), Mapping) else {}
         if not wbi_img.get("img_url") or not wbi_img.get("sub_url"):
-            raise RuntimeError("B 站 nav 接口未返回 wbi_img")
+            raise RuntimeError("Bilibili nav API did not return wbi_img")
         self._mixin_key = mixin_key_from_wbi(wbi_img)
         self._wbi_fetched_at = now
         return self._mixin_key
@@ -463,7 +463,7 @@ class BilibiliClient:
         if err or not payload:
             return {}, err or "empty"
         if payload.get("code") == -101:
-            return {}, "logged_out:登录态失效"
+            return {}, "logged_out:Session expired"
         if payload.get("code") != 0:
             return {}, str(payload.get("message") or f"code={payload.get('code')}")
         data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
@@ -479,7 +479,7 @@ class BilibiliClient:
         old_token = str(refresh_token or "").strip()
         old_csrf = self.csrf
         if not old_token or not old_csrf:
-            return {}, "缺 refresh_token 或 bili_jct"
+            return {}, "Missing refresh_token or bili_jct"
         if timestamp_ms and int(timestamp_ms) > 0:
             ts = int(timestamp_ms)
         else:
@@ -500,7 +500,7 @@ class BilibiliClient:
             return {}, f"correspond_http_{corr_resp.status_code}"
         refresh_csrf = extract_refresh_csrf(corr_resp.text)
         if not refresh_csrf:
-            return {}, "未提取到 refresh_csrf"
+            return {}, "No refresh_csrf extracted"
 
         ref_payload, ref_err = await self._post_write_form(
             f"{PASSPORT_BASE}/x/passport-login/web/cookie/refresh",
@@ -646,7 +646,7 @@ class BilibiliClient:
             except Exception:
                 pass
         if nav_payload.get("code") == -101 or not data.get("isLogin"):
-            return {}, "logged_out:登录态失效，请重新登录"
+            return {}, "logged_out:Session expired, please log in again"
         if nav_payload.get("code") != 0:
             return {}, str(nav_payload.get("message") or f"code={nav_payload.get('code')}")
 
@@ -703,7 +703,7 @@ class BilibiliClient:
             return [], {}, err or "empty"
         code = payload.get("code")
         if code == -101:
-            return [], {}, "logged_out:创作中心登录态失效"
+            return [], {}, "logged_out:Creator Center session expired"
         if code != 0:
             return [], {}, str(payload.get("message") or f"code={code}")
         data = payload.get("data") if isinstance(payload.get("data"), Mapping) else {}
@@ -802,7 +802,7 @@ class BilibiliClient:
         if err or not view_p:
             return {}, err or "empty"
         if view_p.get("code") == -101:
-            return {}, "logged_out:创作中心登录态失效"
+            return {}, "logged_out:Creator Center session expired"
         view_data = view_p.get("data") if isinstance(view_p.get("data"), dict) else {}
 
         ov_p, _ = await self._get_json(
@@ -1033,8 +1033,8 @@ class BilibiliClient:
                 return v_u, a_u, lbl, ""
 
         if saw_voucher:
-            return "", "", "", "B 站返回风控凭据拦截(v_voucher)，请稍后重试"
-        return "", "", "", last_err or "未返回可用视频流(durl/dash均为空)"
+            return "", "", "", "Bilibili returned risk-control voucher block (v_voucher); please try again later"
+        return "", "", "", last_err or "No usable video stream returned (both durl and dash are empty)"
 
     async def fetch_video_playurl(
         self, bvid: str, cid: int, *, qn: int = 80
@@ -1121,7 +1121,7 @@ class BilibiliClient:
     ) -> Tuple[List[dict], bool, str]:
         kw = str(keyword or "").strip()
         if not kw:
-            return [], False, "搜索关键词不能为空"
+            return [], False, "Search keyword cannot be empty"
         payload, err = await self._get_wbi_json(
             f"{API_BASE}/x/web-interface/wbi/search/type",
             {
@@ -1291,7 +1291,7 @@ class BilibiliClient:
         if err or not payload:
             return [], False, err or "empty"
         if payload.get("code") == -101:
-            return [], False, "logged_out:创作中心登录态失效"
+            return [], False, "logged_out:Creator Center session expired"
         if payload.get("code") != 0:
             return [], False, str(payload.get("message") or f"code={payload.get('code')}")
         data = payload.get("data") if isinstance(payload.get("data"), Mapping) else {}
@@ -1352,7 +1352,7 @@ class BilibiliClient:
         if err or not payload:
             return [], False, err or "empty"
         if payload.get("code") == -101:
-            return [], False, "logged_out:登录态失效"
+            return [], False, "logged_out:Session expired"
         if payload.get("code") != 0:
             return [], False, str(payload.get("message") or f"code={payload.get('code')}")
         data = payload.get("data") if isinstance(payload.get("data"), Mapping) else {}
@@ -1401,9 +1401,9 @@ class BilibiliClient:
     ) -> Tuple[bool, str, dict]:
         text = str(message or "").strip()
         if not text:
-            return False, "评论内容不能为空", {}
+            return False, "Comment content cannot be empty", {}
         if not self.csrf:
-            return False, "logged_out:缺少 bili_jct Cookie，请重新登录", {}
+            return False, "logged_out:Missing bili_jct cookie, please log in again", {}
         oid, ctype, canonical_id, rerr = await self._resolve_reply_target(work_id)
         if rerr or oid <= 0:
             return False, rerr or "invalid_oid", {}
@@ -1442,7 +1442,7 @@ class BilibiliClient:
             on_submit=on_submit,
         )
         if err or not payload:
-            return False, err or "评论发送失败", {}
+            return False, err or "Failed to send comment", {}
         data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
         return True, "", {
             "rpid": str(data.get("rpid_str") or data.get("rpid") or ""),
@@ -1458,7 +1458,7 @@ class BilibiliClient:
         on_submit: Optional[Callable[[], object]] = None,
     ) -> Tuple[bool, str]:
         if not self.csrf:
-            return False, "logged_out:缺少 bili_jct Cookie"
+            return False, "logged_out:Missing bili_jct cookie"
         oid, ctype, _, rerr = await self._resolve_reply_target(work_id)
         if rerr or oid <= 0:
             return False, rerr or "invalid_oid"
@@ -1486,7 +1486,7 @@ class BilibiliClient:
         on_submit: Optional[Callable[[], object]] = None,
     ) -> Tuple[bool, str]:
         if not self.csrf:
-            return False, "logged_out:缺少 bili_jct Cookie"
+            return False, "logged_out:Missing bili_jct cookie"
         oid, ctype, _, rerr = await self._resolve_reply_target(work_id)
         if rerr or oid <= 0:
             return False, rerr or "invalid_oid"
@@ -1514,9 +1514,9 @@ class BilibiliClient:
     ) -> Tuple[bool, str]:
         target = str(fid or "").strip()
         if not target:
-            return False, "缺少目标 UP 主 UID"
+            return False, "Missing target creator UID"
         if not self.csrf:
-            return False, "logged_out:缺少 bili_jct Cookie"
+            return False, "logged_out:Missing bili_jct cookie"
         _, err = await self._post_write_form(
             f"{API_BASE}/x/relation/modify",
             {
@@ -1539,7 +1539,7 @@ class BilibiliClient:
         on_submit: Optional[Callable[[], object]] = None,
     ) -> Tuple[bool, str]:
         if not self.csrf:
-            return False, "logged_out:缺少 bili_jct Cookie"
+            return False, "logged_out:Missing bili_jct cookie"
         raw = str(aid_or_bvid or "").strip()
         aid = bv_to_av(raw) if raw.upper().startswith("BV1") else int(raw)
         _, err = await self._post_write_form(
@@ -1599,7 +1599,7 @@ class BilibiliClient:
         if err or not payload:
             return [], err or "empty"
         if payload.get("code") == -101:
-            return [], "logged_out:私信登录态失效"
+            return [], "logged_out:DM session expired"
         if payload.get("code") != 0:
             return [], str(payload.get("message") or f"code={payload.get('code')}")
 
@@ -1669,7 +1669,7 @@ class BilibiliClient:
         if err or not payload:
             return {}, err or "empty"
         if payload.get("code") == -101:
-            return {}, "logged_out:私信登录态失效"
+            return {}, "logged_out:DM session expired"
         if payload.get("code") != 0:
             return {}, str(payload.get("message") or f"code={payload.get('code')}")
         return parse_bili_dm_messages(
@@ -1692,9 +1692,9 @@ class BilibiliClient:
         body_text = str(text or "").strip()
         peer = str(receiver_id or "").strip()
         if not peer or not body_text:
-            return False, "缺少接收方 UID 或私信内容", {}
+            return False, "Missing recipient UID or direct message content", {}
         if not self.csrf:
-            return False, "logged_out:缺少 bili_jct Cookie，请重新登录", {}
+            return False, "logged_out:Missing bili_jct cookie, please log in again", {}
 
         sender = str(sender_uid or self.self_mid or "").strip()
         if not sender:
@@ -1703,7 +1703,7 @@ class BilibiliClient:
                 return False, perr, {}
             sender = str(prof.get("uid") or prof.get("sec_uid") or "")
         if not sender:
-            return False, "缺少当前账号 UID", {}
+            return False, "Missing current account UID", {}
 
         try:
             mixin_key = await self.ensure_wbi_key()
@@ -1747,7 +1747,7 @@ class BilibiliClient:
             quote=False,
         )
         if err or not payload:
-            return False, err or "私信发送失败", {}
+            return False, err or "Failed to send DM", {}
         data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
         return True, "", {
             "msg_key": str(data.get("msg_key") or ""),

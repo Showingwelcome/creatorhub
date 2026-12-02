@@ -64,7 +64,7 @@ def url_key(value: str = "") -> str:
 def mixin_key_from_wbi(wbi: Mapping[str, Any]) -> str:
     """拼接 img_url 与 sub_url 片段并按 64 项索引重排后截取 32 位。"""
     if not isinstance(wbi, Mapping):
-        raise TypeError("wbi 必须为映射对象")
+        raise TypeError("wbi must be a mapping object")
     joined = f"{url_key(str(wbi.get('img_url') or ''))}{url_key(str(wbi.get('sub_url') or ''))}"
     return "".join(joined[i] if i < len(joined) else "" for i in MIXIN_INDEX)[:32]
 

@@ -205,5 +205,5 @@ def init_db(db_path: str):
 
 
 def get_session() -> Session:
-    assert _engine is not None, "init_db() 未调用"
+    assert _engine is not None, "init_db() was not called"
     return Session(_engine)

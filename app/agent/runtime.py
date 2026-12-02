@@ -54,13 +54,13 @@ class RunInput(BaseModel):
     def valid_request(self):
         self.prompt = self.prompt.strip()
         if not self.prompt:
-            raise ValueError("请填写问题或需求")
+            raise ValueError("Please describe your issue or request")
         if self.mode == "diagnose" and (not self.task_type or not self.task_id):
-            raise ValueError("诊断模式需要选择具体任务")
+            raise ValueError("Diagnostic mode requires selecting a specific task")
         if self.model is not None:
             self.model = self.model.strip()
             if not self.model or any(ord(char) < 32 or ord(char) == 127 for char in self.model):
-                raise ValueError("模型 ID 须非空且不含控制字符")
+                raise ValueError("Model ID must be non-empty and contain no control characters")
         return self
 
 
@@ -88,7 +88,7 @@ def get_run(run_id: str) -> dict:
     with get_session() as s:
         row = s.get(AgentRun, run_id)
         if not row:
-            raise HTTPException(404, "分析记录不存在")
+            raise HTTPException(404, "Analysis record not found")
         result = public_run(row)
         plans = s.exec(select(AgentWorkflow).where(AgentWorkflow.run_id == run_id)).all()
         result["workflows"] = [public_plan(plan) for plan in plans]
@@ -116,7 +116,7 @@ def bounded(value: dict, secrets=()) -> dict:
     value = redact(value, secrets)
     text = json.dumps(value, ensure_ascii=False)
     if len(text) > 6000:
-        return {"truncated": True, "note": "证据过长，仅包含前段；需要时缩小查询范围",
+        return {"truncated": True, "note": "Evidence too long; only the beginning is included. Narrow the query scope if needed.",
                 "excerpt": text[:6000]}
     return value
 
@@ -164,7 +164,7 @@ async def execute_run(run_id: str, body: RunInput, cfg: AgentSettings, previous_
         evidence.append(item)
         if len(json.dumps(evidence, ensure_ascii=False)) > 64000:
             evidence.pop()
-            raise ModelError("已达到本次证据预算；请缩小问题范围")
+            raise ModelError("Evidence budget reached; please narrow the question scope")
         steps.append({"tool": name, "arguments": redact(arguments, secret), "status": "done",
                       "evidence_id": item["id"], "duration_ms": int((time.monotonic() - tick) * 1000)})
         persist()
@@ -228,17 +228,17 @@ async def execute_run(run_id: str, body: RunInput, cfg: AgentSettings, previous_
             persist()
             if not turn.calls:
                 if not turn.text.strip():
-                    raise ModelError("模型没有返回分析结果")
+                    raise ModelError("The model did not return an analysis result")
                 partial_answer = ""
                 update_run(run_id, status="completed", answer=redact(turn.text, secret))
                 return
             if not cfg.tool_calling:
-                raise ModelError("模型返回工具调用，但当前配置为仅文本分析")
+                raise ModelError("Model returned tool calls, but the current configuration is text-only analysis")
             results = []
             for call in turn.calls:
                 calls_total += 1
                 if calls_total > 12:
-                    raise ModelError("已达到工具调用上限；保留已收集证据")
+                    raise ModelError("Tool call limit reached; collected evidence retained")
                 try:
                     if call.name == "propose_workflow" and body.mode == "workflow":
                         plan = validate_plan(call.arguments, body.platform, body.account_id)
@@ -246,30 +246,30 @@ async def execute_run(run_id: str, body: RunInput, cfg: AgentSettings, previous_
                         steps.append({"tool": call.name, "status": "draft", "workflow_id": result["id"]})
                         persist()
                         partial_answer = ""
-                        update_run(run_id, status="completed", answer="已生成工作流草稿。请核对下方参数、未支持事项和影响范围，确认后再创建任务。")
+                        update_run(run_id, status="completed", answer="Workflow draft generated. Please review the parameters, unsupported items, and scope of impact below, then confirm to create the task.")
                         return  # One immutable plan per run; no model-side apply tool.
                     result = await read(call.name, call.arguments)
                 except ValidationError as exc:
-                    result = {"error": "工具参数校验失败", "fields": [".".join(map(str, e["loc"])) for e in exc.errors()]}
+                    result = {"error": "Tool parameter validation failed", "fields": [".".join(map(str, e["loc"])) for e in exc.errors()]}
                     steps.append({"tool": call.name, "status": "error", "error": result["error"]})
                 except ValueError as exc:
                     result = {"error": redact(str(exc), secret)[:500]}
                     steps.append({"tool": call.name, "status": "error", "error": result["error"]})
                 results.append((call, result))
             model.add_results(results)
-        raise ModelError("已达到本次分析轮数上限；证据已保留，可缩小范围后重新分析")
+        raise ModelError("Analysis round limit reached; evidence retained, narrow the scope and re-analyze")
 
     try:
         await asyncio.wait_for(loop(), timeout=180)
     except asyncio.CancelledError:
-        update_run(run_id, status="canceled", error="分析已停止，未执行任何业务写操作")
+        update_run(run_id, status="canceled", error="Analysis stopped; no write operations were performed")
         raise
     except asyncio.TimeoutError:
-        update_run(run_id, status="failed", error="分析达到 180 秒总时限；未自动重试")
+        update_run(run_id, status="failed", error="Analysis hit the 180-second total time limit; no auto-retry")
     except ModelError as exc:
         update_run(run_id, status="failed", error=str(exc))
     except Exception:
-        update_run(run_id, status="failed", error="分析未完成；请检查所选任务、配置或本地数据后重试")
+        update_run(run_id, status="failed", error="Analysis incomplete; please check the selected task, configuration, or local data and retry")
     finally:
         for step in steps:
             if step.get("status") == "running":
@@ -286,7 +286,7 @@ def start_run(body: RunInput) -> dict:
         previous = s.get(AgentRun, body.request_id)
         if previous:
             if previous.request_hash != digest:
-                raise HTTPException(409, "该请求编号已用于其他问题，请重新提交")
+                raise HTTPException(409, "This request ID is already used by another issue; please resubmit")
             return get_run(body.request_id)
     channel_id = body.channel_id or list_channels()["active_channel_id"]
     try:
@@ -296,11 +296,11 @@ def start_run(body: RunInput) -> dict:
     if body.model is not None:
         cfg = cfg.model_copy(update={"model": body.model})
     if not cfg.enabled or not cfg.base_url or not cfg.model:
-        raise HTTPException(409, "请先配置并启用 AI 助手")
+        raise HTTPException(409, "Please configure and enable the AI assistant first")
     if body.mode == "workflow" and not cfg.tool_calling:
-        raise HTTPException(409, "工作流草稿需要启用工具调用；纯文本模式支持数据问答和诊断")
+        raise HTTPException(409, "Workflow drafts require tool calling to be enabled; plain-text mode supports data Q&A and diagnostics")
     if sum(not task.done() for task in RUNNING.values()) >= 2:
-        raise HTTPException(429, "已有两项分析运行中，请等待或停止后再试")
+        raise HTTPException(429, "Two analyses are already running; wait or stop one and try again")
     with get_session() as s:
         key = context_key(body, cfg, channel_id)
         parent, previous_context = None, None
@@ -308,7 +308,7 @@ def start_run(body: RunInput) -> dict:
             rows, more = ancestry(s, body.parent_run_id, limit=HISTORY_TURNS, expected_key=key)
             parent = rows[-1]
             if parent.status in {"queued", "running"}:
-                raise HTTPException(409, "上一条消息仍在处理中，请等待或停止后再继续")
+                raise HTTPException(409, "The previous message is still being processed. Please wait or stop before continuing")
             previous_context = history_context(rows, more=more, secrets=(cfg.api_key,))
         row = AgentRun(id=body.request_id, request_hash=digest, platform=body.platform,
                        account_id=body.account_id, mode=body.mode, prompt=redact(body.prompt, (cfg.api_key,)),
@@ -336,7 +336,7 @@ async def cancel_run(run_id: str) -> dict:
         if row.status in {"queued", "running", "canceled"}:
             row.status = "canceled"
             row.finished_at = datetime.utcnow()
-            row.error = "分析已停止；已生成的草稿保留，未自动执行"
+            row.error = "Analysis stopped; generated drafts are kept and were not executed automatically"
             s.add(row); s.commit()
     return get_run(run_id)
 
@@ -344,9 +344,9 @@ async def cancel_run(run_id: str) -> dict:
 def recover_interrupted():
     with get_session() as s:
         s.execute(update(AgentRun).where(AgentRun.status.in_(["queued", "running"])).values(
-            status="interrupted", error="服务已重启；分析未自动重试，可查看已保留证据", finished_at=datetime.utcnow()))
+            status="interrupted", error="Service restarted; analysis was not auto-retried, you can view the retained evidence", finished_at=datetime.utcnow()))
         s.execute(update(AgentWorkflow).where(AgentWorkflow.status == "applying").values(
-            status="interrupted", error="服务已重启；重新确认时复用原提交编号", updated_at=datetime.utcnow()))
+            status="interrupted", error="Service restarted; the original submission ID will be reused when re-confirming", updated_at=datetime.utcnow()))
         s.commit()
 
 

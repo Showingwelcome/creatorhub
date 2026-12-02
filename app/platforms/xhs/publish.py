@@ -51,7 +51,7 @@ def _api_privacy_type(visibility: str) -> int:
     values = {"public": 0, "private": 1}
     key = str(visibility or "").strip().lower()
     if key not in values:
-        raise ValueError("API 发布可见性须为 public（公开）或 private（仅自己可见）")
+        raise ValueError("API publish visibility must be public or private (visible only to yourself)")
     return values[key]
 
 
@@ -102,7 +102,7 @@ def _publish_api_sync(cookie_str: str, media_type: str, title: str, desc: str,
                 api_ok = False
             check_active()
             if not api_ok:
-                return failure("API 兼容模式所需签名环境不可用")
+                return failure("Signing environment required for API compatibility mode is unavailable")
         with ExitStack() as stack:
             # Freeze the full selection on disk before credentials or uploads.
             # Close HTTP transports before deleting the private snapshots.
@@ -135,9 +135,9 @@ def _publish_api_sync(cookie_str: str, media_type: str, title: str, desc: str,
                                            image_files=blobs, topics=topics,
                                            privacy_type=privacy_type, on_submit=mark_submitted)
             check_active()
-            err = "" if ok else (msg or "发布失败")
-            if err and any(k in err for k in ("登录", "过期", "expired")):
-                err += " —— 请在「账号」里完成该小红书账号的「创作者登录」"
+            err = "" if ok else (msg or "Publish Failed")
+            if err and any(k in err for k in ("Log in", "Expired", "expired")):
+                err += "—— Please complete \"Creator Login\" for this Xiaohongshu account in \"Accounts\""
             return (True, _result_url(j), "") if ok else failure(err)
     except XhsApiError as e:
         return failure(e)
@@ -182,7 +182,7 @@ async def publish_xhs(mgr: BrowserManager, identity: Identity, storage_state_jso
             on_submit=on_submit, on_stage=on_stage)
         return outcome.legacy()
 
-    await _notify_stage(on_stage, "正在通过小红书创作者 API 上传与发布…")
+    await _notify_stage(on_stage, "Uploading and publishing via Xiaohongshu Creator API…")
 
     # 显式 API 兼容模式；失败后不切换到浏览器，避免一次任务被重复提交。
     try:
@@ -190,7 +190,7 @@ async def publish_xhs(mgr: BrowserManager, identity: Identity, storage_state_jso
     except ValueError as exc:
         return False, "", str(exc)
     if not has_a1(cookie_str):
-        return False, "", "登录态缺少 a1,请重新扫码登录该小红书账号"
+        return False, "", "Login state missing a1. Please scan the QR code again to log in to this Xiaohongshu account"
     # The worker must finish before account locks are released. Cancelling an
     # asyncio.to_thread await alone does not stop its underlying HTTP requests.
     cancel_event = PublishCancelEvent()
@@ -277,7 +277,7 @@ async def creator_check_with_state(
     cookie_str = cookie_str_from_state(storage_state_json)
     if not has_a1(cookie_str):
         error = XhsApiError(
-            "登录态缺少 a1", category="auth", signal="auth_expired")
+            "Login state missing a1", category="auth", signal="auth_expired")
         return False, (error if preserve_error else str(error)), None, False
     try:
         from . import creator_sign
@@ -328,7 +328,7 @@ async def creator_check(storage_state_json: str, proxy: str = "",
     cookie_str = cookie_str_from_state(storage_state_json)
     if not has_a1(cookie_str):
         error = XhsApiError(
-            "登录态缺少 a1", category="auth", signal="auth_expired")
+            "Login state missing a1", category="auth", signal="auth_expired")
         return (False, error) if preserve_error else False
     try:
         from . import creator_sign
@@ -412,7 +412,7 @@ async def list_published(storage_state_json: str, proxy: str = "",
     与监控同一套,稳定可靠);创作平台 note/user/posted 接口已不稳定,不再用。"""
     cookie_str = cookie_str_from_state(storage_state_json)
     if not has_a1(cookie_str):
-        return False, "登录态缺少 a1,请重新登录", []
+        return False, "Login state missing a1. Please log in again", []
     from .client import XhsApiClient, XhsApiError
     eff_ua = str(user_agent or "").strip() or _LIST_UA
     client = XhsApiClient(
@@ -431,7 +431,7 @@ async def list_published(storage_state_json: str, proxy: str = "",
         )   # 创作平台资料兜底
         uid = (prof or {}).get("sec_uid") or ""
     if not uid:
-        return False, "拿不到账号 user_id(请先「刷新资料」或重新登录)", []
+        return False, "Cannot get account user_id (please \"Refresh Profile\" or re-login first)", []
     # 2) 拉自己的笔记
     try:
         d = await client.notes_by_creator(uid)

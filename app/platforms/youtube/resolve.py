@@ -319,7 +319,7 @@ async def resolve_youtube_target(
     """
     text = str(raw or "").strip()
     if not text:
-        return "", "", "请输入 YouTube 频道链接、@handle 或 UC 频道 ID"
+        return "", "", "Enter a YouTube channel link, @handle, or UC channel ID"
 
     key, url = resolve_youtube_channel_target(text)
     if key:
@@ -354,4 +354,4 @@ async def resolve_youtube_target(
         except Exception as exc:
             return "", "", f"解析 YouTube 视频所属频道失败: {exc}"
 
-    return "", "", "无法识别该 YouTube 频道地址，请粘贴频道链接（如 https://www.youtube.com/@handle 或 /channel/UC...）"
+    return "", "", "Cannot recognize this YouTube channel address. Please paste a channel link (e.g., https://www.youtube.com/@handle or /channel/UC...)"

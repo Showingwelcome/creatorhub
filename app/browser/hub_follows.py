@@ -33,20 +33,20 @@ _FOLLOW_NAV = {
         # [data-e2e="user-info-fans"],反查统计容器,只在容器内点,天然避开顶栏。
         "url": "https://www.douyin.com/user/self",
         "open": {
-            "following": ['dyjs:关注', '[data-e2e="user-info-follow"]',
+            "following": ['dyjs:Following', '[data-e2e="user-info-follow"]',
                           '[data-e2e="user-following"]'],
-            "fan":       ['dyjs:粉丝', '[data-e2e="user-info-fans"]',
+            "fan":       ['dyjs:Followers', '[data-e2e="user-info-fans"]',
                           '[data-e2e="user-fans"]'],
         },
     },
     "xhs": {
         # 在 main/profile 统计区内按可见文案点击，避免顶栏「关注」feed 标签。
         "url": "https://www.xiaohongshu.com/user/profile/{uid}",
-        "open": {"following": ['xhs:关注'], "fan": ['xhs:粉丝']},
+        "open": {"following": ['xhs: Following'], "fan": ['xhs: Followers']},
     },
     "kuaishou": {
         "url": "https://www.kuaishou.com/profile/{uid}",
-        "open": {"following": ['ksstat:关注'], "fan": ['ksstat:粉丝']},
+        "open": {"following": ['ksstat:Following'], "fan": ['ksstat:Followers']},
     },
 }
 
@@ -321,7 +321,7 @@ async def fetch_follows(mgr: BrowserManager, identity, platform: str, uid: str,
     启发式抽出用户对象。无公开接口,首版用于标定(日志打 api_seen)。
     返回 (归一后的用户 dict 列表, error)。"""
     if platform == "rednote":
-        return [], "unavailable:海外小红书网页端未开放关注/粉丝列表"
+        return [], "unavailable:Overseas Xiaohongshu web does not expose following/follower lists"
     if platform == "twitter":
         from app.browser.twitter_fetcher import fetch_twitter_follows
         return await fetch_twitter_follows(
@@ -334,7 +334,7 @@ async def fetch_follows(mgr: BrowserManager, identity, platform: str, uid: str,
         )
     if platform == "youtube":
         if direction == "fan":
-            return [], "unavailable:YouTube 网页端不提供完整公开粉丝(订阅者)名单，仅支持同步「关注(已订阅频道)」列表"
+            return [], "unavailable:YouTube web does not provide a complete public follower (subscriber) list; only the \"Subscriptions (subscribed channels)\" list can be synced"
         from app.browser.youtube_fetcher import fetch_youtube_subscriptions
         return await fetch_youtube_subscriptions(
             mgr, identity, max_scrolls=max(3, min(12, max_scrolls)), limit=200
@@ -343,7 +343,7 @@ async def fetch_follows(mgr: BrowserManager, identity, platform: str, uid: str,
         from app.platforms.instagram import InstagramClient
         cookie_s = await _ig_cookie_str(mgr, identity)
         if not cookie_s:
-            return [], "logged_out:缺少 Instagram 登录 Cookie"
+            return [], "logged_out:Missing Instagram login cookies"
         client = InstagramClient(
             cookie_s,
             getattr(identity, "ua", "") or getattr(identity, "user_agent", ""),
@@ -359,7 +359,7 @@ async def fetch_follows(mgr: BrowserManager, identity, platform: str, uid: str,
                     return [], perr
                 target_uid = str(prof.get("uid") or prof.get("unique_id") or "")
             if not target_uid:
-                return [], "missing_uid:账号缺自身 uid,请先点账号「刷新资料」"
+                return [], "missing_uid:Account is missing its own uid, please tap \"Refresh Profile\" on the account first"
             cap = max(50, min(400, max_scrolls * 10))
             if direction == "fan":
                 return await client.fetch_followers(target_uid, max_count=cap)
@@ -384,7 +384,7 @@ async def fetch_follows(mgr: BrowserManager, identity, platform: str, uid: str,
                     return [], perr
                 target_mid = str(prof.get("uid") or prof.get("sec_uid") or "")
             if not target_mid:
-                return [], "missing_uid:账号缺自身 uid,请先点账号「刷新资料」"
+                return [], "missing_uid:Account is missing its own uid, please tap \"Refresh Profile\" on the account first"
             max_pages = max(1, min(10, (max_scrolls // 4) or 3))
             for pn in range(1, max_pages + 1):
                 batch, has_more, err = await client.fetch_follows(
@@ -422,14 +422,14 @@ async def fetch_follows(mgr: BrowserManager, identity, platform: str, uid: str,
         try:
             prof, perr = await fetch_ks_self_profile(mgr, identity)
             if perr == "logged_out":
-                return [], "logged_out:登录态失效,请重新登录"
+                return [], "logged_out:Session expired, please log in again"
             self3x = str(parse_ks_self_user(prof or {}).get("sec_uid") or "")
             if self3x:
                 uid = self3x
         except Exception as e:
-            _log.warning("快手关系同步反查本人 ID 失败: %r", e)
+            _log.warning("Kuaishou relationship sync failed to look up own ID: %r", e)
     if "{uid}" in nav["url"] and not uid and not self_url:
-        return [], "missing_uid:账号缺自身 uid,请先点账号「刷新资料」"
+        return [], "missing_uid:Account is missing its own uid, please tap \"Refresh Profile\" on the account first"
     url = self_url or (nav["url"].format(uid=uid) if "{uid}" in nav["url"] else nav["url"])
 
     collected: Dict[str, dict] = {}     # 命中「关注/粉丝接口」的精确结果(优先)
@@ -562,7 +562,7 @@ async def fetch_follows(mgr: BrowserManager, identity, platform: str, uid: str,
     try:
         await page.goto(url, wait_until="domcontentloaded", timeout=30000)
         if "passport" in page.url or "/login" in page.url:
-            return [], "logged_out:登录态失效,请重新登录"
+            return [], "logged_out:Session expired, please log in again"
         # 和私信入口同一个坑:没 hydrate 完就点,React handler 还没绑,
         # 元素「看起来可点」但点了没反应。先等网络静默。
         try:
@@ -724,7 +724,7 @@ async def fetch_follows(mgr: BrowserManager, identity, platform: str, uid: str,
     scraped_n = len(scraped) if platform == "xhs" else 0
     if not result and not precise_empty_confirmed:
         _log.warning(
-            "关系列表未拦截到结果: platform=%s dir=%s precise=%d broad=%d scraped=%d final_url=%s",
+            "No results intercepted from relationship list: platform=%s dir=%s precise=%d broad=%d scraped=%d final_url=%s",
             platform, direction, len(collected), len(broad), scraped_n, final_url,
         )
     _log.debug(
@@ -745,7 +745,7 @@ async def fetch_follows(mgr: BrowserManager, identity, platform: str, uid: str,
             error = error or ("小红书网页端不提供关注/粉丝列表(该列表为 App 专属,"
                               "网页端既无接口也无弹层),无法同步;请在手机 App 查看。")
         else:
-            error = error or (f"未拦截到{'关注' if direction=='following' else '粉丝'}列表"
+            error = error or (f"未拦截到{'Follow' if direction=='following' else 'Followers'}列表"
                               "(没等到该方向专属接口,可能入口未点开/接口待标定)")
         return [], error
     if (platform == "douyin" and douyin_has_more is True

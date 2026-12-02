@@ -29,44 +29,44 @@ def validate_media_size(media_type: str, size: int, total: int) -> None:
     single = MAX_VIDEO_BYTES if media_type == "video" else MAX_IMAGE_BYTES
     batch = MAX_VIDEO_BYTES if media_type == "video" else MAX_IMAGE_BATCH_BYTES
     if size <= 0:
-        raise ValueError("媒体文件为空，本次未提交发布")
+        raise ValueError("Media file is empty; publish not submitted this time")
     if size > single or total > batch:
         raise ValueError(
-            f"媒体超过本项目资源上限：单文件 {single // (1024 * 1024)} MiB，"
-            f"整组 {batch // (1024 * 1024)} MiB；请缩小文件后重新提交")
+            f"Media exceeds this project's resource limit: single file {single // (1024 * 1024)} MiB, whole "
+            f"group {batch // (1024 * 1024)} MiB; please reduce the file size and resubmit")
 
 
 def media_size(source: bytes | bytearray | MediaFile) -> int:
     if isinstance(source, MediaFile):
         info = source.path.stat()
         if not stat.S_ISREG(info.st_mode) or info.st_size != source.size:
-            raise ValueError("媒体快照已变化，本次未提交发布")
+            raise ValueError("Media snapshot has changed; publish not submitted this time")
         return source.size
     if isinstance(source, (bytes, bytearray)):
         return len(source)
-    raise ValueError("媒体内容为空或格式异常")
+    raise ValueError("Media content is empty or has an invalid format")
 
 
 def validate_media_count(media_type: str, count: int) -> None:
     if not isinstance(media_type, str) or media_type not in {"image", "images", "video"}:
-        raise ValueError("小红书发布媒体类型须为 image、images 或 video")
+        raise ValueError("Xiaohongshu publish media type must be image, images, or video")
     if media_type == "video":
         if count != 1:
-            raise ValueError("小红书视频发布须选择且仅选择 1 个视频文件")
+            raise ValueError("Xiaohongshu video publishing requires selecting exactly 1 video file")
     elif not 1 <= count <= MAX_IMAGES:
-        raise ValueError(f"本项目小红书图文发布支持 1–{MAX_IMAGES} 张图片，请调整后重新提交")
+        raise ValueError(f"Xiaohongshu image-text publishing for this project supports 1–{MAX_IMAGES} images. Please adjust and resubmit")
 
 
 def validate_publish_files(media_type: str, files: Sequence[str]) -> list[str]:
     """Validate the whole selection without dropping, sorting or truncating it."""
     if not isinstance(files, Sequence) or isinstance(files, (str, bytes)):
-        raise ValueError("媒体文件须为路径列表")
+        raise ValueError("Media files must be a list of paths")
     validate_media_count(media_type, len(files))
     paths = []
     total = 0
     for index, raw in enumerate(files, 1):
         if not isinstance(raw, (str, os.PathLike)) or not raw:
-            raise ValueError(f"第 {index} 个媒体文件路径为空或格式异常，请重新选择")
+            raise ValueError(f"No. {index} media file paths are empty or invalid; please reselect")
         try:
             path = Path(raw)
             info = path.stat()
@@ -78,7 +78,7 @@ def validate_publish_files(media_type: str, files: Sequence[str]) -> list[str]:
                     raise ValueError("empty file")
         except (OSError, TypeError, ValueError) as exc:
             raise ValueError(
-                f"第 {index} 个媒体文件不存在、为空或不可读取，请重新选择；本次未提交发布") from exc
+                f"No. {index} media files are missing, empty, or unreadable; please reselect. This post was not submitted") from exc
         total += info.st_size
         validate_media_size(media_type, info.st_size, total)
         paths.append(str(path))
@@ -105,7 +105,7 @@ def snapshot_publish_files(media_type: str, files: Sequence[str], *, check_activ
             with path.open("rb") as src, target.open("wb") as dst:
                 before = os.fstat(src.fileno())
                 if not stat.S_ISREG(before.st_mode):
-                    raise ValueError("媒体文件类型已变化，本次未提交发布")
+                    raise ValueError("Media file type has changed; publish not submitted this time")
                 validate_media_size(media_type, before.st_size, total + before.st_size)
                 while True:
                     check_active()
@@ -119,7 +119,7 @@ def snapshot_publish_files(media_type: str, files: Sequence[str], *, check_activ
             # Detect a changing/truncated source instead of uploading a mixed copy.
             if (size != before.st_size or size != after.st_size
                     or before.st_mtime_ns != after.st_mtime_ns):
-                raise ValueError("媒体文件在读取期间发生变化，本次未提交发布")
+                raise ValueError("Media file changed while being read; publish not submitted this time")
             validate_media_size(media_type, size, total + size)
             total += size
             snapshots.append(MediaFile(target, size))

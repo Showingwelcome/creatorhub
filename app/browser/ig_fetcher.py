@@ -100,7 +100,7 @@ async def fetch_ig_self_profile(
             if any(k in msg for k in ("checkpoint_required", "challenge_required", "suspended", "ufac")):
                 return {}, f"verification_required:Instagram 触发安全挑战({result.get('message')})"
             if result.get("error") == "logged_out" or "login_required" in msg:
-                return {}, "logged_out:Instagram 登录态失效，请重新登录"
+                return {}, "logged_out:Instagram login session has expired, please log in again"
             return {}, str(result["error"])
         return parse_ig_self_user(result.get("user") or {}), ""
     except Exception as exc:
@@ -300,7 +300,7 @@ async def fetch_ig_search(
     """打开 Instagram 标签探索或关键词搜索页，拦截媒体结果。"""
     kw = str(keyword or "").strip()
     if not kw:
-        return [], "搜索关键词不能为空"
+        return [], "Search keyword cannot be empty"
     clean_tag = kw.lstrip("#").strip().replace(" ", "")
     target_url = (
         f"https://www.instagram.com/explore/tags/{quote(clean_tag)}/"
@@ -472,7 +472,7 @@ async def post_ig_comment(
     ref = resolve_ig_work_ref(target_url or work_id)
     code = ref.shortcode if ref else str(work_id or "").strip()
     if not code or not body:
-        return False, "缺少 Instagram 作品 ID 或评论正文"
+        return False, "Missing Instagram post ID or comment text"
     url = target_url or (ref.canonical_url if ref else f"https://www.instagram.com/p/{quote(code)}/")
 
     ctx = await mgr.open_headed(identity)
@@ -523,7 +523,7 @@ async def post_ig_comment(
                 editor = loc
                 break
         if editor is None:
-            return False, "未找到 Instagram 评论输入框（可能帖子已关闭评论或未登录）"
+            return False, "Instagram comment box not found (comments may be disabled on the post or you may not be logged in)"
 
         await DEFAULT_HUMAN_ENGINE.type_text(editor, body, page=page, timeout=4000)
         await human_wait(page, 400)
@@ -540,7 +540,7 @@ async def post_ig_comment(
                 post_btn = loc
                 break
         if post_btn is None:
-            return False, "未找到 Instagram 评论「Post / 发布」按钮"
+            return False, "Instagram comment \"Post\" button not found"
 
         await notify_submit(on_submit)
         submitted["clicked"] = True
@@ -552,7 +552,7 @@ async def post_ig_comment(
                     return True, ""
                 return False, f"评论接口拒绝: {comment_resp['message'] or 'comment_failed'}"
             await human_wait(page, 500)
-        return False, "write_uncertain:已点击 Instagram 评论发布但未收到接口回包确认"
+        return False, "write_uncertain:Clicked to post Instagram comment but received no API response confirmation"
     except asyncio.CancelledError:
         raise
     except Exception as exc:

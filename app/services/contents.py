@@ -78,7 +78,7 @@ def _content_capture_bounds(start: datetime | None, end: datetime | None):
         return value.astimezone(timezone.utc).replace(tzinfo=None) if value and value.tzinfo else value
     start, end = utc(start), utc(end)
     if start and end and start >= end:
-        raise HTTPException(400, "抓取时间范围需满足开始早于结束")
+        raise HTTPException(400, "Fetch time range: start must be earlier than end")
     return start, end
 
 
@@ -99,7 +99,7 @@ def _content_ordering(sort: str):
 def _content_source(target_id: int, platform: str, target: MonitorTarget | None = None) -> dict:
     """Public attribution only; never serialize a task's account/token/config."""
     if target is None or target.platform != platform:
-        return {"id": target_id, "name": f"已删除任务 #{target_id}" if target_id > 0 else "未关联任务",
+        return {"id": target_id, "name": f"已删除任务 #{target_id}" if target_id > 0 else "No linked task",
                 "platform": platform, "deleted": target_id > 0, "target_kind": "",
                 "group_name": "", "tags": []}
     nickname = (tiktok_display_text(target.nickname)

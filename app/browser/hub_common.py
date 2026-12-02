@@ -21,9 +21,9 @@ def _num(v) -> int:
     if not s:
         return 0
     try:
-        if s.endswith("万"):
+        if s.endswith("10K"):
             return int(float(s[:-1]) * 10000)
-        if s.endswith("亿"):
+        if s.endswith("100M"):
             return int(float(s[:-1]) * 100000000)
         return int(float(s))
     except (ValueError, TypeError):
@@ -72,7 +72,7 @@ async def _self_profile_link(mgr: BrowserManager, identity, platform: str
         return "", ""
     href = ""
     if platform in ("xhs", "rednote"):
-        self_labels = {"我"} if platform == "xhs" else {"我", "Me", "Profile"}
+        self_labels = {"Me"} if platform == "xhs" else {"我", "Me", "Profile"}
         try:
             try:
                 lease = mgr.visible_page(identity, foreground=False)
@@ -213,7 +213,7 @@ def _norm_follow_user(d: dict, direction: str) -> Optional[dict]:
         if d.get(k):
             nickname = str(d[k]); break
     if not nickname and sec_uid:
-        nickname = str(d.get("unique_id") or d.get("short_id") or "已重置用户")
+        nickname = str(d.get("unique_id") or d.get("short_id") or "User reset")
     if not uid or not nickname:
         return None
     # 关系判定:多平台字段兜底

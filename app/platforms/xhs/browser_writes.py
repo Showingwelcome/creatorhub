@@ -31,8 +31,8 @@ from ...browser.xhs_selectors import (
 
 PUBLISH_URL = "https://creator.xiaohongshu.com/publish/publish?source=official"
 PUBLISH_MANAGER_URL = "https://creator.xiaohongshu.com/new/note-manager"
-_SUCCESS_TEXTS = ("发布成功", "发布完成")
-_DRAFT_SUCCESS_TEXTS = ("暂存成功", "已暂存", "草稿保存成功", "已保存到草稿箱", "已存入草稿箱", "保存草稿成功")
+_SUCCESS_TEXTS = ("Published Successfully", "Publish Complete")
+_DRAFT_SUCCESS_TEXTS = ("Draft saved successfully", "Staged", "Draft saved successfully", "Saved to drafts", "Saved to drafts", "Draft saved successfully")
 
 
 def _publish_url(media_type: str) -> str:
@@ -94,7 +94,7 @@ def _find_publish_component_button(root: dict) -> dict | None:
         ] or buttons
         for button in enabled:
             txt_low = _node_text(button).strip().lower()
-            if "发布" in txt_low or "publish" in txt_low or "post" in txt_low:
+            if "Publish" in txt_low or "publish" in txt_low or "post" in txt_low:
                 return button
         return enabled[0]
     return None
@@ -146,10 +146,10 @@ async def _click_closed_shadow_publish_button(page: Any) -> None:
             "DOM.getDocument", {"depth": -1, "pierce": True})
         button = _find_publish_component_button(document.get("root") or {})
         if button is None:
-            raise RuntimeError("新版发布组件的内部按钮尚未就绪")
+            raise RuntimeError("The internal button of the new publish component is not ready yet")
         backend_node_id = button.get("backendNodeId")
         if backend_node_id is None:
-            raise RuntimeError("新版发布组件缺少可点击节点")
+            raise RuntimeError("The new publish component is missing a clickable node")
         with suppress(Exception):
             await session.send(
                 "DOM.scrollIntoViewIfNeeded",
@@ -161,7 +161,7 @@ async def _click_closed_shadow_publish_button(page: Any) -> None:
             rng=rng,
         )
         if target is None:
-            raise RuntimeError("新版发布按钮当前没有可见点击区域")
+            raise RuntimeError("The new publish button currently has no visible clickable area")
         tx, ty = target
         sx, sy = DEFAULT_HUMAN_ENGINE._get_cursor(page)
         if math.hypot(tx - sx, ty - sy) < 12.0:
@@ -266,9 +266,9 @@ class XhsWriteOutcome:
         if self.status == "success":
             return True, self.result, ""
         if self.status == "uncertain":
-            detail = self.error or "页面提交后未取得明确成功证据，请先到平台核对"
+            detail = self.error or "No clear success evidence after page submission; please verify on the platform first"
             return False, "", f"write_uncertain:{detail}"
-        return False, "", self.error or "页面操作失败"
+        return False, "", self.error or "Page operation failed"
 
 
 async def _wait_until_enabled(locator: Any, interaction: Any,
@@ -309,15 +309,15 @@ async def _wait_for_present(page: Any, group: str, interaction: Any,
 
 
 _VISIBILITY_LABELS = {
-    "public": "公开可见",
-    "private": "仅自己可见",
-    "friends": "仅互关好友可见",
+    "public": "Publicly visible",
+    "private": "Visible to me only",
+    "friends": "Visible to mutual followers only",
 }
 
 
 async def _set_publish_visibility(page: Any, interaction: Any,
                                   visibility: str) -> None:
-    desired = _VISIBILITY_LABELS.get(str(visibility or "public"), "公开可见")
+    desired = _VISIBILITY_LABELS.get(str(visibility or "public"), "Publicly visible")
     candidates = page.locator(".d-select-description")
     current = None
     for index in range(int(await candidates.count())):
@@ -339,7 +339,7 @@ async def _set_publish_visibility(page: Any, interaction: Any,
     elif str(visibility or "public") == "public":
         return
     else:
-        raise RuntimeError("未找到可见范围设置")
+        raise RuntimeError("Visibility setting not found")
 
     options = page.get_by_text(desired, exact=True)
     for index in range(int(await options.count())):
@@ -350,7 +350,7 @@ async def _set_publish_visibility(page: Any, interaction: Any,
                 await interaction.click_visible(option)
                 await interaction.pause(0.15, 0.3)
                 if str(await current.inner_text()).strip() != desired:
-                    raise RuntimeError("可见范围设置后读回不一致")
+                    raise RuntimeError("Visibility setting readback mismatch")
                 return
         except RuntimeError:
             raise
@@ -363,7 +363,7 @@ _XHS_OPERATOR_SEL = (
     ".publish-page-content-media .operator",
     "#creator-publish-dom .cover-container .operator",
 )
-_XHS_VERIFY_KW = ("安全验证", "扫码验证", "滑块验证", "请先完成验证", "短信验证码", "验证码")
+_XHS_VERIFY_KW = ("Security verification", "QR code verification", "Slider verification", "Please complete verification first", "SMS verification code", "Verification code")
 
 
 async def _upload_operator_text(page: Any) -> str:
@@ -382,7 +382,7 @@ async def _upload_operator_text(page: Any) -> str:
 
 async def _upload_is_busy(page: Any) -> bool:
     op = await _upload_operator_text(page)
-    if op and "上传中" in op:
+    if op and "Uploading" in op:
         return True
     for candidate in selector_candidates("publish.progress"):
         try:
@@ -402,11 +402,11 @@ async def _wait_upload_complete(page: Any, interaction: Any,
     last_op = ""
     for _ in range(max(1, attempts)):
         op = await _upload_operator_text(page)
-        if op and "失败" in op:
+        if op and "Failed" in op:
             if error_out is not None:
                 error_out["error"] = f"小红书媒体上传失败: {op}"
             return False
-        if op and "上传中" in op and op != last_op:
+        if op and "Uploading" in op and op != last_op:
             last_op = op
             await _notify_stage(on_stage, f"正在上传媒体（{op}）…")
         if not await _upload_is_busy(page):
@@ -471,7 +471,7 @@ async def _apply_xhs_cover(page: Any, cover_path: str, interaction: Any, *, on_s
     resolved = str(Path(cover_path).resolve())
     if not Path(resolved).is_file():
         return f"自定义封面文件不存在: {cover_path}"
-    await _notify_stage(on_stage, "正在上传小红书自定义视频封面…")
+    await _notify_stage(on_stage, "Uploading Xiaohongshu custom video cover…")
     fc_state = {"handled": 0}
 
     def _on_fc(fc):
@@ -483,7 +483,7 @@ async def _apply_xhs_cover(page: Any, cover_path: str, interaction: Any, *, on_s
     try:
         trigger, _ = await _wait_for_visible(page, "publish.cover_trigger", interaction, attempts=16)
         if trigger is None:
-            return "未找到小红书「修改封面 / 设置封面」入口，已停止提交以防使用默认封面"
+            return "Xiaohongshu \"Edit cover / Set cover\" entry not found; submission stopped to avoid using the default cover"
         await interaction.click_visible(trigger)
         await interaction.pause(0.6, 1.0)
 
@@ -519,12 +519,12 @@ async def _apply_xhs_cover(page: Any, cover_path: str, interaction: Any, *, on_s
                     continue
 
         if not uploaded:
-            return "已打开小红书封面弹窗，但未找到封面图片上传控件"
+            return "Xiaohongshu cover dialog opened, but no cover image upload control found"
 
         await interaction.pause(1.0, 1.5)
         confirm_btn, _ = await _wait_for_visible(page, "publish.cover_confirm", interaction, attempts=16)
         if confirm_btn is None:
-            return "已上传小红书自定义封面图，但未找到弹窗「确定/完成」按钮"
+            return "Custom Xiaohongshu cover image uploaded, but the popup’s \"Confirm/Done\" button was not found"
         await interaction.click_visible(confirm_btn)
         await interaction.pause(0.8, 1.2)
         return ""
@@ -586,7 +586,7 @@ async def _consume_publish_responses(evidence: dict) -> bool:
         msg = str(payload.get("msg") or payload.get("message") or "").strip()
         if msg:
             evidence["reject_msg"] = msg
-            if any(k in msg for k in ("验证", "滑块", "安全", "频繁", "异常")):
+            if any(k in msg for k in ("Verify", "Slider", "Security", "Too frequent", "Exception")):
                 evidence["verify_hint"] = msg
     return bool(evidence["accepted"])
 
@@ -701,11 +701,11 @@ async def publish_xhs_browser(
     on_response = _publish_response_handler(evidence, submitted, save_as_draft=save_as_draft)
 
     try:
-        await _notify_stage(on_stage, "正在打开小红书发布页并上传媒体…")
+        await _notify_stage(on_stage, "Opening Xiaohongshu publish page and uploading media…")
         async with mgr.visible_page(
                 identity, url=_publish_url(media_type)) as page:
             if "login" in page.url or "passport" in page.url:
-                return XhsWriteOutcome("failed", error="logged_out:创作平台未登录")
+                return XhsWriteOutcome("failed", error="logged_out:Creator platform not logged in")
 
             file_input, _ = await _wait_for_present(
                 page, "publish.file", interaction)
@@ -714,13 +714,13 @@ async def publish_xhs_browser(
                 return XhsWriteOutcome(
                     "failed", error=f"未找到媒体上传控件(发布页可能改版)；{diagnostic}")
             await file_input.set_input_files(paths, timeout=15_000)
-            await _notify_stage(on_stage, "正在等待小红书媒体上传完成…")
+            await _notify_stage(on_stage, "Waiting for Xiaohongshu media upload to complete…")
             upload_err: dict[str, str] = {}
             if not await _wait_upload_complete(
                     page, interaction, on_stage=on_stage, error_out=upload_err):
                 return XhsWriteOutcome(
                     "failed",
-                    error=upload_err.get("error") or "媒体上传在限定时间内未完成",
+                    error=upload_err.get("error") or "Media upload did not complete within the time limit",
                 )
 
             if cover_path and media_type == "video":
@@ -728,7 +728,7 @@ async def publish_xhs_browser(
                 if cover_err:
                     return XhsWriteOutcome("failed", error=cover_err)
 
-            await _notify_stage(on_stage, "正在填写小红书标题、正文与可见范围…")
+            await _notify_stage(on_stage, "Filling in the Xiaohongshu title, body, and visibility…")
             if title:
                 title_input, _ = await _wait_for_visible(
                     page, "publish.title", interaction)
@@ -754,7 +754,7 @@ async def publish_xhs_browser(
                 return XhsWriteOutcome(
                     "failed", error=f"设置可见范围失败: {exc}")
 
-            action_label = "暂存离开" if save_as_draft else "发布"
+            action_label = "Save draft and leave" if save_as_draft else "Publish"
             submit_group = "publish.draft" if save_as_draft else "publish.submit"
             await _notify_stage(on_stage, f"正在准备点击「{action_label}」…")
             publish_button, publish_selector = await _wait_for_visible(
@@ -826,7 +826,7 @@ async def publish_xhs_browser(
                             error=("平台进入了发布成功页，但无标题笔记缺少接口确认回执，"
                                    "请到平台核对"),
                         )
-                    await _notify_stage(on_stage, "已提交，正在笔记管理页确认发布结果…")
+                    await _notify_stage(on_stage, "Submitted, verifying publish result on the note management page…")
                     await interaction.pause(0.8, 1.2)
                     confirmed = await _confirm_published_title(
                         page, title, interaction,
@@ -864,7 +864,7 @@ async def publish_xhs_browser(
                 "uncertain", error=f"{detail}，请到平台核对")
     except Exception as exc:
         status = "uncertain" if submitted["clicked"] else "failed"
-        prefix = "发布已提交后页面异常" if submitted["clicked"] else "发布页面异常"
+        prefix = "Page error after publish was submitted" if submitted["clicked"] else "Publish page error"
         return XhsWriteOutcome(status, error=f"{prefix}: {exc!r}")
     finally:
         try:
@@ -881,15 +881,15 @@ async def _locator_visible(locator: Any) -> bool:
 
 
 _XHS_COMMENT_CLOSED_KW = (
-    "作者已关闭评论", "评论已关闭", "暂不支持评论", "当前笔记已关闭评论",
+    "Author has disabled comments", "Comments are closed", "Comments not supported yet", "Comments are closed for this note",
 )
 _XHS_NOTE_UNAVAILABLE_KW = (
-    "当前笔记暂时无法浏览", "笔记已删除", "该笔记不存在",
-    "内容不存在", "页面不见了", "你访问的页面不见了",
+    "This note is temporarily unavailable for viewing", "Note deleted", "This note does not exist",
+    "Content not found", "Page is gone", "The page you visited is missing",
 )
 _XHS_COMMENT_RISK_KW = (
-    "请求太频繁", "请求频繁", "操作频繁", "访问频繁",
-    "一分钟后再试", "安全验证", "扫码验证身份", "滑块验证",
+    "Too many requests", "Requests too frequent", "Too many operations", "Too many requests",
+    "Try again in one minute", "Security verification", "Scan QR code to verify identity", "Slider verification",
 )
 
 
@@ -898,9 +898,9 @@ async def _xhs_comment_page_error(
     """Detect explicit auth, risk, closed-comment or unavailable-note states."""
     current_url = str(getattr(page, "url", "") or "").lower()
     if "/website-login/captcha" in current_url or "error_code=300012" in current_url:
-        return "captcha:小红书要求安全验证"
+        return "captcha: Xiaohongshu requires security verification"
     if "login" in current_url or "passport" in current_url:
-        return "logged_out:账号未登录"
+        return "logged_out:Account not logged in"
 
     for sel in (
         ".engage-bar .not-active",
@@ -911,15 +911,15 @@ async def _xhs_comment_page_error(
             loc = page.locator(sel).first
             if await _locator_visible(loc):
                 txt = str(await loc.inner_text() or "").strip()
-                if "登录后评论" in txt:
-                    return "logged_out:账号未登录"
+                if "Log in to comment" in txt:
+                    return "logged_out:Account not logged in"
         except Exception:
             continue
 
     for sel in (".login-container", ".login-modal"):
         try:
             if await _locator_visible(page.locator(sel).first):
-                return "logged_out:账号未登录"
+                return "logged_out:Account not logged in"
         except Exception:
             continue
 
@@ -928,7 +928,7 @@ async def _xhs_comment_page_error(
         if await _locator_visible(engage):
             engage_txt = str(await engage.inner_text() or "").strip()
             if any(marker in engage_txt for marker in _XHS_COMMENT_CLOSED_KW):
-                return "该笔记已关闭评论，无法发送评论"
+                return "Comments are closed on this note; unable to post a comment"
     except Exception:
         pass
 
@@ -946,7 +946,7 @@ async def _xhs_comment_page_error(
         return ""
 
     if "/404" in current_url:
-        return "目标笔记页面不存在(404)，请核对笔记链接或访问参数"
+        return "Target note page not found (404); please verify the note link or access parameters"
 
     body_text = ""
     try:
@@ -962,7 +962,7 @@ async def _xhs_comment_page_error(
     if any(marker in normalized for marker in _XHS_COMMENT_RISK_KW):
         return f"captcha:小红书平台频控/安全验证：{normalized[:120]}"
     if any(marker in normalized for marker in _XHS_NOTE_UNAVAILABLE_KW):
-        return "目标笔记当前无法浏览（可能已删除、私密或访问参数已过期）"
+        return "Target note cannot be viewed right now (it may have been deleted, set to private, or its access parameters have expired)"
     return ""
 
 
@@ -1115,7 +1115,7 @@ async def _activate_comment_editor(
                 trigger_txt = str(await trigger.inner_text() or "").strip()
             except Exception:
                 trigger_txt = ""
-            if "登录后评论" in trigger_txt:
+            if "Log in to comment" in trigger_txt:
                 return None
             await interaction.click_visible(trigger)
             await interaction.pause(0.2, 0.45)
@@ -1233,7 +1233,7 @@ async def _consume_comment_responses(evidence: dict) -> bool:
             msg = str(payload.get("msg") or payload.get("message") or "").strip()
             if msg:
                 evidence["reject_msg"] = msg
-                if any(k in msg for k in ("验证", "滑块", "安全", "频繁", "异常")):
+                if any(k in msg for k in ("Verify", "Slider", "Security", "Too frequent", "Exception")):
                     evidence["verify_hint"] = msg
     return bool(evidence["accepted"])
 
@@ -1293,9 +1293,9 @@ async def comment_xhs_browser(
     note_id = str(note_id or "").strip()
     content = str(content or "").strip()
     if not note_id:
-        return XhsWriteOutcome("failed", error="缺少目标笔记 ID")
+        return XhsWriteOutcome("failed", error="Missing target note ID")
     if not content:
-        return XhsWriteOutcome("failed", error="评论内容为空")
+        return XhsWriteOutcome("failed", error="Comment content is empty")
     query = urlencode({
         "xsec_token": xsec_token or "", "xsec_source": "pc_comment"})
     url = f"https://www.xiaohongshu.com/explore/{note_id}"
@@ -1331,12 +1331,12 @@ async def comment_xhs_browser(
                         page, target_comment_id, target_text)
                 if target is None:
                     return XhsWriteOutcome(
-                        "failed", error="未找到目标评论，已停止且不会降级为顶层评论")
+                        "failed", error="Target comment not found; stopped and will not fall back to a top-level comment")
 
                 reply = await _find_reply_button(target)
                 if reply is None:
                     return XhsWriteOutcome(
-                        "failed", error="已找到目标评论，但未找到该评论的回复入口")
+                        "failed", error="Found the target comment, but no reply entry for it")
                 await interaction.click_visible(reply)
                 await interaction.pause(0.25, 0.5)
 
@@ -1386,7 +1386,7 @@ async def comment_xhs_browser(
             if not await _wait_until_enabled(
                     send, interaction,
                     attempts=max(4, min(60, timeout_seconds * 2))):
-                return XhsWriteOutcome("failed", error="评论发送按钮当前不可用")
+                return XhsWriteOutcome("failed", error="The comment send button is currently unavailable")
 
             existing_matches = 0
             if existing_rendered is None:
@@ -1457,13 +1457,13 @@ async def comment_xhs_browser(
             detail = (
                 f"平台返回了业务拒绝结果{reject_note}，但提交状态仍需核对"
                 if evidence["business_rejected"]
-                else "评论按钮已点击一次，但未取得明确成功证据"
+                else "Comment button clicked once, but no clear evidence of success"
             )
             return XhsWriteOutcome(
                 "uncertain", error=f"{detail}，请到平台核对")
     except Exception as exc:
         status = "uncertain" if submitted["clicked"] else "failed"
-        prefix = "评论提交后页面异常" if submitted["clicked"] else "评论页面异常"
+        prefix = "Page error after comment submission" if submitted["clicked"] else "Comment page error"
         return XhsWriteOutcome(status, error=f"{prefix}: {exc!r}")
     finally:
         if page is not None:

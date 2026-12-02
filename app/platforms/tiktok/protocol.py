@@ -22,37 +22,37 @@ API_CONTRACTS = (
         "paths": ("/api/search/item/full/", "/api/search/general/preview/",
                   "/api/search/general/full/"),
         "method": "GET",
-        "trigger": "打开 /search/video?q= 并滚动",
+        "trigger": "Open /search/video?q= and scroll",
     },
     {
         "name": "user_search",
         "paths": ("/api/search/user/full/",),
         "method": "GET",
-        "trigger": "打开 /search/user?q= 并滚动",
+        "trigger": "Open /search/user?q= and scroll",
     },
     {
         "name": "profile_works",
         "paths": ("/api/post/item_list/", "/api/user/list/"),
         "method": "GET",
-        "trigger": "打开 /@<unique_id> 并滚动",
+        "trigger": "Open /@<unique_id> and scroll",
     },
     {
         "name": "comment_list",
         "paths": ("/api/comment/list/",),
         "method": "GET",
-        "trigger": "打开作品详情页",
+        "trigger": "Open post detail page",
     },
     {
         "name": "comment_reply_list",
         "paths": ("/api/comment/list/reply/",),
         "method": "GET",
-        "trigger": "展开 View more replies",
+        "trigger": "View more replies",
     },
     {
         "name": "comment_publish",
         "paths": ("/api/comment/publish/", "/api/comment/create/"),
         "method": "POST",
-        "trigger": "页面评论输入框提交",
+        "trigger": "Page comment input box submitted",
     },
 )
 
@@ -104,9 +104,9 @@ def protocol_summary() -> dict:
         "signature_fields": list(SIGNATURE_FIELDS),
         "contracts": [dict(item) for item in API_CONTRACTS],
         "algorithm": {
-            "input": "URL 查询、Cookie、UA、浏览器指纹、时间与页面 SDK 状态",
-            "execution": "纯 Python 生成 X-Dynosaur/X-Gnarly；页面 SDK 保留兜底",
+            "input": "URL query, Cookie, UA, browser fingerprint, time and page SDK status",
+            "execution": "Generate X-Dynosaur/X-Gnarly in pure Python; page SDK kept as fallback",
             "output": list(SIGNATURE_FIELDS),
-            "replay_rule": "每次请求重新生成并使用本账号 msToken/UA/代理；签名 URL 禁止二次编码",
+            "replay_rule": "Regenerate and use this account’s msToken/UA/proxy for each request; signed URLs must not be double-encoded",
         },
     }

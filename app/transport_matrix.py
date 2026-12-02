@@ -16,296 +16,296 @@ from typing import Any, Iterable
 
 TRANSPORT_SPECS: tuple[dict[str, Any], ...] = (
     # Douyin reads controlled by douyin_read_mode.
-    {"platform": "douyin", "operation": "keyword_collection", "label": "关键词采集",
+    {"platform": "douyin", "operation": "keyword_collection", "label": "Keyword collection",
      "setting": "douyin_read_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
-     "note": "Hybrid 先直连 search/single API；普通兼容性失败可回退浏览器，verification_required/风控时进入冷却且不打开浏览器"},
-    {"platform": "douyin", "operation": "public_monitor", "label": "公开作品/评论/弹幕监控",
+     "note": "Hybrid tries direct search/single API first; ordinary compatibility failures can fall back to the browser, while verification_required/risk control enters cooldown without opening the browser"},
+    {"platform": "douyin", "operation": "public_monitor", "label": "Public works/comments/danmaku monitoring",
      "setting": "douyin_read_mode", "api": True, "browser": True,
      "auth_protocol": "a_bogus + account-bound webSign",
      "wire_protocol": "JSON / WebSocket protobuf"},
-    {"platform": "douyin", "operation": "account_works", "label": "本账号作品同步",
+    {"platform": "douyin", "operation": "account_works", "label": "Sync this account's works",
      "setting": "douyin_read_mode", "api": True, "browser": True},
-    {"platform": "douyin", "operation": "share_download", "label": "通用链接下载详情",
+    {"platform": "douyin", "operation": "share_download", "label": "General link download details",
      "setting": "douyin_read_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
-     "note": "默认优先 API，普通读取失败时回退账号浏览器；登录失效或安全验证时停止"},
-    {"platform": "douyin", "operation": "own_work_comments", "label": "本账号作品评论抓取",
+     "note": "Default to API first; fall back to the account browser when normal reads fail; stop on login expiry or security verification"},
+    {"platform": "douyin", "operation": "own_work_comments", "label": "Fetch comments on this account's works",
      "setting": "douyin_read_mode", "api": True, "browser": True},
-    {"platform": "douyin", "operation": "following_list", "label": "关注列表同步",
+    {"platform": "douyin", "operation": "following_list", "label": "Following list sync",
      "setting": "douyin_read_mode", "api": True, "browser": True},
-    {"platform": "douyin", "operation": "account_profile", "label": "账号资料/登录态体检",
+    {"platform": "douyin", "operation": "account_profile", "label": "Account profile/login health check",
      "setting": "douyin_profile_mode", "api": True, "browser": True},
-    {"platform": "douyin", "operation": "followers_list", "label": "粉丝列表同步",
+    {"platform": "douyin", "operation": "followers_list", "label": "Follower list sync",
      "setting": "douyin_followers_mode", "api": True, "browser": True,
-     "note": "直连接口受账号风控影响时，混合模式会回退浏览器"},
-    {"platform": "douyin", "operation": "dm_sync", "label": "私信会话/历史同步",
+     "note": "When the direct API is affected by account risk control, hybrid mode falls back to the browser"},
+    {"platform": "douyin", "operation": "dm_sync", "label": "DM conversation/history sync",
      "setting": "douyin_dm_sync_mode", "api": True, "browser": True,
      "auth_protocol": "account Cookie", "wire_protocol": "imapi protobuf",
-     "note": "API 使用 imapi protobuf 初始化会话并按需读取历史"},
-    {"platform": "douyin", "operation": "creator_danmaku", "label": "本账号创作中心弹幕",
+     "note": "API uses imapi protobuf to initialize the session and read history on demand"},
+    {"platform": "douyin", "operation": "creator_danmaku", "label": "Danmaku from this account's creator center",
      "setting": "douyin_creator_danmaku_mode", "api": True, "browser": True,
-     "note": "API 按本账号作品 ID 读取弹幕；浏览器模式保留创作中心流程"},
+     "note": "API reads danmaku by this account's work ID; browser mode keeps the Creator Center flow"},
     # Douyin writes controlled by douyin_write_mode.
-    {"platform": "douyin", "operation": "comment_write", "label": "评论/回复发送",
+    {"platform": "douyin", "operation": "comment_write", "label": "Comment/reply sending",
      "setting": "douyin_write_mode", "api": True, "browser": True,
      "hybrid_order": "api_first"},
-    {"platform": "douyin", "operation": "follow_write", "label": "关注/取关",
+    {"platform": "douyin", "operation": "follow_write", "label": "Follow/Unfollow",
      "setting": "douyin_write_mode", "api": True, "browser": True,
      "hybrid_order": "api_first"},
-    {"platform": "douyin", "operation": "dm_send", "label": "已有会话私信发送",
+    {"platform": "douyin", "operation": "dm_send", "label": "DM sent in existing conversation",
      "setting": "douyin_write_mode", "api": True, "browser": True,
      "hybrid_order": "api_first", "auth_protocol": "account Cookie",
      "wire_protocol": "imapi protobuf"},
-    {"platform": "douyin", "operation": "publish", "label": "发布作品",
+    {"platform": "douyin", "operation": "publish", "label": "Publish Post",
      "setting": "douyin_publish_mode", "api": False, "browser": True,
-     "note": "上传鉴权和提交签名仍依赖创作中心页面"},
+     "note": "Upload authentication and submission signature still rely on the Creator Center page"},
 
     # XHS modes that are actually configurable today.
-    {"platform": "xhs", "operation": "public_monitor", "label": "作品/关键词/公开评论读取",
+    {"platform": "xhs", "operation": "public_monitor", "label": "Read posts/keywords/public comments",
      "setting": "xhs_read_mode", "api": True, "browser": True,
      "auth_protocol": "x-s / x-t / x-s-common + a1",
      "wire_protocol": "JSON", "signer_runtime": "persistent_node"},
-    {"platform": "xhs", "operation": "comment_write", "label": "评论/回复发送",
+    {"platform": "xhs", "operation": "comment_write", "label": "Comment/reply sending",
      "setting": "xhs_comment_write_mode", "api": True, "browser": True,
      "manual": True, "native_browser_override": True},
-    {"platform": "xhs", "operation": "publish", "label": "发布作品",
+    {"platform": "xhs", "operation": "publish", "label": "Publish Post",
      "setting": "xhs_publish_mode", "api": True, "browser": True,
      "native_browser_override": True,
      "auth_protocol": "x-s / x-t / x-rap-param + COS HMAC-SHA1",
      "wire_protocol": "JSON + binary upload"},
-    {"platform": "xhs", "operation": "follows", "label": "关注/粉丝列表",
+    {"platform": "xhs", "operation": "follows", "label": "Following/Followers list",
      "setting": "", "fixed": "unavailable", "api": False, "browser": False,
-     "note": "网页端未提供该列表"},
+     "note": "This list is not available on the web version"},
     # Rednote (海外小红书): strictly isolated rednote.com 4-domain boundary + XYS/XYW+b1 API & RPA.
-    {"platform": "rednote", "operation": "public_monitor", "label": "作品/关键词/收藏与公开评论读取",
+    {"platform": "rednote", "operation": "public_monitor", "label": "Read posts/keywords/favorites and public comments",
      "setting": "rednote_read_mode", "default": "hybrid", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "auth_protocol": "rednote.com Cookie + XYS / XYW + b1 / dsllt + a1",
      "wire_protocol": "HTTPS JSON + SSR __INITIAL_STATE__"},
-    {"platform": "rednote", "operation": "account_works", "label": "本账号资料/作品同步与可见性删除管理",
+    {"platform": "rednote", "operation": "account_works", "label": "Sync this account's profile/works and manage visibility & deletion",
      "setting": "rednote_read_mode", "default": "hybrid", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "auth_protocol": "webapi.rednote.com + creator.rednote.com XYS/XYW + b1",
      "wire_protocol": "HTTPS JSON"},
-    {"platform": "rednote", "operation": "publish", "label": "图文与视频笔记发布",
+    {"platform": "rednote", "operation": "publish", "label": "Image-text and video note publishing",
      "setting": "rednote_publish_mode", "default": "browser", "api": True, "browser": True,
-     "auth_protocol": "creator.rednote.com RPA / 实验性 XYS + b1 + x-rap-param (//webapi.rednote.com)",
+     "auth_protocol": "creator.rednote.com RPA / experimental XYS + b1 + x-rap-param (//webapi.rednote.com)",
      "wire_protocol": "COS upload + HTTPS JSON"},
-    {"platform": "rednote", "operation": "comment_write", "label": "评论写入与自动计划",
+    {"platform": "rednote", "operation": "comment_write", "label": "Comment writing and auto-scheduling",
      "setting": "", "fixed": "unavailable", "api": False, "browser": False,
-     "note": "海外小红书暂未开放评论写入与自动计划"},
-    {"platform": "rednote", "operation": "dm_sync", "label": "私信会话/自动回复",
+     "note": "Overseas RedNote does not yet support comment posting and auto-scheduling"},
+    {"platform": "rednote", "operation": "dm_sync", "label": "DM conversations/auto-reply",
      "setting": "", "fixed": "unavailable", "api": False, "browser": False,
-     "note": "海外小红书暂未开放国内 RWP 私信协议通道"},
-    {"platform": "rednote", "operation": "follows", "label": "关注/粉丝列表",
+     "note": "Overseas RedNote has not yet opened the China RWP direct message protocol channel"},
+    {"platform": "rednote", "operation": "follows", "label": "Following/Followers list",
      "setting": "", "fixed": "unavailable", "api": False, "browser": False,
-     "note": "网页端未提供该列表"},
+     "note": "This list is not available on the web version"},
     # Platforms without a supported direct transport remain explicit rather
     # than being silently grouped under a global API selector.
-    {"platform": "kuaishou", "operation": "account_management", "label": "作品/评论/关注/写入",
+    {"platform": "kuaishou", "operation": "account_management", "label": "Write posts/comments/follows",
      "setting": "", "fixed": "browser", "api": False, "browser": True},
-    {"platform": "shipinhao", "operation": "account_management", "label": "作品/评论/发布",
+    {"platform": "shipinhao", "operation": "account_management", "label": "Posts/comments/publishing",
      "setting": "", "fixed": "browser", "api": False, "browser": True,
      "auth_protocol": "X-WECHAT-UIN + device fingerprint + plugin session",
      "wire_protocol": "JSON / form requests"},
-    {"platform": "shipinhao", "operation": "finder_protocol", "label": "搜索/创作者/全量评论协议采集",
+    {"platform": "shipinhao", "operation": "finder_protocol", "label": "Search / Creator / Full comment protocol collection",
      "setting": "channels_read_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "requires_channels_cdp": True,
      "auth_protocol": "WeixinJSBridge finderH5ExtTransfer (cmdid 10753) + WMPF loopback CDP",
      "wire_protocol": "Loopback CDP / WMPF protobuf + JSON",
-     "note": "auto 模式优先复用已登录桌面微信原生 Finder 服务，不可达时回退创作者助手页面"},
-    {"platform": "shipinhao", "operation": "share_download", "label": "分享解析与加密视频 WxIsaac64 解码",
+     "note": "auto mode reuses the logged-in desktop WeChat native Finder service first, falling back to the Creator Assistant page when unreachable"},
+    {"platform": "shipinhao", "operation": "share_download", "label": "Share parsing and encrypted video WxIsaac64 decoding",
      "setting": "channels_read_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "requires_channels_cdp": True,
      "auth_protocol": "finderGetCommentDetail + finder-preview API + WxIsaac64 128KiB XOR",
      "wire_protocol": "HTTPS JSON + encrypted MP4 stream"},
     # Bilibili WBI / Cookie / Broadcast Protobuf + member.bilibili.com RPA.
-    {"platform": "bilibili", "operation": "public_monitor", "label": "空间/搜索/评论/弹幕读取",
+    {"platform": "bilibili", "operation": "public_monitor", "label": "Space/search/comment/danmaku reading",
      "setting": "bilibili_read_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "auth_protocol": "WBI w_rid/wts + buvid3/4 + SESSDATA",
      "wire_protocol": "HTTPS JSON + deflate XML danmaku"},
-    {"platform": "bilibili", "operation": "account_works", "label": "本账号资料/创作中心稿件/统计",
+    {"platform": "bilibili", "operation": "account_works", "label": "This account's profile / creator center uploads / statistics",
      "setting": "bilibili_read_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "auth_protocol": "SESSDATA + bili_jct + RSA-OAEP correspond refresh",
      "wire_protocol": "HTTPS JSON"},
-    {"platform": "bilibili", "operation": "following_list", "label": "关注列表同步",
+    {"platform": "bilibili", "operation": "following_list", "label": "Following list sync",
      "setting": "bilibili_read_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "auth_protocol": "SESSDATA + /x/relation/followings",
      "wire_protocol": "HTTPS JSON"},
-    {"platform": "bilibili", "operation": "followers_list", "label": "粉丝列表同步",
+    {"platform": "bilibili", "operation": "followers_list", "label": "Follower list sync",
      "setting": "bilibili_read_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "auth_protocol": "SESSDATA + /x/relation/followers",
      "wire_protocol": "HTTPS JSON"},
-    {"platform": "bilibili", "operation": "dm_sync", "label": "私信会话/历史与 Broadcast 推送",
+    {"platform": "bilibili", "operation": "dm_sync", "label": "DM conversations/history and Broadcast push",
      "setting": "bilibili_read_mode", "api": True, "browser": False,
      "auth_protocol": "SESSDATA + WBI new_sessions + Broadcast AuthReq",
      "wire_protocol": "HTTPS JSON + WSS 8-type Protobuf WatchNotify"},
-    {"platform": "bilibili", "operation": "comment_write", "label": "评论/回复/点赞/删除与关注",
+    {"platform": "bilibili", "operation": "comment_write", "label": "Comment/reply/like/delete and follow",
      "setting": "bilibili_write_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "auth_protocol": "bili_jct CSRF + SESSDATA",
      "wire_protocol": "x-www-form-urlencoded"},
-    {"platform": "bilibili", "operation": "dm_send", "label": "私信发送",
+    {"platform": "bilibili", "operation": "dm_send", "label": "Send DM",
      "setting": "bilibili_write_mode", "api": True, "browser": False,
      "auth_protocol": "WBI (w_sender_uid/w_receiver_id/w_dev_id) + bili_jct",
      "wire_protocol": "x-www-form-urlencoded"},
-    {"platform": "bilibili", "operation": "publish", "label": "视频投稿与图文动态发布",
+    {"platform": "bilibili", "operation": "publish", "label": "Video submission and image-text post publishing",
      "setting": "", "fixed": "browser", "api": False, "browser": True,
      "auth_protocol": "member.bilibili.com RPA + add/v3 payload merge",
      "wire_protocol": "UPOS + HTTPS JSON"},
     # Instagram Mobile API v1 (Bearer IGT:2 + SIGNATURE.) + Web Session HTTP + Web RPA.
-    {"platform": "instagram", "operation": "public_monitor", "label": "主页/话题/Reels/评论读取",
+    {"platform": "instagram", "operation": "public_monitor", "label": "Profile/hashtags/Reels/comment reading",
      "setting": "instagram_read_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "auth_protocol": "Bearer IGT:2 + Web Cookie / X-CSRFToken",
      "wire_protocol": "HTTPS JSON + chunked NDJSON (clips/user)"},
-    {"platform": "instagram", "operation": "account_works", "label": "本账号资料与作品列表同步",
+    {"platform": "instagram", "operation": "account_works", "label": "Sync this account's profile and works list",
      "setting": "instagram_read_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "auth_protocol": "Bearer IGT:2 + response header token writeback",
      "wire_protocol": "HTTPS JSON"},
-    {"platform": "instagram", "operation": "following_list", "label": "关注列表同步",
+    {"platform": "instagram", "operation": "following_list", "label": "Following list sync",
      "setting": "instagram_read_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "auth_protocol": "Bearer IGT:2 + RankTokenCache (/friendships/following/)",
      "wire_protocol": "HTTPS JSON"},
-    {"platform": "instagram", "operation": "followers_list", "label": "粉丝列表同步",
+    {"platform": "instagram", "operation": "followers_list", "label": "Follower list sync",
      "setting": "instagram_read_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "auth_protocol": "Bearer IGT:2 + RankTokenCache (/friendships/followers/)",
      "wire_protocol": "HTTPS JSON"},
-    {"platform": "instagram", "operation": "dm_sync", "label": "Direct v2 私信收件箱与历史同步",
+    {"platform": "instagram", "operation": "dm_sync", "label": "Direct v2 DM inbox and history sync",
      "setting": "instagram_read_mode", "api": True, "browser": False,
      "auth_protocol": "Bearer IGT:2 + Web direct_v2/inbox fallback",
      "wire_protocol": "HTTPS JSON (microsecond timestamp)"},
-    {"platform": "instagram", "operation": "comment_write", "label": "评论/回复/点赞与关注",
+    {"platform": "instagram", "operation": "comment_write", "label": "Comment/reply/like and follow",
      "setting": "instagram_write_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "auth_protocol": "signed_body=SIGNATURE. + HMAC-SHA256 user_breadcrumb",
      "wire_protocol": "x-www-form-urlencoded"},
-    {"platform": "instagram", "operation": "dm_send", "label": "Direct v2 私信发送(文本/链接/图视)",
+    {"platform": "instagram", "operation": "dm_send", "label": "Direct v2 DM sending (text/link/image/video)",
      "setting": "instagram_write_mode", "api": True, "browser": False,
      "auth_protocol": "Bearer IGT:2 + unique_time_id client_context",
      "wire_protocol": "x-www-form-urlencoded (broadcast/text | link | configure_*)"},
-    {"platform": "instagram", "operation": "publish", "label": "图文/轮播/Reels/快拍发布",
+    {"platform": "instagram", "operation": "publish", "label": "Image-text/Carousel/Reels/Stories publishing",
      "setting": "instagram_write_mode", "api": True, "browser": True,
      "hybrid_order": "api_first", "native_browser_override": True,
      "auth_protocol": "rupload_igphoto/igvideo + %20 SIGNATURE. configure + Web RPA",
      "wire_protocol": "Binary stream + x-www-form-urlencoded"},
     # X (Twitter): Syndication/REST v1.1 lightweight HTTP + isolated Browser GraphQL interception & RPA.
-    {"platform": "twitter", "operation": "public_monitor", "label": "主页/关键词/推文详情与评论读取",
+    {"platform": "twitter", "operation": "public_monitor", "label": "Profile/keyword/tweet details and comment reading",
      "setting": "twitter_read_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "auth_protocol": "Syndication token + auth_token/ct0 + Browser GraphQL interception",
      "wire_protocol": "HTTPS JSON (UserTweets / SearchTimeline / TweetDetail)"},
-    {"platform": "twitter", "operation": "account_works", "label": "本账号资料与推文列表同步",
+    {"platform": "twitter", "operation": "account_works", "label": "Sync this account's profile and tweet list",
      "setting": "twitter_read_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "auth_protocol": "OAuth2Session Bearer + ct0 CSRF + Browser UserTweets",
      "wire_protocol": "HTTPS JSON"},
-    {"platform": "twitter", "operation": "following_list", "label": "关注列表同步",
+    {"platform": "twitter", "operation": "following_list", "label": "Following list sync",
      "setting": "twitter_read_mode", "api": False, "browser": True,
-     "note": "X Following GraphQL 需浏览器 x-client-transaction-id 签名",
+     "note": "X Following GraphQL requires browser x-client-transaction-id signature",
      "auth_protocol": "Isolated Browser Session (Following GraphQL + UserCell)",
      "wire_protocol": "HTTPS JSON"},
-    {"platform": "twitter", "operation": "followers_list", "label": "粉丝列表同步",
+    {"platform": "twitter", "operation": "followers_list", "label": "Follower list sync",
      "setting": "twitter_read_mode", "api": False, "browser": True,
-     "note": "X Followers GraphQL 需浏览器 x-client-transaction-id 签名",
+     "note": "X Followers GraphQL requires browser x-client-transaction-id signature",
      "auth_protocol": "Isolated Browser Session (Followers GraphQL + UserCell)",
      "wire_protocol": "HTTPS JSON"},
-    {"platform": "twitter", "operation": "dm_sync", "label": "X 私信收件箱与会话历史同步",
+    {"platform": "twitter", "operation": "dm_sync", "label": "X DM inbox and conversation history sync",
      "setting": "twitter_read_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "auth_protocol": "OAuth2Session Bearer + ct0 (/i/api/1.1/dm/inbox_initial_state) + Browser fallback",
      "wire_protocol": "HTTPS JSON"},
-    {"platform": "twitter", "operation": "comment_write", "label": "回复/点赞/转推/引用与关注",
+    {"platform": "twitter", "operation": "comment_write", "label": "Reply/Like/Retweet/Quote and Follow",
      "setting": "twitter_write_mode", "fixed": "browser", "api": False, "browser": True,
      "auth_protocol": "Isolated Browser RPA + CreateTweet/FavoriteTweet/CreateRetweet confirm",
      "wire_protocol": "Browser GraphQL JSON"},
-    {"platform": "twitter", "operation": "dm_send", "label": "X 私信发送",
+    {"platform": "twitter", "operation": "dm_send", "label": "X DM sending",
      "setting": "twitter_write_mode", "fixed": "browser", "api": False, "browser": True,
      "auth_protocol": "Isolated Browser RPA + dm/new2.json confirm",
      "wire_protocol": "Browser REST/GraphQL JSON"},
-    {"platform": "twitter", "operation": "publish", "label": "纯文本/图集(≤4)/视频推文发布与首评",
+    {"platform": "twitter", "operation": "publish", "label": "Text-only/image gallery (≤4)/video tweet posting and first comment",
      "setting": "twitter_write_mode", "fixed": "browser", "api": False, "browser": True,
      "auth_protocol": "x.com/compose/post RPA + CreateTweet rest_id interception",
      "wire_protocol": "Chunked media upload + GraphQL CreateTweet"},
     # Facebook: Pure-HTTP SSR + dynamic live-learned RelayModern /api/graphql/ + isolated Browser fallback & RPA.
-    {"platform": "facebook", "operation": "public_monitor", "label": "主页/群组/关键词/帖子详情与评论读取",
+    {"platform": "facebook", "operation": "public_monitor", "label": "Profile/group/keyword/post details and comment reading",
      "setting": "facebook_read_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "auth_protocol": "c_user/xs + dynamic fb_dtsg/lsd + live GraphQL Registry + Browser fallback",
      "wire_protocol": "HTTPS SSR + RelayModern /api/graphql/ (NDJSON)"},
-    {"platform": "facebook", "operation": "account_works", "label": "本账号资料、公共主页、群组与帖子同步",
+    {"platform": "facebook", "operation": "account_works", "label": "Sync this account's profile, Pages, groups, and posts",
      "setting": "facebook_read_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "auth_protocol": "c_user/xs + dynamic GraphQL Registry + i_user Page Switch + Browser fallback",
      "wire_protocol": "HTTPS SSR + RelayModern /api/graphql/"},
-    {"platform": "facebook", "operation": "following_list", "label": "好友/关注列表同步",
+    {"platform": "facebook", "operation": "following_list", "label": "Friends/Following list sync",
      "setting": "facebook_read_mode", "api": False, "browser": True,
      "auth_protocol": "Isolated Browser Session (me/friends & following)",
      "wire_protocol": "Browser DOM / GraphQL"},
-    {"platform": "facebook", "operation": "followers_list", "label": "粉丝列表同步",
+    {"platform": "facebook", "operation": "followers_list", "label": "Follower list sync",
      "setting": "facebook_read_mode", "api": False, "browser": True,
      "auth_protocol": "Isolated Browser Session (me/followers)",
      "wire_protocol": "Browser DOM / GraphQL"},
-    {"platform": "facebook", "operation": "dm_sync", "label": "Messenger 私信收件箱与会话历史同步",
+    {"platform": "facebook", "operation": "dm_sync", "label": "Messenger direct message inbox and conversation history sync",
      "setting": "facebook_read_mode", "api": False, "browser": True,
      "auth_protocol": "Isolated Browser Session (/messages/t/)",
      "wire_protocol": "Browser DOM / Messenger"},
-    {"platform": "facebook", "operation": "comment_write", "label": "评论/回复/7种表情点赞/分享/关注与入群",
+    {"platform": "facebook", "operation": "comment_write", "label": "Comment/reply/7 emoji reactions/share/follow and join group",
      "setting": "facebook_write_mode", "fixed": "browser", "api": False, "browser": True,
      "auth_protocol": "Isolated Browser RPA + Optional i_user Page Identity",
      "wire_protocol": "Browser Comet GraphQL"},
-    {"platform": "facebook", "operation": "dm_send", "label": "Messenger 私信发送(文本/图片)",
+    {"platform": "facebook", "operation": "dm_send", "label": "Messenger direct message sending (text/image)",
      "setting": "facebook_write_mode", "fixed": "browser", "api": False, "browser": True,
      "auth_protocol": "Isolated Browser RPA (/messages/t/ & Profile Message)",
      "wire_protocol": "Browser Messenger"},
-    {"platform": "facebook", "operation": "publish", "label": "个人主页/公共主页/群组/快拍发布与首评",
+    {"platform": "facebook", "operation": "publish", "label": "Personal profile/Page/Group/Story posting and first comment",
      "setting": "facebook_write_mode", "fixed": "browser", "api": False, "browser": True,
      "auth_protocol": "Isolated Browser RPA + i_user Page Switch + ComposerStoryCreate interception",
      "wire_protocol": "Browser Media Upload + Comet GraphQL"},
     # YouTube: SSR ytInitialData + Innertube Web (/youtubei/v1/*) + isolated Browser fallback & Studio RPA.
-    {"platform": "youtube", "operation": "public_monitor", "label": "频道/Shorts/关键词搜索与评论读取",
+    {"platform": "youtube", "operation": "public_monitor", "label": "Channel/Shorts/keyword search and comment reading",
      "setting": "youtube_read_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "auth_protocol": "Google/YouTube Cookie + SAPISIDHASH + Innertube Web + Browser fallback",
      "wire_protocol": "HTTPS SSR (ytInitialData) + Innertube JSON"},
-    {"platform": "youtube", "operation": "account_works", "label": "本账号频道资料、多频道切换列表与视频同步",
+    {"platform": "youtube", "operation": "account_works", "label": "Sync this account's channel profile, multi-channel switching list, and videos",
      "setting": "youtube_read_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "auth_protocol": "SAPISIDHASH + account_menu / channel_switcher + Browser fallback",
      "wire_protocol": "HTTPS SSR + Innertube JSON"},
-    {"platform": "youtube", "operation": "following_list", "label": "已订阅频道列表同步",
+    {"platform": "youtube", "operation": "following_list", "label": "Subscribed channel list synced",
      "setting": "youtube_read_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
      "auth_protocol": "Google/YouTube Cookie (/feed/channels) + Browser fallback",
      "wire_protocol": "HTTPS SSR + Innertube browse"},
-    {"platform": "youtube", "operation": "followers_list", "label": "订阅者(粉丝)名单",
+    {"platform": "youtube", "operation": "followers_list", "label": "Subscriber (follower) list",
      "setting": "", "fixed": "unavailable", "api": False, "browser": False,
-     "note": "YouTube 网页端不公开完整订阅者名单"},
-    {"platform": "youtube", "operation": "dm_sync", "label": "站内私信",
+     "note": "YouTube web does not expose the full subscriber list"},
+    {"platform": "youtube", "operation": "dm_sync", "label": "In-site DM",
      "setting": "", "fixed": "unavailable", "api": False, "browser": False,
-     "note": "YouTube 平台无站内私信功能"},
-    {"platform": "youtube", "operation": "comment_write", "label": "评论/回复/点赞/点踩/订阅与观看养号",
+     "note": "YouTube has no built-in DM feature"},
+    {"platform": "youtube", "operation": "comment_write", "label": "Comment/reply/like/dislike/subscribe and watch for account warming",
      "setting": "youtube_write_mode", "fixed": "browser", "api": False, "browser": True,
      "auth_protocol": "Isolated Browser RPA + Optional channel_switcher Identity",
      "wire_protocol": "Browser YouTube Web / Shorts DOM"},
-    {"platform": "youtube", "operation": "publish", "label": "YouTube Studio 视频/Shorts 发布与首评",
+    {"platform": "youtube", "operation": "publish", "label": "YouTube Studio video/Shorts publishing and first comment",
      "setting": "youtube_write_mode", "fixed": "browser", "api": False, "browser": True,
      "auth_protocol": "studio.youtube.com RPA + channel_switcher + Custom Thumbnail & Playlists",
      "wire_protocol": "Browser Studio Upload + Visibility Review"},
-    {"platform": "youtube", "operation": "share_download", "label": "单条视频/Shorts 识别与高清音视频下载",
+    {"platform": "youtube", "operation": "share_download", "label": "Single video/Shorts recognition and HD audio/video download",
      "setting": "youtube_read_mode", "api": True, "browser": True,
      "hybrid_order": "api_first",
-     "auth_protocol": "yt-dlp + Account Cookies + FFmpeg 无损封装",
+     "auth_protocol": "yt-dlp + Account Cookies + FFmpeg lossless muxing",
      "wire_protocol": "HTTPS Adaptive DASH / Progressive MP4"},
 )
 
@@ -329,7 +329,7 @@ def _channels_cdp_readiness(cfg: Any) -> dict[str, Any]:
                 "configured": True,
                 "ready": False,
                 "source": "proxy",
-                "error": "已启用内置视频号代理模式，但本地代理尚未启动",
+                "error": "Built-in WeChat Channels proxy mode is enabled, but the local proxy has not started yet",
             }
         st = mgr.status()
         if int(st.get("ready_pages") or 0) > 0:
@@ -344,13 +344,13 @@ def _channels_cdp_readiness(cfg: Any) -> dict[str, Any]:
                 "configured": True,
                 "ready": False,
                 "source": "proxy",
-                "error": "已连接微信视频号页面，正在等待协议运行时加载完成",
+                "error": "WeChat Channels page connected, waiting for protocol runtime to finish loading",
             }
         return {
             "configured": True,
             "ready": False,
             "source": "proxy",
-            "error": "内置视频号代理已运行，请在桌面微信中打开一次视频号页面",
+            "error": "The built-in Channels proxy is running. Please open a Channels page once in desktop WeChat",
         }
     if endpoint_file:
         from .platforms.channels.wmpf_cdp import inspect_endpoint_file
@@ -361,7 +361,7 @@ def _channels_cdp_readiness(cfg: Any) -> dict[str, Any]:
             "configured": True,
             "ready": ready,
             "source": "endpoint_file",
-            "error": "" if ready else str(info.get("error") or "口令文件不可用"),
+            "error": "" if ready else str(info.get("error") or "Passphrase file unavailable"),
         }
     if endpoint:
         return {
@@ -400,13 +400,13 @@ def resolve_transport(cfg: Any, platform: str, operation: str,
             and getattr(account, "identity_mode", "") == "native"
             and configured == "api"):
         effective = "browser"
-        reason = "原生身份账号固定使用浏览器通道"
+        reason = "Native identity accounts always use the browser channel"
     elif configured in {"protocol", "native"}:
         if spec.get("api"):
             effective = "api"
         else:
             effective = "unavailable"
-            reason = str(spec.get("note") or "该操作不支持原生协议")
+            reason = str(spec.get("note") or "This operation is not supported via the native protocol")
     elif configured == "manual" and spec.get("manual"):
         effective = "manual"
     elif configured in {"hybrid", "auto"}:
@@ -416,39 +416,39 @@ def resolve_transport(cfg: Any, platform: str, operation: str,
             effective = "api"
         elif spec.get("browser"):
             effective = "browser"
-            reason = str(spec.get("note") or "该操作仅支持浏览器")
+            reason = str(spec.get("note") or "This operation is only supported via browser")
         else:
             effective = "unavailable"
     elif configured == "api" and not spec.get("api"):
         effective = "unavailable"
-        reason = str(spec.get("note") or "该操作不支持 API")
+        reason = str(spec.get("note") or "This operation is not supported via API")
     elif configured == "browser" and not spec.get("browser"):
         effective = "unavailable"
-        reason = str(spec.get("note") or "该操作不支持浏览器")
+        reason = str(spec.get("note") or "This operation is not supported via browser")
     elif configured not in {"api", "browser", "manual", "unavailable"}:
         effective = "unavailable"
-        reason = "配置值无效"
+        reason = "Invalid configuration value"
 
     if spec.get("requires_channels_cdp") and effective not in {"browser", "unavailable"}:
         readiness = _channels_cdp_readiness(cfg)
         if not readiness["ready"]:
-            prefix = f"{readiness['error']}；" if readiness["error"] else "未配置本机微信 CDP 端点；"
+            prefix = f"{readiness['error']}；" if readiness["error"] else "Local WeChat CDP endpoint not configured; "
             if configured in {"protocol", "native"}:
                 effective = "unavailable"
-                reason = readiness["error"] or "未配置本机微信 Finder CDP 端点，请在「设置 → 视频号微信通道」配置"
+                reason = readiness["error"] or "Local WeChat Finder CDP endpoint not configured. Please set it in \"Settings → Channels WeChat Channel\""
             elif operation == "finder_protocol":
                 effective = "browser"
-                reason = prefix + "当前仅回退创作者助手读取本账号作品与评论"
+                reason = prefix + "Currently falling back to Creator Assistant only for reading this account's posts and comments"
             else:
                 effective = "api"
-                reason = prefix + "分享解析仅走公开预览接口（加密视频解码需连接微信通道）"
+                reason = prefix + "Share parsing uses public preview API only (encrypted video decoding requires WeChat channel connection)"
         elif not reason:
             if readiness["source"] == "proxy":
-                reason = "已通过内置本机代理连接桌面微信视频号协议通道"
+                reason = "Connected to desktop WeChat Channels protocol channel via built-in local proxy"
             elif readiness["source"] == "endpoint_file":
-                reason = "已就绪 WMPF 控制口令文件，可连接本机微信 Finder 协议"
+                reason = "WMPF control token file is ready; can connect to local WeChat Finder protocol"
             else:
-                reason = "已配置本机微信 Finder CDP 端点"
+                reason = "Local WeChat Finder CDP endpoint configured"
 
     fallback = (
         "browser_on_confirmed_failure" if effective == "hybrid" else "none")
@@ -549,15 +549,15 @@ def build_transport_matrix(cfg: Any, accounts: Iterable[Any]) -> dict[str, Any]:
         ))
         warnings: list[str] = []
         if not profile_isolated:
-            warnings.append("浏览器 Profile 缺失或重复")
+            warnings.append("Browser profile missing or duplicated")
         if not credential_isolated:
-            warnings.append("登录态缺失或与其他账号重复")
+            warnings.append("Login state missing or duplicated with another account")
         if not proxy_key:
-            warnings.append("风险提醒：未绑定代理（当前走本机直连，海外或多号同平台建议配置独立代理防关联）")
+            warnings.append("Risk alert: No proxy bound (currently using direct local connection; for overseas or multiple accounts on the same platform, configure independent proxies to prevent association)")
         elif same_pf_shared:
-            warnings.append("风险提醒：同平台多个账号正共用同一代理或相同出口 IP（未拦截，建议尽量一号一代理）")
+            warnings.append("Risk alert: Multiple accounts on the same platform are sharing the same proxy or exit IP (not blocked; one proxy per account is recommended)")
         elif not network_isolated:
-            warnings.append("提醒：跨平台多个账号复用同一代理或出口 IP")
+            warnings.append("Reminder: Multiple accounts across platforms reuse the same proxy or exit IP.")
         isolation.append({
             "account_id": getattr(account, "id", None),
             "platform": pf,
@@ -568,10 +568,10 @@ def build_transport_matrix(cfg: Any, accounts: Iterable[Any]) -> dict[str, Any]:
             "api_session_isolated": True,
             "network_isolated": network_isolated,
             "network_scope": (
-                "专属代理" if network_isolated
-                else "未配代理" if not proxy_key
-                else "同平台共享出口" if same_pf_shared
-                else "跨平台复用代理"
+                "Dedicated proxy" if network_isolated
+                else "No proxy configured" if not proxy_key
+                else "Shared exit for the same platform" if same_pf_shared
+                else "Cross-platform reused proxy"
             ),
             "api_environment_aligned": bool(
                 getattr(account, "ua", "") and getattr(account, "locale", "")

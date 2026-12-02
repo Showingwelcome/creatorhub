@@ -105,9 +105,9 @@ def runtime_id_for(path: str | Path, version: str = "") -> str:
 def runtime_metadata(path: str | Path) -> dict:
     executable = Path(path).expanduser().resolve()
     if not executable.is_file():
-        raise ValueError("内核可执行文件不存在")
+        raise ValueError("Kernel executable not found")
     if executable.name.lower() not in {"chrome.exe", "chrome", "chromium", "chromium.exe"}:
-        raise ValueError("请选择 Chromium 的 chrome/chromium 主程序")
+        raise ValueError("Please select the Chromium chrome/chromium main executable")
     version = detect_chromium_version(executable)
     runtime_id = runtime_id_for(executable, version)
     return {
@@ -122,7 +122,7 @@ def runtime_metadata(path: str | Path) -> dict:
 def discover_chromium_runtimes(root: str | Path) -> list[dict]:
     base = Path(root).expanduser().resolve()
     if not base.is_dir():
-        raise ValueError("内核扫描目录不存在")
+        raise ValueError("Kernel scan directory not found")
     candidates: set[Path] = set()
     for name in ("chrome.exe", "chrome", "chromium.exe", "chromium"):
         candidates.update(path for path in base.rglob(name) if path.is_file())

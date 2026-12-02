@@ -239,12 +239,12 @@ def xhs_unsigned_cdn_urls(raw_url: str, platform: str = "") -> tuple[list[str], 
 def _validate_public_image_url(raw_url: str) -> str:
     u = str(raw_url or "").strip()
     if not u or len(u) > 4096:
-        raise ValueError("无效的图片地址")
+        raise ValueError("Invalid image URL")
     parsed = urlsplit(u)
     if parsed.scheme not in {"http", "https"} or parsed.username or parsed.password or not parsed.hostname:
-        raise ValueError("仅支持公开 http(s) 图片地址")
+        raise ValueError("Only public http(s) image URLs are supported")
     if is_private_url(u):
-        raise ValueError("禁止请求本机或内网地址")
+        raise ValueError("Requests to local or internal network addresses are forbidden")
     host = parsed.hostname.lower().strip(".")
     # http:// 仅对常见公开图片 CDN 自动升级或放行；升级 xhscdn/rednotecdn/hdslb/douyinpic 到 https
     if parsed.scheme == "http" and host.endswith((".xhscdn.com", ".rednotecdn.com", ".hdslb.com")):
@@ -451,7 +451,7 @@ async def ensure_cached_thumb(
                                 await resp.aclose()
                                 resp = None
                                 if not loc or _hop >= 3:
-                                    raise HTTPException(502, "上游图片重定向异常")
+                                    raise HTTPException(502, "Upstream image redirect error")
                                 from urllib.parse import urljoin
                                 cur_url = _validate_public_image_url(urljoin(cur_url, loc))
                                 continue
@@ -461,7 +461,7 @@ async def ensure_cached_thumb(
                             if resp.status_code != 200:
                                 raise HTTPException(
                                     resp.status_code if 400 <= resp.status_code < 600 else 502,
-                                    f"上游图片返回 HTTP {resp.status_code}",
+                                    f"Upstream image returned HTTP {resp.status_code}",
                                 )
                             ctype = (resp.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
                             chunks: list[bytes] = []
@@ -471,14 +471,14 @@ async def ensure_cached_thumb(
                                     continue
                                 total += len(chunk)
                                 if total > 10 * 1024 * 1024:
-                                    raise HTTPException(413, "图片体积超出缓存上限")
+                                    raise HTTPException(413, "Image size exceeds cache limit")
                                 chunks.append(chunk)
                             data = b"".join(chunks)
                             if not data:
-                                raise HTTPException(502, "上游返回空图片")
+                                raise HTTPException(502, "Upstream returned an empty image")
                             ext = _sniff_image_ext(data[:16], ctype)
                             if not ctype.startswith("image/") and ext == ".jpg" and not data.startswith(b"\xff\xd8\xff"):
-                                raise HTTPException(415, "上游响应不是有效图片")
+                                raise HTTPException(415, "Upstream response is not a valid image")
                             bucket = _thumbs_root() / key[:2]
                             bucket.mkdir(parents=True, exist_ok=True)
                             dest = bucket / f"{key}{ext}"
@@ -507,7 +507,7 @@ async def ensure_cached_thumb(
         if isinstance(last_err, HTTPException):
             raise last_err
         err_name = type(last_err).__name__ if last_err else "UpstreamError"
-        raise HTTPException(502, f"封面图片缓存拉取失败: {err_name}") from last_err
+        raise HTTPException(502, f"Failed to fetch cover image cache: {err_name}") from last_err
 
 
 def file_thumb_response(path: Path) -> FileResponse:

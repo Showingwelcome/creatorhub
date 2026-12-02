@@ -58,11 +58,11 @@ def check_twitter_url_risk(url: str) -> str:
     """检查当前页面 URL 是否落入未登录、安全挑战或封禁状态。"""
     low = str(url or "").lower()
     if "/i/flow/login" in low or low.rstrip("/").endswith("/login") or "/login?" in low:
-        return "logged_out:X (Twitter) 会话未登录或已过期，请重新登录"
+        return "logged_out:X (Twitter) session is not logged in or has expired, please log in again"
     if any(p in low for p in ACCOUNT_LOCKED_URL_PARTS):
-        return "verification_required:X 账号触发安全锁定或挑战验证(/account/access)"
+        return "verification_required:X account triggered a security lock or challenge verification (/account/access)"
     if any(p in low for p in ACCOUNT_SUSPENDED_URL_PARTS):
-        return "verification_required:X 账号已被冻结或停用"
+        return "verification_required:X account has been frozen or disabled"
     return ""
 
 
@@ -237,7 +237,7 @@ async def fetch_twitter_self_profile(
         if not authed_dom:
             cookies = await page.context.cookies("https://x.com")
             if not any(c.get("name") == "auth_token" and c.get("value") for c in cookies):
-                return {}, "logged_out:X 浏览器会话缺少 auth_token，请重新登录"
+                return {}, "logged_out:X browser session is missing auth_token, please log in again"
 
         handle, dom_name, dom_avatar = await _resolve_logged_in_handle(page)
         if handle:
@@ -266,7 +266,7 @@ async def fetch_twitter_self_profile(
                 "total_favorited": 0,
             }, ""
 
-        return {}, "未能从 X 网页端提取当前账号资料"
+        return {}, "Failed to extract the current account profile from X web"
     except Exception as exc:
         return {}, f"browser:{type(exc).__name__}:{exc}"
     finally:
@@ -387,7 +387,7 @@ async def fetch_twitter_search(
     """打开 `https://x.com/search?q=...` 拦截 `SearchTimeline` 推文结果。"""
     kw = str(keyword or "").strip()
     if not kw:
-        return [], "搜索关键词不能为空"
+        return [], "Search keyword cannot be empty"
 
     target_url = tweet_search_url(kw, latest=latest, content_type=content_type)
     collected: Dict[str, dict] = {}
@@ -465,7 +465,7 @@ async def fetch_twitter_search(
             except Exception:
                 pass
 
-        return list(collected.values()), ("" if collected else "未搜索到匹配推文")
+        return list(collected.values()), ("" if collected else "No matching tweets found")
     except Exception as exc:
         return list(collected.values()), f"browser:{type(exc).__name__}:{exc}"
     finally:
@@ -631,7 +631,7 @@ async def fetch_twitter_users(
     """打开用户搜索页 `&f=user` 拦截匹配的用户列表。"""
     kw = str(keyword or "").strip()
     if not kw:
-        return [], "请输入搜索关键词"
+        return [], "Enter search keywords"
     collected: Dict[str, dict] = {}
     page = await mgr.new_page(identity, block_media=block_media)
 
@@ -716,7 +716,7 @@ async def fetch_twitter_follows(
                 return [], risk_err
             handle, _, _ = await _resolve_logged_in_handle(page)
         if not handle:
-            return [], "无法确认当前 X 账号 @username，请先刷新账号信息"
+            return [], "Cannot confirm the current X account @username; please refresh account info first"
 
         target_url = following_url(handle) if is_following_dir else followers_url(handle)
         await page.goto(target_url, wait_until="domcontentloaded", timeout=35000)
@@ -826,7 +826,7 @@ async def fetch_twitter_dm_conversations(
                         await DEFAULT_HUMAN_ENGINE.click_locator(close_btn, page=page, timeout=2000)
                         await human_wait(page, 1000)
                     elif not convs:
-                        return [], "X 加密私信要求输入安全 PIN 码，请点击「打开浏览器」完成一次 PIN 解锁后再同步"
+                        return [], "X encrypted DMs require entering the security PIN; click \"Open Browser\" to complete the PIN unlock once before syncing"
                     break
             except Exception:
                 continue

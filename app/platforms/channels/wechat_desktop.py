@@ -156,7 +156,7 @@ def _launch_executable_detached(exe_path: Path) -> None:
 def open_or_focus_wechat() -> dict[str, Any]:
     """Wake or launch desktop WeChat on Windows without triggering browser protocol dialogs."""
     if sys.platform != "win32":
-        return {"ok": False, "error": "仅支持在 Windows 桌面环境自动唤起微信"}
+        return {"ok": False, "error": "Only supports auto-launching WeChat in a Windows desktop environment"}
 
     was_running = any(
         str(p.get("name") or "").lower() in _MAIN_WECHAT_EXES_LOWER
@@ -171,7 +171,7 @@ def open_or_focus_wechat() -> dict[str, Any]:
                 "launched": not was_running,
                 "was_running": was_running,
                 "exe_path": str(exe_path),
-                "message": "已唤起电脑微信窗口" if was_running else "已启动电脑微信客户端",
+                "message": "Brought up the desktop WeChat window" if was_running else "Launched the desktop WeChat client",
             }
         except Exception as exc:
             last_err = str(exc)
@@ -187,27 +187,27 @@ def open_or_focus_wechat() -> dict[str, Any]:
                 "launched": not was_running,
                 "was_running": was_running,
                 "exe_path": "",
-                "message": "已唤起电脑微信",
+                "message": "Brought up desktop WeChat",
             }
         except OSError as exc:
             last_err = str(exc)
 
     return {
         "ok": False,
-        "error": f"未能自动唤起电脑微信，请手动打开桌面微信（{last_err or '未检测到安装路径'}）",
+        "error": f"未能自动唤起电脑微信，请手动打开桌面微信（{last_err or 'Installation path not detected'}）",
     }
 
 
 def restart_wechat(*, wait_timeout: float = 3.0) -> dict[str, Any]:
     """Close running desktop WeChat and relaunch it so WinINet system proxy settings take effect."""
     if sys.platform != "win32":
-        return {"ok": False, "error": "仅支持在 Windows 桌面环境自动重开微信"}
+        return {"ok": False, "error": "Only supports auto-restarting WeChat in a Windows desktop environment"}
 
     exe_path = find_wechat_executable()
     if exe_path is None:
         return {
             "ok": False,
-            "error": "未定位到桌面微信安装路径，请手动在右下角托盘退出微信后重新打开",
+            "error": "WeChat desktop installation path not found. Please quit WeChat from the system tray (bottom-right) and reopen it manually",
         }
 
     running_main = [
@@ -248,8 +248,8 @@ def restart_wechat(*, wait_timeout: float = 3.0) -> dict[str, Any]:
         "restarted": bool(running_main),
         "exe_path": str(exe_path),
         "message": (
-            "已重新启动电脑微信，请在弹出的微信窗口点击「进入微信」，再点开「文件传输助手」中的桥接链接"
+            "Desktop WeChat has been restarted. In the WeChat window that pops up, click \"Enter WeChat\", then open the bridge link in \"File Transfer Assistant\""
             if running_main
-            else "已启动电脑微信，请登录后在「文件传输助手」点开桥接链接"
+            else "Launched desktop WeChat. After logging in, open the bridge link in “File Transfer”"
         ),
     }

@@ -41,7 +41,7 @@ async def dispatch_event(event_id: int) -> dict:
     with get_session() as session:
         event = session.get(WebhookEvent, event_id)
         if event is None:
-            return {"ok": False, "error": "事件不存在"}
+            return {"ok": False, "error": "Event does not exist"}
         subscriptions = [row for row in session.exec(
             select(WebhookSubscription).where(WebhookSubscription.enabled == True)  # noqa:E712
         ).all() if _subscribed(row, event.event_type)]
@@ -83,7 +83,7 @@ async def dispatch_event(event_id: int) -> dict:
     with get_session() as session:
         event = session.get(WebhookEvent, event_id)
         if event is None:
-            return {"ok": False, "error": "事件已被删除"}
+            return {"ok": False, "error": "Event has been deleted"}
         event.attempts += 1
         event.delivered_count = delivered
         event.last_error = "\n".join(errors)[-2000:]

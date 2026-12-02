@@ -26,14 +26,14 @@ def _text(name: str, value: str, *, exact: bool = False) -> SelectorCandidate:
 
 SELECTOR_GROUPS: Mapping[str, tuple[SelectorCandidate, ...]] = MappingProxyType({
     "publish.kind.image": (
-        _text("image_upload_text", "上传图文"),
+        _text("image_upload_text", "Upload image-text post"),
         _css("image_tab_role", '[role="tab"]:has-text("图文")'),
-        _text("image_text", "图文"),
+        _text("image_text", "Image-text"),
     ),
     "publish.kind.video": (
-        _text("video_upload_text", "上传视频"),
+        _text("video_upload_text", "Upload video"),
         _css("video_tab_role", '[role="tab"]:has-text("视频")'),
-        _text("video_text", "视频"),
+        _text("video_text", "Video"),
     ),
     "publish.file": (
         # Current creator builds mount more than one hidden file input. Prefer
@@ -89,15 +89,15 @@ SELECTOR_GROUPS: Mapping[str, tuple[SelectorCandidate, ...]] = MappingProxyType(
             ".publish-page-publish-btn button.bg-red",
         ),
         _css("publish_page_button", ".publish-page-publish-btn button"),
-        _text("publish_note_text", "发布笔记"),
+        _text("publish_note_text", "Publish Note"),
     ),
     "publish.draft": (
         _css("publish_draft_leave_btn", 'button:has-text("暂存离开")'),
         _css("publish_draft_save_btn", 'button:has-text("存草稿")'),
         _css("publish_draft_save2_btn", 'button:has-text("保存草稿")'),
         _css("publish_draft_submit_btn", '.submit button.cancel, .publish-page-publish-btn button.cancel'),
-        _text("publish_draft_leave_text", "暂存离开", exact=True),
-        _text("publish_draft_save_text", "存草稿", exact=True),
+        _text("publish_draft_leave_text", "Save draft and leave", exact=True),
+        _text("publish_draft_save_text", "Save draft", exact=True),
     ),
     "publish.cover_trigger": (
         _css("cover_edit_btn", '.cover-container :text-is("修改封面")'),
@@ -106,21 +106,21 @@ SELECTOR_GROUPS: Mapping[str, tuple[SelectorCandidate, ...]] = MappingProxyType(
         _css("cover_upload_btn", '.cover-container :text-is("上传封面")'),
         _css("cover_any_edit_btn", 'button:has-text("修改封面")'),
         _css("cover_any_set_btn", 'button:has-text("设置封面")'),
-        _text("cover_edit_text", "修改封面", exact=True),
-        _text("cover_set_text", "设置封面", exact=True),
-        _text("cover_change_text", "更换封面", exact=True),
+        _text("cover_edit_text", "Edit cover", exact=True),
+        _text("cover_set_text", "Set cover", exact=True),
+        _text("cover_change_text", "Change cover", exact=True),
     ),
     "publish.cover_upload": (
         _css("cover_modal_upload_tab", '[role="dialog"] :text-is("上传封面"), .d-modal :text-is("上传封面")'),
         _css("cover_modal_local_btn", '[role="dialog"] :text-is("本地上传"), .d-modal :text-is("本地上传")'),
-        _text("cover_upload_text", "上传封面", exact=True),
+        _text("cover_upload_text", "Upload cover", exact=True),
     ),
     "publish.cover_confirm": (
         _css("cover_modal_confirm_btn", '[role="dialog"] button:has-text("确定"), .d-modal button:has-text("确定")'),
         _css("cover_modal_done_btn", '[role="dialog"] button:has-text("完成"), .d-modal button:has-text("完成")'),
         _css("cover_modal_ok_btn", '[role="dialog"] button:has-text("确认"), .d-modal button:has-text("确认")'),
-        _text("cover_confirm_text", "确定", exact=True),
-        _text("cover_done_text", "完成", exact=True),
+        _text("cover_confirm_text", "OK", exact=True),
+        _text("cover_done_text", "Done", exact=True),
     ),
     "publish.progress": (
         _css(
@@ -130,8 +130,8 @@ SELECTOR_GROUPS: Mapping[str, tuple[SelectorCandidate, ...]] = MappingProxyType(
         _css("upload_progress_role", '[role="progressbar"]'),
         _css("img_upload_area_uploading", ".img-upload-area .uploading"),
         _css("img_list_uploading", ".img-list .img-container .uploading"),
-        _text("upload_in_progress_text", "上传中"),
-        _text("upload_processing_text", "处理中"),
+        _text("upload_in_progress_text", "Uploading"),
+        _text("upload_processing_text", "Processing"),
     ),
     "comment.trigger": (
         # Xiaohongshu's explore note detail page renders a collapsed .engage-bar
@@ -209,12 +209,12 @@ SELECTOR_GROUPS: Mapping[str, tuple[SelectorCandidate, ...]] = MappingProxyType(
         _css("comment_send_button", 'button:has-text("发送")'),
         _css("comment_send_class", '[class*="comment-send"]'),
         _css("comment_submit_button", 'button[type="submit"]'),
-        _text("comment_send_text", "发送"),
+        _text("comment_send_text", "Send"),
     ),
     "dm.entry": (
-        _text("dm_entry_private_message", "私信"),
-        _text("dm_entry_send_message", "发消息"),
-        _text("dm_entry_send_private_message", "发私信"),
+        _text("dm_entry_private_message", "DMs"),
+        _text("dm_entry_send_message", "Send message"),
+        _text("dm_entry_send_private_message", "Send DM"),
     ),
     "dm.editor": (
         _css("dm_editor_web_chat", '.xhs-im-input-bar-editor[contenteditable="true"]'),

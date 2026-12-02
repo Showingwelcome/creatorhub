@@ -203,7 +203,7 @@ def chrome_launch_args(
     """Build the minimal native Chrome argument set used by the CDP backend."""
     port = int(port)
     if not (1 <= port <= 65535):
-        raise ValueError("CDP 调试端口必须是非零有效端口")
+        raise ValueError("CDP debug port must be a valid non-zero port")
     args = [
         f"--user-data-dir={Path(profile_dir).resolve()}",
         "--remote-debugging-address=127.0.0.1",
@@ -235,7 +235,7 @@ def select_loopback_port() -> int:
         sock.bind(("127.0.0.1", 0))
         port = int(sock.getsockname()[1])
     if port == 0:  # defensive: the OS contract should already prevent this
-        raise CdpLaunchError("操作系统未分配有效的 CDP 端口")
+        raise CdpLaunchError("No valid CDP port assigned to the OS")
     return port
 
 
@@ -346,7 +346,7 @@ class CdpProxyAuthController:
     def __init__(self, context: Any, plan: ProxyPlan, max_attempts: int = 3):
         if plan.scheme not in {"http", "https"} or not plan.authenticated:
             raise CdpProxyError(
-                "CDP 代理认证控制器只接受认证 HTTP 代理")
+                "CDP proxy auth controller only accepts authenticated HTTP proxies")
         self.context = context
         self.plan = plan
         self.max_attempts = max(1, int(max_attempts))
@@ -358,7 +358,7 @@ class CdpProxyAuthController:
 
     async def install(self, page: Any) -> None:
         if self._closed:
-            raise CdpProxyError("CDP 代理认证控制器已关闭")
+            raise CdpProxyError("CDP proxy auth controller closed")
         session = await self.context.new_cdp_session(page)
         session_key = id(session)
 
@@ -418,7 +418,7 @@ class CdpProxyAuthController:
             self._attempts[key] = attempts
             if attempts >= self.max_attempts:
                 response = {"response": "CancelAuth"}
-                self.last_error = "代理认证连续失败"
+                self.last_error = "Proxy authentication failed repeatedly"
             else:
                 response = {
                     "response": "ProvideCredentials",
@@ -492,7 +492,7 @@ class XhsCdpBackend:
             proxy_plan: ProxyPlan | None) -> XhsCdpSession:
         executable = self.locator.find()
         if executable is None:
-            raise CdpLaunchError("未检测到系统 Chrome")
+            raise CdpLaunchError("System Chrome not detected")
         profile_dir = Path(identity.profile_dir).resolve()
         profile_dir.mkdir(parents=True, exist_ok=True)
         if proxy_plan is not None and not await self.proxy_probe(proxy_plan):
@@ -564,7 +564,7 @@ class XhsCdpBackend:
                             f"Chrome profile is already in use: {profile_dir}")
                     if attempt == 2:
                         raise CdpLaunchError(
-                            "系统 Chrome 连续未能绑定随机 CDP 端口")
+                            "System Chrome repeatedly failed to bind a random CDP port")
             assert owned is not None
             browser = await self.connector(
                 f"http://127.0.0.1:{port}",
@@ -573,7 +573,7 @@ class XhsCdpBackend:
             )
             contexts = list(getattr(browser, "contexts", ()) or ())
             if not contexts:
-                raise CdpLaunchError("系统 Chrome 未提供默认 Context")
+                raise CdpLaunchError("System Chrome did not provide a default context")
             return XhsCdpSession(
                 browser=browser,
                 context=contexts[0],
@@ -636,11 +636,11 @@ class XhsCdpBackend:
         deadline = self.monotonic() + self.startup_timeout
         while self.monotonic() < deadline:
             if process.poll() is not None:
-                raise _CdpPortRetryError("系统 Chrome 在 CDP 就绪前退出")
+                raise _CdpPortRetryError("System Chrome exited before CDP was ready")
             if await self.endpoint_probe(port):
                 return
             await self.sleep(0.1)
-        raise CdpLaunchError("系统 Chrome CDP 启动超时")
+        raise CdpLaunchError("System Chrome CDP launch timed out")
 
     async def _recover(
             self, profile_dir: Path, executable: Path,
@@ -683,11 +683,11 @@ class XhsCdpBackend:
                     marker_path, active_path, int(marker["pid"]), port)
                 return None
             raise CdpProfileConflictError(
-                "账号 Profile 已被无法验证所有权的 Chrome 占用")
+                "Account profile is occupied by a Chrome instance whose ownership cannot be verified")
         if not endpoint_live:
             if owner_valid:
                 raise CdpProfileConflictError(
-                    "账号 Profile 的专用 Chrome 仍在运行，但 CDP 端点不可用")
+                    "The dedicated Chrome for account Profile is still running, but the CDP endpoint is unavailable")
             if marker_path.exists():
                 with suppress(OSError):
                     marker_path.unlink()
@@ -715,7 +715,7 @@ class XhsCdpBackend:
         if not contexts:
             with suppress(Exception):
                 await browser.close()
-            raise CdpLaunchError("系统 Chrome 未提供默认 Context")
+            raise CdpLaunchError("System Chrome did not provide a default context")
         owned = OwnedChromeProcess(
             pid=int(marker["pid"]),
             executable=Path(marker["executable"]).resolve(),
@@ -834,7 +834,7 @@ class XhsCdpBackend:
                 break
             await self.sleep(0.1)
         else:
-            raise CdpProfileConflictError("专用 Chrome 未能安全退出")
+            raise CdpProfileConflictError("Dedicated Chrome failed to exit safely")
         self._remove_owned_marker(marker_path, pid)
         with suppress(OSError):
             active_path.unlink()

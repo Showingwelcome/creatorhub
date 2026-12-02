@@ -395,13 +395,13 @@ async def fetch_conversations_in_page(
     try:
         cur_url = str(getattr(page, "url", "") or "")
         if "passport" in cur_url or "/login" in cur_url:
-            return [], "logged_out:账号未登录"
+            return [], "logged_out:Account not logged in"
 
         on_chat = "xiaohongshu.com/chat" in cur_url
         if not on_chat:
             await page.goto(CHAT_URL, wait_until="domcontentloaded", timeout=30000)
             if "passport" in str(page.url or "") or "/login" in str(page.url or ""):
-                return [], "logged_out:账号未登录"
+                return [], "logged_out:Account not logged in"
             try:
                 await asyncio.wait_for(chat_event.wait(), timeout=7.5)
             except asyncio.TimeoutError:
@@ -476,7 +476,7 @@ async def fetch_history_in_page(
     _ = (last_id, start_id)
     chat_user_id = str(peer_uid or conv_id or "")
     if not chat_user_id:
-        return {}, "缺会话 id"
+        return {}, "Missing conversation ID"
 
     cache = _page_cache(page)
     capture: dict[str, Any] = {}
@@ -510,7 +510,7 @@ async def fetch_history_in_page(
             target_url = f"{CHAT_URL}/{quote(str(conv_id or chat_user_id), safe='')}"
             await page.goto(target_url, wait_until="domcontentloaded", timeout=30000)
             if "passport" in str(page.url or "") or "/login" in str(page.url or ""):
-                return {}, "logged_out:账号未登录"
+                return {}, "logged_out:Account not logged in"
             try:
                 await asyncio.wait_for(event.wait(), timeout=8.0)
             except asyncio.TimeoutError:
@@ -526,7 +526,7 @@ async def fetch_history_in_page(
         if payload is None:
             payload = cache.get("history", {}).get(chat_user_id)
         if payload is None:
-            return {}, "未观察到小红书 Web 私信历史接口"
+            return {}, "No Xiaohongshu Web DM history API observed"
 
         root = _dict(payload)
         if root.get("success") is False or str(root.get("code", "0")) not in {"0", ""}:
@@ -592,7 +592,7 @@ async def fetch_conversations(
         page.on("response", on_response)
         await page.goto(CHAT_URL, wait_until="domcontentloaded", timeout=30000)
         if "passport" in page.url or "/login" in page.url:
-            return [], "logged_out:账号未登录"
+            return [], "logged_out:Account not logged in"
         try:
             await asyncio.wait_for(
                 event.wait(), timeout=max(6.0, settle_ms / 1000 + 4.0)
@@ -608,7 +608,7 @@ async def fetch_conversations(
             except Exception:
                 pass
         if "chats" not in captures:
-            return [], "未观察到小红书 Web 私信会话接口，页面可能改版或账号尚未开通"
+            return [], "No Xiaohongshu Web DM session API observed; the page may have changed or the account hasn’t enabled DMs"
         payload = _dict(captures.get("chats"))
         if payload.get("success") is False or str(payload.get("code", "0")) not in {"0", ""}:
             return [], f"私信会话接口返回异常 code={payload.get('code')}"
@@ -652,7 +652,7 @@ async def fetch_history(
                 _page=page,
             )
     if not conv_id:
-        return {}, "缺会话 id"
+        return {}, "Missing conversation ID"
     page = _page
     owns_page = page is None
     capture: dict[str, Any] = {}
@@ -684,7 +684,7 @@ async def fetch_history(
             url = f"{CHAT_URL}/{quote(str(conv_id), safe='')}"
             await page.goto(url, wait_until="domcontentloaded", timeout=30000)
             if "passport" in page.url or "/login" in page.url:
-                return {}, "logged_out:账号未登录"
+                return {}, "logged_out:Account not logged in"
             try:
                 await asyncio.wait_for(event.wait(), timeout=10.0)
             except asyncio.TimeoutError:
@@ -699,7 +699,7 @@ async def fetch_history(
             except Exception:
                 payload = None
         if payload is None:
-            return {}, "未观察到小红书 Web 私信历史接口"
+            return {}, "No Xiaohongshu Web DM history API observed"
         root = _dict(payload)
         if root.get("success") is False or str(root.get("code", "0")) not in {"0", ""}:
             return {}, f"私信历史接口返回异常 code={root.get('code')}"

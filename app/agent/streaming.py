@@ -24,11 +24,11 @@ class SSEDecoder:
     def feed(self, chunk: bytes):
         self.total += len(chunk)
         if self.total > 8_000_000:
-            raise StreamError("模型流式响应超出总大小限制")
+            raise StreamError("Streaming response exceeds the total size limit")
         try:
             self.buffer += self.decoder.decode(chunk)
         except UnicodeError:
-            raise StreamError("模型流式响应不是有效 UTF-8") from None
+            raise StreamError("Streaming response is not valid UTF-8") from None
         events = []
         while self.buffer:
             if self.skip_lf:
@@ -51,32 +51,32 @@ class SSEDecoder:
                 self.lines = []; self.event_size = 0
             elif not line.startswith(":"):
                 if not line.startswith(("data:", "event:", "id:", "retry:")):
-                    raise StreamError("上游没有返回有效 SSE 流；本项目仅支持流式请求，请检查协议与网关配置")
+                    raise StreamError("Upstream did not return a valid SSE stream; this project only supports streaming requests. Check the protocol and gateway configuration")
                 self.event_size += len(line)
                 if self.event_size > 1_000_000:
-                    raise StreamError("模型流式事件超出大小限制")
+                    raise StreamError("Streaming event exceeds the size limit")
                 self.lines.append(line)
         if len(self.buffer) > 1_000_000:
-            raise StreamError("模型流式事件超出大小限制")
+            raise StreamError("Streaming event exceeds the size limit")
         return events
 
 
 def _index(value, limit=64):
     if type(value) is not int or not 0 <= value < limit:
-        raise StreamError("模型流式事件索引无效")
+        raise StreamError("Invalid streaming event index")
     return value
 
 
 def _text(value, limit=1_000_000):
     if not isinstance(value, str) or len(value) > limit:
-        raise StreamError("模型流式文本字段无效或超出限制")
+        raise StreamError("Streaming text field is invalid or exceeds the limit")
     return value
 
 
 def _append(target, key, value, limit):
     target[key] = target.get(key, "") + _text(value, limit)
     if len(target[key]) > limit:
-        raise StreamError("模型流式内容超出本轮限制")
+        raise StreamError("Streaming content exceeds the limit for this turn")
 
 
 def _merge_usage(target, incoming):
@@ -102,36 +102,36 @@ class NativeStream:
         if self.done: return
         if data.strip() == "[DONE]":
             if self.provider != "openai_compatible" or not self.finish_reason:
-                raise StreamError("模型流提前结束，未收到完整结束状态；未执行工具")
+                raise StreamError("Model stream ended early without a complete end status; tools were not executed")
             self.done = True
             return
         try:
             event = json.loads(data)
         except (ValueError, RecursionError):
-            raise StreamError("模型 SSE 事件不是有效 JSON；已保留接收内容，未自动重试") from None
+            raise StreamError("Model SSE event is not valid JSON; received content was kept, no automatic retry") from None
         if not isinstance(event, dict):
-            raise StreamError("模型 SSE 事件应为 JSON 对象")
+            raise StreamError("Model SSE event should be a JSON object")
         kind = event.get("type", name)
         if event.get("error") or kind == "error":
-            raise StreamError("上游在流中返回错误；已保留接收内容和用量，未自动重试")
+            raise StreamError("Upstream returned an error in the stream; received content and usage were kept, no automatic retry")
         if self.provider == "openai_compatible": self._chat(event)
         elif self.provider == "anthropic": self._anthropic(kind, event)
         else: self._responses(kind, event)
 
     def _chat(self, event):
         if not isinstance(event.get("choices"), list):
-            raise StreamError("流式协议不匹配：需要 Chat Completions choices 数组")
+            raise StreamError("Streaming protocol mismatch: expected Chat Completions choices array")
         _merge_usage(self.usage, event.get("usage"))
         choices = event["choices"]
         if not choices: return  # Final usage-only chunk.
         if len(choices) != 1 or choices[0].get("index", 0) != 0:
-            raise StreamError("本次仅支持一个流式候选回复")
+            raise StreamError("Only one streaming candidate reply is supported this time")
         choice = choices[0]
         delta = choice.get("delta")
         if not isinstance(delta, dict):
-            raise StreamError("上游未返回流式 delta；请检查网关是否关闭了流式输出")
+            raise StreamError("Upstream did not return streaming deltas; check whether the gateway has disabled streaming output")
         if self.finish_reason and any(value for value in delta.values()):
-            raise StreamError("模型在结束状态后继续输出内容；未执行工具")
+            raise StreamError("Model continued output after the finish state; tools were not executed")
         self.started = True
         if delta.get("content") is not None:
             _append(self.message, "content", delta["content"], 32000)
@@ -143,48 +143,48 @@ class NativeStream:
             call = self.calls.setdefault(index, {"id": "", "type": "function", "function": {"name": "", "arguments": ""}})
             if item.get("id"):
                 value = _text(item["id"], 200)
-                if call["id"] and call["id"] != value: raise StreamError("流式工具编号发生变化")
+                if call["id"] and call["id"] != value: raise StreamError("Streaming tool index changed")
                 call["id"] = value
             function = item.get("function") or {}
             if function.get("name"):
                 value = _text(function["name"], 100)
                 if call["function"]["name"] and call["function"]["name"] != value:
-                    raise StreamError("流式工具名称发生变化")
+                    raise StreamError("Streaming tool name changed")
                 call["function"]["name"] = value
             if function.get("arguments") is not None:
                 _append(call["function"], "arguments", function["arguments"], 16000)
         if choice.get("finish_reason") is not None:
             reason = choice["finish_reason"]
             if reason not in {"stop", "tool_calls", "length", "content_filter"}:
-                raise StreamError("模型流式结束状态不受支持；未执行工具")
-            if self.finish_reason and self.finish_reason != reason: raise StreamError("模型流式结束状态冲突")
+                raise StreamError("Unsupported streaming end status; tools were not executed")
+            if self.finish_reason and self.finish_reason != reason: raise StreamError("Conflicting streaming end status")
             self.finish_reason = reason
 
     def _anthropic(self, kind, event):
         if kind == "ping": return
         if kind == "message_start":
-            if self.started: raise StreamError("模型流重复开始；未执行工具")
+            if self.started: raise StreamError("Model stream started repeatedly; tools were not executed")
             message = event.get("message")
-            if not isinstance(message, dict): raise StreamError("Messages 流缺少 message 对象")
+            if not isinstance(message, dict): raise StreamError("Messages stream is missing message object")
             self.started = True
             _merge_usage(self.usage, message.get("usage"))
             return
         if not self.started:
-            raise StreamError("流式协议不匹配：需要 Anthropic message_start")
+            raise StreamError("Streaming protocol mismatch: expected Anthropic message_start")
         if kind == "content_block_start":
             index = _index(event.get("index"))
-            if index in self.blocks: raise StreamError("模型流重复内容块")
+            if index in self.blocks: raise StreamError("Duplicate content block in model stream")
             block = event.get("content_block")
-            if not isinstance(block, dict): raise StreamError("模型流内容块无效")
+            if not isinstance(block, dict): raise StreamError("Invalid content block in model stream")
             self.blocks[index] = copy.deepcopy(block)
         elif kind == "content_block_delta":
             index = _index(event.get("index"))
-            if index not in self.blocks or index in self.closed_blocks: raise StreamError("模型流内容块顺序异常")
+            if index not in self.blocks or index in self.closed_blocks: raise StreamError("Content block order in model stream is invalid")
             block, delta = self.blocks[index], event.get("delta", {})
             delta_kind = delta.get("type")
             expected = {"text_delta": "text", "thinking_delta": "thinking", "signature_delta": "thinking", "input_json_delta": "tool_use"}
             if delta_kind in expected and block.get("type") != expected[delta_kind]:
-                raise StreamError("模型流增量与内容块类型不匹配；未执行工具")
+                raise StreamError("Stream delta does not match content block type; tools were not executed")
             if delta_kind == "text_delta" and block.get("type") == "text":
                 _append(block, "text", delta["text"], 32000)
             elif delta_kind == "thinking_delta" and block.get("type") == "thinking":
@@ -193,18 +193,18 @@ class NativeStream:
                 _append(block, "signature", delta["signature"], 500000)
             elif delta_kind == "input_json_delta" and block.get("type") == "tool_use":
                 value = self.arguments.get(index, "") + _text(delta["partial_json"], 16000)
-                if len(value) > 16000: raise StreamError("模型工具参数过长")
+                if len(value) > 16000: raise StreamError("Model tool arguments are too long")
                 self.arguments[index] = value
         elif kind == "content_block_stop":
             index = _index(event.get("index"))
-            if index not in self.blocks or index in self.closed_blocks: raise StreamError("模型流内容块结束顺序异常")
+            if index not in self.blocks or index in self.closed_blocks: raise StreamError("Content block ended out of order in model stream")
             self.closed_blocks.add(index)
         elif kind == "message_delta":
             _merge_usage(self.usage, event.get("usage"))  # Cumulative, never add.
             self.finish_reason = (event.get("delta") or {}).get("stop_reason") or self.finish_reason
         elif kind == "message_stop":
             if not self.finish_reason or len(self.closed_blocks) != len(self.blocks):
-                raise StreamError("模型流缺少内容块或消息结束状态；未执行工具")
+                raise StreamError("Model stream is missing a content block or message end status; tools were not executed")
             self.done = True
 
     def _responses(self, kind, event):
@@ -216,9 +216,9 @@ class NativeStream:
         elif kind in {"response.completed", "response.incomplete", "response.failed"}:
             response = event.get("response")
             if not isinstance(response, dict) or not isinstance(response.get("output"), list):
-                raise StreamError("Responses 结束事件缺少完整 response.output")
+                raise StreamError("Responses completion event missing full response.output")
             if self.identity and response.get("id") and response["id"] != self.identity:
-                raise StreamError("Responses 流的消息编号发生变化")
+                raise StreamError("Responses stream message index changed")
             self.response = copy.deepcopy(response)
             self.response["status"] = kind.split(".")[1]
             _merge_usage(self.usage, response.get("usage"))
@@ -226,7 +226,7 @@ class NativeStream:
         elif kind in {"response.output_item.added", "response.output_item.done"}:
             index = _index(event.get("output_index"))
             item = event.get("item")
-            if not isinstance(item, dict): raise StreamError("Responses 流缺少内容项")
+            if not isinstance(item, dict): raise StreamError("Responses stream missing content item")
             self.items[index] = copy.deepcopy(item)
         elif kind in {"response.output_text.delta", "response.output_text.done", "response.reasoning_summary_text.delta", "response.reasoning_summary_text.done"}:
             index = _index(event.get("output_index"))
@@ -246,7 +246,7 @@ class NativeStream:
             if kind.endswith(".delta"): _append(item, "arguments", event["delta"], 16000)
             else: item["arguments"] = _text(event["arguments"], 16000)
         elif not isinstance(kind, str) or not kind.startswith("response."):
-            raise StreamError("流式协议不匹配：需要 OpenAI Responses 事件")
+            raise StreamError("Streaming protocol mismatch: expected OpenAI Responses events")
         # Unknown response.* events are deliberately ignored (forward compatible).
 
     def payload(self):
@@ -273,19 +273,19 @@ class NativeStream:
             text = "".join(part.get("text", "") for item in payload["output"] if item.get("type") == "message"
                            for part in item.get("content", []) if part.get("type") == "output_text")
         if len(text) > 32000:
-            raise StreamError("模型流式正文超出本轮限制")
+            raise StreamError("Streaming body exceeds the limit for this turn")
         return text
 
     def finish(self):
         if not self.done:
-            raise StreamError("模型流意外中断，未收到结束事件；已保留部分内容，未执行未完成工具，未自动重试")
+            raise StreamError("Model stream was interrupted unexpectedly without an end event; partial content was kept, unfinished tools were not executed, no automatic retry")
         if self.provider == "openai_compatible" and bool(self.calls) != (self.finish_reason == "tool_calls") and self.finish_reason not in {"length", "content_filter"}:
-            raise StreamError("模型流的工具调用与结束状态不一致")
+            raise StreamError("Tool calls in the model stream are inconsistent with the end status")
         if self.provider == "anthropic":
             has_tools = any(item.get("type") == "tool_use" for item in self.blocks.values())
             if has_tools != (self.finish_reason == "tool_use") and self.finish_reason not in {"max_tokens", "model_context_window_exceeded"}:
-                raise StreamError("模型流的工具调用与结束状态不一致")
+                raise StreamError("Tool calls in the model stream are inconsistent with the end status")
         result = self.payload()
         if len(json.dumps(result, ensure_ascii=False)) > 1_000_000:
-            raise StreamError("模型组装后的响应超出大小限制")
+            raise StreamError("Assembled model response exceeds the size limit")
         return result

@@ -45,10 +45,10 @@ VIDEO_EXTS = frozenset({".mp4", ".mov", ".m4v", ".webm"})
 IMAGE_EXTS = frozenset({".jpg", ".jpeg", ".png", ".webp", ".gif"})
 
 _REPLY_PERMISSION_LABELS: Dict[str, Tuple[str, ...]] = {
-    "everyone": ("Everyone", "所有人", "任何人"),
-    "following": ("Accounts you follow", "People you follow", "你关注的账号", "你关注的人"),
-    "verified": ("Verified accounts", "认证账号", "已认证账号"),
-    "mentioned": ("Only accounts you mention", "Only people you mention", "仅你提及的账号", "只有你提及的人"),
+    "everyone": ("Everyone", "Everyone", "Anyone"),
+    "following": ("Accounts you follow", "People you follow", "Accounts you follow", "People you follow"),
+    "verified": ("Verified accounts", "Verified account", "Verified account"),
+    "mentioned": ("Only accounts you mention", "Only people you mention", "Only accounts you mention", "Only people you mention"),
 }
 
 _TRAILING_ENTITY_RE = re.compile(r"(?:^|\s)[#@][^\s#@]+$")
@@ -74,13 +74,13 @@ def validate_twitter_publish_files(media_type: str, files: Sequence[str]) -> Tup
     has_video = any(p.suffix.lower() in VIDEO_EXTS for p in paths)
     if mtype == "video" or has_video:
         if len(paths) > 1:
-            return [], "X (Twitter) 视频发布单次仅支持 1 个视频文件"
+            return [], "X (Twitter) video posts support only 1 video file at a time"
         if paths[0].suffix.lower() not in VIDEO_EXTS and paths[0].suffix.lower() != ".gif":
             return [], f"不支持的视频格式: {paths[0].suffix}"
         return paths, ""
 
     if len(paths) > 4:
-        return [], "X (Twitter) 图文发布单次最多支持 4 张图片"
+        return [], "X (Twitter) image posts support up to 4 images at a time"
     for p in paths:
         if p.suffix.lower() not in IMAGE_EXTS:
             return [], f"不支持的图片格式: {p.suffix}"
@@ -127,13 +127,13 @@ async def _dismiss_compose_overlays(page) -> None:
                 "close",
                 "maybe later",
                 "not now",
-                "知道了",
-                "好的",
-                "关闭",
-                "稍后",
-                "暂不",
+                "Got it",
+                "OK",
+                "Close",
+                "Later",
+                "Not now",
             )
-            danger_words = ("discard", "delete", "cancel", "放弃", "删除")
+            danger_words = ("discard", "delete", "cancel", "Abandon", "Delete")
             btns = dialog.locator('button, [role="button"]')
             for idx in range(min(await btns.count(), 12)):
                 cand = btns.nth(idx)
@@ -199,7 +199,7 @@ async def _click_tweet_submit_once(
         """el => !el.disabled && el.getAttribute('aria-disabled') !== 'true'"""
     )
     if not enabled:
-        raise RuntimeError("X 发送按钮仍处于禁用状态（可能字数超限或媒体处理尚未完成）")
+        raise RuntimeError("X send button is still disabled (post may exceed character limit or media processing is not yet complete)")
     try:
         await DEFAULT_HUMAN_ENGINE.click_locator(submit_btn, page=page, timeout=5000)
         res = mark_submitted()
@@ -308,9 +308,9 @@ async def publish_twitter(
     """在账号专属隔离浏览器中执行 X (Twitter) 推文发布或保存至 X 草稿箱。"""
     _ = visibility
     if mgr is None or identity is None:
-        return False, "", "缺少 X (Twitter) 账号浏览器隔离环境"
+        return False, "", "Missing X (Twitter) account browser isolation environment"
     if not has_twitter_login_cookies(storage_state):
-        return False, "", "logged_out:X (Twitter) 登录态缺失或已过期，请先完成登录或导入 Cookie"
+        return False, "", "logged_out:X (Twitter) login session is missing or expired, please log in first or import cookies"
 
     opts = dict(tw_options or {})
     long_text = bool(opts.get("long_text", False))
@@ -332,7 +332,7 @@ async def publish_twitter(
         preserve_last_url=True,
     )
     if not paths and not caption:
-        return False, "", "X (Twitter) 纯文本发布至少需要填写推文正文或标题"
+        return False, "", "X (Twitter) text-only posts require at least the tweet body or title"
 
     submitted = False
     create_req_sent = False
@@ -430,17 +430,17 @@ async def publish_twitter(
         page.on("request", _on_request)
         page.on("response", _on_response)
         try:
-            await _notify_stage(on_stage, "正在打开 X 发推编辑器…")
+            await _notify_stage(on_stage, "Opening X tweet composer…")
             await page.goto(COMPOSE_URL, wait_until="domcontentloaded", timeout=45000)
             await human_wait(page, 1500)
 
             cur_url = str(page.url or "").lower()
             if "/login" in cur_url or "/i/flow/login" in cur_url:
-                return False, "", "logged_out:X 浏览器会话未登录，请重新登录"
+                return False, "", "logged_out:X browser session is not logged in, please log in again"
             if any(p in cur_url for p in ACCOUNT_LOCKED_URL_PARTS):
-                return False, "", "verification_required:X 账号需要完成安全验证(/account/access)"
+                return False, "", "verification_required:X account needs to complete security verification (/account/access)"
             if any(p in cur_url for p in ACCOUNT_SUSPENDED_URL_PARTS):
-                return False, "", "verification_required:X 账号已被冻结或停用"
+                return False, "", "verification_required:X account has been frozen or disabled"
 
             await _dismiss_compose_overlays(page)
             textbox = await _find_first_visible(page, COMPOSE_TEXTBOX_SELECTORS, timeout_ms=20000)
@@ -449,9 +449,9 @@ async def publish_twitter(
                 await human_wait(page, 1500)
                 cur_url = str(page.url or "").lower()
                 if "/login" in cur_url or "/i/flow/login" in cur_url:
-                    return False, "", "logged_out:X 浏览器会话未登录，请重新登录"
+                    return False, "", "logged_out:X browser session is not logged in, please log in again"
                 if any(p in cur_url for p in ACCOUNT_LOCKED_URL_PARTS):
-                    return False, "", "verification_required:X 账号需要完成安全验证(/account/access)"
+                    return False, "", "verification_required:X account needs to complete security verification (/account/access)"
                 await _dismiss_compose_overlays(page)
                 new_btn = page.locator('[data-testid="SideNav_NewTweet_Button"]').first
                 if await new_btn.count() and await new_btn.is_visible():
@@ -460,10 +460,10 @@ async def publish_twitter(
                 textbox = await _find_first_visible(page, COMPOSE_TEXTBOX_SELECTORS, timeout_ms=12000)
 
             if textbox is None:
-                return False, "", "未找到 X 网页端发推输入框，可能页面结构变更或受限"
+                return False, "", "X web tweet input box not found; the page structure may have changed or access may be restricted"
 
             if caption:
-                await _notify_stage(on_stage, "正在输入推文正文与话题…")
+                await _notify_stage(on_stage, "Entering tweet body and hashtags…")
                 # 末尾如果是 #话题 或 @提及，追加一个空格让编辑器立即闭合实体联想框，防止遮挡 Post 按钮
                 text_to_type = caption
                 if _TRAILING_ENTITY_RE.search(text_to_type) and twitter_weighted_length(text_to_type) + 1 <= cap_limit:
@@ -483,18 +483,18 @@ async def publish_twitter(
                         file_input = loc
                         break
                 if file_input is None:
-                    return False, "", "未找到 X 发推媒体上传控件(input[type=file])"
+                    return False, "", "X tweet media upload control (input[type=file]) not found"
                 await file_input.set_input_files([str(p) for p in paths])
                 await human_wait(page, 1500)
 
             if reply_perm != "everyone":
-                await _notify_stage(on_stage, "正在设置推文回复权限…")
+                await _notify_stage(on_stage, "Setting tweet reply permissions…")
                 await _apply_reply_permission(page, reply_perm)
 
             has_video = any(p.suffix.lower() in VIDEO_EXTS for p in paths)
             ready_timeout_ms = 120_000 if has_video else (35_000 if paths else 12_000)
             if paths:
-                await _notify_stage(on_stage, "正在等待 X 媒体上传与处理完成…")
+                await _notify_stage(on_stage, "Waiting for X media upload and processing to complete…")
                 up_deadline = asyncio.get_running_loop().time() + (ready_timeout_ms / 1000.0)
                 while asyncio.get_running_loop().time() < up_deadline:
                     if upload_err:
@@ -527,7 +527,7 @@ async def publish_twitter(
                         await human_wait(page, 900)
                         thumb_inp = page.locator('div[role="dialog"] input[type="file"][accept*="image"]').first
                         if await thumb_inp.count():
-                            await _notify_stage(on_stage, "正在上传 X 自定义视频缩略图…")
+                            await _notify_stage(on_stage, "Uploading custom X video thumbnail…")
                             await thumb_inp.set_input_files(str(Path(cover_path).resolve()))
                             await human_wait(page, 1200)
                             save_btn = page.locator('div[role="dialog"] button:has-text("Save"), div[role="dialog"] button:has-text("保存")').first
@@ -537,15 +537,15 @@ async def publish_twitter(
                         else:
                             await page.keyboard.press("Escape")
                             await human_wait(page, 400)
-                            await _notify_stage(on_stage, "X 普通发推框不支持自定义视频封面，已沿用视频默认封面")
+                            await _notify_stage(on_stage, "X standard tweet composer does not support custom video thumbnails; the video’s default thumbnail was used")
                     else:
-                        await _notify_stage(on_stage, "X 普通发推框不支持自定义视频封面，已沿用视频默认封面")
+                        await _notify_stage(on_stage, "X standard tweet composer does not support custom video thumbnails; the video’s default thumbnail was used")
                 except Exception:
                     pass
 
             await _dismiss_compose_overlays(page)
             if save_as_draft:
-                await _notify_stage(on_stage, "正在将推文保存至 X (Twitter) 草稿箱…")
+                await _notify_stage(on_stage, "Saving tweet to X (Twitter) drafts…")
                 close_btn = await _find_first_visible(page, COMPOSE_CLOSE_BUTTON_SELECTORS, timeout_ms=5000)
                 if close_btn is not None:
                     await DEFAULT_HUMAN_ENGINE.click_locator(close_btn, page=page, timeout=4000)
@@ -554,9 +554,9 @@ async def publish_twitter(
                 await human_wait(page, 900)
                 save_btn = await _find_first_visible(page, COMPOSE_SAVE_DRAFT_SELECTORS, timeout_ms=6000)
                 if save_btn is None:
-                    return False, "", "未弹出 X「Save post / 保存草稿」确认框，已中止操作（未公开发推）"
+                    return False, "", "X \"Save post\" confirmation dialog did not appear; operation aborted (tweet not published)"
                 btn_txt = str((await save_btn.inner_text()) or "").strip().lower()
-                if any(bad in btn_txt for bad in ("discard", "delete", "放弃", "删除")):
+                if any(bad in btn_txt for bad in ("discard", "delete", "Abandon", "Delete")):
                     return False, "", f"X 草稿确认按钮文案异常({btn_txt})，已中止操作防止丢失内容"
                 await _invoke_submit()
                 await DEFAULT_HUMAN_ENGINE.click_locator(save_btn, page=page, timeout=4000)
@@ -567,9 +567,9 @@ async def publish_twitter(
                 page, COMPOSE_SUBMIT_BUTTON_SELECTORS, timeout_ms=ready_timeout_ms
             )
             if submit_btn is None:
-                return False, "", "X 发送按钮一直处于禁用状态（可能字数超限或视频转码超时）"
+                return False, "", "X send button stays disabled (possibly character limit exceeded or video transcoding timed out)"
 
-            await _notify_stage(on_stage, "正在点击 Post 提交推文…")
+            await _notify_stage(on_stage, "Clicking Post to submit tweet…")
             await _click_tweet_submit_once(
                 page,
                 submit_btn,
@@ -581,7 +581,7 @@ async def publish_twitter(
             while asyncio.get_running_loop().time() < deadline:
                 if captured_url:
                     if first_comment:
-                        await _notify_stage(on_stage, "正在追加首条自评线程…")
+                        await _notify_stage(on_stage, "Adding first self-comment thread…")
                         await _post_first_comment_reply(
                             page, captured_url, first_comment, long_text=long_text
                         )
@@ -615,14 +615,14 @@ async def publish_twitter(
 
                 cur_after = str(page.url or "").lower()
                 if any(p in cur_after for p in ACCOUNT_LOCKED_URL_PARTS):
-                    return False, "", "verification_required:X 提交后触发安全挑战(/account/access)"
+                    return False, "", "verification_required:X triggered a security challenge after submission (/account/access)"
 
                 await human_wait(page, 1000)
 
             return (
                 False,
                 "",
-                "write_uncertain:已点击 Post 提交，但等待 X 发布确认响应超时，请前往账号主页核对",
+                "write_uncertain:Clicked Post to submit, but timed out waiting for X’s publish confirmation; please verify on the account’s profile page",
             )
         finally:
             try:

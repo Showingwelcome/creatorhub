@@ -217,7 +217,7 @@ async def _opened_page_login_state(page, platform: str,
     if not logged_out:
         try:
             logged_out = await page.get_by_text(
-                "登录", exact=True).first.is_visible(timeout=1500)
+                "Log in", exact=True).first.is_visible(timeout=1500)
         except Exception:
             logged_out = False
     return "logged_out" if logged_out else "authenticated"
@@ -232,11 +232,11 @@ async def open_account_browser(
     小红书复用账号专属常驻 Context；手动窗口只占用当前账号 Profile，不长期占用
     共享网络出口或全局可视操作锁，因此不同账号/平台窗口可以并存。"""
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     with get_session() as s:
         acc = s.get(DouyinAccount, account_id)
         if not acc:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         platform = acc.platform
         identity = app_runtime.browser.identity_for(acc)
         has_read_login = (
@@ -401,15 +401,15 @@ async def open_account_browser(
                     ctx, identity, assume_empty=False, overwrite=False
                 )
             except Exception as e:
-                log.warning("打开账号浏览器时桥接缺失 Cookie 失败(account=%s): %r", account_id, e)
+                log.warning("Failed to fetch missing Cookie via bridge when opening account browser (account=%s): %r", account_id, e)
         check_opener = getattr(app_runtime.browser, "open_environment_check", None)
         if environment_check:
             if not callable(check_opener):
-                raise RuntimeError("当前浏览器管理器未启用环境检测")
+                raise RuntimeError("Environment detection is not enabled for the current browser manager")
             check_page = await check_opener(
                 identity, context=ctx, force=True, bring_to_front=True)
             if check_page is None:
-                raise RuntimeError("环境检测仅适用于 Fingerprint Chromium")
+                raise RuntimeError("Environment check only applies to Fingerprint Chromium")
             page = check_page
             check_opened = True
         else:
@@ -421,7 +421,7 @@ async def open_account_browser(
                     check_opened = check_page is not None
                 except Exception as check_exc:
                     check_error = f"{type(check_exc).__name__}: {check_exc}"
-                    log.warning("环境检测标签自动打开失败(account=%s): %r", account_id, check_exc)
+                    log.warning("Failed to auto-open environment check tab (account=%s): %r", account_id, check_exc)
             initial_blank_pages = [
                 candidate
                 for candidate in list(getattr(ctx, "pages", ()) or ())
@@ -480,7 +480,7 @@ async def open_account_browser(
         await guard.__aexit__(type(e), e, e.__traceback__)
         if not isinstance(e, Exception):
             raise
-        raise HTTPException(500, f"打开浏览器失败: {e!r}")
+        raise HTTPException(500, f"Failed to open the browser: {e!r}")
     try:
         await startup_guard.__aexit__(None, None, None)
     except BaseException as e:

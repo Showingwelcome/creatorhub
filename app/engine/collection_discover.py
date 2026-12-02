@@ -27,7 +27,7 @@ class CollectionDiscoverMixin:
             items, error = [], ""
             api_compatibility_failure = False
             try:
-                log.debug("抖音搜索执行 HTTP search/single API 请求 (job=%s)", job.id)
+                log.debug("Douyin search executing HTTP search/single API request (job=%s)", job.id)
                 items, error = await client.search_awemes(
                     keyword,
                     max_results=job.max_contents_per_keyword,
@@ -45,10 +45,10 @@ class CollectionDiscoverMixin:
                 if mode == "api" or category in {
                         RiskCategory.RISK, RiskCategory.AUTH, RiskCategory.NETWORK}:
                     return [], message
-                log.info("抖音搜索 API 兼容性异常，回退浏览器: %s", type(exc).__name__)
+                log.info("Douyin search API compatibility error, falling back to browser: %s", type(exc).__name__)
                 api_compatibility_failure = True
             if items:
-                return items, ("抖音搜索接口失败: " + error if error else "")
+                return items, ("Douyin search API failed:" + error if error else "")
             if not error and not api_compatibility_failure:
                 return [], ""
             if error:
@@ -56,13 +56,13 @@ class CollectionDiscoverMixin:
                 category, _ = classify_platform_error(message)
                 if error == "verification_required" or category in {
                         RiskCategory.RISK, RiskCategory.AUTH, RiskCategory.NETWORK}:
-                    log.warning("抖音搜索 API 返回验证/风控信号(%s)，进入冷却且不打开浏览器", error)
+                    log.warning("Douyin search API returned verification/risk-control signal (%s), entering cooldown without opening browser", error)
                     return [], message
                 if mode == "api":
                     return [], message
-                log.info("抖音搜索 API 兼容性失败(%s)，回退浏览器", error)
+                log.info("Douyin search API compatibility failed (%s), falling back to browser", error)
         elif mode == "api":
-            return [], "抖音搜索接口异常: API 客户端不可用"
+            return [], "Douyin search API error: API client unavailable"
         identity = self.browser.identity_for(account)
         # 抖音搜索在后台无头上下文中极易直落“验证码中间页”；hybrid 模式仅在真正需要
         # 回退页面搜索时按需申请临时有头窗口，避免正常 API 请求时弹窗或无头回退锁死。
@@ -141,7 +141,7 @@ class CollectionDiscoverMixin:
             if native.category == "empty_valid":
                 return [], ""
             log.info(
-                "TikTok 搜索离线接口兼容失败，回退页面: %s (HTTP=%s, bytes=%s)",
+                "TikTok search offline API compatibility failed, falling back to page: %s (HTTP=%s, bytes=%s)",
                 native.category, native.http_status, native.body_length,
             )
         if mode == "auto":
@@ -167,7 +167,7 @@ class CollectionDiscoverMixin:
         if self._channels_read_mode() == "browser" or proto_client is None:
             return (
                 [],
-                "视频号关键词搜索需要连接本机已登录微信（请在「设置 → 视频号微信通道」开启一键本地代理并在微信内打开一次视频号页面）",
+                "Channels keyword search requires a logged-in WeChat on this machine (enable one-click local proxy in \"Settings → Channels WeChat Connection\" and open a Channels page once in WeChat)",
             )
         pages = max(1, min(40, int(job.max_pages_per_keyword or 1)))
         needs_local_filter = bool(
@@ -256,7 +256,7 @@ class CollectionDiscoverMixin:
             -> tuple[Aweme | None, dict, str]:
         brief = parse_note_brief(raw)
         if not brief:
-            return None, {}, "搜索结果缺少 note_id"
+            return None, {}, "Search results missing note_id"
         card = {}
         error = ""
         try:
@@ -275,7 +275,7 @@ class CollectionDiscoverMixin:
             -> tuple[Aweme | None, dict, str]:
         brief = parse_note_brief(raw)
         if not brief:
-            return None, {}, "搜索结果缺少 note_id"
+            return None, {}, "Search results missing note_id"
         card, error = await fetch_xhs_note_detail(
             self.browser,
             identity,
@@ -303,7 +303,7 @@ class CollectionDiscoverMixin:
         if mode in {"api", "hybrid"} and rednote_client is not None:
             items, err = await self._discover_xhs(rednote_client, keyword, job)
             if err:
-                err = err.replace("小红书", "海外小红书")
+                err = err.replace("Xiaohongshu", "Overseas Xiaohongshu")
             if items or mode == "api":
                 return items, err
             if err and classify_platform_error(err)[0] in {
@@ -312,7 +312,7 @@ class CollectionDiscoverMixin:
             }:
                 return [], err
         elif mode == "api":
-            return [], "海外小红书 API 客户端不可用"
+            return [], "Overseas RedNote API client unavailable"
 
         values, b_err = await fetch_rednote_search(
             self.browser,
@@ -336,7 +336,7 @@ class CollectionDiscoverMixin:
     ) -> tuple[Aweme | None, dict, str]:
         brief = parse_rednote_brief(raw)
         if not brief:
-            return None, {}, "搜索结果缺少 note_id"
+            return None, {}, "Search results missing note_id"
         mode = self._rednote_read_mode()
         card: dict = {}
         error = ""
@@ -372,7 +372,7 @@ class CollectionDiscoverMixin:
                 elif b_err:
                     error = b_err
         elif mode == "api":
-            error = "详情抓取失败: 海外小红书 API 客户端不可用"
+            error = "Failed to fetch details: Overseas Xiaohongshu API client unavailable"
         else:
             b_card, error = await fetch_rednote_note_detail(
                 self.browser,

@@ -114,11 +114,11 @@ async def inspect_or_download_channels_share(
 ) -> dict[str, Any]:
     """解析或下载一条微信视频号分享链接。非视频号的 qq.com 链接抛出 ShareDownloadFallback 交通用提取器。"""
     if not is_channels_share_url(source_url):
-        raise ShareDownloadFallback("非微信视频号域名路径，交由通用提取器处理")
+        raise ShareDownloadFallback("Not a WeChat Channels domain path; delegating to the generic extractor")
 
     ref = parse_channels_url(source_url)
     if ref is None:
-        raise ShareDownloadError("无法识别该视频号链接格式，请粘贴 weixin.qq.com/sph/... 或视频号作品链接")
+        raise ShareDownloadError("Cannot recognize this Channels link format. Please paste a weixin.qq.com/sph/... link or a Channels post link")
     if ref.kind == "creator":
         raise ShareDownloadError(
             f"该链接对应视频号创作者主页({ref.username})，不是单条作品；请在「主页作品监控」中使用"
@@ -188,7 +188,7 @@ async def inspect_or_download_channels_share(
         elif aweme is None:
             raise ShareDownloadError(
                 preview_error
-                or "视频号链接未暴露公开预览数据，请配置桌面微信 Finder 本地 CDP 通道(channels_cdp_endpoint)后重试"
+                or "The Channels link does not expose public preview data. Please configure the desktop WeChat Finder local CDP channel (channels_cdp_endpoint) and try again"
             )
 
     assert aweme is not None
@@ -218,18 +218,18 @@ async def inspect_or_download_channels_share(
 
     if not aweme.medias:
         raise ShareDownloadError(
-            f"已解析视频号作品「{aweme.desc[:40] or aweme.aweme_id}」(作者：{aweme.author_name or '未知'})，"
+            f"已解析视频号作品「{aweme.desc[:40] or aweme.aweme_id}」(作者：{aweme.author_name or 'Unknown'})，"
             "但公开分享预览未返回媒体直链与 decodeKey；请连接桌面微信 Finder 原生 CDP 通道后下载完整视频"
         )
 
-    audio_only = (quality or "").strip().lower() in {"audio", "音频"}
+    audio_only = (quality or "").strip().lower() in {"audio", "Audio"}
     ffmpeg_bin = ""
     if audio_only and aweme.media_type == "video":
         from ...runtime_tools import find_ffmpeg
 
         ffmpeg_bin = find_ffmpeg()
         if not ffmpeg_bin:
-            raise ShareDownloadError("提取视频号纯音频需要安装 ffmpeg")
+            raise ShareDownloadError("Extracting audio only from Channels requires ffmpeg to be installed")
 
     dl_timeout = max(30.0, float(getattr(cfg.engine, "download_timeout_seconds", 120.0) or 120.0))
     downloader = Downloader(str(output_root), ua, timeout=dl_timeout)
@@ -241,7 +241,7 @@ async def inspect_or_download_channels_share(
         referer="https://channels.weixin.qq.com/",
     )
     if not ok:
-        raise ShareDownloadError(dl_err or "视频号媒体下载或解密失败")
+        raise ShareDownloadError(dl_err or "Channels media download or decryption failed")
 
     target_dir = output_root / safe_title(aweme.author_name or "unknown")
     title = safe_title(aweme.desc) if str(aweme.desc or "").strip() else aweme.aweme_id
@@ -312,7 +312,7 @@ async def inspect_or_download_channels_share(
             "role": _file_role(path),
         })
     if not any(f["role"] == "media" for f in files):
-        raise ShareDownloadError("视频号作品解析完成，但本地未生成有效媒体文件")
+        raise ShareDownloadError("Channels posts parsing complete, but no valid media file was generated locally")
 
     return {
         "ok": True,

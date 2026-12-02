@@ -10,6 +10,7 @@ from sqlalchemy import func
 from sqlmodel import select
 
 from app import runtime as app_runtime
+from app.display_errors import display_error
 from app.ai_copywriting import all_presets, get_copywriting_config, get_shared_channels_summary
 from app.db import get_session
 from app.engine.cadence import row_deadline
@@ -41,7 +42,7 @@ def _validate_regex_patterns(patterns: list[str]) -> None:
         try:
             re.compile(pat, re.IGNORECASE)
         except re.error as exc:
-            raise HTTPException(400, f"包含关键词正则表达式无效（{pat}）：{exc}") from exc
+            raise HTTPException(400, f"Invalid keyword regex ({pat}）：{exc}") from exc
 
 
 def _normalize_compose_mode(compose_mode: str | None, use_ai: bool | None, *, fallback: str = "template_only") -> tuple[str, bool]:
@@ -156,7 +157,7 @@ def _rule_dict(r: CommentRule) -> dict:
         "recent_days": int(getattr(r, "recent_days", 0) or 0),
         "daily_cap": r.daily_cap, "min_gap_seconds": r.min_gap_seconds,
         "max_per_run": r.max_per_run, "interval_seconds": r.interval_seconds,
-        "enabled": r.enabled, "last_error": r.last_error,
+        "enabled": r.enabled, "last_error": display_error(r.last_error),
         "last_run_at": r.last_run_at.isoformat() if r.last_run_at else None,
         "next_auto_run_at": utc_iso(row_deadline(r, app_runtime.cfg, kind="comment_rule")),
     }
@@ -174,36 +175,36 @@ async def _resolve_rule_target(
         if kind == "keyword":
             keyword = (target or "").strip()
             if not keyword:
-                raise HTTPException(400, "请填写要评论的搜索关键词")
+                raise HTTPException(400, "Please enter the search keyword to comment on")
             if platform in ("douyin", "kuaishou"):
-                pn = "快手" if platform == "kuaishou" else "抖音"
-                raise HTTPException(400, f"{pn}暂不支持关键词发现,请用「创作者」模式")
+                pn = "Kuaishou" if platform == "kuaishou" else "Douyin"
+                raise HTTPException(400, f"{pn} Keyword discovery is not supported yet. Please use \"Creator\" mode")
         else:
             if platform == "xhs":
                 ref = await metadata_service._call_resolver(
                     xhs_resolve_user, target, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
                 )
                 if not ref:
-                    raise HTTPException(400, "无法解析小红书创作者(主页链接 / xhslink / user_id)")
+                    raise HTTPException(400, "Could not parse Xiaohongshu creator (profile link / xhslink / user_id)")
                 sec_uid, xsec_token = ref.user_id, ref.xsec_token
             elif platform == "kuaishou":
                 sec_uid = await metadata_service._call_resolver(
                     resolve_ks_user_id, target, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
                 )
                 if not sec_uid:
-                    raise HTTPException(400, "无法解析快手创作者(主页链接 / 短链 / user_id)")
+                    raise HTTPException(400, "Could not parse Kuaishou creator (profile link / short link / user_id)")
             elif platform == "bilibili":
                 sec_uid = await metadata_service._call_resolver(
                     resolve_bili_mid, target, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
                 ) or ""
                 if not sec_uid:
-                    raise HTTPException(400, "无法解析 B 站 UP 主 UID(空间链接 / b23.tv / 数字 UID)")
+                    raise HTTPException(400, "Cannot parse Bilibili uploader UID (space link / b23.tv / numeric UID)")
             elif platform == "instagram":
                 if looks_like_ig_work(target):
-                    raise HTTPException(400, "创作者模式请填写 Instagram @username 或主页链接，不要填写单帖链接")
+                    raise HTTPException(400, "In Creator mode, enter an Instagram @username or profile link — not a single post link")
                 sec_uid = resolve_ig_user_target(target)
                 if not sec_uid:
-                    raise HTTPException(400, "无法解析 Instagram 创作者(@username / 主页链接 / 数字 UID)")
+                    raise HTTPException(400, "Cannot parse Instagram creator (@username / profile link / numeric UID)")
             elif platform == "twitter":
                 expanded_tw = await metadata_service._call_resolver(
                     resolve_twitter_short_url,
@@ -212,10 +213,10 @@ async def _resolve_rule_target(
                     proxy=eff_proxy,
                 )
                 if looks_like_twitter_tweet(expanded_tw):
-                    raise HTTPException(400, "创作者模式请填写 Twitter @username 或主页链接，不要填写单条推文链接")
+                    raise HTTPException(400, "In Creator mode, enter a Twitter @username or profile link — not a single tweet link")
                 sec_uid = resolve_twitter_user_target(expanded_tw)
                 if not sec_uid:
-                    raise HTTPException(400, "无法解析 Twitter 创作者(@username / x.com/<username> / 数字 UID)")
+                    raise HTTPException(400, "Cannot parse Twitter creator (@username / x.com/<username> / numeric UID)")
             elif platform == "facebook":
                 expanded_fb = await metadata_service._call_resolver(
                     resolve_facebook_short_url,
@@ -224,22 +225,22 @@ async def _resolve_rule_target(
                     proxy=eff_proxy,
                 )
                 if looks_like_facebook_post(expanded_fb):
-                    raise HTTPException(400, "创作者模式请填写 Facebook 个人主页、公共主页或群组链接，不要填写单条帖子链接")
+                    raise HTTPException(400, "In Creator mode, enter a Facebook profile, Page, or group link — not a single post link")
                 sec_uid = resolve_facebook_user_target(expanded_fb)
                 if not sec_uid:
-                    raise HTTPException(400, "无法解析 Facebook 目标(主页/公共主页/群组链接、用户名或数字 ID)")
+                    raise HTTPException(400, "Cannot parse Facebook target (profile/Page/group link, username, or numeric ID)")
             elif platform == "youtube":
                 if looks_like_youtube_video(target):
-                    raise HTTPException(400, "创作者模式请填写 YouTube 频道主页链接（/@handle 或 /channel/UC...），不要填写单条视频链接")
+                    raise HTTPException(400, "In Creator mode, enter a YouTube channel link (/@handle or /channel/UC...) — not a single video link")
                 sec_uid, _yt_ch_url = resolve_youtube_channel_target(target)
                 if not sec_uid:
-                    raise HTTPException(400, "无法解析 YouTube 频道目标（支持 youtube.com/@handle、/channel/UC... 或 @handle）")
+                    raise HTTPException(400, "Cannot parse YouTube channel target (supports youtube.com/@handle, /channel/UC..., or @handle)")
             else:
                 sec_uid = await metadata_service._call_resolver(
                     resolve_sec_uid, target, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
                 )
                 if not sec_uid:
-                    raise HTTPException(400, "无法解析 sec_uid(主页链接 / 短链 / sec_uid)")
+                    raise HTTPException(400, "Cannot parse sec_uid (profile link / short link / sec_uid)")
     else:
         kind = target_kind if target_kind in ("self", "work") else "self"
         if kind == "work":
@@ -248,25 +249,25 @@ async def _resolve_rule_target(
                     xhs_resolve_note, target, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
                 )
                 if not ref:
-                    raise HTTPException(400, "无法解析小红书笔记(explore 链接 / xhslink / note_id)")
+                    raise HTTPException(400, "Could not parse Xiaohongshu note (explore link / xhslink / note_id)")
                 aweme_id, xsec_token = ref.note_id, ref.xsec_token
             elif platform == "kuaishou":
                 aweme_id = await metadata_service._call_resolver(
                     resolve_ks_photo_id, target, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
                 )
                 if not aweme_id:
-                    raise HTTPException(400, "无法解析快手作品 id(作品链接 / 短链 / photo_id)")
+                    raise HTTPException(400, "Could not parse Kuaishou work id (work link / short link / photo_id)")
             elif platform == "bilibili":
                 aweme_id = await metadata_service._call_resolver(
                     resolve_bili_work, target, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
                 ) or ""
                 if not aweme_id:
-                    raise HTTPException(400, "无法解析 B 站稿件(BV 号 / 视频链接 / b23.tv)")
+                    raise HTTPException(400, "Cannot parse Bilibili video (BV number / video link / b23.tv)")
             elif platform == "instagram":
                 wref = resolve_ig_work_ref(target)
                 aweme_id = wref.shortcode if wref else ""
                 if not aweme_id:
-                    raise HTTPException(400, "无法解析 Instagram 作品(/p/<code>/ 或 /reel/<code>/ 链接或 shortcode)")
+                    raise HTTPException(400, "Cannot parse Instagram post (/p/<code>/ or /reel/<code>/ link or shortcode)")
             elif platform == "twitter":
                 expanded_tw = await metadata_service._call_resolver(
                     resolve_twitter_short_url,
@@ -277,7 +278,7 @@ async def _resolve_rule_target(
                 tref = resolve_twitter_tweet_ref(expanded_tw)
                 aweme_id = tref.tweet_id if tref else ""
                 if not aweme_id:
-                    raise HTTPException(400, "无法解析 Twitter 推文(x.com/<user>/status/<id> 链接、t.co 短链或数字推文 ID)")
+                    raise HTTPException(400, "Cannot parse Twitter tweet (x.com/<user>/status/<id> link, t.co short link, or numeric tweet ID)")
             elif platform == "facebook":
                 expanded_fb = await metadata_service._call_resolver(
                     resolve_facebook_short_url,
@@ -288,18 +289,18 @@ async def _resolve_rule_target(
                 fref = resolve_facebook_post_ref(expanded_fb)
                 aweme_id = fref.canonical_url or fref.post_id if fref else ""
                 if not aweme_id:
-                    raise HTTPException(400, "无法解析 Facebook 帖子(帖子/Reel/Watch 链接、fb.watch 短链或帖子 ID)")
+                    raise HTTPException(400, "Cannot parse Facebook post (post/Reel/Watch link, fb.watch short link, or post ID)")
             elif platform == "youtube":
                 yref = resolve_youtube_video_ref(target)
                 aweme_id = yref.video_id if yref else ""
                 if not aweme_id:
-                    raise HTTPException(400, "无法解析 YouTube 视频（支持 youtube.com/watch?v=...、youtu.be/...、/shorts/... 或 11 位视频 ID）")
+                    raise HTTPException(400, "Cannot parse YouTube video (supports youtube.com/watch?v=..., youtu.be/..., /shorts/..., or an 11-character video ID)")
             else:
                 aweme_id = await metadata_service._call_resolver(
                     resolve_aweme_id, target, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
                 )
                 if not aweme_id:
-                    raise HTTPException(400, "无法解析作品 id(作品链接 / 短链 / 数字 id)")
+                    raise HTTPException(400, "Cannot parse post ID (post link / short link / numeric ID)")
     return kind, sec_uid, aweme_id, keyword, xsec_token
 
 
@@ -314,7 +315,7 @@ async def get_comment_effective_policy(
 ):
     """返回当前平台的生效限额/风控间隔/审核覆盖/AI渠道与人设预设列表，供规则页实时提示。"""
     if app_runtime.engine is None:
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     policy = app_runtime.engine.effective_comment_policy(
         platform=platform,
         rule_daily_cap=rule_daily_cap,
@@ -344,7 +345,7 @@ async def list_comment_rules(platform: str | None = None):
 @router.post("/api/comment-rules")
 async def add_comment_rule(body: CommentRuleIn, request: Request = None):
     if str(body.platform or "").strip().lower() in ("rednote", "tiktok"):
-        raise HTTPException(400, "该平台暂未开放自动评论与回复计划")
+        raise HTTPException(400, "Auto comment and reply plans are not yet available on this platform")
     with get_session() as s:
         previous = replay_if_exists(s, request=request, scope="comment-rule", body=body)
         if previous is not None:
@@ -354,7 +355,7 @@ async def add_comment_rule(body: CommentRuleIn, request: Request = None):
     compose_mode, use_ai = _normalize_compose_mode(body.compose_mode, body.use_ai)
     templates = [t.strip() for t in body.templates if t.strip()]
     if compose_mode in ("template_only", "ai_with_fallback") and not templates:
-        raise HTTPException(400, "当前文案模式需至少配置一条文案模板（纯 AI 模式可在上方切换为「仅 AI」）")
+        raise HTTPException(400, "The current copywriting mode requires at least one copy template (you can switch to 'AI only' above for pure AI mode)")
 
     match_mode = str(body.match_mode or "any").strip().lower()
     if match_mode not in VALID_MATCH_MODES:
@@ -373,17 +374,17 @@ async def add_comment_rule(body: CommentRuleIn, request: Request = None):
     if comment_scope not in VALID_COMMENT_SCOPES:
         comment_scope = "all"
 
-    _pn = {"xhs": "小红书", "kuaishou": "快手", "bilibili": "哔哩哔哩", "instagram": "Instagram", "twitter": "Twitter", "facebook": "Facebook", "youtube": "YouTube"}.get(platform, "抖音")
+    _pn = {"xhs": "Xiaohongshu", "kuaishou": "Kuaishou", "bilibili": "Bilibili", "instagram": "Instagram", "twitter": "Twitter", "facebook": "Facebook", "youtube": "YouTube"}.get(platform, "Douyin")
     with get_session() as s:
         acc = s.get(DouyinAccount, body.account_id)
         if not acc or acc.platform != platform:
-            raise HTTPException(400, f"请选择一个已登录的{_pn}账号")
+            raise HTTPException(400, f"Please select a logged-in {_pn} Account")
         if not (acc.storage_state or acc.creator_storage_state or acc.cookie):
-            raise HTTPException(400, "该账号未登录,发评论需要登录态")
+            raise HTTPException(400, "This account isn't logged in; posting comments requires a login state")
         if mode == "auto_comment" and str(acc.account_role or "hybrid").strip().lower() == "publish":
             raise HTTPException(
                 400,
-                "该账号角色设为「发布主号 (publish)」，禁止执行外部作品主动评论引流 (auto_comment) 以保护主号；仅允许自有作品评论自动回复 (auto_reply)",
+                "This account's role is set to \"Publish main account (publish)\"; proactive commenting on external works for traffic (auto_comment) is disabled to protect the main account; only auto-reply to comments on its own works (auto_reply) is allowed",
             )
 
     kind, sec_uid, aweme_id, keyword, xsec_token = await _resolve_rule_target(
@@ -393,7 +394,7 @@ async def add_comment_rule(body: CommentRuleIn, request: Request = None):
         def create():
             r = CommentRule(
                 platform=platform,
-                name=(body.name or "").strip()[:100] or ("自动回复" if mode == "auto_reply" else "自动评论"),
+                name=(body.name or "").strip()[:100] or ("Auto-reply" if mode == "auto_reply" else "Auto-comment"),
                 mode=mode, account_id=body.account_id, target_kind=kind,
                 keyword=keyword, sec_uid=sec_uid, aweme_id=aweme_id, xsec_token=xsec_token,
                 templates=json.dumps(templates, ensure_ascii=False),
@@ -444,13 +445,13 @@ async def update_comment_rule(rid: int, body: CommentRuleUpdate):
         with get_session() as s:
             acc = s.get(DouyinAccount, eff_acc_id) if eff_acc_id else None
             if not acc or acc.platform != platform:
-                raise HTTPException(400, "账号无效或与规则平台不一致")
+                raise HTTPException(400, "Invalid account or inconsistent with the rule platform")
             if not (acc.storage_state or acc.creator_storage_state or acc.cookie):
-                raise HTTPException(400, "该账号未登录,发评论需要登录态")
+                raise HTTPException(400, "This account isn't logged in; posting comments requires a login state")
             if eff_mode == "auto_comment" and str(acc.account_role or "hybrid").strip().lower() == "publish":
                 raise HTTPException(
                     400,
-                    "该账号角色设为「发布主号 (publish)」，禁止执行外部作品主动评论引流 (auto_comment) 以保护主号",
+                    "This account's role is set to \"Publish main account (publish)\"; proactive commenting on external works for traffic (auto_comment) is disabled to protect the main account",
                 )
 
     # 改目标:仅在 mode / target_kind / target 确实变化时才重新解析，避免误清空小红书 xsec_token
@@ -492,7 +493,7 @@ async def update_comment_rule(rid: int, body: CommentRuleUpdate):
             else json.loads(r.templates or "[]")
         )
         if next_cm in ("template_only", "ai_with_fallback") and not next_templates:
-            raise HTTPException(400, "当前文案模式需要至少保留一条本地模板")
+            raise HTTPException(400, "The current copywriting mode requires keeping at least one local template")
 
         r.compose_mode = next_cm
         r.use_ai = next_use_ai
@@ -599,17 +600,17 @@ async def duplicate_comment_rule(rid: int, body: DuplicateRuleIn | None = None):
     with get_session() as s:
         src = s.get(CommentRule, rid)
         if not src:
-            raise HTTPException(404, "源规则不存在")
+            raise HTTPException(404, "Source rule does not exist")
         target_acc_id = body.account_id if body.account_id is not None else src.account_id
         acc = s.get(DouyinAccount, target_acc_id) if target_acc_id else None
         if not acc or acc.platform != src.platform:
-            raise HTTPException(400, "目标账号不存在或与源规则平台不一致")
+            raise HTTPException(400, "Target account does not exist or does not match the source rule platform")
         if not (acc.storage_state or acc.creator_storage_state or acc.cookie):
-            raise HTTPException(400, "目标账号未登录，发评论需要登录态")
+            raise HTTPException(400, "Target account is not logged in; posting comments requires a logged-in session")
         if src.mode == "auto_comment" and str(acc.account_role or "hybrid").strip().lower() == "publish":
-            raise HTTPException(400, "目标账号角色为「发布主号 (publish)」，禁止复制主动评论规则")
+            raise HTTPException(400, "Target account role is \"Publish main account (publish)\"; copying proactive comment rules is not allowed")
 
-        suffix = f"（{acc.nickname}）" if (body.account_id and body.account_id != src.account_id and acc.nickname) else "（副本）"
+        suffix = f"（{acc.nickname}）" if (body.account_id and body.account_id != src.account_id and acc.nickname) else "(Copy)"
         new_name = (body.name or "").strip()[:100] or f"{src.name}{suffix}"[:100]
         cloned = CommentRule(
             platform=src.platform, name=new_name, mode=src.mode,
@@ -643,14 +644,14 @@ async def duplicate_comment_rule(rid: int, body: DuplicateRuleIn | None = None):
 async def preview_comment_rule_now(rid: int, limit: int = 8):
     """真试跑预览（Dry-Run）：不落库也不实际发送，返回筛选统计与原文↔生成文案对照。"""
     if not app_runtime.engine:
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     return await app_runtime.engine.preview_comment_rule(rid, limit=limit)
 
 
 @router.post("/api/comment-rules/{rid}/run-now")
 async def run_comment_rule_now(rid: int, as_draft: bool = False):
     if not app_runtime.engine:
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     return await app_runtime.engine.run_comment_rule(rid, force_draft=as_draft)
 
 
@@ -747,25 +748,25 @@ async def list_comment_tasks(platform: str | None = None, rule_id: int | None = 
 async def regenerate_comment_task_now(tid: int):
     """使用 AI 重新生成单条草稿/待发/失败任务的文案。"""
     if not app_runtime.engine:
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     res = await app_runtime.engine.regenerate_comment_task(tid)
     if not res.get("ok"):
-        raise HTTPException(400, res.get("error") or "AI 重写失败")
+        raise HTTPException(400, res.get("error") or "AI rewrite failed")
     return res
 
 
 @router.post("/api/comment-tasks/{tid}/run-now")
 async def run_comment_task_now(tid: int):
     if not app_runtime.engine:
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     with get_session() as s:
         t = s.get(CommentTask, tid)
         if not t or t.archived:
             raise HTTPException(404)
         if t.status not in ("pending", "failed"):
-            raise HTTPException(400, f"任务状态为 {t.status}")
+            raise HTTPException(400, f"Task status is {t.status}")
         if not (t.content or "").strip():
-            raise HTTPException(400, "评论文案为空，请先编辑文案或使用 AI 重写")
+            raise HTTPException(400, "Comment copy is empty; edit the copy or use AI rewrite first")
         t.status = "pending"; t.scheduled_at = None; t.error = ""
         s.add(t); s.commit()
     return await app_runtime.engine.execute_comment_task(tid)
@@ -808,13 +809,13 @@ async def edit_comment_task(tid: int, body: TaskContentIn):
     """编辑草稿/待发任务的文案(草稿审核时人工微调用)。"""
     content = (body.content or "").strip()
     if not content:
-        raise HTTPException(400, "文案不能为空")
+        raise HTTPException(400, "Copy cannot be empty")
     with get_session() as s:
         t = s.get(CommentTask, tid)
         if not t or t.archived:
             raise HTTPException(404)
         if t.status not in ("draft", "pending", "failed"):
-            raise HTTPException(400, f"任务状态为 {t.status},不可编辑")
+            raise HTTPException(400, f"Task status is {t.status}, not editable")
         t.content = content[:300]
         if getattr(t, "content_source", "") == "ai_empty_draft":
             t.content_source = "manual"
@@ -843,9 +844,9 @@ async def approve_comment_task(tid: int):
         if not t or t.archived:
             raise HTTPException(404)
         if t.status != "draft":
-            raise HTTPException(400, f"任务状态为 {t.status},非草稿")
+            raise HTTPException(400, f"Task status is {t.status}, not a draft")
         if not (t.content or "").strip():
-            raise HTTPException(400, "该草稿文案为空（AI 生成失败），请先编辑或点「AI 重写」后再通过")
+            raise HTTPException(400, "This draft's copy is empty (AI generation failed); edit it or click 'AI Rewrite' before approving")
         _approve_one(s, t)
         s.commit()
     return {"ok": True}
@@ -861,10 +862,10 @@ class CommentBatchApproveIn(BaseModel):
 async def batch_approve_comment_tasks(body: CommentBatchApproveIn):
     """Only approve an explicit, scope-checked selection, atomically."""
     if body.platform not in {"douyin", "xhs", "kuaishou", "shipinhao", "tiktok", "bilibili", "instagram", "twitter", "facebook", "youtube"}:
-        raise HTTPException(422, "平台类型无效")
+        raise HTTPException(422, "Invalid platform type")
     ids = list(dict.fromkeys(body.ids))
     if not ids or any(value <= 0 for value in ids):
-        raise HTTPException(422, "请选择明确的草稿 ID；空列表不会审核任何任务")
+        raise HTTPException(422, "Please select explicit draft IDs; an empty list will not review any tasks")
     n = 0
     with get_session() as s:
         rows = s.exec(select(CommentTask).where(CommentTask.id.in_(ids))).all()
@@ -872,10 +873,10 @@ async def batch_approve_comment_tasks(body: CommentBatchApproveIn):
                 t.archived or t.status != "draft" or t.platform != body.platform
                 or (body.account_id is not None and t.account_id != body.account_id)
                 for t in rows):
-            raise HTTPException(409, "所选草稿的状态或平台/账号范围已变化，本批次未审核，请刷新后重选")
+            raise HTTPException(409, "The status or platform/account scope of the selected drafts has changed; this batch was not reviewed. Please refresh and reselect")
         empty_ids = [t.id for t in rows if not (t.content or "").strip()]
         if empty_ids:
-            raise HTTPException(400, f"有 {len(empty_ids)} 条草稿文案为空（AI 失败待填），请先编辑或取消勾选后再批量通过")
+            raise HTTPException(400, f"Yes {len(empty_ids)} items have empty draft copy (AI failed, to be filled). Please edit or uncheck them before bulk approval.")
         for t in rows:
             if _approve_one(s, t):
                 n += 1
@@ -888,7 +889,7 @@ async def batch_cancel_comment_tasks(body: IdsIn2):
     """批量弃用/取消选中的草稿、排队中或失败任务。"""
     ids = list(dict.fromkeys(body.ids or []))
     if not ids:
-        raise HTTPException(422, "请先选择要取消的任务")
+        raise HTTPException(422, "Please select the tasks to cancel first")
     n = 0
     with get_session() as s:
         rows = s.exec(
@@ -912,7 +913,7 @@ async def del_comment_task(tid: int, keep_dedupe: bool = True):
         t = s.get(CommentTask, tid)
         if t:
             if t.status in _PROTECTED_COMMENT_STATUSES:
-                raise HTTPException(409, "任务正在执行或结果待核对，请先确认平台结果")
+                raise HTTPException(409, "Task is running or its result is pending verification; please confirm the platform result first")
             outcome = _clean_comment_task_row(s, t, keep_dedupe=keep_dedupe)
             s.commit()
     return {"ok": True, "outcome": outcome}
@@ -923,7 +924,7 @@ async def batch_del_comment_tasks(body: CommentTaskBatchDeleteIn):
     """批量清理选中的评论任务，自动跳过正在执行或结果待确认的任务。"""
     ids = list(dict.fromkeys(int(i) for i in (body.ids or []) if int(i) > 0))
     if not ids:
-        raise HTTPException(422, "请先选择要清理的任务")
+        raise HTTPException(422, "Please select the tasks to clean up first")
     archived = removed = 0
     skipped_ids: list[int] = []
     with get_session() as s:
@@ -952,10 +953,10 @@ async def clear_comment_tasks(body: CommentTaskClearIn):
     """按平台与状态范围一键清理评论任务；自动跳过 doing / uncertain。"""
     platform = str(body.platform or "").strip().lower()
     if platform not in _VALID_COMMENT_PLATFORMS:
-        raise HTTPException(422, "请指定有效的平台范围，禁止跨全平台无范围清空")
+        raise HTTPException(422, "Please specify a valid platform scope; clearing without a scope across all platforms is not allowed")
     statuses = _CLEAR_SCOPE_STATUSES.get(str(body.scope or "").strip().lower())
     if not statuses:
-        raise HTTPException(422, "清理范围无效，仅支持 canceled_failed / done / finished / draft / all")
+        raise HTTPException(422, "Invalid cleanup scope; only canceled_failed / done / finished / draft / all are supported")
     archived = removed = protected = 0
     with get_session() as s:
         base_q = select(CommentTask).where(

@@ -64,16 +64,16 @@ async def _run_login(task_id: str, creator: bool = False, account_id: int | None
     fingerprint_fields = None
     is_fingerprint_environment = False
     login_environment = {}
-    nm = ("小红书账号" if platform == "xhs"
-          else "海外小红书账号" if platform == "rednote"
-          else "快手账号" if platform == "kuaishou"
-          else "视频号账号" if platform == "shipinhao"
-          else "哔哩哔哩账号" if platform == "bilibili"
-          else "Instagram账号" if platform == "instagram"
-          else "Twitter账号" if platform == "twitter"
-          else "Facebook账号" if platform == "facebook"
-          else "TikTok账号" if platform == "tiktok"
-          else "创作者账号" if creator else "扫码账号")
+    nm = ("Xiaohongshu account" if platform == "xhs"
+          else "Overseas Xiaohongshu account" if platform == "rednote"
+          else "Kuaishou account" if platform == "kuaishou"
+          else "Channels account" if platform == "shipinhao"
+          else "Bilibili account" if platform == "bilibili"
+          else "Instagram account" if platform == "instagram"
+          else "Twitter account" if platform == "twitter"
+          else "Facebook account" if platform == "facebook"
+          else "TikTok account" if platform == "tiktok"
+          else "Creator account" if creator else "QR-login accounts")
     try:
         # 1) 准备画像 + identity(新建账号此时不写库,只用临时 profile;代理仅作风险提醒不强拦)
         proxy_warning = ""
@@ -83,7 +83,7 @@ async def _run_login(task_id: str, creator: bool = False, account_id: int | None
                 if not acc:
                     app_runtime.login_tasks[task_id] = login_sessions_service._login_task_state(
                         status="error", platform=platform, creator=creator,
-                        account_id=account_id, error="账号不存在")
+                        account_id=account_id, error="Account does not exist")
                     return
                 ensure_identity(acc, app_runtime.cfg, session=s, assign_proxy=False)
                 proxy_warnings = inspect_account_proxy_risk(
@@ -222,11 +222,11 @@ async def _run_login(task_id: str, creator: bool = False, account_id: int | None
                             status=("verification" if verification else "waiting"),
                             platform=platform,
                             creator=creator, account_id=account_id,
-                            hint=(("当前账号 Profile 收到小红书设备安全验证；"
-                                   "自动任务已暂停，请只在当前可见窗口按平台提示"
-                                   "完成人工验证；系统不会自动重试或绕过验证页")
+                            hint=(("The current account's Profile has received a Xiaohongshu device security verification; automated tasks "
+                                   "are paused. Please complete manual verification only in the currently visible window as prompted "
+                                   "by the platform; the system will not automatically retry or bypass the verification page")
                                   if verification else
-                                  "设备验证页已解除，请在当前小红书页面完成登录"),
+                                  "Device verification page has been dismissed. Please complete login on the current Xiaohongshu page."),
                             environment=login_environment,
                         )
                     reauth_options["status_callback"] = _xhs_verification_status
@@ -268,10 +268,10 @@ async def _run_login(task_id: str, creator: bool = False, account_id: int | None
                             status=("verification" if verification else "waiting"),
                             platform=platform,
                             creator=creator, account_id=account_id,
-                            hint=(("当前账号收到海外小红书设备安全验证；"
-                                   "请在可见窗口按页面提示完成人工验证，系统不会自动绕过验证页")
+                            hint=(("The current account has received an overseas Xiaohongshu device security verification; "
+                                   "please complete manual verification in the visible window as prompted on the page. The system will not automatically bypass the verification page")
                                   if verification else
-                                  "安全验证已解除，请在当前海外小红书页面完成登录"),
+                                  "Security verification cleared. Please complete login on the current overseas Xiaohongshu (RED) page."),
                             environment=login_environment,
                         )
                     reauth_options["status_callback"] = _rn_verification_status
@@ -483,7 +483,7 @@ async def _run_login(task_id: str, creator: bool = False, account_id: int | None
                             s.add(acc); s.commit()
                 except Exception as exc:
                     logging.getLogger("creatorhub.login").debug(
-                        "登录后出口探测延后(account=%s): %r", acc_id, exc
+                        "Post-login egress probe deferred (account=%s): %r", acc_id, exc
                     )
 
             # 登录态已经持久化且账号已经落库：立即通知前端把账号显示出来。
@@ -492,7 +492,7 @@ async def _run_login(task_id: str, creator: bool = False, account_id: int | None
                 status="persisted", platform=platform, creator=creator,
                 account_id=acc_id,
                 nickname=nickname or nm,
-                hint="扫码已确认，正在校验登录态并同步账号资料",
+                hint="QR code confirmed. Verifying login status and syncing account profile",
                 environment=login_environment,
             )
 
@@ -550,10 +550,10 @@ async def _run_login(task_id: str, creator: bool = False, account_id: int | None
                 account_id=account_id, environment=login_environment)
     except Exception as e:
         _lg = logging.getLogger("creatorhub.login")
-        if "VerificationRequired" in type(e).__name__ or "安全验证" in str(e):
-            _lg.warning("账号登录需完成安全验证 [%s]: %s", platform, e)
+        if "VerificationRequired" in type(e).__name__ or "Security verification" in str(e):
+            _lg.warning("Account login requires security verification [%s]: %s", platform, e)
         else:
-            _lg.exception("交互式登录失败 [%s, account=%s]", platform, account_id)
+            _lg.exception("Interactive login failed [%s, account=%s]", platform, account_id)
         if fresh_account and acc_id is None and tmp_profile:
             try:
                 await app_runtime.browser.close_context(identity.key)
@@ -582,7 +582,7 @@ def _friendly_login_error(exc: Exception, *, platform: str = "", has_proxy: bool
         "ERR_SOCKS_CONNECTION_FAILED",
         "ERR_PROXY_CONNECTION_FAILED",
         "ERR_TUNNEL_CONNECTION_FAILED",
-        "SOCKS5 上游",
+        "SOCKS5 upstream",
     )):
         code_hint = (
             "ERR_SOCKS_CONNECTION_FAILED" if "ERR_SOCKS_CONNECTION_FAILED" in upper
@@ -591,33 +591,33 @@ def _friendly_login_error(exc: Exception, *, platform: str = "", has_proxy: bool
         )
         if domestic:
             return (
-                f"代理服务器拒绝或无法访问目标站点（{code_hint}）："
-                "若使用了海外住宅代理（如 IPWO 等），服务商通常会屏蔽抖音/小红书等中国大陆域名；"
-                "请改选「本机直连」或更换中国大陆代理节点后重试。"
+                f"Proxy server refused or could not access the target site ({code_hint}): if "
+                "you are using an overseas residential proxy (e.g., IPWO), the provider usually blocks mainland China domains such as Douyin/Xiaohongshu; please "
+                "switch to \"Local Direct Connection\" or a mainland China proxy node and retry."
             )
         return (
-            f"代理服务器连接失败（{code_hint}）："
-            "所选代理通道不可达、账密已失效或拒绝访问目标站点，请先在「代理池」测试节点连通性或更换节点。"
+            f"Proxy server connection failed ({code_hint}): the "
+            "selected proxy channel is unreachable, the credentials have expired, or access to the target site is denied. Please test node connectivity in \"Proxy Pool\" or switch to another node first."
         )
 
     if "ERR_PROXY_AUTH" in upper or "HTTP 407" in upper:
-        return "代理身份认证失败（407）：请检查该代理节点的用户名与密码是否有效。"
+        return "Proxy authentication failed (407): Please check that the username and password for this proxy node are valid."
 
     if any(code in upper for code in ("ERR_TIMED_OUT", "TIMEOUT")):
         if overseas and not has_proxy:
-            return "打开海外平台登录页超时：当前为「本机直连」，可能受本地网络环境限制，建议绑定境外独立代理后重试。"
+            return "Timed out opening the overseas platform login page: you are currently in \"Direct local connection\" mode, which may be limited by the local network environment. It is recommended to bind an overseas dedicated proxy and try again."
         if has_proxy:
-            return "经代理打开登录页超时：当前代理节点延迟过高或无法直达目标平台，建议更换代理节点（国内平台也可改选本机直连）。"
-        return "打开登录页面超时，请检查本机网络连接后重试。"
+            return "Timed out opening the login page via proxy: the current proxy node has high latency or cannot reach the target platform. Try a different proxy node (domestic platforms can also use direct connection)."
+        return "Timed out opening the login page. Please check your local network connection and try again."
 
     if any(code in upper for code in ("ERR_CONNECTION_CLOSED", "ERR_CONNECTION_RESET", "ERR_EMPTY_RESPONSE")):
         if has_proxy and domestic:
             return (
-                "目标页面连接被重置或中断：所选代理可能拦截了国内站点流量或节点不稳定，"
-                "建议改选「本机直连」或更换中国大陆代理节点。"
+                "Target page connection was reset or interrupted: the selected proxy may be blocking traffic to domestic sites or the node is unstable. "
+                "Consider switching to \"Direct connection\" or changing to a mainland China proxy node."
             )
         if overseas and not has_proxy:
-            return "连接海外平台被重置：本机直连无法稳定访问该站点，建议绑定境外独立代理后重试。"
+            return "Connection to the overseas platform was reset: direct connection from this machine cannot access the site stably. It is recommended to bind an overseas dedicated proxy and retry."
 
     return f"{type(exc).__name__}: {raw}"
 
@@ -628,10 +628,10 @@ def _validate_login_browser_backend(
     requested = str(value or "default").strip().lower()
     runtime_id = str(runtime_id or "").strip()
     if requested not in ACCOUNT_BROWSER_BACKENDS:
-        raise HTTPException(400, "浏览器环境取值无效")
+        raise HTTPException(400, "Invalid browser environment value")
     status = browser_runtimes_service._browser_backend_status(requested, runtime_id)
     if not status["available"]:
-        raise HTTPException(400, f"浏览器环境不可用：{status['detail']}")
+        raise HTTPException(400, f"Browser environment unavailable: {status['detail']}")
     if str(platform or "").lower() == "xhs" and requested == "default":
         return LOCAL_BACKEND, ""
     return requested, runtime_id
@@ -645,11 +645,11 @@ def _validate_prelogin_fingerprint(
         return None
     status = browser_runtimes_service._browser_backend_status(browser_backend, browser_runtime_id)
     if status.get("name") != "fingerprint_chromium":
-        raise HTTPException(400, "仅指纹浏览器环境支持登录前指纹配置")
+        raise HTTPException(400, "Pre-login fingerprint configuration is only supported in fingerprint browser environments")
     if len(json.dumps(value, ensure_ascii=False)) > 12000:
-        raise HTTPException(400, "登录前指纹配置超过长度限制")
+        raise HTTPException(400, "Fingerprint config exceeds length limit before login")
     try:
         body = proxies_service.AccountFingerprintUpdateIn(**value)
     except ValidationError as exc:
-        raise HTTPException(400, "登录前指纹配置格式无效") from exc
+        raise HTTPException(400, "Invalid fingerprint config format before login") from exc
     return proxies_service._validate_fingerprint_update(body)

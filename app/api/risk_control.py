@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from sqlmodel import select
 
 from app import runtime as app_runtime
+from app.display_errors import display_error
 from app.api import accounts as accounts_api
 from app.db import get_session
 from app.models import AccountActionTask, AccountRiskState, CommentTask, DouyinAccount, KeywordCollectionJob, PublishTask, RiskAdminAudit, RiskEvent
@@ -115,40 +116,40 @@ def _account_risk_view(account: DouyinAccount, now: datetime, *,
     session_rest_until = (state.session_rest_until if state else None) if pacing_active else None
     manual_review_required = bool(state and state.manual_review_required and cooldown_active)
 
-    status_code, status_label, status_tone = "normal", "正常", "success"
+    status_code, status_label, status_tone = "normal", "Normal", "success"
     if manual_review_required:
-        status_code, status_label, status_tone = "verification_required", "待人工验证", "danger"
-        reason = state.manual_review_reason or "请在账号浏览器中处理验证，然后人工解除暂停"
+        status_code, status_label, status_tone = "verification_required", "Pending manual verification", "danger"
+        reason = state.manual_review_reason or "Please handle verification in the account browser, then manually resume"
     elif account.status == "invalid":
-        status_code, status_label, status_tone = "auth_invalid", "登录失效", "danger"
-        reason = "账号登录态已失效，需要重新登录"
+        status_code, status_label, status_tone = "auth_invalid", "Login expired", "danger"
+        reason = "Account login state has expired; re-login required"
     elif account.proxy_status in {"bad", "auth_error", "blocked"}:
-        status_code, status_label, status_tone = "proxy_error", "代理异常", "danger"
-        reason = account.write_pause_reason or "账号绑定代理不可用"
+        status_code, status_label, status_tone = "proxy_error", "Proxy error", "danger"
+        reason = account.write_pause_reason or "The proxy bound to the account is unavailable"
     elif account.proxy_status in {"rotating", "drifted"}:
-        status_code, status_label, status_tone = "proxy_rotation", "代理出口变化", "warn"
-        reason = "代理连接正常，但服务商分配了新的出口 IP"
+        status_code, status_label, status_tone = "proxy_rotation", "Proxy exit changed", "warn"
+        reason = "Proxy connection is fine, but the provider assigned a new exit IP"
     elif cooldown_until and cooldown_until > now:
-        if "出口组熔断" in reason:
-            status_code, status_label = "network_circuit", "网络熔断"
+        if "Exit group circuit breaker" in reason:
+            status_code, status_label = "network_circuit", "Network circuit breaker tripped"
         else:
-            status_code, status_label = "cooldown", "风险冷却"
+            status_code, status_label = "cooldown", "Risk cooldown"
         status_tone = "danger"
     elif risk_level > 0:
-        status_code, status_label, status_tone = "recovering", "渐进恢复", "warn"
-        reason = reason or "冷却已结束，等待轻量探测确认账号恢复"
+        status_code, status_label, status_tone = "recovering", "Gradual recovery", "warn"
+        reason = reason or "Cooldown ended, waiting for lightweight probe to confirm account recovery"
     elif cooldown_active and account.write_paused_until and account.write_paused_until > now:
-        status_code, status_label, status_tone = "write_paused", "写入暂停", "warn"
-        reason = account.write_pause_reason or "账号写操作暂时停用"
+        status_code, status_label, status_tone = "write_paused", "Write paused", "warn"
+        reason = account.write_pause_reason or "Account write operations temporarily disabled"
     elif retry_not_before and retry_not_before > now:
-        status_code, status_label, status_tone = "network_backoff", "网络退避", "warn"
-        reason = "网络异常后等待再尝试"
+        status_code, status_label, status_tone = "network_backoff", "Network backoff", "warn"
+        reason = "Waiting to retry after network error"
     elif session_rest_until and session_rest_until > now:
-        reason = "连续操作后的正常休息，任务保留在队列中"
+        reason = "Normal rest after continuous operations; task remains in the queue"
     elif operation_not_before and operation_not_before > now:
-        reason = "正常操作间隔，任务保留在队列中"
+        reason = "Normal operation interval; task remains in queue"
     elif status_code == "normal":
-        reason = "未检测到风险信号" if policy_enabled else "统一风控未开启，任务直接放行"
+        reason = "No risk signals detected" if policy_enabled else "Unified risk control is not enabled; tasks pass through directly"
 
     recovery_successes = (state.recovery_successes if state else 0) if cooldown_active else 0
     recovery_target = max(1, rc.recovery_successes)
@@ -167,18 +168,18 @@ def _account_risk_view(account: DouyinAccount, now: datetime, *,
     if account.douyin_id:
         platform_account_id = account.douyin_id
         platform_account_id_label = {
-            "douyin": "抖音号", "xhs": "小红书号", "rednote": "Rednote ID",
-            "kuaishou": "快手号", "shipinhao": "视频号",
-            "bilibili": "B站 UID", "tiktok": "TikTok",
+            "douyin": "Douyin ID", "xhs": "Xiaohongshu ID", "rednote": "Rednote ID",
+            "kuaishou": "Kuaishou ID", "shipinhao": "Channels",
+            "bilibili": "Bilibili UID", "tiktok": "TikTok",
             "instagram": "Instagram", "twitter": "Twitter @", "facebook": "Facebook", "youtube": "YouTube @",
-        }.get(account.platform, "账号 ID")
+        }.get(account.platform, "Account ID")
     else:
         platform_account_id = account.sec_uid
         platform_account_id_label = {
             "douyin": "sec_uid", "xhs": "user_id", "rednote": "user_id",
             "kuaishou": "user_id", "shipinhao": "finder_id",
-            "bilibili": "UID", "instagram": "pk", "twitter": "screen_name", "facebook": "UID/主页", "youtube": "频道ID",
-        }.get(account.platform, "账号 ID")
+            "bilibili": "UID", "instagram": "pk", "twitter": "screen_name", "facebook": "UID/Homepage", "youtube": "Channel ID",
+        }.get(account.platform, "Account ID")
     return {
         "account_id": account.id,
         "platform_account_id": platform_account_id,
@@ -190,7 +191,7 @@ def _account_risk_view(account: DouyinAccount, now: datetime, *,
         "status_label": status_label,
         "status_tone": status_tone,
         "risk_level": risk_level,
-        "reason": reason,
+        "reason": display_error(reason),
         "cooldown_until": _risk_iso(cooldown_until),
         "cooldown_remaining_seconds": max(
             0, int((cooldown_until - now).total_seconds()))
@@ -311,7 +312,7 @@ def _wake_policy_deferred_tasks(
         for job in jobs:
             if not _should_wake(job):
                 continue
-            job.current_step = "风控规则已放宽，等待继续"
+            job.current_step = "Risk control rules relaxed, waiting to continue"
             job.error_count = 0
             job.error = ""
             job.blocked_reason = ""
@@ -445,7 +446,7 @@ async def list_account_risk_events(account_id: int, limit: int = 80):
     with get_session() as session:
         account = session.get(DouyinAccount, account_id)
         if not account:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         events = session.exec(select(RiskEvent).where(
             RiskEvent.account_id == account_id).order_by(
                 RiskEvent.occurred_at.desc()).limit(limit)).all()
@@ -493,10 +494,10 @@ async def clear_account_risk(account_id: int, body: metadata_service.RiskClearIn
     actor = metadata_service._require_risk_admin(request)
     reason = body.reason.strip()
     if not body.confirmed or len(reason) < 3:
-        raise HTTPException(400, "解除前需要确认并填写至少 3 个字符的原因")
+        raise HTTPException(400, "Before removal, you must confirm and enter a reason of at least 3 characters")
     with get_session() as session:
         if not session.get(DouyinAccount, account_id):
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         state = session.get(AccountRiskState, account_id)
         before = {
             "risk_level": state.risk_level if state else 0,

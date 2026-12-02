@@ -35,10 +35,10 @@ def _num(v) -> int:
         return int(v)
     s = str(v or "").strip().replace("+", "")
     try:
-        if "万" in s:
-            return int(float(s.replace("万", "")) * 10000)
-        if "亿" in s:
-            return int(float(s.replace("亿", "")) * 100000000)
+        if "10K" in s:
+            return int(float(s.replace("10K", "")) * 10000)
+        if "100M" in s:
+            return int(float(s.replace("100M", "")) * 100000000)
         return int(float(s))
     except (ValueError, TypeError):
         return 0

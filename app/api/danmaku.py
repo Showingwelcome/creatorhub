@@ -9,6 +9,7 @@ from sqlalchemy import func, or_
 from sqlmodel import select
 
 from app import runtime as app_runtime
+from app.display_errors import display_error
 from app.db import get_session
 from app.engine.cadence import row_deadline
 from app.models import DanmakuRecord, DanmakuWatch, DouyinAccount
@@ -100,7 +101,7 @@ def _danmaku_watch_dict(w: DanmakuWatch) -> dict:
         "danmaku_count": w.danmaku_count,
         "last_scan_at": w.last_scan_at.isoformat() if w.last_scan_at else None,
         "next_auto_run_at": utc_iso(row_deadline(w, app_runtime.cfg, kind="danmaku")),
-        "last_error": w.last_error,
+        "last_error": display_error(w.last_error),
     }
 
 
@@ -120,35 +121,35 @@ async def list_danmaku_watches(platform: str | None = None):
 @router.post("/api/danmaku-watches")
 async def add_danmaku_watch(body: DanmakuWatchIn):
     if body.platform not in ("douyin", "bilibili"):
-        raise HTTPException(400, "弹幕监控当前仅支持抖音与哔哩哔哩")
+        raise HTTPException(400, "Danmaku monitoring currently supports Douyin and Bilibili only")
     platform = body.platform
     target_input = metadata_service._clean_platform_target_input(body.url_or_id, platform)
     if body.interval_seconds != 0 and not 1 <= body.interval_seconds <= 86400:
-        raise HTTPException(400, "监控间隔须为 1~86400 秒,或填 0 跟随全局")
+        raise HTTPException(400, "Monitor interval must be 1~86400 seconds, or enter 0 to follow the global setting")
     if not 0 <= body.recent_works <= 50:
-        raise HTTPException(400, "近期作品数须为 0~50")
+        raise HTTPException(400, "Recent works count must be 0–50")
     if not 0 <= body.recent_days <= 365:
-        raise HTTPException(400, "近期天数须为 0~365")
+        raise HTTPException(400, "Recent days must be 0–365")
     if not 0 <= body.max_scrolls <= 50:
-        raise HTTPException(400, "抓取轮次须为 0~50")
+        raise HTTPException(400, "Fetch rounds must be 0~50")
     if body.time_start_ms < 0 or body.time_start_ms > 86_400_000:
-        raise HTTPException(400, "视频起始时间须为 0~86400 秒")
+        raise HTTPException(400, "Video start time must be 0~86400 seconds")
     if body.time_end_ms < 0 or body.time_end_ms > 86_400_000:
-        raise HTTPException(400, "视频结束时间须为 0~86400 秒")
+        raise HTTPException(400, "Video end time must be 0~86400 seconds")
     if body.time_end_ms and body.time_end_ms < body.time_start_ms:
-        raise HTTPException(400, "视频结束时间须不早于起始时间")
+        raise HTTPException(400, "Video end time must not be earlier than the start time")
     if body.probe_step_seconds != 0 and not 0.25 <= body.probe_step_seconds <= 30:
-        raise HTTPException(400, "时间扫描步长须为 0 或 0.25~30 秒")
+        raise HTTPException(400, "Time scan step must be 0 or between 0.25 and 30 seconds")
     if not 0 <= body.min_text_length <= 200 or not 0 <= body.max_text_length <= 200:
-        raise HTTPException(400, "文本长度过滤须为 0~200")
+        raise HTTPException(400, "Text length filter must be 0~200")
     if body.max_text_length and body.max_text_length < body.min_text_length:
-        raise HTTPException(400, "最大文本长度须不小于最小文本长度")
+        raise HTTPException(400, "Max text length must not be less than min text length")
     if body.min_like_count < 0:
-        raise HTTPException(400, "最少点赞数不能小于 0")
+        raise HTTPException(400, "Minimum likes cannot be less than 0")
     if not 0 <= body.max_records_per_scan <= 100_000:
-        raise HTTPException(400, "单轮记录上限须为 0~100000")
+        raise HTTPException(400, "Per-round record limit must be 0~100000")
     if not 0 <= body.max_records_total <= 1_000_000:
-        raise HTTPException(400, "总记录上限须为 0~1000000")
+        raise HTTPException(400, "Total record limit must be between 0 and 1000000")
 
     aweme_id = sec_uid = ""
     kind = body.kind
@@ -166,21 +167,21 @@ async def add_danmaku_watch(body: DanmakuWatchIn):
                 else "user"
             )
         if kind not in ("video", "user"):
-            raise HTTPException(400, "监控对象类型须为 video 或 user")
+            raise HTTPException(400, "Monitored object type must be video or user")
         if kind == "video":
             aweme_id = await metadata_service._call_resolver(
                 resolve_bili_work, target_input, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
             ) or ""
             if not aweme_id or not aweme_id.upper().startswith("BV1"):
-                raise HTTPException(400, "无法解析 B 站视频，请粘贴 BV 号、av 号、视频链接或 b23.tv 短链")
-            title = "视频 " + aweme_id
+                raise HTTPException(400, "Cannot parse Bilibili video; paste a BV number, av number, video link, or b23.tv short link")
+            title = "Video" + aweme_id
         else:
             sec_uid = await metadata_service._call_resolver(
                 resolve_bili_mid, target_input, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
             ) or ""
             if not sec_uid:
-                raise HTTPException(400, "无法解析 B 站 UP 主 UID，请粘贴空间链接、b23.tv 短链或数字 UID")
-            title = "UP主 " + sec_uid
+                raise HTTPException(400, "Cannot parse Bilibili uploader UID; paste a space link, b23.tv short link, or numeric UID")
+            title = "Uploader" + sec_uid
     else:
         if kind == "auto":
             aweme_id = await metadata_service._call_resolver(
@@ -188,30 +189,30 @@ async def add_danmaku_watch(body: DanmakuWatchIn):
             ) or ""
             kind = "video" if aweme_id else "user"
         if kind not in ("video", "user"):
-            raise HTTPException(400, "监控对象类型须为 video 或 user")
+            raise HTTPException(400, "Monitored object type must be video or user")
         if kind == "video":
             if not aweme_id:
                 aweme_id = await metadata_service._call_resolver(
                     resolve_aweme_id, target_input, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
                 )
             if not aweme_id:
-                raise HTTPException(400, "无法解析视频 id,请粘贴完整分享文案、作品链接、短链或数字 id")
-            title = "视频 " + aweme_id
+                raise HTTPException(400, "Could not parse video id. Paste the full share text, a work link, short link, or numeric id")
+            title = "Video" + aweme_id
         else:
             sec_uid = await metadata_service._call_resolver(
                 resolve_sec_uid, target_input, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
             )
             if not sec_uid:
-                raise HTTPException(400, "无法解析 sec_uid,请粘贴完整分享文案、账号主页、短链或 sec_uid")
-            title = "账号 " + sec_uid[:12]
+                raise HTTPException(400, "Cannot parse sec_uid. Paste the full share text, profile page, short link, or sec_uid")
+            title = "Account" + sec_uid[:12]
 
         if mode == "creator":
             with get_session() as s:
                 acc = s.get(DouyinAccount, body.account_id) if body.account_id else None
                 if not acc or acc.platform != "douyin" or not acc.creator_storage_state:
-                    raise HTTPException(400, "创作中心弹幕模式需要选择已完成创作者登录的抖音账号")
+                    raise HTTPException(400, "Creator Center danmaku mode requires selecting a Douyin account with completed creator login")
                 if kind == "user" and acc.sec_uid and acc.sec_uid != sec_uid:
-                    raise HTTPException(400, "创作中心账号与监控账号不一致")
+                    raise HTTPException(400, "Creator Center account does not match the monitored account")
 
     with get_session() as s:
         if body.account_id and mode == "public":
@@ -219,7 +220,7 @@ async def add_danmaku_watch(body: DanmakuWatchIn):
             if dm_acc and str(dm_acc.account_role or "hybrid").strip().lower() == "publish":
                 raise HTTPException(
                     400,
-                    "该账号角色设为「发布主号 (publish)」，禁止绑定公开作品弹幕轮询采集；请使用「创作中心弹幕模式」或改选「仅采集号 (crawler)」/「混合号 (hybrid)」",
+                    "This account's role is set to \"Publish main account (publish)\"; it cannot be bound to public-work danmaku polling collection; please use \"Creator Center danmaku mode\" or switch to \"Crawler only (crawler)\"/\"Hybrid (hybrid)\"",
                 )
         q = select(DanmakuWatch).where(
             DanmakuWatch.platform == platform,
@@ -228,7 +229,7 @@ async def add_danmaku_watch(body: DanmakuWatchIn):
         q = q.where(DanmakuWatch.aweme_id == aweme_id if kind == "video"
                     else DanmakuWatch.sec_uid == sec_uid)
         if s.exec(q).first():
-            raise HTTPException(409, "已存在相同的弹幕监控")
+            raise HTTPException(409, "An identical danmaku monitor already exists")
         watch = DanmakuWatch(
             platform=platform, kind=kind, aweme_id=aweme_id, sec_uid=sec_uid,
             title=title, mode=mode, account_id=body.account_id,
@@ -257,16 +258,16 @@ async def update_danmaku_watch(wid: int, body: DanmakuWatchUpdate):
     with get_session() as s:
         watch = s.get(DanmakuWatch, wid)
         if not watch:
-            raise HTTPException(404, "弹幕监控不存在")
+            raise HTTPException(404, "Danmaku monitor not found")
         if body.interval_seconds is not None and body.interval_seconds != 0 \
                 and not 1 <= body.interval_seconds <= 86400:
-            raise HTTPException(400, "监控间隔须为 1~86400 秒,或填 0 跟随全局")
+            raise HTTPException(400, "Monitor interval must be 1~86400 seconds, or enter 0 to follow the global setting")
         if body.recent_works is not None and not 0 <= body.recent_works <= 50:
-            raise HTTPException(400, "近期作品数须为 0~50")
+            raise HTTPException(400, "Recent works count must be 0–50")
         if body.recent_days is not None and not 0 <= body.recent_days <= 365:
-            raise HTTPException(400, "近期天数须为 0~365")
+            raise HTTPException(400, "Recent days must be 0–365")
         if body.max_scrolls is not None and not 0 <= body.max_scrolls <= 50:
-            raise HTTPException(400, "抓取轮次须为 0~50")
+            raise HTTPException(400, "Fetch rounds must be 0~50")
         current_start = body.time_start_ms if body.time_start_ms is not None else watch.time_start_ms
         current_end = body.time_end_ms if body.time_end_ms is not None else watch.time_end_ms
         current_step = body.probe_step_seconds if body.probe_step_seconds is not None else watch.probe_step_seconds
@@ -276,32 +277,32 @@ async def update_danmaku_watch(wid: int, body: DanmakuWatchUpdate):
         current_scan_cap = body.max_records_per_scan if body.max_records_per_scan is not None else watch.max_records_per_scan
         current_total_cap = body.max_records_total if body.max_records_total is not None else watch.max_records_total
         if current_start < 0 or current_start > 86_400_000 or current_end < 0 or current_end > 86_400_000:
-            raise HTTPException(400, "视频时间范围须为 0~86400 秒")
+            raise HTTPException(400, "Video time range must be 0~86400 seconds")
         if current_end and current_end < current_start:
-            raise HTTPException(400, "视频结束时间须不早于起始时间")
+            raise HTTPException(400, "Video end time must not be earlier than the start time")
         if current_step != 0 and not 0.25 <= current_step <= 30:
-            raise HTTPException(400, "时间扫描步长须为 0 或 0.25~30 秒")
+            raise HTTPException(400, "Time scan step must be 0 or between 0.25 and 30 seconds")
         if not 0 <= current_min_len <= 200 or not 0 <= current_max_len <= 200:
-            raise HTTPException(400, "文本长度过滤须为 0~200")
+            raise HTTPException(400, "Text length filter must be 0~200")
         if current_max_len and current_max_len < current_min_len:
-            raise HTTPException(400, "最大文本长度须不小于最小文本长度")
+            raise HTTPException(400, "Max text length must not be less than min text length")
         if current_min_like < 0:
-            raise HTTPException(400, "最少点赞数不能小于 0")
+            raise HTTPException(400, "Minimum likes cannot be less than 0")
         if not 0 <= current_scan_cap <= 100_000 or not 0 <= current_total_cap <= 1_000_000:
-            raise HTTPException(400, "记录上限超出范围")
+            raise HTTPException(400, "Record limit is out of range")
         new_mode = body.mode if body.mode is not None else watch.mode
         if new_mode not in ("public", "creator"):
-            raise HTTPException(400, "弹幕来源须为 public 或 creator")
+            raise HTTPException(400, "Danmaku source must be public or creator")
         new_account_id = body.account_id if body.account_id is not None else watch.account_id
         if new_mode == "creator":
             if watch.platform != "douyin":
-                raise HTTPException(400, "创作中心弹幕模式仅支持抖音平台")
+                raise HTTPException(400, "Creator Center danmaku mode only supports the Douyin platform")
             acc = s.get(DouyinAccount, new_account_id) if new_account_id else None
             if not acc or acc.platform != "douyin" or not acc.creator_storage_state:
-                raise HTTPException(400, "创作中心弹幕模式需要绑定已完成创作者登录的抖音账号")
+                raise HTTPException(400, "Creator Center danmaku mode requires a Douyin account with completed creator login")
             if watch.kind == "user" and acc.sec_uid and watch.sec_uid \
                     and acc.sec_uid != watch.sec_uid:
-                raise HTTPException(400, "创作中心账号与监控账号不一致")
+                raise HTTPException(400, "Creator Center account does not match the monitored account")
         if body.enabled is not None:
             watch.enabled = body.enabled
         if body.interval_seconds is not None:
@@ -397,10 +398,10 @@ async def batch_delete_danmaku_watches(body: DanmakuWatchBatchDeleteIn):
 @router.post("/api/danmaku-watches/{wid}/scan-now")
 async def scan_danmaku_watch_now(wid: int):
     if app_runtime.engine is None:
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     result = await app_runtime.engine.scan_danmaku_watch(wid)
     if not result.get("ok") and not result.get("new_danmaku"):
-        raise HTTPException(400, result.get("error") or "弹幕抓取失败")
+        raise HTTPException(400, result.get("error") or "Failed to fetch danmaku")
     return result
 
 

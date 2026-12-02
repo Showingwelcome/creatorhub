@@ -157,9 +157,9 @@ def classify_ig_payload_error(status_code: int, payload: Any, fallback_text: str
     ):
         return f"rate_limit:Instagram 触发频控或操作限制({msg or status_code})"
     if status_code == 404 or "media_not_found" in low or "user_not_found" in low or "not found" in low:
-        return f"not_found:{msg or '目标不存在或已删除'}"
+        return f"not_found:{msg or 'Target does not exist or has been deleted'}"
     if "transcode not finished" in low or "transcode_not_finished" in low or "media_needs_reupload" in low:
-        return f"transcode_pending:{msg or '视频转码尚未完成'}"
+        return f"transcode_pending:{msg or 'Video transcoding not yet complete'}"
     return msg or f"http_{status_code}"
 
 
@@ -395,7 +395,7 @@ class InstagramClient:
     ) -> Tuple[Optional[IgHttpResponse], Any, str]:
         """发送 Web 浏览器会话 HTTP 请求。"""
         if not self.session.browser_cookies:
-            return None, None, "logged_out:缺少 Instagram 浏览器 Cookie"
+            return None, None, "logged_out:Missing Instagram browser cookies"
         if self.session.is_operation_suspended(operation, web=True):
             return None, None, f"rate_limit:Web 操作 {operation} 处于退避冷却中"
 
@@ -447,7 +447,7 @@ class InstagramClient:
     async def fetch_self_profile(self) -> Tuple[Dict[str, Any], str]:
         """获取当前登录账号资料（Mobile `users/{uid}/info/` -> `accounts/current_user/` -> Web 回退）。"""
         if not self.session.is_logged_in:
-            return {}, "logged_out:未检测到有效的 Instagram sessionid"
+            return {}, "logged_out:No valid Instagram sessionid detected"
 
         if self.self_uid.isdigit():
             _r, data, err = await self._mobile_request(
@@ -485,13 +485,13 @@ class InstagramClient:
                 return await self.fetch_user_by_username(uname)
         if err2 and err2.startswith(("logged_out:", "verification_required:", "rate_limit:")):
             return {}, err2
-        return {}, err or err2 or "无法读取 Instagram 账号资料"
+        return {}, err or err2 or "Unable to read Instagram profile"
 
     async def fetch_user_by_username(self, username: str) -> Tuple[Dict[str, Any], str]:
         """按用户名读取资料（`users/{username}/usernameinfo/` 优先，Web `users/web_profile_info/` 回退）。"""
         uname = clean_ig_username(username) or str(username or "").strip().lstrip("@")
         if not uname:
-            return {}, "用户名不能为空"
+            return {}, "Username cannot be empty"
 
         _r, data, err = await self._mobile_request(
             "GET", f"users/{quote(uname)}/usernameinfo/", operation="GetUserByUsername"
@@ -513,7 +513,7 @@ class InstagramClient:
             prof = parse_ig_self_user(data2)
             if prof.get("uid") or prof.get("unique_id"):
                 return prof, ""
-        return {}, err or err2 or "用户查询失败"
+        return {}, err or err2 or "Failed to query user"
 
     async def fetch_user_by_id(self, user_id: str) -> Tuple[Dict[str, Any], str]:
         """按数字 `user_id` 查询用户资料（`GET users/{userId}/info/`）。"""
@@ -525,13 +525,13 @@ class InstagramClient:
         )
         if not err and isinstance(data, Mapping):
             return parse_ig_self_user(data), ""
-        return {}, err or "用户 ID 查询失败"
+        return {}, err or "Failed to query user ID"
 
     async def resolve_user_id(self, user_ref: str) -> Tuple[str, str, Dict[str, Any], str]:
         """将 `@username`、主页 URL 或数字 `pk` 统一解析为 `(pk, username, profile, err)`。"""
         target = resolve_ig_user_target(user_ref) or str(user_ref or "").strip()
         if not target:
-            return "", "", {}, "无效的 Instagram 用户标识"
+            return "", "", {}, "Invalid Instagram user identifier"
         if target.isdigit():
             prof, err = await self.fetch_user_by_id(target)
             return target, str(prof.get("unique_id") or ""), prof, ("" if prof else err)
@@ -546,7 +546,7 @@ class InstagramClient:
         """按关键词搜索 Instagram 用户（`GET users/search/`）。"""
         q = str(query or "").strip()
         if not q:
-            return [], "搜索词不能为空"
+            return [], "Search term cannot be empty"
         path = (
             f"users/search/?search_surface=user_search_page"
             f"&timezone_offset={self.session.timezone_offset}"
@@ -612,7 +612,7 @@ class InstagramClient:
                 return items, next_cursor, more, ""
             err = err or err2
 
-        return [], "", False, err or "读取 Instagram 用户作品列表失败"
+        return [], "", False, err or "Failed to read Instagram user post list"
 
     async def fetch_user_reels(
         self,
@@ -647,7 +647,7 @@ class InstagramClient:
             extra_headers={"X-Ig-Transfer-Encoding": "chunked"},
         )
         if err or resp is None:
-            return [], "", False, err or "Reels 列表请求失败"
+            return [], "", False, err or "Reels list request failed"
         medias, next_cursor, more = parse_ig_reels_chunked_response(resp.text)
         return medias, next_cursor, (more and bool(next_cursor) and next_cursor != max_id), ""
 
@@ -692,7 +692,7 @@ class InstagramClient:
         """分页检索 `#hashtag` 话题帖子（`POST tags/{tag}/sections/`，复用会话 `rank_token` 与 `next_media_ids`）。"""
         clean_tag = _HASHTAG_CLEAN_RE.sub("", str(hashtag or "").strip())
         if not clean_tag:
-            return [], {}, "话题词不能为空"
+            return [], {}, "Topic keyword cannot be empty"
 
         rank_token = self.session.hashtag_rank_tokens.get(
             self.self_uid, clean_tag, max_id or None, tab_name=tab_name
@@ -741,7 +741,7 @@ class InstagramClient:
             inner = data2.get("data") if isinstance(data2.get("data"), Mapping) else data2
             medias = self._extract_sections_medias(inner)
             return medias, {"next_max_id": "", "more_available": False}, ""
-        return [], {}, err or err2 or "话题搜索失败"
+        return [], {}, err or err2 or "Topic search failed"
 
     @staticmethod
     def _extract_sections_medias(payload: Mapping[str, Any]) -> List[Dict[str, Any]]:
@@ -789,7 +789,7 @@ class InstagramClient:
         """统一关键词/话题搜索入口：优先 `fbsearch/web/top_serp/` + `#hashtag sections` 双通道聚合。"""
         kw = str(keyword or "").strip()
         if not kw:
-            return [], "搜索关键词不能为空"
+            return [], "Search keyword cannot be empty"
 
         results: List[Dict[str, Any]] = []
         seen: set[str] = set()
@@ -877,7 +877,7 @@ class InstagramClient:
             aw = parse_ig_aweme(first)
             if aw is not None:
                 return aw, dict(first), ""
-        return None, {}, err or err2 or "读取 Instagram 作品详情失败"
+        return None, {}, err or err2 or "Failed to read Instagram post details"
 
     # ───────────────────── 评论读取与发送 ─────────────────────
 
@@ -1034,9 +1034,9 @@ class InstagramClient:
         raw_text = str(text or "")
         clean_text = raw_text.replace("\r", "").strip()
         if not clean_text:
-            return False, "评论内容不能为空", {}
+            return False, "Comment content cannot be empty", {}
         if not self.session.is_logged_in:
-            return False, "logged_out:未登录 Instagram 账号", {}
+            return False, "logged_out:Instagram account not logged in", {}
 
         ref = resolve_ig_work_ref(work_ref)
         media_id = ref.media_id if ref else (str(work_ref).strip() if str(work_ref).strip().isdigit() else shortcode_to_media_id(str(work_ref)))
@@ -1078,7 +1078,7 @@ class InstagramClient:
         comment_obj = (data.get("comment") if isinstance(data, Mapping) else None) or {}
         pk = str(comment_obj.get("pk") or comment_obj.get("id") or "") if isinstance(comment_obj, Mapping) else ""
         if not pk:
-            return False, "评论接口未返回有效 comment.pk", {}
+            return False, "Comment API did not return a valid comment.pk", {}
         return True, "", {"comment_id": pk}
 
     # ───────────────────── 点赞与评论点赞 ─────────────────────
@@ -1093,7 +1093,7 @@ class InstagramClient:
     ) -> Tuple[bool, str]:
         """对作品执行点赞或取消点赞（`POST media/{mediaId}/like/` 或 `unlike/`）。"""
         if not self.session.is_logged_in:
-            return False, "logged_out:未登录 Instagram 账号"
+            return False, "logged_out:Instagram account not logged in"
         ref = resolve_ig_work_ref(work_ref)
         media_id = ref.media_id if ref else (str(work_ref).strip() if str(work_ref).strip().isdigit() else shortcode_to_media_id(str(work_ref)))
         if not media_id:
@@ -1138,7 +1138,7 @@ class InstagramClient:
         """对单条评论点赞或取消点赞（`POST media/{commentId}/comment_like/`）。"""
         cid = str(comment_id or "").strip()
         if not cid:
-            return False, "缺少 comment_id"
+            return False, "Missing comment_id"
         payload: Dict[str, Any] = {
             "delivery_class": "organic",
             "_uid": self.self_uid,
@@ -1255,12 +1255,12 @@ class InstagramClient:
     ) -> Tuple[bool, str]:
         """执行关注或取消关注（支持年龄门限自动确认与取关 404 幂等处理）。"""
         if not self.session.is_logged_in:
-            return False, "logged_out:未登录 Instagram 账号"
+            return False, "logged_out:Instagram account not logged in"
         uid = str(user_ref or "").strip()
         if not uid.isdigit():
             uid, _, _, r_err = await self.resolve_user_id(uid)
             if not uid:
-                return False, f"target_resolution_failed:{r_err or '无法解析目标用户 ID'}"
+                return False, f"target_resolution_failed:{r_err or 'Could not parse target user ID'}"
 
         if follow:
             payload: Dict[str, Any] = {
@@ -1297,7 +1297,7 @@ class InstagramClient:
                 return True, ""
             if isinstance(data, Mapping) and str(data.get("status") or "").lower() == "ok":
                 return True, ""
-            return False, "关注接口未返回有效的 friendship_status"
+            return False, "Follow API did not return a valid friendship_status"
 
         # 取关若目标已不存在 (404/not_found) 视为幂等成功
         payload_unfollow: Dict[str, Any] = {
@@ -1375,7 +1375,7 @@ class InstagramClient:
             if int(data2.get("seq_id") or 0) > 0:
                 self.session.seq_id = int(data2["seq_id"])
             return parse_ig_dm_inbox(data2, self_uid=self.self_uid), ""
-        return [], err or err2 or "读取 Instagram 私信收件箱失败"
+        return [], err or err2 or "Failed to read Instagram DM inbox"
 
     async def fetch_dm_history(
         self,
@@ -1386,7 +1386,7 @@ class InstagramClient:
         """分页拉取指定 Direct v2 会话的消息历史（`GET direct_v2/threads/{tid}/`）。"""
         tid = str(thread_id or "").strip()
         if not tid:
-            return [], "缺少 thread_id"
+            return [], "Missing thread_id"
 
         from app.pacing import PagePacer
         all_msgs: List[Dict[str, Any]] = []
@@ -1436,13 +1436,13 @@ class InstagramClient:
         """发送私信消息：自动区分纯文本 (`broadcast/text/`) 与包含链接 (`broadcast/link/`) 两套端点与参数。"""
         msg = str(text or "").strip()
         if not msg:
-            return False, "私信内容不能为空", {}
+            return False, "DM content cannot be empty", {}
         if not self.session.is_logged_in:
-            return False, "logged_out:未登录 Instagram 账号", {}
+            return False, "logged_out:Instagram account not logged in", {}
 
         target = str(target_or_thread or "").strip()
         if not target:
-            return False, "缺少私信接收方或会话 ID", {}
+            return False, "Missing DM recipient or conversation ID", {}
 
         ctx_id = str(unique_time_id())
         links = _URL_IN_TEXT_RE.findall(msg)
@@ -1475,7 +1475,7 @@ class InstagramClient:
             if not uid.isdigit():
                 uid, _, _, r_err = await self.resolve_user_id(uid)
                 if not uid:
-                    return False, f"target_resolution_failed:{r_err or '无法解析接收者 UID'}", {}
+                    return False, f"target_resolution_failed:{r_err or 'Could not parse recipient UID'}", {}
             pairs.append(("recipient_users", f"[[{uid}]]"))
 
         await notify_submit(on_submit)
@@ -1490,7 +1490,7 @@ class InstagramClient:
             return False, f"write_uncertain:Instagram 私信已提交但响应不确定({err or 'timeout'})", {}
         if err:
             if "is too long" in err.lower():
-                return False, "私信内容超过 Instagram 1000 字符上限", {}
+                return False, "DM content exceeds Instagram’s 1000-character limit", {}
             return False, err, {}
         pl = (data.get("payload") if isinstance(data, Mapping) else None) or {}
         item_id = str(pl.get("item_id") or "") if isinstance(pl, Mapping) else ""
@@ -1501,7 +1501,7 @@ class InstagramClient:
         """标记 Direct v2 会话消息为已读（`POST direct_v2/threads/{tid}/items/{iid}/seen/`）。"""
         tid, iid = str(thread_id or "").strip(), str(item_id or "").strip()
         if not tid or not iid:
-            return False, "缺少 thread_id 或 item_id"
+            return False, "Missing thread_id or item_id"
         pairs = [
             ("use_unified_inbox", True),
             ("action", "mark_seen"),
@@ -1529,13 +1529,13 @@ class InstagramClient:
     ) -> Tuple[bool, str, Dict[str, Any]]:
         """发送私信图片：先通过 `rupload_igphoto` 取得 `upload_id`，再提交 `direct_v2/threads/broadcast/configure_photo/`。"""
         if not self.session.is_logged_in:
-            return False, "logged_out:未登录 Instagram 账号", {}
+            return False, "logged_out:Instagram account not logged in", {}
         target = str(target_or_thread or "").strip()
         if not target:
-            return False, "缺少私信接收方或会话 ID", {}
+            return False, "Missing DM recipient or conversation ID", {}
         upload_id, up_err = await self.rupload_photo_bytes(image_bytes, width=width, height=height)
         if not upload_id:
-            return False, up_err or "私信图片上传失败", {}
+            return False, up_err or "DM image upload failed", {}
 
         ctx_id = str(unique_time_id())
         pairs: List[Tuple[str, Any]] = [
@@ -1560,7 +1560,7 @@ class InstagramClient:
             if not uid.isdigit():
                 uid, _, _, r_err = await self.resolve_user_id(uid)
                 if not uid:
-                    return False, f"target_resolution_failed:{r_err or '无法解析接收者 UID'}", {}
+                    return False, f"target_resolution_failed:{r_err or 'Could not parse recipient UID'}", {}
             pairs.append(("recipient_users", f"[[{uid}]]"))
 
         await notify_submit(on_submit)
@@ -1595,15 +1595,15 @@ class InstagramClient:
     ) -> Tuple[bool, str, Dict[str, Any]]:
         """发送私信视频：先通过 `rupload_igvideo` 上传字节流，再提交 `direct_v2/threads/broadcast/configure_video/`。"""
         if not self.session.is_logged_in:
-            return False, "logged_out:未登录 Instagram 账号", {}
+            return False, "logged_out:Instagram account not logged in", {}
         target = str(target_or_thread or "").strip()
         if not target:
-            return False, "缺少私信接收方或会话 ID", {}
+            return False, "Missing DM recipient or conversation ID", {}
         upload_id, up_err = await self.rupload_video_bytes(
             video_bytes, duration_sec=duration_sec, width=width, height=height, is_dm=True
         )
         if not upload_id:
-            return False, up_err or "私信视频上传失败", {}
+            return False, up_err or "DM video upload failed", {}
 
         ctx_id = str(unique_time_id())
         pairs: List[Tuple[str, Any]] = [
@@ -1625,7 +1625,7 @@ class InstagramClient:
             if not uid.isdigit():
                 uid, _, _, r_err = await self.resolve_user_id(uid)
                 if not uid:
-                    return False, f"target_resolution_failed:{r_err or '无法解析接收者 UID'}", {}
+                    return False, f"target_resolution_failed:{r_err or 'Could not parse recipient UID'}", {}
             pairs.append(("recipient_users", f"[[{uid}]]"))
 
         sleep_fn = transcode_sleep_fn or asyncio.sleep
@@ -1651,8 +1651,8 @@ class InstagramClient:
                     "thread_id": str(pl.get("thread_id") or ""),
                     "item_id": str(pl.get("item_id") or ""),
                 }
-            return False, "私信视频 configure_video 未返回有效 payload", {}
-        return False, "私信视频转码超时", {}
+            return False, "DM video configure_video did not return a valid payload", {}
+        return False, "DM video transcoding timed out", {}
 
     # ───────────────────── 媒体上传与两阶段 / 三阶段 Configure ─────────────────────
 
@@ -1671,7 +1671,7 @@ class InstagramClient:
     ) -> Tuple[str, str]:
         """上传原始图片字节流至 `rupload_igphoto`（参数置于请求头，仅返回 `upload_id`）。"""
         if not image_bytes:
-            return "", "图片内容为空"
+            return "", "Image content is empty"
         uid = str(upload_id or generate_upload_id(use_new=True))
         wf_id = waterfall_id or str(uuid.uuid4())
         quality = str(random.randrange(81, 100))
@@ -1798,7 +1798,7 @@ class InstagramClient:
         if not code and pk:
             code = media_id_to_shortcode(pk)
         if not code and not pk:
-            return False, "", "图片 configure 响应缺少 media 对象"
+            return False, "", "Image configure response is missing media object"
         url = f"https://www.instagram.com/p/{code}/" if code else f"https://www.instagram.com/"
         return True, url, ""
 
@@ -1818,7 +1818,7 @@ class InstagramClient:
     ) -> Tuple[str, str]:
         """上传完整视频字节流至 `rupload_igvideo`（GET 预探测 + 单次完整字节流 POST，`Offset=0`）。"""
         if not video_bytes:
-            return "", "视频内容为空"
+            return "", "Video content is empty"
         uid = str(upload_id or generate_upload_id(use_new=False))
         asset_id = str(uuid.uuid4())
         wf_id = waterfall_id or f"{uid}_{asset_id}_{'Mixed' if (is_reel or is_dm) else 'Video'}_0"
@@ -1861,7 +1861,7 @@ class InstagramClient:
             "GET", url, operation="GetResumableUpload", extra_headers=probe_headers
         )
         if probe_resp is None:
-            return "", probe_err or "视频上传预探测失败"
+            return "", probe_err or "Video upload pre-check failed"
 
         # 2. 单次完整 POST
         post_headers = {
@@ -2023,12 +2023,12 @@ class InstagramClient:
                 if "transcode not finished" in (resp.text or "").lower() and counter < 3:
                     await sleep_fn(random.uniform(30.0, 45.0))
                     continue
-                return False, "", "视频 configure 响应缺少有效 media.code"
+                return False, "", "Video configure response is missing a valid media.code"
             kind = "reel" if is_reel and not is_story else "p"
             url = f"https://www.instagram.com/{kind}/{code}/" if code else "https://www.instagram.com/"
             return True, url, ""
 
-        return False, "", "视频转码超时，多次 configure 仍未就绪"
+        return False, "", "Video transcoding timed out; still not ready after multiple configure calls"
 
     async def configure_sidecar(
         self,
@@ -2044,7 +2044,7 @@ class InstagramClient:
         """
         valid_children = [c for c in children if c.get("upload_id")]
         if len(valid_children) < 2:
-            return False, "", "轮播图集至少需要 2 个已上传成功的媒体子项"
+            return False, "", "Carousel requires at least 2 successfully uploaded media items"
 
         dev_str = json.dumps(self.session.device_data(), separators=(",", ":"))
         now_dt = time.strftime("%Y%m%dT%I%M%S.000Z", time.gmtime())
@@ -2145,8 +2145,8 @@ class InstagramClient:
             if not code and pk:
                 code = media_id_to_shortcode(pk)
             if not code and not pk:
-                return False, "", "轮播 configure_sidecar 响应缺少 media 对象"
+                return False, "", "Carousel configure_sidecar response is missing the media object"
             url = f"https://www.instagram.com/p/{code}/" if code else "https://www.instagram.com/"
             return True, url, ""
 
-        return False, "", "轮播视频子项转码未完成"
+        return False, "", "Carousel video item transcoding not complete"

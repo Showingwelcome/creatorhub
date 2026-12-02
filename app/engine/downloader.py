@@ -88,7 +88,7 @@ class Downloader:
         def _emit_aggregate(idx: int, update: dict[str, Any]) -> None:
             if on_progress is None:
                 return
-            entry = item_progress.setdefault(idx, {"written": 0, "total": 0, "speed_bps": 0.0, "phase": "downloading", "phase_label": "正在下载媒体"})
+            entry = item_progress.setdefault(idx, {"written": 0, "total": 0, "speed_bps": 0.0, "phase": "downloading", "phase_label": "Downloading media"})
             entry.update(update)
             sum_written = sum(int(v.get("written") or 0) for v in item_progress.values())
             sum_total = sum(int(v.get("total") or 0) for v in item_progress.values())
@@ -99,7 +99,7 @@ class Downloader:
             try:
                 on_progress({
                     "phase": entry.get("phase") or "downloading",
-                    "phase_label": entry.get("phase_label") or "正在下载媒体",
+                    "phase_label": entry.get("phase_label") or "Downloading media",
                     "downloaded_bytes": sum_written,
                     "total_bytes": sum_total if len(item_progress) >= total_items or total_items == 1 else 0,
                     "speed_bps": sum_speed if sum_speed > 0 else None,
@@ -126,7 +126,7 @@ class Downloader:
                     async with lock:
                         if fpath.exists() and fpath.stat().st_size > 0:
                             sz = fpath.stat().st_size
-                            _emit_aggregate(m_idx, {"written": sz, "total": sz, "speed_bps": 0.0, "phase": "done", "phase_label": "已存在本地文件"})
+                            _emit_aggregate(m_idx, {"written": sz, "total": sz, "speed_bps": 0.0, "phase": "done", "phase_label": "Local file already exists"})
                             return str(fpath), ""
                         if (
                             _pf == "youtube"
@@ -159,7 +159,7 @@ class Downloader:
                                 )
                             if err:
                                 return "", err
-                            _emit_aggregate(m_idx, {"phase": "decrypting", "phase_label": "正在解密视频号媒体", "speed_bps": 0.0})
+                            _emit_aggregate(m_idx, {"phase": "decrypting", "phase_label": "Decrypting Channels media", "speed_bps": 0.0})
                             try:
                                 await run_in_media_pool(
                                     decrypt_channels_video_file,
@@ -194,7 +194,7 @@ class Downloader:
                                     )
                                 if v_err or a_err:
                                     return "", v_err or a_err
-                                _emit_aggregate(m_idx * 2, {"phase": "muxing", "phase_label": "正在 FFmpeg 无损合流", "speed_bps": 0.0})
+                                _emit_aggregate(m_idx * 2, {"phase": "muxing", "phase_label": "Performing lossless merge with FFmpeg", "speed_bps": 0.0})
                                 mux_err = await run_in_media_pool(
                                     self._mux_dash_streams, v_tmp, a_tmp, mux_tmp
                                 )
@@ -242,7 +242,7 @@ class Downloader:
         if errs:
             return False, "", "; ".join(errs[:2])
         if not saved:
-            return False, "", "无可下载媒体"
+            return False, "", "No downloadable media"
         return True, saved[0] if len(saved) == 1 else str(out_dir), ""
 
     @staticmethod
@@ -284,10 +284,10 @@ class Downloader:
                 if cand_u and cand_u not in candidates:
                     candidates.append(cand_u)
         if not candidates:
-            return "下载失败(空链接)"
+            return "Download failed (empty link)"
 
         tmp = fpath.with_suffix(fpath.suffix + ".part")
-        last = "未知错误"
+        last = "Unknown error"
         force_fresh_conn = False
         for cand_idx, target_url in enumerate(candidates):
             if cand_idx > 0:
@@ -327,7 +327,7 @@ class Downloader:
                         last_emit = started_at
                         written_since_start = 0
                         if on_progress is not None:
-                            on_progress({"written": written, "total": total, "speed_bps": 0.0, "phase": "downloading", "phase_label": "正在下载媒体"})
+                            on_progress({"written": written, "total": total, "speed_bps": 0.0, "phase": "downloading", "phase_label": "Downloading media"})
                         with open(tmp, mode) as f:
                             async for chunk in aiter:
                                 if chunk:
@@ -344,7 +344,7 @@ class Downloader:
                                                 "total": total,
                                                 "speed_bps": written_since_start / dt,
                                                 "phase": "downloading",
-                                                "phase_label": "正在下载媒体",
+                                                "phase_label": "Downloading media",
                                             })
                                             last_emit = now_m
                         if total and written < total:
@@ -353,7 +353,7 @@ class Downloader:
                             await asyncio.sleep((attempt + 1) * random.uniform(0.85, 1.35))
                             continue
                         if on_progress is not None:
-                            on_progress({"written": written, "total": total or written, "speed_bps": 0.0, "phase": "done", "phase_label": "下载完成"})
+                            on_progress({"written": written, "total": total or written, "speed_bps": 0.0, "phase": "done", "phase_label": "Download complete"})
                         tmp.replace(fpath)
                         return ""
                 except Exception as e:
@@ -437,13 +437,13 @@ class Downloader:
                         "total": tot,
                         "speed_bps": spd,
                         "phase": "downloading" if st == "downloading" else "muxing",
-                        "phase_label": "正在下载 YouTube 流" if st == "downloading" else "正在封装 MP4",
+                        "phase_label": "Downloading YouTube stream" if st == "downloading" else "Muxing MP4",
                     })
                 def _yt_pp_hook(d: dict[str, Any]) -> None:
                     if d.get("status") == "started":
                         on_progress({
                             "phase": "muxing",
-                            "phase_label": "正在 FFmpeg 无损合流",
+                            "phase_label": "Performing lossless merge with FFmpeg",
                             "speed_bps": 0.0,
                         })
                 base_opts["progress_hooks"] = [_yt_hook]
@@ -500,10 +500,10 @@ class Downloader:
                 if p.is_file() and p.name.startswith("video.") and p.suffix.lower() not in {".part", ".ytdl", ".txt"}
             ]
             if not candidates:
-                return "yt-dlp 未生成可保存的视频文件"
+                return "yt-dlp did not produce a savable video file"
             best_file = max(candidates, key=lambda p: p.stat().st_size)
             if best_file.stat().st_size <= 0:
-                return "yt-dlp 生成的视频文件为空"
+                return "yt-dlp produced an empty video file"
             fpath.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(best_file), str(fpath))
             return ""
@@ -522,7 +522,7 @@ class Downloader:
 
         exe = find_ffmpeg()
         if not exe:
-            return "缺少内置 FFmpeg 组件，无法合并 B 站 DASH 音视频流"
+            return "Missing built-in FFmpeg component, unable to merge Bilibili DASH audio/video streams"
         flags = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
         cmd = [
             exe, "-nostdin", "-hide_banner", "-loglevel", "error",
@@ -542,7 +542,7 @@ class Downloader:
                 **flags,
             )
         except subprocess.TimeoutExpired:
-            return "FFmpeg 合并 DASH 音视频流超时"
+            return "FFmpeg timed out merging DASH audio/video streams"
         except Exception as exc:
             return f"FFmpeg 合并异常({exc})"
         if res.returncode != 0 or not out_path.is_file() or out_path.stat().st_size == 0:

@@ -125,11 +125,11 @@ async def _rednote_page_failure(page) -> str:
     """
     current_url = str(getattr(page, "url", "") or "").lower()
     if "xiaohongshu.com" in current_url:
-        return "redirected:海外小红书页面被跳转至国内小红书，请检查海外代理网络与登录态"
+        return "redirected:Overseas Xiaohongshu page was redirected to the domestic Xiaohongshu; please check the overseas proxy network and login state"
     if "/website-login/captcha" in current_url or "error_code=300012" in current_url:
-        return "captcha:海外小红书要求完成安全验证"
+        return "captcha: Overseas Xiaohongshu requires completing security verification"
     if "passport" in current_url or "/login" in current_url:
-        return "logged_out:海外小红书登录态已失效"
+        return "logged_out:Overseas Xiaohongshu session expired"
 
     diag: dict = {}
     try:
@@ -149,12 +149,12 @@ async def _rednote_page_failure(page) -> str:
     if risk_surface and (
         any(
             marker in risk_surface
-            for marker in ("请求太频繁", "请求频繁", "操作频繁", "访问频繁", "扫码验证身份", "请完成安全验证")
+            for marker in ("Too many requests", "Requests too frequent", "Too many operations", "Too many requests", "Scan QR code to verify identity", "Please complete security verification")
         )
         or (
             not diag.get("hasContent")
             and len(risk_surface) <= 260
-            and "安全验证" in risk_surface
+            and "Security verification" in risk_surface
         )
         or any(
             marker in risk_low
@@ -164,13 +164,13 @@ async def _rednote_page_failure(page) -> str:
         return f"captcha:海外小红书平台频控/安全验证：{risk_surface[:120]}"
 
     if diag.get("loginModal"):
-        return "logged_out:海外小红书登录态已失效"
+        return "logged_out:Overseas Xiaohongshu session expired"
 
     if not diag and not diag.get("hasContent"):
-        for login_label in ("登录", "Log in", "Sign in"):
+        for login_label in ("Log in", "Log in", "Sign in"):
             try:
                 if await page.get_by_text(login_label, exact=True).first.is_visible(timeout=500):
-                    return "logged_out:海外小红书登录态已失效"
+                    return "logged_out:Overseas Xiaohongshu session expired"
             except Exception:
                 continue
     return ""
@@ -289,7 +289,7 @@ async def fetch_rednote_notes(
             if not collected:
                 page_failure = page_failure or await _rednote_page_failure(page)
         if not collected and not error:
-            error = page_failure or "未拦截到海外小红书笔记（创作者可能暂无公开笔记，或页面接口已调整）"
+            error = page_failure or "No overseas Xiaohongshu (RED) notes intercepted (creator may have no public notes yet, or the page API has changed)"
     except Exception as exc:
         error = f"打开海外小红书创作者主页失败: {exc!r}"
 
@@ -410,7 +410,7 @@ async def fetch_rednote_search(
             if not collected:
                 page_failure = page_failure or await _rednote_page_failure(page)
         if not collected and not error:
-            error = page_failure or "未拦截到海外小红书搜索结果（关键词可能无结果，或页面接口已调整）"
+            error = page_failure or "No overseas Xiaohongshu (RED) search results intercepted (keyword may return no results, or the page API has changed)"
     except Exception as exc:
         error = f"打开海外小红书搜索页失败: {exc!r}"
 
@@ -456,7 +456,7 @@ async def fetch_rednote_favorite_boards(
                 wait_until="domcontentloaded",
                 timeout=30_000,
             )
-            for label in ("收藏", "收藏夹", "Saved", "Collects", "Favorites"):
+            for label in ("Favorite", "Favorites", "Saved", "Collects", "Favorites"):
                 try:
                     control = page.get_by_text(label, exact=True).first
                     if await control.is_visible(timeout=1000):
@@ -470,7 +470,7 @@ async def fetch_rednote_favorite_boards(
     except Exception as exc:
         error = f"打开海外小红书收藏夹失败: {exc!r}"
     if not boards and not error:
-        error = "未读取到收藏夹列表（账号可能没有自建收藏夹，或页面接口已调整）"
+        error = "Failed to load collections list (the account may have no custom collections, or the page API has changed)"
     return list(boards.values()), error
 
 
@@ -518,7 +518,7 @@ async def fetch_rednote_favorites(
                 wait_until="domcontentloaded",
                 timeout=30_000,
             )
-            for label in ("收藏", "收藏夹", "Saved", "Collects", "Favorites"):
+            for label in ("Favorite", "Favorites", "Saved", "Collects", "Favorites"):
                 try:
                     control = page.get_by_text(label, exact=True).first
                     if await control.is_visible(timeout=1000):
@@ -555,7 +555,7 @@ async def fetch_rednote_favorites(
     except Exception as exc:
         error = f"读取海外小红书收藏笔记失败: {exc!r}"
     if not collected and not error:
-        error = "未读取到收藏笔记（收藏夹可能为空，或页面接口已调整）"
+        error = "Failed to load collected notes (the collection may be empty, or the page API has changed)"
     return list(collected.values()), error
 
 
@@ -619,7 +619,7 @@ async def fetch_rednote_note_detail(
             if not result:
                 page_failure = page_failure or await _rednote_page_failure(page)
         if not result:
-            error = page_failure or "页面已打开，但未读取到海外小红书笔记详情媒体"
+            error = page_failure or "Page opened, but overseas Xiaohongshu note detail media was not read"
     except Exception as exc:
         error = f"打开海外小红书笔记详情失败: {exc!r}"
     return (result or None), error
@@ -827,9 +827,9 @@ async def fetch_rednote_comments(
                 page_failure = page_failure or await _rednote_page_failure(page)
                 if not page_failure:
                     error = (
-                        "未读取到该笔记评论区响应（如仅填写纯笔记 ID，建议改填带 xsec_token 的完整海外小红书笔记链接）"
+                        "No response from this note’s comment section (if you entered only a plain note ID, try a full overseas Xiaohongshu note link with xsec_token instead)"
                         if not xsec_token
-                        else "未读取到海外小红书评论接口响应，请稍后重试"
+                        else "No response from the overseas Xiaohongshu comment API; please try again later"
                     )
         if not collected and page_failure:
             error = page_failure
@@ -906,7 +906,7 @@ async def fetch_rednote_self_profile(
                 pf = await _rednote_page_failure(page)
                 if pf.startswith("logged_out"):
                     return None, "logged_out"
-                error = pf or "未能从海外小红书页面读取到账号资料"
+                error = pf or "Failed to read the account profile from the international Xiaohongshu page"
     except Exception as exc:
         return None, f"打开海外小红书首页失败: {exc!r}"
 
@@ -956,7 +956,7 @@ async def fetch_rednote_creator_published(
             await page.goto(HOME_PAGE_URL, wait_until="domcontentloaded", timeout=35_000)
             cur = str(getattr(page, "url", "") or "").lower()
             if "/login" in cur or "passport" in cur:
-                return [], "logged_out:海外小红书创作者中心未登录"
+                return [], "logged_out:Overseas Xiaohongshu Creator Center not logged in"
             await inbox.wait(max(2000, min(8000, settle_ms)), on_response)
     except Exception as exc:
         error = f"打开海外小红书创作者中心失败: {exc!r}"

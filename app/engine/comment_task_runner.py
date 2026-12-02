@@ -20,7 +20,7 @@ from app.transport_matrix import douyin_client_environment
 
 class CommentTaskRunnerMixin:
     def _mark_comment_open_browser_blocked(self, task_id: int) -> None:
-        reason = "该账号手动浏览器窗口仍开着，关闭窗口后将自动发送"
+        reason = "This account’s manual browser window is still open; sending will start automatically once the window is closed"
         with get_session() as s:
             t = s.get(CommentTask, task_id)
             if t and t.status == "pending":
@@ -35,7 +35,7 @@ class CommentTaskRunnerMixin:
 
     async def execute_comment_task(self, task_id: int, *, scheduled: bool = False) -> dict:
         if task_id in self._commenting:
-            return {"ok": False, "error": "正在执行中"}
+            return {"ok": False, "error": "Running"}
         self._commenting.add(task_id)
         try:
             with get_session() as s:
@@ -47,7 +47,7 @@ class CommentTaskRunnerMixin:
                     "ok": False,
                     "deferred": True,
                     "blocked_by": "open_browser",
-                    "error": "该账号手动浏览器窗口仍开着，请先关闭窗口后再发送评论",
+                    "error": "This account’s manual browser window is still open; please close the window before posting the comment",
                 }
             async with self._operation_guard(
                     account_id, OperationKind.COMMENT,
@@ -59,7 +59,7 @@ class CommentTaskRunnerMixin:
                 "ok": False,
                 "deferred": True,
                 "blocked_by": "account_busy",
-                "error": "该账号当前正在执行其他浏览器操作，稍后将自动重试",
+                "error": "This account is currently running another browser operation; it will retry automatically later",
             }
         except AccountUnavailableError:
             return self._fail_missing_account_task(CommentTask, task_id)
@@ -70,7 +70,7 @@ class CommentTaskRunnerMixin:
         with get_session() as s:
             t = s.get(CommentTask, task_id)
             if not t:
-                return {"ok": False, "error": "任务不存在"}
+                return {"ok": False, "error": "Task not found"}
             if t.status not in ("pending",):
                 return {"ok": False, "error": f"任务状态为 {t.status}"}
             deferred = self._task_deferral(t)
@@ -81,10 +81,10 @@ class CommentTaskRunnerMixin:
             cap = self.cfg.engine.comment_daily_cap_per_account
             if cap > 0 and self._acct_today_count(s, t.account_id) >= cap:
                 self._defer_row(
-                    t, "已达账号每日评论上限",
+                    t, "Account daily comment limit reached",
                     datetime.utcnow() + timedelta(days=1))
                 s.add(t); s.commit()
-                return {"ok": False, "error": "已达每日上限"}
+                return {"ok": False, "error": "Daily limit reached"}
             platform = t.platform
             aweme_id, xsec_token = t.aweme_id, t.xsec_token
             target_url = getattr(t, "target_url", "") or ""
@@ -93,7 +93,7 @@ class CommentTaskRunnerMixin:
             content = (t.content or "").strip()
             if not content:
                 t.status = "draft"
-                t.error = "评论文案为空，请先编辑文案或使用 AI 重写后再通过发送"
+                t.error = "Comment copy is empty; edit the copy or use AI rewrite before sending"
                 s.add(t); s.commit()
                 return {"ok": False, "error": t.error}
             acc = s.get(DouyinAccount, t.account_id) if t.account_id else None
@@ -101,11 +101,11 @@ class CommentTaskRunnerMixin:
             # 绝不退回匿名 profile(那会开一个未登录窗口,看着像"发了"其实没登录)
             if not acc:
                 t.status = "failed"
-                t.error = "绑定的账号不存在(可能已删除或重登成了新账号),请编辑规则重新选择账号"
+                t.error = "The bound account doesn’t exist (it may have been deleted or re-logged-in as a new account). Please edit the rule and reselect the account"
                 s.add(t); s.commit()
                 return {"ok": False, "error": "account_missing"}
             if self._proxy_bad(acc):
-                self._defer_row(t, "账号代理当前不可用", fallback_seconds=300)
+                self._defer_row(t, "Account proxy is currently unavailable", fallback_seconds=300)
                 s.add(t); s.commit()
                 return {"ok": False, "error": "proxy unavailable"}
             dy_write_mode = (self._douyin_write_mode()
@@ -137,7 +137,7 @@ class CommentTaskRunnerMixin:
                 s.add(t); s.commit()
                 return {"ok": False, "error": environment_error}
             if acc.status == "invalid":
-                self._defer_row(t, "账号登录态已失效，等待重新登录", fallback_seconds=900)
+                self._defer_row(t, "Account login state has expired; waiting to log in again", fallback_seconds=900)
                 s.add(t); s.commit()
                 return {"ok": False, "error": "account_invalid"}
             gate_error = self._comment_gate_error(t.account_id)
@@ -173,11 +173,11 @@ class CommentTaskRunnerMixin:
             if platform == "xhs":
                 method = xhs_mode
                 if manual_only:
-                    err = "小红书评论默认转人工发布草稿;未调用评论发布接口"
+                    err = "Xiaohongshu comments default to manual draft publishing; the comment-posting API was not called"
                 elif xhs_mode == "api":
                     client = self._xhs_client(identity, state, proxy)
                     if client is None:
-                        err = "账号登录态缺少 a1,请重新扫码登录"
+                        err = "Account login state is missing a1. Please scan the QR code to log in again"
                     else:
                         d = await client.post_comment(aweme_id, content, xsec_token=xsec_token,
                                                       target_comment_id=target_cid)
@@ -262,7 +262,7 @@ class CommentTaskRunnerMixin:
                 result = posted_url or ""
             elif platform == "rednote":
                 method = "unavailable"
-                err = "unavailable:海外小红书暂未开放评论写入与自动计划"
+                err = "unavailable:Overseas Xiaohongshu does not yet support comment posting and auto scheduling"
             elif platform == "bilibili":
                 if bili_write_mode in {"api", "hybrid"}:
                     method = "api"
@@ -451,7 +451,7 @@ class CommentTaskRunnerMixin:
                 s.add(t); s.commit()
         if ok:
             self.risk.record_success(account_id, OperationKind.COMMENT)
-            log.info("评论任务 %s 已发送(%s,作品 %s)", task_id, method, aweme_id)
+            log.info("Comment task %s sent (%s, post %s)", task_id, method, aweme_id)
         else:
-            log.warning("评论任务 %s 失败: %s", task_id, err)
+            log.warning("Comment task %s failed: %s", task_id, err)
         return {"ok": ok, "error": err, "method": method}

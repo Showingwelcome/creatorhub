@@ -169,7 +169,7 @@ async def check_facebook_page_health(page) -> str:
     if any(part in cur_url for part in ACCOUNT_LOCKED_URL_PARTS):
         return f"verification_required:Facebook 账号触发安全检查或二次验证({page.url})"
     if "/login" in cur_url and "checkpoint" not in cur_url:
-        return "logged_out:Facebook 登录态已失效，请重新登录"
+        return "logged_out:Facebook login session has expired, please log in again"
 
     # 检查账号功能受限弹窗 (`help/contact/`)
     for sel in RESTRICTED_DIALOG_SELECTORS:
@@ -201,14 +201,14 @@ async def check_facebook_page_health(page) -> str:
             try:
                 loc = page.locator(sel).first
                 if await loc.count() and await loc.is_visible():
-                    return "logged_out:Facebook 登录态已失效，请重新登录"
+                    return "logged_out:Facebook login session has expired, please log in again"
             except Exception:
                 continue
         for sel in ACCOUNT_BLOCKED_DOM_SELECTORS:
             try:
                 loc = page.locator(sel).first
                 if await loc.count() and await loc.is_visible():
-                    return "verification_required:Facebook 账号可能被锁定或需安全验证"
+                    return "verification_required:Facebook account may be locked or requires security verification"
             except Exception:
                 continue
 
@@ -532,7 +532,7 @@ async def fetch_facebook_self_profile(mgr: BrowserManager, identity: Identity) -
 
         prof = parse_facebook_user(raw)
         if not prof.get("uid") and not prof.get("nickname"):
-            return {}, "logged_out:未能读取 Facebook 当前登录账号资料"
+            return {}, "logged_out:Unable to read the current Facebook login account profile"
         return prof, ""
     except Exception as exc:
         return {}, f"抓取 Facebook 资料失败: {exc!r}"
@@ -818,7 +818,7 @@ async def fetch_facebook_search(
     """关键词搜索 Facebook 帖子 / 视频（GraphQL 拦截 + DOM 提取）。"""
     kw = str(keyword or "").strip()
     if not kw:
-        return [], "关键词不能为空"
+        return [], "Keyword cannot be empty"
     search_url = post_search_url(kw, content_type=content_type, recent=recent)
     ctx = await mgr.context_for(identity)
     page = await ctx.new_page()
@@ -903,7 +903,7 @@ async def fetch_facebook_entities_search(
     """搜索 Facebook 群组 / 公共主页 / 用户。"""
     kw = str(keyword or "").strip()
     if not kw:
-        return [], "关键词不能为空"
+        return [], "Keyword cannot be empty"
     sc = str(scope or "groups").strip().lower()
     if sc == "pages":
         url = page_find_url(kw)
@@ -1080,7 +1080,7 @@ async def fetch_facebook_post_detail(
         dom_rows = await page.evaluate(_DOM_EXTRACT_POSTS_JS)
         if dom_rows:
             return dom_rows[0], ""
-        return None, "未能从页面提取到 Facebook 帖子详情"
+        return None, "Failed to extract Facebook post details from the page"
     except Exception as exc:
         return None, f"抓取 Facebook 帖子详情失败: {exc!r}"
     finally:
@@ -1158,7 +1158,7 @@ async def fetch_facebook_comments(
             dlg_loc = page.locator('div[role="dialog"]')
             search_root = dlg_loc.last if await dlg_loc.count() else page
             # 点击「View more comments / 查看更多评论」
-            for more_txt in ("View more comments", "View more replies", "查看更多评论", "檢視更多留言", "Ver más comentarios"):
+            for more_txt in ("View more comments", "View more replies", "View more comments", "View more comments", "Ver más comentarios"):
                 more_btn = search_root.locator(f'div[role="button"]:has-text("{more_txt}")').first
                 try:
                     if await more_btn.count() and await more_btn.is_visible():
@@ -1456,7 +1456,7 @@ async def fetch_facebook_dm_history(
     """同步指定 Messenger 会话 (`/messages/t/<conv_id>`) 的消息历史。"""
     cid = str(conv_id or "").strip()
     if not cid:
-        return [], "缺少 Messenger 会话 ID"
+        return [], "Missing Messenger conversation ID"
     ctx = await mgr.context_for(identity)
     page = await ctx.new_page()
     try:

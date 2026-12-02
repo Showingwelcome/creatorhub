@@ -37,7 +37,7 @@ async def instagram_media_thumb_proxy(url: str):
     """本地持久化缓存代理 Instagram CDN 头像与封面，规避 CORP 拦截并复用海外代理。"""
     raw = str(url or "").strip()
     if not raw or len(raw) > 4096:
-        raise HTTPException(400, "无效的媒体地址")
+        raise HTTPException(400, "Invalid media URL")
     parsed = urlsplit(raw)
     host = (parsed.hostname or "").lower().strip(".")
     if (
@@ -47,7 +47,7 @@ async def instagram_media_thumb_proxy(url: str):
         or not host
         or not (host.endswith(".cdninstagram.com") or host.endswith(".fbcdn.net"))
     ):
-        raise HTTPException(400, "仅允许 Instagram 官方图片 CDN 域名")
+        raise HTTPException(400, "Only official Instagram image CDN domains allowed")
     return await thumb_cache.serve_cached_thumb(raw, platform="instagram")
 
 
@@ -56,7 +56,7 @@ async def twitter_media_thumb_proxy(url: str):
     """本地持久化缓存代理 X (Twitter) 官方图片 CDN (`pbs.twimg.com` / `abs.twimg.com`)。"""
     raw = str(url or "").strip()
     if not raw or len(raw) > 4096:
-        raise HTTPException(400, "无效的媒体地址")
+        raise HTTPException(400, "Invalid media URL")
     parsed = urlsplit(raw)
     host = (parsed.hostname or "").lower().strip(".")
     if (
@@ -66,7 +66,7 @@ async def twitter_media_thumb_proxy(url: str):
         or not host
         or not (host == "twimg.com" or host.endswith(".twimg.com"))
     ):
-        raise HTTPException(400, "仅允许 X (Twitter) 官方图片 CDN 域名(twimg.com)")
+        raise HTTPException(400, "Only official X (Twitter) image CDN domains allowed (twimg.com)")
     return await thumb_cache.serve_cached_thumb(raw, platform="twitter")
 
 
@@ -75,7 +75,7 @@ async def facebook_media_thumb_proxy(url: str):
     """本地持久化缓存代理 Facebook 官方图片 CDN (`*.fbcdn.net` / `*.fbsbx.com`)。"""
     raw = str(url or "").strip()
     if not raw or len(raw) > 4096:
-        raise HTTPException(400, "无效的媒体地址")
+        raise HTTPException(400, "Invalid media URL")
     parsed = urlsplit(raw)
     host = (parsed.hostname or "").lower().strip(".")
     if (
@@ -92,7 +92,7 @@ async def facebook_media_thumb_proxy(url: str):
             or host.endswith(".facebook.com")
         )
     ):
-        raise HTTPException(400, "仅允许 Facebook 官方图片 CDN 域名(fbcdn.net / fbsbx.com)")
+        raise HTTPException(400, "Only official Facebook image CDN domains allowed (fbcdn.net / fbsbx.com)")
     return await thumb_cache.serve_cached_thumb(raw, platform="facebook")
 
 
@@ -101,7 +101,7 @@ async def youtube_media_thumb_proxy(url: str):
     """本地持久化缓存代理 YouTube 官方图片 CDN (`*.ytimg.com` / `*.ggpht.com` / `*.googleusercontent.com`)。"""
     raw = str(url or "").strip()
     if not raw or len(raw) > 4096:
-        raise HTTPException(400, "无效的媒体地址")
+        raise HTTPException(400, "Invalid media URL")
     parsed = urlsplit(raw)
     host = (parsed.hostname or "").lower().strip(".")
     if (
@@ -120,7 +120,7 @@ async def youtube_media_thumb_proxy(url: str):
             or host.endswith(".youtube.com")
         )
     ):
-        raise HTTPException(400, "仅允许 YouTube 官方图片 CDN 域名(ytimg.com / ggpht.com)")
+        raise HTTPException(400, "Only official YouTube image CDN domains allowed (ytimg.com / ggpht.com)")
     return await thumb_cache.serve_cached_thumb(raw, platform="youtube")
 
 
@@ -226,7 +226,7 @@ async def content_cover(cid: int):
     with get_session() as s:
         rec = s.get(ContentRecord, cid)
         if not rec:
-            raise HTTPException(404, "记录不存在")
+            raise HTTPException(404, "Record not found")
         local_path = rec.local_path
         aweme_id = rec.aweme_id
         raw_cover = rec.cover_url
@@ -236,7 +236,7 @@ async def content_cover(cid: int):
         return thumb_cache.file_thumb_response(local_cover)
     if raw_cover:
         return await thumb_cache.serve_cached_thumb(raw_cover, platform=platform)
-    raise HTTPException(404, "封面不存在")
+    raise HTTPException(404, "Cover not found")
 
 
 @router.get("/api/contents/{cid}/media")
@@ -245,7 +245,7 @@ async def content_media(cid: int):
     with get_session() as s:
         rec = s.get(ContentRecord, cid)
         if not rec:
-            raise HTTPException(404, "记录不存在")
+            raise HTTPException(404, "Record not found")
         try:
             raw_medias = json.loads(rec.media_json or "[]")
         except Exception:
@@ -288,11 +288,11 @@ async def content_local_media(cid: int):
     with get_session() as s:
         rec = s.get(ContentRecord, cid)
         if not rec:
-            raise HTTPException(404, "记录不存在")
+            raise HTTPException(404, "Record not found")
         paths = contents_service._content_local_media_paths(rec)
         path = paths[0] if paths else _content_local_media_path(rec)
     if not path:
-        raise HTTPException(404, "本地媒体不存在")
+        raise HTTPException(404, "Local media does not exist")
     return FileResponse(
         path,
         filename=path.name,
@@ -307,10 +307,10 @@ async def content_local_media_indexed(cid: int, media_index: int):
     with get_session() as s:
         rec = s.get(ContentRecord, cid)
         if not rec:
-            raise HTTPException(404, "记录不存在")
+            raise HTTPException(404, "Record not found")
         paths = contents_service._content_local_media_paths(rec)
     if media_index < 0 or media_index >= len(paths):
-        raise HTTPException(404, "本地媒体不存在")
+        raise HTTPException(404, "Local media does not exist")
     path = paths[media_index]
     return FileResponse(
         path,
@@ -327,21 +327,21 @@ async def reveal_content_file(cid: int, request: Request):
     with get_session() as s:
         rec = s.get(ContentRecord, cid)
         if not rec:
-            raise HTTPException(404, "记录不存在")
+            raise HTTPException(404, "Record not found")
         path = _content_local_path(rec)
     if not path:
-        raise HTTPException(404, "本地文件不存在")
+        raise HTTPException(404, "Local file does not exist")
     try:
         await asyncio.to_thread(contents_service._reveal_in_file_manager, path)
     except OSError as e:
-        raise HTTPException(500, f"打开文件夹失败:{e}") from e
+        raise HTTPException(500, f"Failed to open folder: {e}") from e
     return {"ok": True}
 
 
 @router.post("/api/contents/{cid}/retry-download")
 async def retry_download(cid: int):
     if not app_runtime.engine:
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     return await app_runtime.engine.retry_download(cid)
 
 
@@ -349,12 +349,12 @@ async def retry_download(cid: int):
 async def batch_download_contents(body: contents_service.ContentBatchDownloadIn):
     """批量异步下载选中的监控作品（跳过已完成或正在下载的记录，接入后台并发队列）。"""
     if not app_runtime.engine:
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     record_ids = list(dict.fromkeys(int(i) for i in body.ids if int(i) > 0))
     if not record_ids:
-        raise HTTPException(400, "请先选择要下载的作品")
+        raise HTTPException(400, "Please select the works to download first")
     if len(record_ids) > 200:
-        raise HTTPException(400, "单次批量下载最多支持 200 条作品")
+        raise HTTPException(400, "Batch download supports up to 200 works at a time")
     return app_runtime.engine.enqueue_batch_content_downloads(record_ids)
 
 
@@ -381,7 +381,7 @@ async def del_content(cid: int, with_file: bool = True):
     with get_session() as s:
         rec = s.get(ContentRecord, cid)
         if not rec:
-            raise HTTPException(404, "记录不存在")
+            raise HTTPException(404, "Record not found")
         if with_file:
             removed = _delete_content_files(rec)
         s.delete(rec); s.commit()
@@ -421,26 +421,26 @@ class RepostIn(BaseModel):
 async def _repost_content(cid: int, body: RepostIn, target_platform: str, request: Request = None):
     """把已下载作品转成目标平台(xhs / douyin / shipinhao / kuaishou / tiktok)的发布任务。"""
     if not app_runtime.engine:
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     from app.api.publishing import _norm_publish_action, _validate_cover_path
     with get_session() as s:
         def create():
             rec = s.get(ContentRecord, cid)
             if not rec:
-                raise HTTPException(404, "作品不存在")
+                raise HTTPException(404, "Work does not exist")
             if rec.download_status != "done":
-                raise HTTPException(400, "该作品尚未下载完成,无法转发")
+                raise HTTPException(400, "This post has not finished downloading and cannot be forwarded")
             acc = s.get(DouyinAccount, body.account_id)
             if not acc or acc.platform != target_platform:
-                raise HTTPException(400, "请选择与目标平台匹配的已登录账号")
+                raise HTTPException(400, "Please select a logged-in account matching the target platform")
             if target_platform == "rednote":
                 if not (acc.creator_storage_state or acc.storage_state):
-                    raise HTTPException(400, "请先在账号页完成登录")
+                    raise HTTPException(400, "Please complete login on the account page first")
             elif target_platform in ("douyin", "shipinhao", "kuaishou", "tiktok", "bilibili", "instagram", "twitter", "facebook", "youtube"):
                 if not (acc.creator_storage_state or acc.storage_state or acc.cookie):
-                    raise HTTPException(400, "请先在账号页完成登录")
+                    raise HTTPException(400, "Please complete login on the account page first")
             elif not (acc.creator_storage_state or has_creator_cookies(acc.storage_state)):
-                raise HTTPException(400, "请先完成小红书扫码登录或创作者登录")
+                raise HTTPException(400, "Please complete Xiaohongshu QR code login or creator login first")
             cover_path = _validate_cover_path(body.cover_path)
             publish_action = _norm_publish_action(body.publish_action)
             try:
@@ -456,7 +456,7 @@ async def _repost_content(cid: int, body: RepostIn, target_platform: str, reques
             except ValueError as exc:
                 raise HTTPException(422, str(exc)) from exc
             if not tid:
-                raise HTTPException(400, "未找到该作品的本地文件,无法转发")
+                raise HTTPException(400, "Local file for this post not found; unable to repost")
             return {"ok": True, "task_id": tid}
         payload, _ = submit_once(s, request=request, scope=f"repost:{target_platform}:{cid}",
                                  body=body, create=create)

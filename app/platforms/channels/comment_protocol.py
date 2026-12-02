@@ -104,7 +104,7 @@ def to_camel_keys(value: Any) -> Any:
 def server_id(value: Any) -> str:
     """校验并返回精确十进制服务端 ID，拒绝 bool/float/None。"""
     if isinstance(value, (bool, float)) or value is None:
-        raise ProtocolError("ID 必须是精确十进制字符串或整数，禁止 float/bool")
+        raise ProtocolError("ID must be an exact decimal string or integer; float/bool not allowed")
     text = str(value)
     if not text.isdecimal():
         raise ProtocolError(f"非法的十进制服务端 ID: {text!r}")
@@ -141,12 +141,12 @@ def decode_json_layers(value: Any, max_layers: int = 5) -> dict[str, Any]:
         if isinstance(value, (bytes, bytearray)):
             value = value.decode("utf-8", errors="strict")
         if not isinstance(value, str):
-            raise ProtocolError("响应不是 JSON 对象或字符串")
+            raise ProtocolError("Response is not a JSON object or string")
         try:
             value = json.loads(value)
         except (ValueError, UnicodeError) as exc:
-            raise ProtocolError("JSON 响应截断或格式损坏") from exc
-    raise ProtocolError("JSON 嵌套层数超限")
+            raise ProtocolError("JSON response truncated or malformed") from exc
+    raise ProtocolError("JSON nesting depth exceeded")
 
 
 def _at_path(value: Any, path: tuple[str, ...]) -> Any:
@@ -343,9 +343,9 @@ def build_request(
 ) -> Request:
     schema = schema or ProtocolSchema()
     if schema.api_method != API_METHOD:
-        raise UnknownProtocol("不支持的评论协议方法")
+        raise UnknownProtocol("Unsupported comment protocol method")
     if cursor is not None and not isinstance(cursor, str):
-        raise ProtocolError("游标 lastBuffer 必须是不透明字符串")
+        raise ProtocolError("Cursor lastBuffer must be an opaque string")
 
     payload: dict[str, Any] = {
         "direction": target.direction,
@@ -356,7 +356,7 @@ def build_request(
         payload[schema.parent_request_field] = server_id(parent_id)
     else:
         if not target.object_nonce_id:
-            raise ProtocolError("主评论请求必须提供 objectNonceId")
+            raise ProtocolError("Main comment request must provide objectNonceId")
         session_id = (
             target.enter_session_id
             if target.enter_session_id is not None
@@ -395,13 +395,13 @@ def parse_exchange(
 ) -> ParsedPage:
     schema = schema or ProtocolSchema()
     if exchange.request_id != request.request_id:
-        raise AttributionError("评论请求与响应 request_id 不匹配")
+        raise AttributionError("Comment request and response request_id mismatch")
     if not exchange.evidence_ref:
-        raise AttributionError("缺少响应证据引用标识")
+        raise AttributionError("Missing response evidence reference identifier")
 
     oid = request.payload["objectId"]
     if exchange.response_object_id is not None and server_id(exchange.response_object_id) != oid:
-        raise AttributionError("响应归属另一个视频 objectId")
+        raise AttributionError("Response belongs to another video objectId")
 
     root = decode_json_layers(exchange.response)
     body = decode_json_layers(_at_path(root, schema.response_path))
@@ -415,10 +415,10 @@ def parse_exchange(
 
     for ctx in (body, root.get("payload", {}), body.get("payload", {})):
         if isinstance(ctx, dict) and "objectId" in ctx and server_id(ctx["objectId"]) != oid:
-            raise AttributionError("响应 payload.objectId 与请求不一致")
+            raise AttributionError("Response payload.objectId does not match the request")
 
     if schema.list_field not in body or not isinstance(body[schema.list_field], list):
-        raise ProtocolError("响应缺少 commentInfo 数组")
+        raise ProtocolError("Response is missing the commentInfo array")
 
     flag = body.get(schema.continue_field)
     if flag is not None:
@@ -430,7 +430,7 @@ def parse_exchange(
 
     cursor = body.get(schema.response_cursor_field)
     if cursor is not None and not isinstance(cursor, str):
-        raise ProtocolError("lastBuffer 不是字符串类型")
+        raise ProtocolError("lastBuffer is not a string")
 
     records: list[dict[str, Any]] = []
     quarantined: list[dict[str, Any]] = []
@@ -633,7 +633,7 @@ class CommentPager:
         max_pages: int = 200,
     ) -> None:
         if max_pages < 1:
-            raise ValueError("max_pages 必须大于 0")
+            raise ValueError("max_pages must be greater than 0")
         self.target = (
             target
             if target.enter_session_id is not None
@@ -952,9 +952,9 @@ class JsonlBridgeTransport:
         delay: float = 0.8,
     ) -> None:
         if not argv or not all(isinstance(x, str) for x in argv):
-            raise ValueError("transport_command 必须是字符串参数列表")
+            raise ValueError("transport_command must be a list of string arguments")
         if delay < 0:
-            raise ValueError("delay 不能为负数")
+            raise ValueError("delay cannot be negative")
         self.delay = delay
         self.last_sent: float | None = None
         self.directory = evidence_dir
@@ -990,7 +990,7 @@ class JsonlBridgeTransport:
                 or ready.get("type") != "ready"
                 or ready.get("ready") is not True
             ):
-                raise ProtocolError("Bridge 未返回有效 ready 握手")
+                raise ProtocolError("Bridge did not return a valid ready handshake")
             self.ready = {
                 "ready": True,
                 "transport": ready.get("transport"),
@@ -1004,20 +1004,20 @@ class JsonlBridgeTransport:
         try:
             line = self.lines.get(timeout=seconds)
         except queue.Empty as exc:
-            raise ProtocolError("Bridge 响应超时") from exc
+            raise ProtocolError("Bridge response timed out") from exc
         if line is None:
-            raise ProtocolError("Bridge 子进程提前退出")
+            raise ProtocolError("Bridge subprocess exited prematurely")
         try:
             obj = json.loads(line)
         except ValueError as exc:
-            raise ProtocolError("Bridge 输出了非 JSON 内容") from exc
+            raise ProtocolError("Bridge emitted non-JSON content") from exc
         if not isinstance(obj, dict):
-            raise ProtocolError("Bridge 输出必须是 JSON 对象")
+            raise ProtocolError("Bridge output must be a JSON object")
         return obj
 
     def __call__(self, request: Request) -> Exchange:
         if self.proc.poll() is not None:
-            raise ProtocolError("Bridge 子进程已退出")
+            raise ProtocolError("Bridge subprocess has exited")
         if self.last_sent is not None:
             remaining = self.delay - (time.monotonic() - self.last_sent)
             if remaining > 0:
@@ -1030,11 +1030,11 @@ class JsonlBridgeTransport:
         self.proc.stdin.flush()
         response = self._next(self.timeout)
         if response.get("id") != request.request_id:
-            raise AttributionError("JSONL bridge 响应 ID 与请求不匹配")
+            raise AttributionError("JSONL bridge response ID does not match request")
         if response.get("ok") is not True:
             raise ProtocolError(f"Bridge 调用失败: {response.get('error') or 'unknown'}")
         if "result" not in response:
-            raise ProtocolError("Bridge 成功响应缺少 result 字段")
+            raise ProtocolError("Bridge success response is missing the result field")
         self.sequence += 1
         sanitized = safe_response(response["result"])
         ref = f"jsonl://exchange/{self.sequence:04d}"

@@ -46,7 +46,7 @@ def merge_config(old: dict, submitted: dict) -> dict:
     for key, value in submitted.items():
         if value == MASK:
             if key not in old or old[key] in (None, ""):
-                raise HTTPException(422, f"{key} 尚未配置，请填写真实值")
+                raise HTTPException(422, f"{key} Not configured yet; please enter a real value")
         else:
             merged[key] = value  # Empty string / null explicitly clears it.
     return merged

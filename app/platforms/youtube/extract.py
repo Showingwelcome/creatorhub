@@ -410,7 +410,7 @@ def _normalize_video_renderer(node: Mapping[str, Any], *, default_author: str = 
                 combo = f"{acc_lbl} {txt}".lower()
                 if not (txt or acc_lbl):
                     continue
-                if icon_name == "PLAY_ARROW_OUTLINED" or any(k in combo for k in ("view", "观看", "觀看", "次播放")):
+                if icon_name == "PLAY_ARROW_OUTLINED" or any(k in combo for k in ("view", "Views", "Watch", "plays")):
                     views = max(views, _to_int(txt or acc_lbl))
                     continue
                 ts_cand = parse_youtube_timestamp(acc_lbl or txt) or parse_youtube_timestamp(txt)
@@ -585,9 +585,9 @@ def extract_channel_profile(initial_data: Mapping[str, Any]) -> Dict[str, Any]:
                         continue
                     if txt.startswith("@") and not handle:
                         handle = txt.split()[0]
-                    elif any(k in low for k in ("subscriber", "订阅", "訂閱", "位订阅者", "abonné", "suscriptor")):
+                    elif any(k in low for k in ("subscriber", "Subscribe", "Subscribe", "subscribers", "abonné", "suscriptor")):
                         subscribers = max(subscribers, _to_int(txt))
-                    elif any(k in low for k in ("video", "视频", "影片", "個视频", "个视频")):
+                    elif any(k in low for k in ("video", "Video", "Movies", "videos", "videos")):
                         video_count = max(video_count, _to_int(txt))
 
             desc_vm = (vm.get("description") or {}).get("descriptionPreviewViewModel") or {}
@@ -1128,7 +1128,7 @@ def parse_youtube_creator_work(raw: Any) -> Optional[Dict[str, Any]]:
         "collect_count": 0,
         "share_count": 0,
         "play_count": _to_int(node.get("play_count") or node.get("view_count")),
-        "status": str(node.get("status") or "公开"),
+        "status": str(node.get("status") or "Public"),
     }
 
 

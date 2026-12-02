@@ -17,12 +17,12 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
 CREATION_STATEMENT_OPTIONS: tuple[dict[str, Any], ...] = (
-    {"value": -1, "label": "内容无需标注"},
-    {"value": 1, "label": "含AI生成内容"},
-    {"value": 2, "label": "含虚构演绎内容"},
-    {"value": 3, "label": "内容含营销信息"},
-    {"value": 4, "label": "个人观点，仅供参考"},
-    {"value": -2, "label": "内容为转载"},
+    {"value": -1, "label": "Content needs no labeling"},
+    {"value": 1, "label": "Contains AI-generated content"},
+    {"value": 2, "label": "Contains fictional/dramatized content"},
+    {"value": 3, "label": "Content contains marketing information"},
+    {"value": 4, "label": "Personal opinion, for reference only"},
+    {"value": -2, "label": "Content is a repost"},
 )
 
 DEFAULT_BILI_FORM: dict[str, Any] = {
@@ -35,25 +35,25 @@ DEFAULT_BILI_FORM: dict[str, Any] = {
 }
 
 FALLBACK_PARTITIONS: tuple[dict[str, Any], ...] = (
-    {"id": 21, "name": "日常", "parent_name": "生活"},
-    {"id": 138, "name": "搞笑", "parent_name": "生活"},
-    {"id": 161, "name": "手工", "parent_name": "生活"},
-    {"id": 76, "name": "美食制作", "parent_name": "美食"},
-    {"id": 231, "name": "计算机技术", "parent_name": "科技"},
-    {"id": 95, "name": "数码", "parent_name": "科技"},
-    {"id": 201, "name": "科学科普", "parent_name": "知识"},
-    {"id": 208, "name": "校园学习", "parent_name": "知识"},
-    {"id": 122, "name": "野生技能协会", "parent_name": "知识"},
-    {"id": 17, "name": "单机游戏", "parent_name": "游戏"},
-    {"id": 172, "name": "手机游戏", "parent_name": "游戏"},
-    {"id": 182, "name": "影视杂谈", "parent_name": "影视"},
-    {"id": 183, "name": "影视剪辑", "parent_name": "影视"},
-    {"id": 28, "name": "原创音乐", "parent_name": "音乐"},
-    {"id": 31, "name": "翻唱", "parent_name": "音乐"},
-    {"id": 27, "name": "综合", "parent_name": "动画"},
-    {"id": 157, "name": "美妆护肤", "parent_name": "时尚"},
-    {"id": 164, "name": "健身", "parent_name": "运动"},
-    {"id": 250, "name": "出行", "parent_name": "生活"},
+    {"id": 21, "name": "Daily life", "parent_name": "Life"},
+    {"id": 138, "name": "Funny", "parent_name": "Life"},
+    {"id": 161, "name": "Manual", "parent_name": "Life"},
+    {"id": 76, "name": "Cooking", "parent_name": "Food"},
+    {"id": 231, "name": "Computer Technology", "parent_name": "Tech"},
+    {"id": 95, "name": "Digital", "parent_name": "Tech"},
+    {"id": 201, "name": "Popular science", "parent_name": "Knowledge"},
+    {"id": 208, "name": "Campus learning", "parent_name": "Knowledge"},
+    {"id": 122, "name": "Wild Skills Association", "parent_name": "Knowledge"},
+    {"id": 17, "name": "Single-player games", "parent_name": "Game"},
+    {"id": 172, "name": "Mobile games", "parent_name": "Game"},
+    {"id": 182, "name": "Film & TV Commentary", "parent_name": "Film & TV"},
+    {"id": 183, "name": "Film & TV Edits", "parent_name": "Film & TV"},
+    {"id": 28, "name": "Original music", "parent_name": "Music"},
+    {"id": 31, "name": "Cover Songs", "parent_name": "Music"},
+    {"id": 27, "name": "Overall", "parent_name": "Animation"},
+    {"id": 157, "name": "Beauty & Skincare", "parent_name": "Fashion"},
+    {"id": 164, "name": "Fitness", "parent_name": "Sports"},
+    {"id": 250, "name": "Travel", "parent_name": "Life"},
 )
 
 
@@ -95,12 +95,12 @@ def validate_bili_form(form: Mapping[str, Any]) -> None:
     """按 B 站表单规则校验投稿参数（区分自制与转载路径）。"""
     title = str(form.get("title") or "").strip()
     if not title:
-        raise ValueError("必须设置标题")
+        raise ValueError("Title must be set")
     if len(title) > 80:
-        raise ValueError("哔哩哔哩标题最多 80 字")
+        raise ValueError("Bilibili titles can be at most 80 characters")
     desc = str(form.get("desc") or "")
     if len(desc) > 250:
-        raise ValueError("哔哩哔哩视频简介最多 250 字")
+        raise ValueError("Bilibili video descriptions can be at most 250 characters")
     copyright_type = int(form.get("copyright") or 1)
     tags = [str(t).strip() for t in (form.get("bili_tags") or []) if str(t).strip()]
     topic = form.get("bili_topic")
@@ -109,25 +109,25 @@ def validate_bili_form(form: Mapping[str, Any]) -> None:
     if copyright_type == 2:
         source = str(form.get("source") or "").strip()
         if not source:
-            raise ValueError("转载稿件必须填写转载来源")
+            raise ValueError("Reposted articles must include a source attribution")
         if len(source) > 200:
-            raise ValueError("转载来源最多 200 字")
+            raise ValueError("Source attribution must be at most 200 characters")
         if len(tags) < 1:
-            raise ValueError("请至少填写一个标签")
+            raise ValueError("Please enter at least one tag")
         if len(tags) > 10:
-            raise ValueError("标签数量不能超过10个")
+            raise ValueError("The number of tags cannot exceed 10")
     else:
         if not has_topic and len(tags) < 1:
-            raise ValueError("请至少填写一个标签或在下方选择一个话题")
+            raise ValueError("Please enter at least one tag or select a topic below")
         limit = 9 if has_topic else 10
         if len(tags) > limit:
-            raise ValueError("标签话题合计数量不能超过10个")
+            raise ValueError("The total number of tags and topics cannot exceed 10")
         if any(len(t) > 20 for t in tags):
-            raise ValueError("单个标签最多20字")
+            raise ValueError("A tag can be up to 20 characters")
 
     dynamic = str(form.get("dynamic") or "")
     if len(dynamic) > 233:
-        raise ValueError("粉丝动态最多 233 字")
+        raise ValueError("Follower posts are limited to 233 characters")
 
 
 def _to_unix_seconds(value: Any) -> int:
@@ -140,7 +140,7 @@ def _to_unix_seconds(value: Any) -> int:
         return int(dt.timestamp())
     text = str(value or "").strip()
     if not text:
-        raise ValueError("定时发布时间不能为空")
+        raise ValueError("Scheduled publish time cannot be empty")
     if text.endswith("Z"):
         text = text[:-1] + "+00:00"
     dt = datetime.fromisoformat(text)
@@ -233,7 +233,7 @@ def build_bili_form_from_task(
 
     # B 站视频投稿强制至少 1 个标签；未显式填写且无活动话题时从标题派生安全标签兜底
     if not clean_tags and not (copyright_type == 1 and topic and topic.get("topic_name")):
-        fallback_tag = (clean_title or "生活记录")[:20].strip() or "视频"
+        fallback_tag = (clean_title or "Life log")[:20].strip() or "Video"
         clean_tags = [fallback_tag]
 
     max_tags = 9 if (copyright_type == 1 and topic and topic.get("topic_name")) else 10
@@ -311,10 +311,10 @@ def play_source_percent(raw: Mapping[str, Any] | None) -> list[dict[str, Any]]:
 
     groups = (
         ("PC", _num("new_pc") + _num("pc")),
-        ("移动端", _num("android") + _num("ios") + _num("new_mobile")),
-        ("H5及小程序", _num("h5") + _num("new_h5")),
-        ("云视听小电视", _num("tv") + _num("new_ott")),
-        ("其它", _num("new_others") + _num("other") + _num("out")),
+        ("Mobile", _num("android") + _num("ios") + _num("new_mobile")),
+        ("H5 and mini programs", _num("h5") + _num("new_h5")),
+        ("Cloud TV Little Screen", _num("tv") + _num("new_ott")),
+        ("Other", _num("new_others") + _num("other") + _num("out")),
     )
     total = sum(val for _, val in groups)
     if total <= 0:

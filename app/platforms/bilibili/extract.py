@@ -34,9 +34,9 @@ def _to_int(v: Any) -> int:
         if not s or s == "-":
             return 0
         try:
-            if s.endswith("万"):
+            if s.endswith("10K"):
                 return int(float(s[:-1]) * 10000)
-            if s.endswith("亿"):
+            if s.endswith("100M"):
                 return int(float(s[:-1]) * 100000000)
             return int(float(s))
         except (TypeError, ValueError):
@@ -298,7 +298,7 @@ def parse_bili_creator_work(arc_audit: Mapping[str, Any]) -> Optional[dict]:
 
 def _strip_ip_prefix(loc: Any) -> str:
     s = str(loc or "").strip()
-    for prefix in ("IP属地：", "IP属地:"):
+    for prefix in ("IP location:", "IP location:"):
         if s.startswith(prefix):
             return s[len(prefix):].strip()
     return s
@@ -497,7 +497,7 @@ def _decode_bili_dm_content(content: Any, msg_type: int) -> tuple[str, str, Any]
         except Exception:
             parsed = content
     if msg_type == 5:
-        return "[消息已撤回]", "recall", parsed
+        return "[Message recalled]", "recall", parsed
     if isinstance(parsed, Mapping):
         if msg_type == 1 or "content" in parsed:
             txt = str(parsed.get("content") or "").strip()
@@ -505,7 +505,7 @@ def _decode_bili_dm_content(content: Any, msg_type: int) -> tuple[str, str, Any]
                 return txt, "text", parsed
         if msg_type == 2 or "url" in parsed:
             url = abs_bili_url(parsed.get("url") or "")
-            return "[图片]", "image", {"url": url, **dict(parsed)}
+            return "[Image]", "image", {"url": url, **dict(parsed)}
         title = str(_first(parsed, "title", "text", "reply_content", default="") or "").strip()
         if title:
             return title, "video" if msg_type == 7 else str(msg_type or "card"), parsed

@@ -47,13 +47,13 @@ from app.services.session_keepalive import (
 from app.transport_matrix import douyin_client_environment, resolve_transport
 
 _PLATFORM_LABELS = {
-    "douyin": "抖音",
-    "xhs": "小红书",
-    "rednote": "海外小红书",
-    "kuaishou": "快手",
-    "shipinhao": "微信视频号",
+    "douyin": "Douyin",
+    "xhs": "Xiaohongshu",
+    "rednote": "Overseas Xiaohongshu",
+    "kuaishou": "Kuaishou",
+    "shipinhao": "WeChat Channels",
     "tiktok": "TikTok",
-    "bilibili": "哔哩哔哩",
+    "bilibili": "Bilibili",
     "instagram": "Instagram",
     "twitter": "X (Twitter)",
     "facebook": "Facebook",
@@ -144,7 +144,7 @@ class HealthProbeMixin:
                 KeywordCollectionJob.blocked_reason != "",
             )).all()
             for job in jobs:
-                job.current_step = "账号已恢复，等待继续"
+                job.current_step = "Account recovered, waiting to continue"
                 job.error_count = 0
                 job.error = ""
                 self._clear_row_block(job)
@@ -169,7 +169,7 @@ class HealthProbeMixin:
         *,
         scope: str = "read",
         sync_cookie_str: bool = False,
-        note: str = "已同步浏览器最新登录态",
+        note: str = "Synced the browser’s latest login state",
     ) -> bool:
         """在确认浏览器探活有效后，将常驻上下文最新 Cookie/localStorage 安全合并回 DB。"""
         if not getattr(self.cfg.engine, "keepalive_cookie_sync_enabled", True):
@@ -198,7 +198,7 @@ class HealthProbeMixin:
             keepalive_note=note,
         )
         if saved:
-            log.info("账号 %s(%s) %s", aid, platform, note)
+            log.info("Account %s(%s) %s", aid, platform, note)
         return saved
 
     def _sync_api_session_state(
@@ -212,7 +212,7 @@ class HealthProbeMixin:
         expected_creator_state: str = "",
         scope: str = "read",
         sync_cookie_str: bool = False,
-        note: str = "已同步平台最新 Cookie",
+        note: str = "Synced the latest platform Cookie",
     ) -> bool:
         """在确认 API 探活/续期成功后，将最新 Cookie 安全落库。"""
         if not getattr(self.cfg.engine, "keepalive_cookie_sync_enabled", True):
@@ -230,7 +230,7 @@ class HealthProbeMixin:
             keepalive_note=note,
         )
         if saved:
-            log.info("账号 %s(%s) %s", aid, platform, note)
+            log.info("Account %s(%s) %s", aid, platform, note)
         return saved
 
     async def _notify_account_invalid(
@@ -311,7 +311,7 @@ class HealthProbeMixin:
                 if platform == "xhs" and self.cfg.engine.xhs_read_mode == "browser":
                     if not self._xhs_browser_reads_enabled():
                         return {"ok": False, "indeterminate": True,
-                                "error": "浏览器读取能力未就绪，已跳过账号探测"}
+                                "error": "Browser reading capability not ready; account probing skipped"}
                     try:
                         cookies = json.loads(state or "{}").get("cookies", [])
                         has_web_session = any(
@@ -321,15 +321,15 @@ class HealthProbeMixin:
                         has_web_session = False
                     if creator_state and not has_web_session:
                         return {"ok": False, "indeterminate": True,
-                                "error": "仅有创作者登录态，请在账号浏览器中确认；未启动直连探测"}
+                                "error": "Only creator login state available; please confirm in the account browser; direct connection probe not started"}
                     u, err = await fetch_xhs_self_profile(self.browser, identity)
                     if u:
                         if await self._sync_browser_session_state(
                             aid, "xhs", identity, state,
-                            scope="read", note="小红书浏览器登录态已同步",
+                            scope="read", note="Xiaohongshu browser login state synced",
                         ):
                             cookie_refreshed = True
-                            keepalive_notes.append("小红书浏览器登录态已同步")
+                            keepalive_notes.append("Xiaohongshu browser login state synced")
 
                 elif platform == "douyin":
                     # Login health follows the account-profile transport, not
@@ -361,10 +361,10 @@ class HealthProbeMixin:
                                     aid, "douyin", exported, changed,
                                     expected_state=state,
                                     scope="read",
-                                    note="抖音 API 响应 Cookie/msToken 已续期同步",
+                                    note="Douyin API response cookies/msToken renewed and synced",
                                 ):
                                     cookie_refreshed = True
-                                    keepalive_notes.append("抖音 API Cookie 已同步")
+                                    keepalive_notes.append("Douyin API cookies synced")
                             else:
                                 u, err = {}, client.last_error or "empty_response"
                         except Exception as exc:
@@ -380,10 +380,10 @@ class HealthProbeMixin:
                             aid, "douyin", identity, state,
                             expected_creator_state=creator_state,
                             scope="read",
-                            note="抖音浏览器登录态已同步",
+                            note="Douyin browser login state synced",
                         ):
                             cookie_refreshed = True
-                            keepalive_notes.append("抖音浏览器登录态已同步")
+                            keepalive_notes.append("Douyin browser login state synced")
 
                 elif platform == "xhs":
                     xhs_ua = self._direct_request_ua(identity)
@@ -409,10 +409,10 @@ class HealthProbeMixin:
                             aid, "xhs", c_state, c_changed,
                             expected_creator_state=creator_state,
                             scope="creator",
-                            note="小红书创作者 Cookie 已同步",
+                            note="Xiaohongshu creator Cookie synced",
                         ):
                             cookie_refreshed = True
-                            keepalive_notes.append("创作者 Cookie 已同步")
+                            keepalive_notes.append("Creator cookie synced")
 
                     if has_web_session or not creator_state:
                         client = self._xhs_client(identity, state, proxy)
@@ -431,10 +431,10 @@ class HealthProbeMixin:
                                         aid, "xhs", w_state, w_changed,
                                         expected_state=state,
                                         scope="read",
-                                        note="小红书主站 Cookie 已同步",
+                                        note="Xiaohongshu main-site Cookie synced",
                                     ):
                                         cookie_refreshed = True
-                                        keepalive_notes.append("主站 Cookie 已同步")
+                                        keepalive_notes.append("Main site Cookie synced")
                                 else:
                                     web_ok = False
                                     web_err = "logged_out"
@@ -456,11 +456,11 @@ class HealthProbeMixin:
                     if web_ok is True:
                         u, err = web_data, ""
                         if creator_ok is False:
-                            keepalive_notes.append("主站有效，创作者登录态已失效")
+                            keepalive_notes.append("Main site valid, creator login has expired")
                     elif creator_ok is True:
                         u, err = {"ok": 1}, ""
                         if web_ok is False:
-                            keepalive_notes.append("创作者有效，主站登录态已失效")
+                            keepalive_notes.append("Creator session valid, main-site login expired")
                     elif any(res is None for res in checked_results):
                         if isinstance(web_err, XhsApiError):
                             self.risk.record_failure(aid, OperationKind.READ_LIGHT, web_err)
@@ -476,10 +476,10 @@ class HealthProbeMixin:
                             aid, "kuaishou", identity, state,
                             expected_creator_state=creator_state,
                             scope="read",
-                            note="快手浏览器登录态已保活同步",
+                            note="Kuaishou browser login state kept alive and synced",
                         ):
                             cookie_refreshed = True
-                            keepalive_notes.append("快手登录态已同步")
+                            keepalive_notes.append("Kuaishou login state synced")
 
                 elif platform == "shipinhao":
                     u, err = await fetch_channels_self_profile(self.browser, identity)
@@ -488,10 +488,10 @@ class HealthProbeMixin:
                             aid, "shipinhao", identity, state,
                             expected_creator_state=creator_state,
                             scope="read",
-                            note="视频号助手会话已保活同步",
+                            note="Channels assistant session keep-alive synced",
                         ):
                             cookie_refreshed = True
-                            keepalive_notes.append("视频号会话 Cookie 已同步")
+                            keepalive_notes.append("Channels session cookies synced")
 
                 elif platform == "tiktok":
                     # TikTok must be checked against its own authenticated home
@@ -527,10 +527,10 @@ class HealthProbeMixin:
                             if self._sync_api_session_state(
                                 aid, "tiktok", tk_new, tk_changed,
                                 expected_state=state, scope="read",
-                                note="TikTok 直连 Cookie/msToken 已同步",
+                                note="TikTok direct-connection Cookie/msToken synced",
                             ):
                                 cookie_refreshed = True
-                                keepalive_notes.append("TikTok Cookie 已同步")
+                                keepalive_notes.append("TikTok Cookie synced")
                         else:
                             err = tk_res.error or ""
                     hard_stop = native_category in {"auth_failure", "verification_required"}
@@ -559,18 +559,18 @@ class HealthProbeMixin:
                                     expected_state=state,
                                     expected_creator_state=creator_state,
                                     scope="read",
-                                    keepalive_note="TikTok 浏览器登录态已同步至直连快照",
+                                    keepalive_note="TikTok browser login state synced to direct-connection snapshot",
                                 )
                         if not synced_browser:
                             synced_browser = await self._sync_browser_session_state(
                                 aid, "tiktok", identity, state,
                                 expected_creator_state=creator_state,
                                 scope="read",
-                                note="TikTok 浏览器登录态已同步至直连快照",
+                                note="TikTok browser login state synced to direct-connection snapshot",
                             )
                         if synced_browser:
                             cookie_refreshed = True
-                            keepalive_notes.append("TikTok Cookie 已同步")
+                            keepalive_notes.append("TikTok Cookie synced")
 
                 elif platform == "bilibili":
                     bmode = str(getattr(
@@ -595,42 +595,42 @@ class HealthProbeMixin:
                                             aid, "bilibili", ref["state"], True,
                                             expected_state=state,
                                             scope="read",
-                                            note="B站官方 RSA-OAEP Cookie 续期成功",
+                                            note="Bilibili official RSA-OAEP cookie renewal succeeded",
                                         ):
                                             cookie_refreshed = True
-                                            keepalive_notes.append("B站官方 Cookie 续期成功")
+                                            keepalive_notes.append("Bilibili official cookie renewal succeeded")
                                     elif ref.get("missing_refresh_token"):
                                         if bmode == "hybrid":
                                             bu, _berr = await fetch_bili_self_profile(self.browser, identity)
                                             if bu:
                                                 u = bu
                                                 used_browser = True
-                                                keepalive_notes.append("B站已通过浏览器触发续期并补采令牌")
+                                                keepalive_notes.append("Bilibili renewal triggered via browser and tokens re-collected")
                                             else:
-                                                keepalive_notes.append("B站建议续期，缺少 ac_time_value")
+                                                keepalive_notes.append("Bilibili recommends renewal; ac_time_value is missing")
                                         else:
-                                            keepalive_notes.append("B站建议续期，缺少 ac_time_value")
+                                            keepalive_notes.append("Bilibili recommends renewal; ac_time_value is missing")
                                     elif ref.get("changed") and ref.get("state"):
                                         if self._sync_api_session_state(
                                             aid, "bilibili", ref["state"], True,
                                             expected_state=state,
                                             scope="read",
-                                            note="B站 API 响应 Cookie 已同步",
+                                            note="Bilibili API response cookies synced",
                                         ):
                                             cookie_refreshed = True
-                                            keepalive_notes.append("B站响应 Cookie 已同步")
+                                            keepalive_notes.append("Bilibili response cookies synced")
                                 else:
                                     b_state, b_changed = bcli.export_refreshed_state(state)
                                     if self._sync_api_session_state(
                                         aid, "bilibili", b_state, b_changed,
                                         expected_state=state,
                                         scope="read",
-                                        note="B站 API 响应 Cookie 已同步",
+                                        note="Bilibili API response cookies synced",
                                     ):
                                         cookie_refreshed = True
-                                        keepalive_notes.append("B站响应 Cookie 已同步")
+                                        keepalive_notes.append("Bilibili response cookies synced")
                     elif bmode == "api" and not state:
-                        u, err = {}, "logged_out:缺少 B 站登录态"
+                        u, err = {}, "logged_out:Missing Bilibili login session"
                     auth_failed = classify_platform_error(err)[0] == RiskCategory.AUTH
                     if bmode == "browser" or (not u and bmode == "hybrid" and not auth_failed):
                         u, err = await fetch_bili_self_profile(self.browser, identity)
@@ -640,11 +640,11 @@ class HealthProbeMixin:
                             aid, "bilibili", identity, state,
                             expected_creator_state=creator_state,
                             scope="read",
-                            note="B站浏览器登录态与续期令牌已同步",
+                            note="Bilibili browser session and renewal token synced",
                         ):
                             cookie_refreshed = True
                             if not keepalive_notes:
-                                keepalive_notes.append("B站浏览器登录态已同步")
+                                keepalive_notes.append("Bilibili browser session synced")
 
                 elif platform == "rednote":
                     rmode = self._rednote_read_mode()
@@ -668,10 +668,10 @@ class HealthProbeMixin:
                                         expected_state=(state if rn_scope == "read" else ""),
                                         expected_creator_state=(creator_state if rn_scope == "creator" else ""),
                                         scope=rn_scope,
-                                        note="Rednote API 响应 Cookie 已同步",
+                                        note="Rednote API response Cookie synced",
                                     ):
                                         cookie_refreshed = True
-                                        keepalive_notes.append("Rednote Cookie 已同步")
+                                        keepalive_notes.append("Rednote Cookie synced")
                                     # 若同时存在独立的创作者登录态，顺带保活
                                     if state and creator_state and creator_state != state:
                                         c_ok, c_new, c_changed = await rednote_creator_check_with_state(
@@ -682,10 +682,10 @@ class HealthProbeMixin:
                                             aid, "rednote", c_new, c_changed,
                                             expected_creator_state=creator_state,
                                             scope="creator",
-                                            note="Rednote 创作者 Cookie 已同步",
+                                            note="Rednote creator Cookie synced",
                                         ):
                                             cookie_refreshed = True
-                                            keepalive_notes.append("Rednote 创作者 Cookie 已同步")
+                                            keepalive_notes.append("Rednote creator Cookie synced")
                                 else:
                                     u, err = {}, "logged_out"
                             except RednoteApiError as exc:
@@ -708,10 +708,10 @@ class HealthProbeMixin:
                                     aid, "rednote", c_new, c_changed,
                                     expected_creator_state=creator_state,
                                     scope="creator",
-                                    note="Rednote 创作者 Cookie 已同步",
+                                    note="Rednote creator Cookie synced",
                                 ):
                                     cookie_refreshed = True
-                                    keepalive_notes.append("Rednote 创作者 Cookie 已同步")
+                                    keepalive_notes.append("Rednote creator Cookie synced")
                             elif chk is False and rmode == "api":
                                 u, err = {}, "logged_out"
                         elif rmode == "api":
@@ -727,10 +727,10 @@ class HealthProbeMixin:
                             aid, "rednote", identity, state,
                             expected_creator_state=creator_state,
                             scope="read",
-                            note="Rednote 浏览器登录态已同步",
+                            note="Rednote browser login state synced",
                         ):
                             cookie_refreshed = True
-                            keepalive_notes.append("Rednote 浏览器登录态已同步")
+                            keepalive_notes.append("Rednote browser login state synced")
 
                 elif platform == "instagram":
                     imode = str(getattr(
@@ -754,12 +754,12 @@ class HealthProbeMixin:
                                 aid, "instagram", ig_new, ig_changed,
                                 expected_state=state,
                                 scope="read",
-                                note="Instagram API 会话凭据/Cookie 已同步",
+                                note="Instagram API session credentials/Cookie synced",
                             ):
                                 cookie_refreshed = True
-                                keepalive_notes.append("Instagram 会话已同步")
+                                keepalive_notes.append("Instagram session synced")
                     elif imode == "api" and not state:
-                        u, err = {}, "logged_out:缺少 Instagram 登录态"
+                        u, err = {}, "logged_out:Missing Instagram login session"
                     err_category = classify_platform_error(err)[0] if err else RiskCategory.BUSINESS
                     hard_block = err_category in {RiskCategory.AUTH, RiskCategory.RISK}
                     if imode == "browser" or (not u and imode == "hybrid" and not hard_block):
@@ -770,10 +770,10 @@ class HealthProbeMixin:
                             aid, "instagram", identity, state,
                             expected_creator_state=creator_state,
                             scope="read",
-                            note="Instagram 浏览器登录态已同步",
+                            note="Instagram browser login state synced",
                         ):
                             cookie_refreshed = True
-                            keepalive_notes.append("Instagram 浏览器登录态已同步")
+                            keepalive_notes.append("Instagram browser login state synced")
 
                 elif platform == "twitter":
                     tmode = str(getattr(
@@ -796,12 +796,12 @@ class HealthProbeMixin:
                                 expected_state=state,
                                 scope="read",
                                 sync_cookie_str=True,
-                                note="X (Twitter) API Cookie/ct0 已同步",
+                                note="X (Twitter) API Cookie/ct0 synced",
                             ):
                                 cookie_refreshed = True
-                                keepalive_notes.append("X Cookie/ct0 已同步")
+                                keepalive_notes.append("X Cookie/ct0 synced")
                     elif tmode == "api" and not state:
-                        u, err = {}, "logged_out:缺少 X (Twitter) 登录态"
+                        u, err = {}, "logged_out:Missing X (Twitter) login session"
                     auth_failed = classify_platform_error(err)[0] == RiskCategory.AUTH
                     if tmode == "browser" or (not u and tmode == "hybrid" and not auth_failed):
                         u, err = await fetch_twitter_self_profile(self.browser, identity)
@@ -812,10 +812,10 @@ class HealthProbeMixin:
                             expected_creator_state=creator_state,
                             scope="read",
                             sync_cookie_str=True,
-                            note="X (Twitter) 浏览器登录态已同步",
+                            note="X (Twitter) browser login state synced",
                         ):
                             cookie_refreshed = True
-                            keepalive_notes.append("X 浏览器登录态已同步")
+                            keepalive_notes.append("X browser login state synced")
 
                 elif platform == "facebook":
                     fmode = str(getattr(
@@ -838,12 +838,12 @@ class HealthProbeMixin:
                                 expected_state=state,
                                 scope="read",
                                 sync_cookie_str=True,
-                                note="Facebook Cookie 会话已同步",
+                                note="Facebook Cookie session synced",
                             ):
                                 cookie_refreshed = True
-                                keepalive_notes.append("Facebook Cookie 已同步")
+                                keepalive_notes.append("Facebook Cookie synced")
                     elif fmode == "api" and not state:
-                        u, err = {}, "logged_out:缺少 Facebook 登录态"
+                        u, err = {}, "logged_out:Missing Facebook login session"
                     auth_failed = classify_platform_error(err)[0] == RiskCategory.AUTH
                     if fmode == "browser" or (not u and fmode == "hybrid" and not auth_failed):
                         u, err = await fetch_facebook_self_profile(self.browser, identity)
@@ -854,10 +854,10 @@ class HealthProbeMixin:
                             expected_creator_state=creator_state,
                             scope="read",
                             sync_cookie_str=True,
-                            note="Facebook 浏览器登录态已同步",
+                            note="Facebook browser login state synced",
                         ):
                             cookie_refreshed = True
-                            keepalive_notes.append("Facebook 浏览器登录态已同步")
+                            keepalive_notes.append("Facebook browser login state synced")
 
                 elif platform == "youtube":
                     ymode = str(getattr(
@@ -875,7 +875,7 @@ class HealthProbeMixin:
                         async with ycli.session_scope():
                             u, err = await ycli.fetch_self_profile()
                     elif ymode == "api" and not state:
-                        u, err = {}, "logged_out:缺少 YouTube 登录态"
+                        u, err = {}, "logged_out:Missing YouTube login session"
                     hard_block = str(err or "").startswith(("verification_required:", "rate_limit:"))
                     if ymode == "browser" or (not u and ymode == "hybrid" and not hard_block):
                         u, err = await fetch_youtube_self_profile(self.browser, identity)
@@ -886,10 +886,10 @@ class HealthProbeMixin:
                             expected_creator_state=creator_state,
                             scope="read",
                             sync_cookie_str=True,
-                            note="YouTube 浏览器登录态已同步",
+                            note="YouTube browser login state synced",
                         ):
                             cookie_refreshed = True
-                            keepalive_notes.append("YouTube 浏览器登录态已同步")
+                            keepalive_notes.append("YouTube browser login state synced")
 
                 else:
                     u, err = await fetch_self_profile(self.browser, identity)
@@ -904,7 +904,7 @@ class HealthProbeMixin:
                 if u:
                     self.risk.record_success(aid, OperationKind.READ_LIGHT)
                 elif err:
-                    log.warning("账号 %s(%s) 体检/保活失败: %s", aid, platform, err)
+                    log.warning("Health check/keep-alive failed for account %s(%s): %s", aid, platform, err)
                     self.risk.record_failure(aid, OperationKind.READ_LIGHT, err)
         except _AccountCheckBusy:
             return {"ok": False, "deferred": True, "reason": "account_busy"}
@@ -953,7 +953,7 @@ class HealthProbeMixin:
                 final_note = (
                     "；".join(keepalive_notes)
                     if keepalive_notes
-                    else ("已同步最新登录态" if cookie_refreshed else "登录态有效")
+                    else ("Synced the latest login state" if cookie_refreshed else "Login state is valid")
                 )
                 account.keepalive_note = final_note[:200]
                 if platform == "youtube":
@@ -1060,10 +1060,10 @@ class HealthProbeMixin:
                 got_profile = True
             elif classify_platform_error(err)[0] == RiskCategory.AUTH:
                 account.status = "invalid"
-                final_note = "登录态已失效，请重新登录"
+                final_note = "Login state has expired. Please log in again"
                 account.keepalive_note = final_note
                 became_invalid = was_active
-                log.warning("账号 %s(%s)登录态失效", aid, account.nickname)
+                log.warning("Login state of account %s(%s) has expired", aid, account.nickname)
             acc_avatar = account.avatar or ""
             acc_nickname = account.nickname or ""
             session.add(account)
@@ -1085,7 +1085,7 @@ class HealthProbeMixin:
                 pass
         woken = self._wake_deferred_tasks(aid) if recovered else 0
         if recovered:
-            log.info("账号 %s 风险恢复完成，已唤醒 %s 条任务", aid, woken)
+            log.info("Risk recovery for account %s completed; %s tasks resumed", aid, woken)
         return {
             "ok": got_profile,
             "recovered": recovered,
@@ -1125,9 +1125,9 @@ class HealthProbeMixin:
         with get_session() as session:
             account = session.get(DouyinAccount, account_id)
             if not account:
-                return {"ok": False, "error": "账号不存在"}
+                return {"ok": False, "error": "Account does not exist"}
             if not (account.storage_state or account.creator_storage_state):
-                return {"ok": False, "error": "该账号缺少持久化登录态，请先扫码登录"}
+                return {"ok": False, "error": "This account lacks a persisted login state; please scan the QR code to log in first"}
             probe = self._account_probe_tuple(account)
         result = await self._probe_account_health(
             probe,
@@ -1308,7 +1308,7 @@ class HealthProbeMixin:
                             proxy=proxy,
                             environment=douyin_client_environment(identity))
                         if not items and self.cfg.engine.douyin_read_mode == "hybrid":
-                            log.debug("抖音作品健康检查 API 空响应(%s)，账号#%s 回退浏览器", err, aid)
+                            log.debug("Douyin post health-check API returned empty response (%s); account #%s falling back to browser", err, aid)
                             items, err = await fetch_account_works(
                                 self.browser, identity, platform, uid,
                                 block_media=bool(self.cfg.engine.block_media_resources))
@@ -1364,7 +1364,7 @@ class HealthProbeMixin:
                 continue
             except Exception as e:
                 self.risk.record_failure(aid, OperationKind.READ_HEAVY, e)
-                log.warning("作品健康:账号 %s 抓取失败 %s", aid, e)
+                log.warning("Work health: account %s scraping failed %s", aid, e)
                 continue
             if platform == "tiktok" and tk_author_stats.get("has_stats"):
                 try:
@@ -1381,17 +1381,17 @@ class HealthProbeMixin:
                             s.add(acc_row)
                             s.commit()
                 except Exception as e:
-                    log.debug("作品健康:TikTok 账号 %s 作者统计回写失败 %s", aid, e)
+                    log.debug("Work health: TikTok account %s failed to write back author stats %s", aid, e)
             if not items:
                 continue
             self._stamp_active(aid)
             try:
                 await self._eval_work_health(aid, platform, items)
             except Exception as e:
-                log.warning("作品健康:账号 %s 评估失败 %s", aid, e)
+                log.warning("Work health: account %s evaluation failed %s", aid, e)
 
     # 视为「异常/受限」的状态关键词(命中即告警)
-    _BAD_STATUS = ("违规", "删除", "下架", "不适宜", "限流", "私密", "仅自己", "审核不")
+    _BAD_STATUS = ("Violation", "Delete", "Delist", "Not suitable", "Rate limited", "Private", "Only me", "Rejected")
 
     async def _eval_work_health(self, account_id, platform, items):
         """upsert 本账号作品 + 判定 0播/违规告警 + 写数据快照。"""
@@ -1423,15 +1423,15 @@ class HealthProbeMixin:
                 title = (rec.desc or rec.item_id or "")[:20]
                 st = rec.status or ""
                 if st and any(k in st for k in self._BAD_STATUS) and rec.status_alerted != st:
-                    alerts.append(("⚠️ 视频号/作品状态异常" if platform == "shipinhao"
-                                   else "⚠️ 作品状态异常",
+                    alerts.append(("⚠️ Channels/abnormal post status" if platform == "shipinhao"
+                                   else "⚠️ Abnormal post status",
                                    f"{nick}:「{title}」当前状态「{st}」"))
                     rec.status_alerted = st
                 if play_reliable and ct:
                     age_h = (time.time() - ct) / 3600
                     if (age_h >= zero_hours and (rec.play_count or 0) == 0
                             and not rec.zero_play_alerted):
-                        alerts.append(("⚠️ 作品持续0播",
+                        alerts.append(("⚠️ Posts continuously getting 0 views",
                                        f"{nick}:「{title}」发布 {age_h:.0f} 小时仍 0 播放,疑似限流"))
                         rec.zero_play_alerted = True
                 s.add(rec)
@@ -1453,7 +1453,7 @@ class HealthProbeMixin:
                 for title, body in alerts:
                     if channels:
                         await notify_all(channels, title, body)
-                    log.info("作品健康告警: %s | %s", title, body)
+                    log.info("Work health alert: %s | %s", title, body)
             except Exception:
                 pass
 

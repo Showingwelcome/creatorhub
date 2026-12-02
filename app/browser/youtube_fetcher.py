@@ -80,7 +80,7 @@ async def _check_page_auth_block(page) -> str:
     if "accounts.google.com/signin/challenge" in cur_url or "accounts.google.com/v3/signin/challenge" in cur_url:
         return f"verification_required:Google 账号触发安全校验({page.url})"
     if "accounts.google.com" in cur_url:
-        return "logged_out:YouTube 跳转到 Google 登录页，登录态已失效"
+        return "logged_out:YouTube redirected to Google login page, login session has expired"
     return ""
 
 
@@ -157,13 +157,13 @@ async def fetch_youtube_self_profile(
             for ssel in SIGNIN_BUTTON_SELECTORS:
                 try:
                     if await page.locator(ssel).count() > 0:
-                        return None, "logged_out:YouTube 首页显示未登录状态，请重新登录"
+                        return None, "logged_out:YouTube homepage shows a logged-out state, please log in again"
                 except Exception:
                     pass
             await human_wait(page, 800)
 
         if not logged:
-            return None, "logged_out:未检测到 YouTube 已登录头像按钮(#avatar-btn)"
+            return None, "logged_out:YouTube logged-in avatar button (#avatar-btn) not detected"
 
         profile: Dict[str, Any] = {}
         # 1) 点击头像打开菜单读取 #account-name / #channel-handle / #channel-container a / #avatar img
@@ -261,7 +261,7 @@ async def fetch_youtube_self_profile(
                 pass
 
         if not (profile.get("nickname") or profile.get("unique_id") or profile.get("uid")):
-            return None, "profile_incomplete:已登录但暂未读取到 YouTube 频道资料"
+            return None, "profile_incomplete:Logged in but YouTube channel profile not yet read"
         return parse_youtube_user(profile), ""
 
 
@@ -590,7 +590,7 @@ async def fetch_youtube_video_detail(
     """在账号隔离浏览器中打开视频页并提取完整 `ytInitialData` + `ytInitialPlayerResponse`。"""
     ref = resolve_youtube_video_ref(raw_url, allow_bare_id=True)
     if ref is None:
-        return None, "invalid_video_ref:请输入有效的 YouTube 视频链接或 ID"
+        return None, "invalid_video_ref:Please enter a valid YouTube video link or ID"
 
     async with open_youtube_page(mgr, identity, headed=False, block_media=block_media) as page:
         await page.goto(ref.watch_url, wait_until="domcontentloaded", timeout=40000)
@@ -621,7 +621,7 @@ async def fetch_youtube_comments(
     """在账号隔离浏览器中滚动加载并拦截 `/youtubei/v1/next` 提取视频评论列表。"""
     ref = resolve_youtube_video_ref(raw_url, allow_bare_id=True)
     if ref is None:
-        return [], "invalid_video_ref:请输入有效的 YouTube 视频链接或 ID"
+        return [], "invalid_video_ref:Please enter a valid YouTube video link or ID"
 
     collected: Dict[str, Dict[str, Any]] = {}
 
@@ -739,7 +739,7 @@ async def fetch_youtube_subscriptions(
                 for ssel in SIGNIN_BUTTON_SELECTORS:
                     try:
                         if await page.locator(ssel).count() > 0:
-                            return [], "logged_out:YouTube 订阅列表页显示未登录，请重新登录"
+                            return [], "logged_out:YouTube subscriptions page shows logged-out state, please log in again"
                     except Exception:
                         pass
 

@@ -100,7 +100,7 @@ def render_transcript_srt(rec: ContentTranscript) -> str:
 
 def render_transcript_markdown(rec: ContentTranscript) -> str:
     """生成结构清晰、对人类阅读与本地 Codex / Claude Code / Obsidian 友好的标准 Markdown。"""
-    pf_label = PLATFORM_LABELS.get(rec.platform, rec.platform or "通用")
+    pf_label = PLATFORM_LABELS.get(rec.platform, rec.platform or "General")
     preset = find_analysis_preset(rec.analysis_preset)
     structured: dict[str, Any] = _parse_json_safe(rec.structured_json, {})
     segments: list[dict[str, Any]] = expand_coarse_segments(
@@ -109,12 +109,12 @@ def render_transcript_markdown(rec: ContentTranscript) -> str:
     )
 
     extract_label = {
-        "subtitle_native": "原生字幕直读（0成本）",
+        "subtitle_native": "Direct native subtitle reading (zero cost)",
         "asr_api": f"语音转写 API ({rec.asr_model or 'ASR'})",
         "multimodal_llm": f"多模态直出 ({rec.llm_model or 'LLM'})",
-        "ocr_vlm": "多模态视觉画面提取 (OCR/VLM)",
-        "metadata_only": "作品原描述文本",
-    }.get(rec.extract_source, rec.extract_source or "自动提取")
+        "ocr_vlm": "Multimodal visual frame extraction (OCR/VLM)",
+        "metadata_only": "Original work description text",
+    }.get(rec.extract_source, rec.extract_source or "Auto-extract")
 
     heading = (rec.title or "").splitlines()[0].strip()[:80] if rec.title else f"{pf_label}作品文案拆解 #{rec.id}"
     lines = [
@@ -136,10 +136,10 @@ def render_transcript_markdown(rec: ContentTranscript) -> str:
         lines.append(f"- **提取时间**：{ts}")
 
     if rec.title and len(rec.title.strip()) > 0:
-        lines.extend(["", "## 原作品标题 / 描述", "", rec.title.strip()])
+        lines.extend(["", "## Original Work Title / Description", "", rec.title.strip()])
 
     if rec.polished_text.strip():
-        lines.extend(["", "## 精校文案", "", rec.polished_text.strip()])
+        lines.extend(["", "## Proofread Copy", "", rec.polished_text.strip()])
 
     # 结构化 AI 拆解
     has_structured = any(
@@ -155,24 +155,24 @@ def render_transcript_markdown(rec: ContentTranscript) -> str:
             kws = " · ".join(f"`{k}`" for k in structured["keywords"])
             lines.extend(["", f"**关键词**：{kws}"])
         if structured.get("hook"):
-            lines.extend(["", "### 黄金前 3 秒钩子 (Hook)", "", str(structured["hook"])])
+            lines.extend(["", "### Golden First 3-Second Hook (Hook)", "", str(structured["hook"])])
         if structured.get("pain_points"):
-            lines.extend(["", "### 核心痛点与价值点", ""])
+            lines.extend(["", "### Core Pain Points and Value Points", ""])
             for pt in structured["pain_points"]:
                 lines.append(f"- {pt}")
         for sec in structured.get("sections") or []:
             if isinstance(sec, dict) and (sec.get("title") or sec.get("content")):
-                lines.extend(["", f"### {sec.get('title') or '分析要点'}", "", str(sec.get("content") or "")])
+                lines.extend(["", f"### {sec.get('title') or 'Analysis key points'}", "", str(sec.get("content") or "")])
         if structured.get("comment_insights"):
-            lines.extend(["", "### 评论区关注点洞察", "", str(structured["comment_insights"])])
+            lines.extend(["", "### Comment Section Concern Insights", "", str(structured["comment_insights"])])
 
         sb = structured.get("storyboard") or []
         if sb:
             lines.extend([
                 "",
-                "### 分镜逐字脚本表",
+                "### Shot-by-Shot Verbatim Script Table",
                 "",
-                "| 时间段 | 画面 / 花字要点 | 口播台词 | 剪辑与节奏建议 |",
+                "| Time Segment | Visual / On-screen Text Points | Voiceover Script | Editing & Pacing Tips |",
                 "| --- | --- | --- | --- |",
             ])
             for row in sb:
@@ -186,7 +186,7 @@ def render_transcript_markdown(rec: ContentTranscript) -> str:
 
         rw = structured.get("rewrite") if isinstance(structured.get("rewrite"), dict) else {}
         if rw.get("title") or rw.get("body"):
-            lines.extend(["", "### 跨平台二创改写方案", ""])
+            lines.extend(["", "### Cross-Platform Derivative Rewrite Plan", ""])
             if rw.get("title"):
                 lines.append(f"**推荐标题**：{rw['title']}")
                 lines.append("")
@@ -194,31 +194,31 @@ def render_transcript_markdown(rec: ContentTranscript) -> str:
                 lines.append(str(rw["body"]))
                 lines.append("")
             if rw.get("topics"):
-                lines.append("**推荐话题**：" + " ".join(f"#{t}" for t in rw["topics"]))
+                lines.append("**Suggested topics**:" + " ".join(f"#{t}" for t in rw["topics"]))
 
     if rec.visual_ocr_text.strip():
-        lines.extend(["", "## 画面文字提取 (OCR / 图集)", "", rec.visual_ocr_text.strip()])
+        lines.extend(["", "## On-Screen Text Extraction (OCR / Image Gallery)", "", rec.visual_ocr_text.strip()])
 
     if segments:
-        lines.extend(["", "## 时间戳逐字稿", ""])
+        lines.extend(["", "## Timestamped Transcript", ""])
         for seg in segments:
             txt = str(seg.get("text") or "").strip()
             if txt:
                 st = float(seg.get("start") or 0.0)
                 lines.append(f"- `[{format_short_time(st)}]` {txt}")
     elif rec.raw_transcript.strip():
-        lines.extend(["", "## 原始逐字稿", "", rec.raw_transcript.strip()])
+        lines.extend(["", "## Original Transcript", "", rec.raw_transcript.strip()])
 
     lines.append("")
     return "\n".join(lines)
 
 
 def render_transcript_txt(rec: ContentTranscript) -> str:
-    pf_label = PLATFORM_LABELS.get(rec.platform, rec.platform or "通用")
+    pf_label = PLATFORM_LABELS.get(rec.platform, rec.platform or "General")
     structured: dict[str, Any] = _parse_json_safe(rec.structured_json, {})
     parts: list[str] = []
     if rec.title.strip():
-        parts.append(f"【原作品标题/描述】（{pf_label} · {rec.author_name or '未知作者'}）\n{rec.title.strip()}")
+        parts.append(f"【原作品标题/描述】（{pf_label} · {rec.author_name or 'Unknown author'}）\n{rec.title.strip()}")
     if rec.polished_text.strip():
         parts.append(f"【精校文案】\n{rec.polished_text.strip()}")
     rw = structured.get("rewrite") if isinstance(structured.get("rewrite"), dict) else {}
@@ -229,7 +229,7 @@ def render_transcript_txt(rec: ContentTranscript) -> str:
         if rw.get("body"):
             rw_lines.append(str(rw["body"]))
         if rw.get("topics"):
-            rw_lines.append("话题：" + " ".join(f"#{t}" for t in rw["topics"]))
+            rw_lines.append("Topic: " + " ".join(f"#{t}" for t in rw["topics"]))
         parts.append("【二创改写】\n" + "\n".join(rw_lines))
     if structured.get("summary"):
         parts.append(f"【核心摘要】\n{structured['summary']}")
@@ -309,30 +309,30 @@ def build_transcripts_workbook(rows: Sequence[ContentTranscript]) -> bytes:
     wb = Workbook()
     _configure_workbook(wb)
     ws = wb.active
-    ws.title = "文案提取总表"
+    ws.title = "Copy extraction master list"
     ws.views.sheetView[0].showGridLines = True
     ws.freeze_panes = "A2"
 
     headers = [
-        "记录ID",
-        "平台",
-        "来源类型",
-        "作者/来源",
-        "作品ID",
-        "载体",
-        "时长(秒)",
-        "提取方式",
-        "分析预设",
-        "原作品标题/描述",
-        "精校文案 / 主正文",
-        "二创标题建议",
-        "推荐话题",
-        "核心摘要与爆款钩子",
-        "原始口播逐字稿",
-        "画面OCR文字",
-        "本地媒体路径",
+        "Record ID",
+        "Platform",
+        "Source type",
+        "Author/Source",
+        "Work ID",
+        "Carrier",
+        "Duration (seconds)",
+        "Extraction method",
+        "Analysis presets",
+        "Original work title/description",
+        "Polished copy / main body",
+        "Derivative work title suggestions",
+        "Recommended topics",
+        "Core summary and viral hook",
+        "Original voiceover transcript",
+        "On-screen OCR text",
+        "Local media path",
         "Sidecar Markdown",
-        "完成时间",
+        "Completion time",
     ]
     header_fill = PatternFill("solid", fgColor="17324D")
     header_font = Font(name="Microsoft YaHei", color="FFFFFF", bold=True, size=10)
@@ -355,18 +355,18 @@ def build_transcripts_workbook(rows: Sequence[ContentTranscript]) -> bytes:
     ws.row_dimensions[1].height = 28
 
     source_labels = {
-        "monitor": "主页作品监控",
-        "collection": "关键词采集",
-        "share": "链接下载",
-        "own": "自有作品",
-        "local": "本地上传",
+        "monitor": "Profile post monitoring",
+        "collection": "Keyword collection",
+        "share": "Link download",
+        "own": "Own works",
+        "local": "Local upload",
     }
     extract_labels = {
-        "subtitle_native": "原生字幕(0成本)",
-        "asr_api": "ASR语音转写",
-        "multimodal_llm": "多模态音频",
-        "ocr_vlm": "视觉OCR提取",
-        "metadata_only": "原描述文本",
+        "subtitle_native": "Native subtitles (zero cost)",
+        "asr_api": "ASR speech transcription",
+        "multimodal_llm": "Multimodal audio",
+        "ocr_vlm": "Visual OCR extraction",
+        "metadata_only": "Original description text",
     }
 
     for r_idx, rec in enumerate(rows, start=2):
@@ -378,7 +378,7 @@ def build_transcripts_workbook(rows: Sequence[ContentTranscript]) -> bytes:
         if structured.get("hook"):
             summary_bits.append(f"【钩子】{structured['hook']}")
         if structured.get("pain_points"):
-            summary_bits.append("【要点】" + "；".join(str(x) for x in structured["pain_points"][:5]))
+            summary_bits.append("[Key Points]" + "；".join(str(x) for x in structured["pain_points"][:5]))
 
         topics_str = ", ".join(str(t) for t in (rw.get("topics") or []))
         preset_obj = find_analysis_preset(rec.analysis_preset)

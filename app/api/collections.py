@@ -41,15 +41,15 @@ def _resolve_collection_account_id(
     ):
         raise HTTPException(
             400,
-            "该账号角色设为「发布主号 (publish)」，已物理禁止执行外部关键词采集以免连坐主号；请改用「仅采集号 (crawler)」或「混合号 (hybrid)」",
+            "This account's role is set to \"Publish main account (publish)\"; external keyword collection is hard-blocked to avoid implicating the main account; please use \"Crawler only (crawler)\" or \"Hybrid (hybrid)\" instead",
         )
     if _collection_requires_account(platform, source_type):
         if (not account or account.platform != platform
                 or account.status != "active" or not account.storage_state):
-            raise HTTPException(400, "所选账号不存在、登录态失效或与平台不匹配")
+            raise HTTPException(400, "The selected account does not exist, its login session has expired, or it does not match the platform")
         return account.id
     if account is not None and account.platform != platform:
-        raise HTTPException(400, "所选账号与当前采集平台不匹配")
+        raise HTTPException(400, "The selected account does not match the current collection platform")
     if account is not None and account.status == "active" and account.storage_state:
         return account.id
     return 0
@@ -95,13 +95,13 @@ async def update_keyword_collection(job_id: int, body: collections_service.Keywo
     with get_session() as session:
         job = session.get(KeywordCollectionJob, job_id)
         if not job:
-            raise HTTPException(404, "采集任务不存在")
+            raise HTTPException(404, "Collection task does not exist")
         if str(job.source_type or "keyword") != "keyword":
-            raise HTTPException(400, "历史非关键词采集任务已下线，无法继续编辑或续跑；请新建关键词采集任务或前往「主页作品监控」")
+            raise HTTPException(400, "Legacy non-keyword collection tasks have been retired and cannot be edited or resumed. Please create a new Keyword Collection task or go to \"Profile Works Monitoring\"")
         if platform != job.platform:
-            raise HTTPException(400, "采集任务创建后不能变更平台")
+            raise HTTPException(400, "Platform cannot be changed after a collection task is created")
         if job.status in {"pending", "running"}:
-            raise HTTPException(409, "等待或执行中的任务请先取消，再编辑配置")
+            raise HTTPException(409, "Please cancel pending or running tasks before editing the configuration")
         account_id = _resolve_collection_account_id(
             session,
             platform=platform,
@@ -120,7 +120,7 @@ async def update_keyword_collection(job_id: int, body: collections_service.Keywo
         job.video_quality = quality
         job.download_dir = download_dir
         job.current_keyword = ""
-        job.current_step = "配置已更新，可点击续跑"
+        job.current_step = "Configuration updated; you can click Resume"
         job.processed_keyword_count = 0
         job.current_item_index = 0
         job.current_item_total = 0
@@ -151,7 +151,7 @@ async def get_keyword_collection(job_id: int):
     with get_session() as session:
         job = session.get(KeywordCollectionJob, job_id)
         if not job:
-            raise HTTPException(404, "采集任务不存在")
+            raise HTTPException(404, "Collection task does not exist")
         return collections_service._collection_job_dict(job)
 
 
@@ -163,7 +163,7 @@ async def list_keyword_collection_contents(job_id: int, keyword: str = "",
     page_size = max(1, min(page_size, 100))
     with get_session() as session:
         if not session.get(KeywordCollectionJob, job_id):
-            raise HTTPException(404, "采集任务不存在")
+            raise HTTPException(404, "Collection task does not exist")
         filters = [KeywordCollectionContent.job_id == job_id]
         if keyword:
             filters.append(KeywordCollectionContent.keyword == keyword)
@@ -197,7 +197,7 @@ def _get_collection_content(session, job_id: int,
                             content_id: int) -> KeywordCollectionContent:
     row = session.get(KeywordCollectionContent, content_id)
     if not row or row.job_id != job_id:
-        raise HTTPException(404, "采集作品不存在")
+        raise HTTPException(404, "Collected work does not exist")
     return row
 
 
@@ -218,7 +218,7 @@ async def keyword_collection_content_cover(job_id: int, content_id: int):
         return thumb_cache.file_thumb_response(local_cover)
     if raw_cover:
         return await thumb_cache.serve_cached_thumb(raw_cover, platform=platform)
-    raise HTTPException(404, "封面不存在")
+    raise HTTPException(404, "Cover not found")
 
 
 @router.get("/api/collections/{job_id}/contents/{content_id}/media")
@@ -293,7 +293,7 @@ async def keyword_collection_local_media(job_id: int, content_id: int,
         row = _get_collection_content(session, job_id, content_id)
         paths = collections_service._collection_local_media_paths(row)
     if media_index < 0 or media_index >= len(paths):
-        raise HTTPException(404, "本地媒体不存在")
+        raise HTTPException(404, "Local media does not exist")
     path = paths[media_index]
     return FileResponse(
         path,
@@ -312,11 +312,11 @@ async def reveal_keyword_collection_content(job_id: int, content_id: int,
         row = _get_collection_content(session, job_id, content_id)
         path = collections_service._collection_local_path(row)
     if not path:
-        raise HTTPException(404, "本地文件不存在")
+        raise HTTPException(404, "Local file does not exist")
     try:
         await asyncio.to_thread(contents_service._reveal_in_file_manager, path)
     except OSError as exc:
-        raise HTTPException(500, f"打开文件夹失败：{exc}") from exc
+        raise HTTPException(500, f"Failed to open folder: {exc}") from exc
     return {"ok": True}
 
 
@@ -330,11 +330,11 @@ async def open_keyword_collection_content(job_id: int, content_id: int,
         media_paths = collections_service._collection_local_media_paths(row)
         path = media_paths[0] if media_paths else collections_service._collection_local_path(row)
     if not path:
-        raise HTTPException(404, "本地文件不存在")
+        raise HTTPException(404, "Local file does not exist")
     try:
         await asyncio.to_thread(contents_service._open_local_path, path)
     except OSError as exc:
-        raise HTTPException(500, f"打开文件失败：{exc}") from exc
+        raise HTTPException(500, f"Failed to open file: {exc}") from exc
     return {"ok": True}
 
 
@@ -346,7 +346,7 @@ class CollectionContentBatchDownloadIn(BaseModel):
 async def download_keyword_collection_content(job_id: int, content_id: int):
     """手动单条补下关键词采集作品的媒体文件。"""
     if not app_runtime.engine or not getattr(app_runtime.engine, "keyword_collector", None):
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     with get_session() as session:
         _get_collection_content(session, job_id, content_id)
     return await app_runtime.engine.keyword_collector.download_collection_content(job_id, content_id)
@@ -356,15 +356,15 @@ async def download_keyword_collection_content(job_id: int, content_id: int):
 async def batch_download_keyword_collection_contents(job_id: int, body: CollectionContentBatchDownloadIn):
     """将关键词采集结果中的多条作品投入后台异步补下载队列。"""
     if not app_runtime.engine or not getattr(app_runtime.engine, "keyword_collector", None):
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     content_ids = list(dict.fromkeys(int(i) for i in body.ids if int(i) > 0))
     if not content_ids:
-        raise HTTPException(400, "请先选择要下载的作品")
+        raise HTTPException(400, "Please select the works to download first")
     if len(content_ids) > 200:
-        raise HTTPException(400, "单次批量下载最多支持 200 条作品")
+        raise HTTPException(400, "Batch download supports up to 200 works at a time")
     with get_session() as session:
         if not session.get(KeywordCollectionJob, job_id):
-            raise HTTPException(404, "采集任务不存在")
+            raise HTTPException(404, "Collection task does not exist")
     return app_runtime.engine.keyword_collector.enqueue_batch_collection_downloads(job_id, content_ids)
 
 
@@ -410,17 +410,17 @@ async def cancel_keyword_collection(job_id: int):
     with get_session() as session:
         job = session.get(KeywordCollectionJob, job_id)
         if not job:
-            raise HTTPException(404, "采集任务不存在")
+            raise HTTPException(404, "Collection task does not exist")
         if job.status in {"done", "partial", "failed", "canceled"}:
             return collections_service._collection_job_dict(job)
         already_requested = bool(job.cancel_requested)
         job.cancel_requested = True
         if job.status == "pending" or (app_runtime.engine is None and already_requested):
             job.status = "canceled"
-            job.current_step = "已取消"
+            job.current_step = "Cancelled"
             job.finished_at = datetime.utcnow()
         else:
-            job.current_step = "正在安全停止"
+            job.current_step = "Stopping safely"
             should_abort_worker = True
         session.add(job); session.commit(); session.refresh(job)
         payload = collections_service._collection_job_dict(job)
@@ -443,14 +443,14 @@ async def retry_keyword_collection(job_id: int):
     with get_session() as session:
         job = session.get(KeywordCollectionJob, job_id)
         if not job:
-            raise HTTPException(404, "采集任务不存在")
+            raise HTTPException(404, "Collection task does not exist")
         if str(job.source_type or "keyword") != "keyword":
-            raise HTTPException(400, "历史非关键词采集任务已下线，无法续跑；请新建关键词采集任务或前往「主页作品监控」")
+            raise HTTPException(400, "Legacy non-keyword collection tasks have been retired and cannot be resumed. Please create a new Keyword Collection task or go to \"Profile Works Monitoring\"")
         if job.status in {"pending", "running"}:
-            raise HTTPException(409, "任务仍在等待或执行中")
+            raise HTTPException(409, "Task is still waiting or running")
         job.status = "pending"
         job.current_keyword = ""
-        job.current_step = "等待继续"
+        job.current_step = "Waiting to continue"
         job.processed_keyword_count = 0
         job.current_item_index = 0
         job.current_item_total = 0
@@ -482,7 +482,7 @@ async def delete_keyword_collection(job_id: int):
         if not job:
             return {"ok": True, "deleted": 0}
         if job.status == "running":
-            raise HTTPException(409, "请先取消正在执行的任务")
+            raise HTTPException(409, "Please cancel the running task first")
         for row in session.exec(
                 select(KeywordCollectionComment)
                 .where(KeywordCollectionComment.job_id == job_id)).all():
@@ -543,15 +543,15 @@ def export_keyword_collection(job_id: int, content_id: int | None = None,
             KeywordCollectionComment.aweme_id,
             KeywordCollectionComment.create_time.desc(),
             KeywordCollectionComment.id.desc())).all()
-        filters = [("评论范围", "当前作品" if content_id is not None else "全部作品")]
+        filters = [("Comment scope", "Current post" if content_id is not None else "All works")]
         if (q or "").strip():
-            filters.append(("评论关键词", (q or "").strip()))
+            filters.append(("Comment keywords", (q or "").strip()))
         if (ip_label or "").strip():
-            filters.append(("地区", (ip_label or "").strip()))
+            filters.append(("Region", (ip_label or "").strip()))
         if (user_sec_uid or "").strip():
-            filters.append(("用户 sec_uid", (user_sec_uid or "").strip()))
+            filters.append(("User sec_uid", (user_sec_uid or "").strip()))
         if dedupe_users:
-            filters.append(("用户去重", "按 sec_uid 保留最新评论"))
+            filters.append(("User deduplication", "Keep the latest comments by sec_uid"))
         all_filtered_statement = collections_service._collection_comment_query(
             session, job_id, content_id=content_id, q=q, ip_label=ip_label,
             user_sec_uid=user_sec_uid, dedupe_users=False)[1]

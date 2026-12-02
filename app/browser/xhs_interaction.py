@@ -30,7 +30,7 @@ class XhsVisibleActionGate:
         current = asyncio.current_task()
         if self._owner_task is current:
             if self.active_account != account_key:
-                raise RuntimeError("同一可见操作不可嵌套切换小红书账号")
+                raise RuntimeError("Cannot switch Xiaohongshu accounts within the same visibility operation")
             self._depth += 1
             try:
                 yield
@@ -71,7 +71,7 @@ class XhsInteractionPolicy:
     async def pause(self, low: float, high: float) -> None:
         """Public bounded pause for condition-polling loops."""
         if low < 0 or high < low:
-            raise ValueError("交互停顿范围无效")
+            raise ValueError("Invalid interaction pause range")
         await self._pause(low, high)
 
     async def _after_action(self) -> None:
@@ -103,7 +103,7 @@ class XhsInteractionPolicy:
                     break
                 await self._pause(0.05, 0.12)
             else:
-                raise RuntimeError("小红书页面控件当前不可用")
+                raise RuntimeError("Xiaohongshu page controls are currently unavailable")
 
         target_page = getattr(locator, "page", None)
         bbox_fn = getattr(locator, "bounding_box", None)
@@ -188,7 +188,7 @@ class XhsInteractionPolicy:
         await self._prepare_input(locator)
         target_page = page or getattr(locator, "page", None)
         if target_page is None or not hasattr(target_page, "keyboard"):
-            raise RuntimeError("长文本输入缺少活动页面")
+            raise RuntimeError("Long text input missing active page")
         content = str(text)
         # Type opening prefix with real keydown/keyup events, then insert natural
         # clause chunks with human review pauses rather than 1000 chars in 0ms.
@@ -239,7 +239,7 @@ class XhsInteractionPolicy:
         if self._normalize_verified_text(
                 str(actual), multiline=from_dom) != self._normalize_verified_text(
                 expected, multiline=from_dom):
-            raise RuntimeError("小红书文本输入结果与预期不一致")
+            raise RuntimeError("Xiaohongshu text input result does not match expectation")
 
     async def scroll_step(
         self,

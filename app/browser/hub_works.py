@@ -205,7 +205,7 @@ def _norm_rednote_work(it: dict) -> Optional[dict]:
     perm_code = card.get("permission_code")
     if not perm_msg and perm_code is not None:
         try:
-            perm_msg = "仅自己可见" if int(perm_code) == 1 else ""
+            perm_msg = "Visible to me only" if int(perm_code) == 1 else ""
         except (TypeError, ValueError):
             perm_msg = ""
     base["status"] = perm_msg
@@ -251,15 +251,15 @@ async def fetch_account_works(mgr: BrowserManager, identity, platform: str, uid:
         try:
             prof, perr = await fetch_ks_self_profile(mgr, identity)
             if perr == "logged_out":
-                return [], "logged_out:登录态失效,请重新登录"
+                return [], "logged_out:Session expired, please log in again"
             self3x = str(parse_ks_self_user(prof or {}).get("sec_uid") or "")
             if self3x:
                 uid = self3x
         except Exception as e:
-            _log.warning("快手本人主页 ID 反查失败: %r", e)
+            _log.warning("Kuaishou failed to look up own profile ID: %r", e)
     # 视频号 / B站 / 海外小红书创作中心 / Instagram / Twitter / Facebook / YouTube: 可先按本账号 Cookie 读取自身资料与作品
     if not uid and not open_url and platform not in ("shipinhao", "bilibili", "rednote", "instagram", "twitter", "facebook", "youtube"):
-        return [], "missing_uid:账号缺自身 uid,请先点账号「刷新资料」再同步作品"
+        return [], "missing_uid:Account is missing its own uid, please tap \"Refresh Profile\" on the account before syncing posts"
 
     known: Set[str] = set()
     try:
@@ -309,7 +309,7 @@ async def fetch_account_works(mgr: BrowserManager, identity, platform: str, uid:
             open_url, self_uid = await _self_profile_link(mgr, identity, "rednote")
             uid = uid or self_uid
             if not uid and not open_url:
-                return [], "missing_uid:账号缺自身 uid,请先点账号「刷新资料」再同步作品"
+                return [], "missing_uid:Account is missing its own uid, please tap \"Refresh Profile\" on the account before syncing posts"
             items, _author, err = await fetch_rednote_notes(
                 mgr,
                 identity,
@@ -339,7 +339,7 @@ async def fetch_account_works(mgr: BrowserManager, identity, platform: str, uid:
                 if works or cerr.startswith("logged_out") or cerr == "":
                     return works, ("" if works else (cerr or "empty"))
             if not uid:
-                return [], "missing_uid:账号缺自身 uid,请先点账号「刷新资料」再同步作品"
+                return [], "missing_uid:Account is missing its own uid, please tap \"Refresh Profile\" on the account before syncing posts"
             items, _author, err = await fetch_bili_videos(
                 mgr, identity, uid, known, max_scrolls=max_scrolls
             )
@@ -371,7 +371,7 @@ async def fetch_account_works(mgr: BrowserManager, identity, platform: str, uid:
                         if works or cerr.startswith(("logged_out:", "verification_required:", "rate_limit:")):
                             return works, ("" if works else cerr)
             if not target_ref:
-                return [], "missing_uid:账号缺自身用户名或 uid,请先点账号「刷新资料」再同步作品"
+                return [], "missing_uid:Account is missing its own username or uid, please tap \"Refresh Profile\" on the account before syncing posts"
             items, _author, err = await fetch_ig_posts(
                 mgr, identity, target_ref, known, max_scrolls=max_scrolls
             )
@@ -410,7 +410,7 @@ async def fetch_account_works(mgr: BrowserManager, identity, platform: str, uid:
                     return [], perr
                 target_ref = str(prof.get("unique_id") or prof.get("sec_uid") or prof.get("uid") or "")
             if not target_ref:
-                return [], "missing_uid:账号缺自身 @username 或 uid,请先点账号「刷新资料」再同步作品"
+                return [], "missing_uid:Account is missing its own @username or uid, please tap \"Refresh Profile\" on the account before syncing posts"
             items, _author, err = await fetch_twitter_user_tweets(
                 mgr, identity, target_ref, known, max_scrolls=max_scrolls
             )
@@ -546,7 +546,7 @@ async def fetch_douyin_account_works_api(cookie: str, user_agent: str, uid: str,
     from app.platforms.douyin import DouyinClient
     uid = (uid or "").strip()
     if not uid:
-        return [], "missing_uid:账号缺自身 uid"
+        return [], "missing_uid:Account is missing its own uid"
     if not cookie:
         return [], "no_cookie"
     client = DouyinClient(

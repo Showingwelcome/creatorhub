@@ -10,6 +10,7 @@ from sqlalchemy import func, or_
 from sqlmodel import select
 
 from app import runtime as app_runtime
+from app.display_errors import display_error
 from app.db import get_session
 from app.engine.cadence import row_deadline
 from app.models import ContentRecord, DouyinAccount, MonitorTarget
@@ -87,18 +88,18 @@ def _validate_monitor_strategy(*, max_scrolls: int | None,
                                min_comment_count: int | None,
                                recent_days: int | None) -> None:
     if max_scrolls is not None and not 0 <= max_scrolls <= 100:
-        raise HTTPException(400, "抓取深度须为 0~100；0 表示使用平台默认值")
+        raise HTTPException(400, "Fetch depth must be 0~100; 0 means use the platform default")
     if max_items_per_scan is not None and not 0 <= max_items_per_scan <= 1000:
-        raise HTTPException(400, "每轮作品上限须为 0~1000；0 表示使用平台默认值")
+        raise HTTPException(400, "Max posts per round must be 0–1000; 0 means use the platform default")
     if record_media_filter is not None and record_media_filter not in (
             "all", "video", "images"):
-        raise HTTPException(400, "作品类型筛选须为 all、video 或 images")
+        raise HTTPException(400, "Work type filter must be all, video, or images")
     if min_like_count is not None and not 0 <= min_like_count <= 1_000_000_000:
-        raise HTTPException(400, "最低点赞数须为 0~1000000000")
+        raise HTTPException(400, "Minimum likes must be between 0 and 1000000000")
     if min_comment_count is not None and not 0 <= min_comment_count <= 1_000_000_000:
-        raise HTTPException(400, "最低评论数须为 0~1000000000")
+        raise HTTPException(400, "Minimum comments must be between 0 and 1000000000")
     if recent_days is not None and not 0 <= recent_days <= 3650:
-        raise HTTPException(400, "发布时间范围须为 0~3650 天；0 表示不限")
+        raise HTTPException(400, "Publish time range must be 0~3650 days; 0 means no limit")
 
 
 def _ensure_creator_monitor_available(session, *, platform: str, sec_uid: str,
@@ -116,7 +117,7 @@ def _ensure_creator_monitor_available(session, *, platform: str, sec_uid: str,
     if exclude_id is not None:
         query = query.where(MonitorTarget.id != exclude_id)
     if session.exec(query).first():
-        detail = "该账号已存在此主页的监控" if account_id else "该主页的匿名监控已存在"
+        detail = "This account already has a monitor for this profile" if account_id else "Anonymous monitoring for this page already exists"
         raise HTTPException(409, detail)
 
 
@@ -128,7 +129,7 @@ async def add_monitor(body: TargetIn, request: Request = None):
             return replay
     platform = body.platform if body.platform in ("douyin", "xhs", "rednote", "kuaishou", "shipinhao", "tiktok", "bilibili", "instagram", "twitter", "facebook", "youtube") else "douyin"
     if str(body.target_kind or "creator").strip().lower() != "creator":
-        raise HTTPException(400, "主页作品监控仅支持监控创作者主页；按关键词搜索请使用「关键词采集」")
+        raise HTTPException(400, "Profile post monitoring only supports monitoring creator profiles; use \"Keyword Collection\" for keyword searches")
     sec_uid = xsec_token = ""
     nickname = avatar = ""
     target_input = metadata_service._clean_platform_target_input(body.url_or_secuid, platform)
@@ -139,21 +140,21 @@ async def add_monitor(body: TargetIn, request: Request = None):
             xhs_resolve_user, target_input, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
         )
         if not ref:
-            raise HTTPException(400, "无法解析小红书 user_id,请粘贴完整分享文案、创作者主页链接 / xhslink 短链 / 24 位 user_id")
+            raise HTTPException(400, "Could not parse Xiaohongshu user_id. Paste the full share text, a creator profile link / xhslink short link / 24-character user_id")
         sec_uid, xsec_token = ref.user_id, ref.xsec_token
     elif platform == "rednote":
         ref = await metadata_service._call_resolver(
             resolve_rednote_user, target_input, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
         )
         if not ref:
-            raise HTTPException(400, "无法解析海外小红书 user_id,请粘贴 www.rednote.com/zh/user/profile/... 主页链接或 24 位 user_id")
+            raise HTTPException(400, "Could not parse overseas Xiaohongshu user_id. Paste a www.rednote.com/zh/user/profile/... profile link or a 24-character user_id")
         sec_uid, xsec_token = ref.user_id, ref.xsec_token
     elif platform == "kuaishou":
         sec_uid = await metadata_service._call_resolver(
             resolve_ks_user_id, target_input, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
         )
         if not sec_uid:
-            raise HTTPException(400, "无法解析快手 user_id,请粘贴完整分享文案、创作者主页链接 / v.kuaishou.com 短链 / user_id")
+            raise HTTPException(400, "Could not parse Kuaishou user_id. Paste the full share text, a creator profile link / v.kuaishou.com short link / user_id")
     elif platform == "shipinhao":
         channels_res = await collections_service._resolve_channels_creator_target(target_input)
         sec_uid = channels_res.username
@@ -165,19 +166,19 @@ async def add_monitor(body: TargetIn, request: Request = None):
         )
         sec_uid = profile_id or (video_ref.author_unique_id if video_ref else "")
         if not sec_uid:
-            raise HTTPException(400, "无法解析 TikTok @username，请粘贴完整主页/作品链接、短链或 @username")
+            raise HTTPException(400, "Cannot parse TikTok @username. Paste a full profile/post link, short link, or @username")
     elif platform == "bilibili":
         sec_uid = await metadata_service._call_resolver(
             resolve_bili_mid, target_input, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
         )
         if not sec_uid:
-            raise HTTPException(400, "无法解析哔哩哔哩 UP 主 UID，请粘贴空间链接 space.bilibili.com/<mid>、b23.tv 短链或纯数字 UID")
+            raise HTTPException(400, "Could not parse Bilibili uploader UID. Paste a space link (space.bilibili.com/<mid>), a b23.tv short link, or a numeric UID")
     elif platform == "instagram":
         if looks_like_ig_work(target_input):
-            raise HTTPException(400, "检测到 Instagram 单帖/Reels 链接；主页作品监控请填写创作者 @username 或主页链接（单条作品请用「链接下载」）")
+            raise HTTPException(400, "Detected a single Instagram post/Reels link; for profile post monitoring, enter the creator's @username or profile link (use \"Link Download\" for a single post)")
         sec_uid = resolve_ig_user_target(target_input)
         if not sec_uid:
-            raise HTTPException(400, "无法解析 Instagram 创作者，请粘贴 instagram.com/<username> 主页链接、@username 或数字 UID")
+            raise HTTPException(400, "Cannot parse Instagram creator. Paste an instagram.com/<username> profile link, @username, or numeric UID")
         if not sec_uid.isdigit():
             nickname = f"@{sec_uid}"
     elif platform == "twitter":
@@ -188,10 +189,10 @@ async def add_monitor(body: TargetIn, request: Request = None):
             proxy=eff_proxy,
         )
         if looks_like_twitter_tweet(expanded_tw):
-            raise HTTPException(400, "检测到 X (Twitter) 单条推文链接；主页作品监控请填写创作者 @username 或 x.com/<username> 主页链接（单条作品请用「链接下载」）")
+            raise HTTPException(400, "Detected a single X (Twitter) tweet link; for profile post monitoring, enter the creator's @username or an x.com/<username> profile link (use \"Link Download\" for a single post)")
         sec_uid = resolve_twitter_user_target(expanded_tw)
         if not sec_uid:
-            raise HTTPException(400, "无法解析 X (Twitter) 创作者，请粘贴 x.com/<username> 主页链接、@username 或数字 UID")
+            raise HTTPException(400, "Cannot parse X (Twitter) creator. Paste an x.com/<username> profile link, @username, or numeric UID")
         if not sec_uid.isdigit():
             nickname = f"@{sec_uid}"
     elif platform == "facebook":
@@ -202,18 +203,18 @@ async def add_monitor(body: TargetIn, request: Request = None):
             proxy=eff_proxy,
         )
         if looks_like_facebook_post(expanded_fb):
-            raise HTTPException(400, "检测到 Facebook 单条帖子链接；主页作品监控请填写个人主页、公共主页或群组链接（单条作品请用「链接下载」）")
+            raise HTTPException(400, "Detected a single Facebook post link; for profile post monitoring, enter a personal profile, Page, or group link (use \"Link Download\" for a single post)")
         sec_uid = resolve_facebook_user_target(expanded_fb)
         if not sec_uid:
-            raise HTTPException(400, "无法解析 Facebook 目标，请粘贴个人主页/公共主页/群组链接、用户名或数字 ID")
+            raise HTTPException(400, "Cannot parse Facebook target. Paste a profile/page/group link, username, or numeric ID")
         if not sec_uid.isdigit() and not sec_uid.startswith("http"):
             nickname = sec_uid
     elif platform == "youtube":
         if looks_like_youtube_video(target_input):
-            raise HTTPException(400, "检测到 YouTube 单条视频链接；主页作品监控请填写频道主页链接（/@handle 或 /channel/UC...）（单条视频请用「链接下载」）")
+            raise HTTPException(400, "Detected a single YouTube video link; for channel video monitoring, enter the channel page link (/@handle or /channel/UC...) (use \"Link Download\" for a single video)")
         sec_uid, _yt_ch_url = resolve_youtube_channel_target(target_input)
         if not sec_uid:
-            raise HTTPException(400, "无法解析 YouTube 频道目标，请粘贴 youtube.com/@handle、/channel/UC... 链接或 @handle")
+            raise HTTPException(400, "Cannot parse YouTube channel target. Paste a youtube.com/@handle or /channel/UC... link, or @handle")
         if not sec_uid.startswith("http"):
             nickname = sec_uid
     elif platform == "douyin":
@@ -221,13 +222,13 @@ async def add_monitor(body: TargetIn, request: Request = None):
             resolve_sec_uid, target_input, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
         )
         if not sec_uid:
-            raise HTTPException(400, "无法解析 sec_uid,请粘贴完整分享文案、主页链接 / v.douyin.com 短链 / sec_uid")
+            raise HTTPException(400, "Cannot parse sec_uid. Paste the full share text, profile link, v.douyin.com short link, or sec_uid")
 
     dl = body.download_dir.strip()
     if not 1 <= body.interval_seconds <= 86400:
-        raise HTTPException(400, "监控间隔须为 1~86400 秒")
+        raise HTTPException(400, "Monitor interval must be 1~86400 seconds")
     if body.media_filter not in ("all", "video", "images"):
-        raise HTTPException(400, "媒体筛选须为 all、video 或 images")
+        raise HTTPException(400, "Media filter must be all, video, or images")
     _validate_monitor_strategy(
         max_scrolls=body.max_scrolls,
         max_items_per_scan=body.max_items_per_scan,
@@ -239,14 +240,14 @@ async def add_monitor(body: TargetIn, request: Request = None):
         try:
             Path(dl).expanduser().mkdir(parents=True, exist_ok=True)
         except Exception as e:
-            raise HTTPException(400, f"下载目录不可用: {e}")
+            raise HTTPException(400, f"Download directory unavailable: {e}")
     with get_session() as s:
         def create():
             if platform in {"douyin", "xhs", "rednote", "tiktok", "instagram", "twitter", "facebook", "youtube"}:
                 platform_name = {
-                    "douyin": "抖音",
-                    "xhs": "小红书",
-                    "rednote": "海外小红书",
+                    "douyin": "Douyin",
+                    "xhs": "Xiaohongshu",
+                    "rednote": "Overseas Xiaohongshu",
                     "tiktok": "TikTok",
                     "instagram": "Instagram",
                     "twitter": "Twitter",
@@ -255,20 +256,20 @@ async def add_monitor(body: TargetIn, request: Request = None):
                 }.get(platform, platform)
                 if not body.account_id:
                     raise HTTPException(
-                        400, f"{platform_name}主页作品监控必须选择已登录账号")
+                        400, f"{platform_name} Profile post monitoring requires a logged-in account")
                 monitor_acc = s.get(DouyinAccount, body.account_id)
                 if (not monitor_acc or monitor_acc.platform != platform
                         or monitor_acc.status != "active"):
-                    raise HTTPException(400, f"所选{platform_name}账号不存在或登录态已失效")
+                    raise HTTPException(400, f"Selected {platform_name} Account does not exist or login status has expired")
                 if (platform in {"xhs", "rednote", "tiktok", "instagram", "twitter", "facebook", "youtube"}
                         and not (monitor_acc.storage_state
                                  or monitor_acc.creator_storage_state
                                  or monitor_acc.cookie)):
-                    raise HTTPException(400, f"所选 {platform_name} 账号缺少登录会话，请重新登录")
+                    raise HTTPException(400, f"Selected {platform_name} Account is missing a login session, please log in again")
             elif body.account_id:
                 monitor_acc = s.get(DouyinAccount, body.account_id)
                 if not monitor_acc or monitor_acc.platform != platform:
-                    raise HTTPException(400, "所选账号不存在或与监控平台不匹配")
+                    raise HTTPException(400, "The selected account does not exist or does not match the monitoring platform")
             else:
                 monitor_acc = None
             if (
@@ -282,18 +283,18 @@ async def add_monitor(body: TargetIn, request: Request = None):
             ):
                 raise HTTPException(
                     400,
-                    "该账号角色设为「发布主号 (publish)」，禁止绑定外部竞品主页监控以免高频巡检牵连主号；请改选「仅采集号 (crawler)」或「混合号 (hybrid)」",
+                    "This account's role is set to \"Publish main account (publish)\"; it cannot be bound to external competitor homepage monitoring to avoid implicating the main account through high-frequency checks; please switch to \"Crawler only (crawler)\" or \"Hybrid (hybrid)\"",
                 )
             _ensure_creator_monitor_available(
                 s, platform=platform, sec_uid=sec_uid, account_id=body.account_id)
             q = body.video_quality.strip()
             if q and q not in metadata_service.QUALITY_CHOICES:
-                raise HTTPException(400, f"画质取值无效: {q}")
+                raise HTTPException(400, f"Invalid video quality value: {q}")
             backfill_count = (app_runtime.cfg.engine.monitor_initial_backfill_count
                               if body.initial_backfill_count is None
                               else body.initial_backfill_count)
             if backfill_count < -1 or backfill_count > 1000:
-                raise HTTPException(400, "首次回填数须为 -1(尽可能全量)或 0~1000")
+                raise HTTPException(400, "Initial backfill count must be -1 (as full as possible) or 0~1000")
             t = MonitorTarget(platform=platform, target_kind="creator", keyword="",
                               sec_uid=sec_uid, xsec_token=xsec_token,
                               nickname=nickname,
@@ -332,22 +333,22 @@ async def update_monitor(tid: int, body: TargetUpdate):
         if not t:
             raise HTTPException(404)
         if (t.target_kind or "creator") != "creator":
-            raise HTTPException(400, "历史关键词监控已下线，仅支持查看或删除；按关键词搜索请使用「关键词采集」")
+            raise HTTPException(400, "Legacy keyword monitoring has been retired; you can only view or delete it. For keyword search, use \"Keyword Collection\"")
         if body.download_dir is not None:
             dl = body.download_dir.strip()
             if dl:
                 try:
                     Path(dl).expanduser().mkdir(parents=True, exist_ok=True)
                 except Exception as e:
-                    raise HTTPException(400, f"下载目录不可用: {e}")
+                    raise HTTPException(400, f"Download directory unavailable: {e}")
             t.download_dir = dl
         if body.interval_seconds is not None:
             if not 1 <= body.interval_seconds <= 86400:
-                raise HTTPException(400, "监控间隔须为 1~86400 秒")
+                raise HTTPException(400, "Monitor interval must be 1~86400 seconds")
             t.interval_seconds = body.interval_seconds
         if body.initial_backfill_count is not None:
             if body.initial_backfill_count < -1 or body.initial_backfill_count > 1000:
-                raise HTTPException(400, "首次回填数须为 -1 或 0~1000")
+                raise HTTPException(400, "Initial backfill count must be -1 or 0~1000")
             if (body.initial_backfill_count != t.initial_backfill_count
                     and t.last_scan_at is not None):
                 has_contents = s.exec(
@@ -356,18 +357,18 @@ async def update_monitor(tid: int, body: TargetUpdate):
                     .limit(1)
                 ).first() is not None
                 if has_contents:
-                    raise HTTPException(400, "首次历史回填仅能在抓到作品前修改")
+                    raise HTTPException(400, "Initial history backfill can only be modified before posts are captured")
             t.initial_backfill_count = body.initial_backfill_count
         if body.video_quality is not None:
             q = body.video_quality.strip()
             if q and q not in metadata_service.QUALITY_CHOICES:
-                raise HTTPException(400, f"画质取值无效: {q}")
+                raise HTTPException(400, f"Invalid video quality value: {q}")
             t.video_quality = q
         if body.download_enabled is not None:
             t.download_enabled = body.download_enabled
         if body.media_filter is not None:
             if body.media_filter not in ("all", "video", "images"):
-                raise HTTPException(400, "媒体筛选须为 all、video 或 images")
+                raise HTTPException(400, "Media filter must be all, video, or images")
             t.media_filter = body.media_filter
         if body.download_keywords is not None:
             t.download_keywords = metadata_service._dump_download_keywords(
@@ -398,15 +399,15 @@ async def update_monitor(tid: int, body: TargetUpdate):
         if body.account_id is not None:
             acc = s.get(DouyinAccount, body.account_id)
             if not acc or acc.platform != t.platform or acc.status != "active":
-                raise HTTPException(400, "账号不存在、登录态失效或与监控平台不匹配")
+                raise HTTPException(400, "Account does not exist, login status has expired, or it does not match the monitoring platform")
             if (t.platform in {"xhs", "rednote", "tiktok", "instagram", "twitter", "facebook", "youtube"}
                     and not (acc.storage_state or acc.creator_storage_state or acc.cookie)):
                 pname_t = {
-                    "xhs": "小红书", "rednote": "海外小红书",
+                    "xhs": "Xiaohongshu", "rednote": "Overseas Xiaohongshu",
                     "instagram": "Instagram", "twitter": "Twitter",
                     "facebook": "Facebook", "youtube": "YouTube",
                 }.get(t.platform, "TikTok")
-                raise HTTPException(400, f"所选 {pname_t} 账号缺少登录会话，请重新登录")
+                raise HTTPException(400, f"Selected {pname_t} Account is missing a login session, please log in again")
             if (
                 str(acc.account_role or "hybrid").strip().lower() == "publish"
                 and not (
@@ -417,7 +418,7 @@ async def update_monitor(tid: int, body: TargetUpdate):
             ):
                 raise HTTPException(
                     400,
-                    "该账号角色设为「发布主号 (publish)」，禁止绑定外部竞品主页监控以免高频巡检牵连主号；请改选「仅采集号 (crawler)」或「混合号 (hybrid)」",
+                    "This account's role is set to \"Publish main account (publish)\"; it cannot be bound to external competitor homepage monitoring to avoid implicating the main account through high-frequency checks; please switch to \"Crawler only (crawler)\" or \"Hybrid (hybrid)\"",
                 )
             _ensure_creator_monitor_available(
                 s, platform=t.platform, sec_uid=t.sec_uid,
@@ -458,7 +459,7 @@ async def toggle_monitor(tid: int):
         if not t:
             raise HTTPException(404)
         if (t.target_kind or "creator") != "creator" and not t.enabled:
-            raise HTTPException(400, "历史关键词监控已下线，无法重新启用；按关键词搜索请使用「关键词采集」")
+            raise HTTPException(400, "Legacy keyword monitoring has been retired and cannot be re-enabled. For keyword search, use \"Keyword Collection\"")
         t.enabled = not t.enabled
         s.add(t); s.commit()
         return {"enabled": t.enabled}
@@ -467,18 +468,18 @@ async def toggle_monitor(tid: int):
 @router.post("/api/monitors/{tid}/run-now")
 async def run_now(tid: int, async_mode: bool = False):
     if not app_runtime.engine:
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     with get_session() as s:
         target = s.get(MonitorTarget, tid)
         if not target:
-            raise HTTPException(404, "监控目标不存在")
+            raise HTTPException(404, "Monitor target does not exist")
         if (target.target_kind or "creator") != "creator":
-            raise HTTPException(400, "历史关键词监控已下线，无法继续抓取；按关键词搜索请使用「关键词采集」")
+            raise HTTPException(400, "Legacy keyword monitoring has been retired and cannot continue scraping. For keyword search, use \"Keyword Collection\"")
         label = (
             target.alias
             or target.nickname
             or target.sec_uid
-            or f"监控 #{tid}"
+            or f"Monitor #{tid}"
         )
         platform = str(target.platform or "")
         account_id = target.account_id
@@ -494,13 +495,13 @@ async def run_now(tid: int, async_mode: bool = False):
         task_key,
         immediate=True,
         category="monitor_scan",
-        title=f"抓取监控 · {label}"[:120],
+        title=f"Fetch monitor · {label}"[:120],
         platform=platform,
         account_id=account_id,
         source_tab="monitors",
         status="running",
         phase="scanning",
-        phase_label="正在读取监控作品…",
+        phase_label="Reading monitored posts…",
         determinate=False,
         percent=None,
         cancelable=False,
@@ -514,22 +515,22 @@ async def run_now(tid: int, async_mode: bool = False):
                 res = {"ok": True}
             err = str(res.get("error") or "")
             if res.get("skipped"):
-                phase_label = str(res.get("reason") or "本轮已跳过")
+                phase_label = str(res.get("reason") or "Skipped this round")
                 st = "completed"
             elif res.get("partial"):
-                phase_label = f"部分完成：获取 {res.get('captured', res.get('new', 0))} 条，{res.get('failed', 0)} 条详情失败"
+                phase_label = f"Partially completed: fetched {res.get('captured', res.get('new', 0))} items, {res.get('failed', 0)} items failed to load details"
                 st = "completed"
             elif err:
-                phase_label = "抓取未成功"
+                phase_label = "Fetch unsuccessful"
                 st = "failed"
             else:
-                phase_label = f"完成 · 检查 {res.get('scanned', res.get('new', 0))} 条，新增 {res.get('new', 0)} 条"
+                phase_label = f"Done · Check {res.get('scanned', res.get('new', 0))} items, newly added: {res.get('new', 0)} items"
                 st = "completed"
             progress_hub.upsert(
                 task_key,
                 immediate=True,
                 category="monitor_scan",
-                title=f"抓取监控 · {label}"[:120],
+                title=f"Fetch monitor · {label}"[:120],
                 platform=platform,
                 account_id=account_id,
                 source_tab="monitors",
@@ -547,13 +548,13 @@ async def run_now(tid: int, async_mode: bool = False):
                 task_key,
                 immediate=True,
                 category="monitor_scan",
-                title=f"抓取监控 · {label}"[:120],
+                title=f"Fetch monitor · {label}"[:120],
                 platform=platform,
                 account_id=account_id,
                 source_tab="monitors",
                 status="canceled",
                 phase="canceled",
-                phase_label="已取消",
+                phase_label="Cancelled",
                 determinate=False,
                 percent=None,
                 cancelable=False,
@@ -564,13 +565,13 @@ async def run_now(tid: int, async_mode: bool = False):
                 task_key,
                 immediate=True,
                 category="monitor_scan",
-                title=f"抓取监控 · {label}"[:120],
+                title=f"Fetch monitor · {label}"[:120],
                 platform=platform,
                 account_id=account_id,
                 source_tab="monitors",
                 status="failed",
                 phase="failed",
-                phase_label="抓取失败",
+                phase_label="Fetch failed",
                 error=str(exc)[:400],
                 determinate=False,
                 percent=None,
@@ -649,5 +650,5 @@ def _target_dict(t: MonitorTarget) -> dict:
         "account_id": t.account_id,
         "last_scan_at": t.last_scan_at.isoformat() if t.last_scan_at else None,
         "next_auto_run_at": utc_iso(row_deadline(t, app_runtime.cfg, kind="monitor")),
-        "last_error": t.last_error,
+        "last_error": display_error(t.last_error),
     }

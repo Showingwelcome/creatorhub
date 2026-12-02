@@ -14,13 +14,13 @@ from .client import XhsApiError
 def _rows(page: dict) -> list[dict]:
     if not isinstance(page, dict):
         raise XhsApiError(
-            "评论分页响应结构异常", category="risk", signal="ambiguous_response")
+            "Unexpected comment pagination response structure", category="risk", signal="ambiguous_response")
     rows = page.get("comments")
     if rows is None:
         return []
     if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
         raise XhsApiError(
-            "评论列表响应结构异常", category="risk", signal="ambiguous_response")
+            "Unexpected comment list response structure", category="risk", signal="ambiguous_response")
     return rows
 
 
@@ -87,7 +87,7 @@ async def collect_note_comments(client, note_id: str, xsec_token: str = "", *,
             target = value.get("target_comment") or {}
             if not isinstance(target, dict):
                 raise XhsApiError(
-                    "回复目标响应结构异常", category="risk", signal="ambiguous_response")
+                    "Reply target response structure is abnormal", category="risk", signal="ambiguous_response")
             if not (target.get("id") or target.get("comment_id")):
                 value["target_comment"] = {**target, "id": parent}
             reply_ids.setdefault(parent, set()).add(cid)

@@ -64,7 +64,7 @@ def render_reply(rule: DmAutoReplyRule, *, nickname: str, message: str) -> str:
         return ""
     template = random.choice(templates)
     values = {
-        "nickname": str(nickname or "朋友"),
+        "nickname": str(nickname or "Friends"),
         "message": str(message or "")[:120],
         "hour": str(datetime.now().hour),
     }
@@ -151,7 +151,7 @@ class XhsDmAutomation:
             # Background scheduling stays suspended until an explicit manual
             # check/re-login.  A timeout here would make the dialog pop again.
             "retry_at": None,
-            "error": "logged_out:小红书网页端未登录，后台私信监控已暂停",
+            "error": "logged_out:Xiaohongshu web not logged in, background DM monitoring has been paused",
         }
         self._next_poll[account_id] = time.time() + 315_360_000
 
@@ -347,7 +347,7 @@ class XhsDmAutomation:
         if self._logged_out_suspended(account_id):
             return {
                 "ok": False,
-                "error": "logged_out:小红书网页端未登录，后台私信监控已暂停",
+                "error": "logged_out:Xiaohongshu web not logged in, background DM monitoring has been paused",
                 "conversations": 0, "messages": 0, "queued": 0, "drafts": 0,
                 "realtime": self.realtime_status(account_id),
             }

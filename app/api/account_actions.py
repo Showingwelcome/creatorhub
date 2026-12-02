@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from sqlmodel import select
 
 from app import runtime as app_runtime
+from app.display_errors import display_error
 from app.db import get_session
 from app.models import AccountActionTask, DouyinAccount
 from app.services import metadata as metadata_service
@@ -37,7 +38,7 @@ def _action_dict(t: AccountActionTask) -> dict:
         "method": t.method,
         "source_msg_id": t.source_msg_id, "source_rule_id": t.source_rule_id,
         "scheduled_at": t.scheduled_at.isoformat() if t.scheduled_at else None,
-        "error": t.error, "created_at": t.created_at.isoformat() if t.created_at else None,
+        "error": display_error(t.error), "created_at": t.created_at.isoformat() if t.created_at else None,
         "done_at": t.done_at.isoformat() if t.done_at else None,
     }
 
@@ -45,7 +46,7 @@ def _action_dict(t: AccountActionTask) -> dict:
 async def _exec_action(task_id: int) -> tuple[bool, str]:
     """立即执行一条写操作:委托引擎(带每账号串行锁,避免同号并发开窗)。"""
     if app_runtime.engine is None:
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     res = await app_runtime.engine.execute_action_task(task_id)
     return bool(res.get("ok")), (res.get("error") or "")
 
@@ -63,16 +64,16 @@ async def list_account_actions(account_id: int | None = None, limit: int = 100):
 @router.post("/api/account-actions")
 async def create_account_action(body: ActionIn, request: Request = None):
     if body.action not in ("follow", "unfollow", "send_dm"):
-        raise HTTPException(400, "action 仅支持 follow | unfollow | send_dm")
+        raise HTTPException(400, "action only supports follow | unfollow | send_dm")
     if body.action == "send_dm" and not body.content.strip():
-        raise HTTPException(400, "发私信需填写内容")
+        raise HTTPException(400, "Sending a DM requires content")
     if not (body.target_uid or body.target_sec_uid):
-        raise HTTPException(400, "缺目标用户")
+        raise HTTPException(400, "Missing target user")
     with get_session() as s:
         def create():
             acc = s.get(DouyinAccount, body.account_id)
             if not acc:
-                raise HTTPException(404, "账号不存在")
+                raise HTTPException(404, "Account does not exist")
             t = AccountActionTask(
                 platform=acc.platform, account_id=body.account_id, action=body.action,
                 target_uid=body.target_uid, target_sec_uid=body.target_sec_uid,
@@ -103,7 +104,7 @@ async def create_account_action(body: ActionIn, request: Request = None):
 async def run_account_action(task_id: int):
     ok, detail = await _exec_action(task_id)
     if not ok:
-        raise HTTPException(400, f"执行失败:{detail}")
+        raise HTTPException(400, f"Execution failed: {detail}")
     with get_session() as session:
         task = session.get(AccountActionTask, task_id)
         return {"ok": True, "method": task.method if task else ""}
@@ -113,13 +114,13 @@ async def run_account_action(task_id: int):
 async def edit_account_action(task_id: int, body: metadata_service.DmActionEditIn):
     content = " ".join(str(body.content or "").strip().split())[:500]
     if not content:
-        raise HTTPException(400, "私信内容为空")
+        raise HTTPException(400, "DM content is empty")
     with get_session() as session:
         task = session.get(AccountActionTask, task_id)
         if not task:
-            raise HTTPException(404, "任务不存在")
+            raise HTTPException(404, "Task not found")
         if task.action != "send_dm" or task.status not in {"draft", "pending"}:
-            raise HTTPException(400, "仅可编辑未执行的私信任务")
+            raise HTTPException(400, "Only pending DM tasks can be edited")
         task.content = content
         session.add(task); session.commit(); session.refresh(task)
         return _action_dict(task)
@@ -130,9 +131,9 @@ async def approve_account_action(task_id: int):
     with get_session() as session:
         task = session.get(AccountActionTask, task_id)
         if not task:
-            raise HTTPException(404, "任务不存在")
+            raise HTTPException(404, "Task not found")
         if task.status != "draft":
-            raise HTTPException(400, "该任务不是待审核草稿")
+            raise HTTPException(400, "This task is not a draft pending review")
         task.status = "pending"
         task.scheduled_at = max(task.scheduled_at or datetime.utcnow(), datetime.utcnow())
         session.add(task); session.commit(); session.refresh(task)
@@ -144,8 +145,8 @@ async def cancel_account_action(task_id: int):
     with get_session() as s:
         t = s.get(AccountActionTask, task_id)
         if not t:
-            raise HTTPException(404, "任务不存在")
+            raise HTTPException(404, "Task not found")
         if t.status in ("done", "doing"):
-            raise HTTPException(400, "该任务已执行,无法取消")
+            raise HTTPException(400, "This task has already been executed and cannot be canceled")
         t.status = "canceled"; s.add(t); s.commit()
     return {"ok": True}

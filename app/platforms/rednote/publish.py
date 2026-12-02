@@ -73,28 +73,28 @@ from .formatter import (
 from .resolve import build_rednote_note_url
 
 _SUCCESS_TEXTS = (
-    "发布成功",
-    "发布完成",
+    "Published Successfully",
+    "Publish Complete",
     "Published successfully",
     "Post published",
     "Published",
 )
 _DRAFT_SUCCESS_TEXTS = (
-    "暂存成功",
-    "已暂存",
-    "草稿保存成功",
-    "已保存到草稿箱",
+    "Draft saved successfully",
+    "Staged",
+    "Draft saved successfully",
+    "Saved to drafts",
     "Saved to drafts",
     "Draft saved",
     "Saved as draft",
 )
 _VERIFY_KEYWORDS = (
-    "安全验证",
-    "扫码验证",
-    "滑块验证",
-    "请先完成验证",
-    "短信验证码",
-    "验证码",
+    "Security verification",
+    "QR code verification",
+    "Slider verification",
+    "Please complete verification first",
+    "SMS verification code",
+    "Verification code",
     "Security Verification",
     "Verify",
     "Verification",
@@ -149,30 +149,30 @@ _EXTRA_PROGRESS_CANDIDATES: tuple[SelectorCandidate, ...] = (
 
 _VISIBILITY_LABEL_CANDIDATES: dict[str, tuple[str, ...]] = {
     "public": (
-        "公开可见",
-        "所有人可见",
-        "公开",
-        "公開可見",
-        "所有人可見",
+        "Publicly visible",
+        "Visible to everyone",
+        "Public",
+        "Publicly visible",
+        "Visible to everyone",
         "Public",
         "Everyone",
         "Visible to everyone",
     ),
     "private": (
-        "仅自己可见",
-        "私密",
-        "僅自己可見",
-        "仅自己",
+        "Visible to me only",
+        "Private",
+        "Visible to me only",
+        "Only me",
         "Only me",
         "Private",
         "Only visible to me",
         "Self only",
     ),
     "friends": (
-        "仅互关好友可见",
-        "互关好友可见",
-        "好友可见",
-        "僅互關好友可見",
+        "Visible to mutual followers only",
+        "Visible to mutual-follow friends",
+        "Visible to friends",
+        "Visible to mutual-follow friends only",
         "Friends",
         "Mutual followers",
         "Friends only",
@@ -183,9 +183,9 @@ _ALL_VISIBILITY_LABELS: frozenset[str] = frozenset(
     lbl.lower() for group in _VISIBILITY_LABEL_CANDIDATES.values() for lbl in group
 )
 _VISIBILITY_KEYWORDS: dict[str, tuple[str, ...]] = {
-    "public": ("公开", "所有人", "公開", "public", "everyone"),
-    "private": ("自己", "私密", "only me", "private", "only visible to me", "self only"),
-    "friends": ("好友", "互关", "互關", "friend", "mutual"),
+    "public": ("Public", "Everyone", "Public", "public", "everyone"),
+    "private": ("Self", "Private", "only me", "private", "only visible to me", "self only"),
+    "friends": ("Friends", "Mutual follow", "Mutual follow", "friend", "mutual"),
 }
 
 
@@ -272,7 +272,7 @@ async def _upload_operator_text(page: Any) -> str:
 
 async def _upload_is_busy(page: Any) -> bool:
     op = await _upload_operator_text(page)
-    if op and ("上传中" in op or "uploading" in op.lower()):
+    if op and ("Uploading" in op or "uploading" in op.lower()):
         return True
     for candidate in _candidates_for("publish.progress"):
         try:
@@ -297,11 +297,11 @@ async def _wait_upload_complete(
     for _ in range(max(1, attempts)):
         op = await _upload_operator_text(page)
         low = op.lower()
-        if op and ("失败" in op or "failed" in low or "error" in low):
+        if op and ("Failed" in op or "failed" in low or "error" in low):
             if error_out is not None:
                 error_out["error"] = f"海外小红书媒体上传失败: {op}"
             return False
-        if op and ("上传中" in op or "uploading" in low) and op != last_op:
+        if op and ("Uploading" in op or "uploading" in low) and op != last_op:
             last_op = op
             await _notify_stage(on_stage, f"正在上传媒体（{op}）…")
         if not await _upload_is_busy(page):
@@ -445,7 +445,7 @@ async def _set_publish_visibility(page: Any, interaction: Any, visibility: str) 
         with suppress(Exception):
             await page.keyboard.press("Escape")
             await interaction.pause(0.08, 0.16)
-    for section_label in ("权限设置", "可见范围", "谁可以看", "Visibility", "Who can view", "Privacy"):
+    for section_label in ("Permission settings", "Visibility", "Who can see", "Visibility", "Who can view", "Privacy"):
         try:
             sec_loc = page.get_by_text(section_label, exact=True)
             if int(await sec_loc.count()) > 0:
@@ -503,7 +503,7 @@ async def _set_publish_visibility(page: Any, interaction: Any, visibility: str) 
         if matched is not None:
             return matched, first_vis
         # Also check non-`.d-select-description` triggers showing default public/visibility text
-        for pub_lbl in ("公开可见", "所有人可见", "公開可見", "Public", "Everyone"):
+        for pub_lbl in ("Publicly visible", "Visible to everyone", "Publicly visible", "Public", "Everyone"):
             try:
                 loc = page.get_by_text(pub_lbl, exact=True)
                 for idx in range(int(await loc.count())):
@@ -517,7 +517,7 @@ async def _set_publish_visibility(page: Any, interaction: Any, visibility: str) 
     matched_visibility_select, first_visible_select = await _scan_visibility_trigger()
     if matched_visibility_select is None:
         # Expand "更多设置" / "高级设置" / "More settings" if collapsed on creator.rednote.com
-        for more_lbl in ("更多设置", "高级设置", "更多选项", "More settings", "Advanced settings", "More options"):
+        for more_lbl in ("More settings", "Advanced settings", "More options", "More settings", "Advanced settings", "More options"):
             try:
                 more_loc = page.get_by_text(more_lbl, exact=False)
                 if int(await more_loc.count()) > 0 and await more_loc.first.is_visible():
@@ -543,7 +543,7 @@ async def _set_publish_visibility(page: Any, interaction: Any, visibility: str) 
     elif vis_key == "public":
         return
     else:
-        raise RuntimeError("未找到可见范围设置")
+        raise RuntimeError("Visibility setting not found")
 
     # Try up to 2 clicks on `current` (in case click #1 only dismissed an overlay)
     for attempt in range(2):
@@ -619,7 +619,7 @@ async def _apply_rednote_cover(page: Any, cover_path: str, interaction: Any, *, 
     resolved = str(_Path(cover_path).resolve())
     if not _Path(resolved).is_file():
         return f"自定义封面文件不存在: {cover_path}"
-    await _notify_stage(on_stage, "正在上传海外小红书自定义视频封面…")
+    await _notify_stage(on_stage, "Uploading overseas Xiaohongshu custom video cover…")
     fc_state = {"handled": 0}
 
     def _on_fc(fc):
@@ -631,7 +631,7 @@ async def _apply_rednote_cover(page: Any, cover_path: str, interaction: Any, *, 
     try:
         trigger, _ = await _wait_visible(page, "publish.cover_trigger", interaction, attempts=16)
         if trigger is None:
-            return "未找到海外小红书「修改封面 / Edit cover」入口，已停止提交以防使用默认封面"
+            return "Overseas Xiaohongshu ’Edit cover’ entry not found; submission stopped to avoid using the default cover"
         await interaction.click_visible(trigger)
         await interaction.pause(0.6, 1.0)
 
@@ -667,12 +667,12 @@ async def _apply_rednote_cover(page: Any, cover_path: str, interaction: Any, *, 
                     continue
 
         if not uploaded:
-            return "已打开海外小红书封面弹窗，但未找到封面图片上传控件"
+            return "rednote cover dialog opened, but no cover image upload control found"
 
         await interaction.pause(1.0, 1.5)
         confirm_btn, _ = await _wait_visible(page, "publish.cover_confirm", interaction, attempts=16)
         if confirm_btn is None:
-            return "已上传海外小红书自定义封面图，但未找到弹窗「确定 / Confirm」按钮"
+            return "Uploaded the custom cover image for overseas Xiaohongshu (RED), but the dialog’s \"Confirm\" button was not found"
         await interaction.click_visible(confirm_btn)
         await interaction.pause(0.8, 1.2)
         return ""
@@ -701,7 +701,7 @@ async def _consume_publish_responses(evidence: dict) -> bool:
         msg = str(payload.get("msg") or payload.get("message") or "").strip()
         if msg:
             evidence["reject_msg"] = msg
-            if any(k in msg.lower() for k in ("验证", "滑块", "安全", "频繁", "异常", "verify", "captcha")):
+            if any(k in msg.lower() for k in ("Verify", "Slider", "Security", "Too frequent", "Exception", "verify", "captcha")):
                 evidence["verify_hint"] = msg
     return bool(evidence["accepted"])
 
@@ -839,13 +839,13 @@ async def publish_rednote_browser(
     page = None
 
     try:
-        await _notify_stage(on_stage, "正在打开海外小红书创作者中心并上传媒体…")
+        await _notify_stage(on_stage, "Opening overseas Xiaohongshu Creator Center and uploading media…")
         async with mgr.visible_page(identity, url=_publish_url(media_type)) as page:
             cur_url = str(getattr(page, "url", "") or "").lower()
             if "login" in cur_url or "passport" in cur_url:
                 return RednoteWriteOutcome(
                     "failed",
-                    error="logged_out:海外小红书创作者中心未登录，请先完成登录",
+                    error="logged_out:Overseas Xiaohongshu Creator Center not logged in, please log in first",
                 )
 
             file_input, _ = await _wait_present(page, "publish.file", interaction)
@@ -856,14 +856,14 @@ async def publish_rednote_browser(
                     error=f"未找到媒体上传控件(发布页可能改版或需重新登录)；{diagnostic}",
                 )
             await file_input.set_input_files(paths, timeout=15_000)
-            await _notify_stage(on_stage, "正在等待海外小红书媒体上传完成…")
+            await _notify_stage(on_stage, "Waiting for international Xiaohongshu media upload to complete…")
             upload_err: dict[str, str] = {}
             if not await _wait_upload_complete(
                 page, interaction, on_stage=on_stage, error_out=upload_err
             ):
                 return RednoteWriteOutcome(
                     "failed",
-                    error=upload_err.get("error") or "媒体上传在限定时间内未完成",
+                    error=upload_err.get("error") or "Media upload did not complete within the time limit",
                 )
 
             if cover_path and str(media_type or "").lower() == "video":
@@ -871,7 +871,7 @@ async def publish_rednote_browser(
                 if cover_err:
                     return RednoteWriteOutcome("failed", error=cover_err)
 
-            await _notify_stage(on_stage, "正在填写海外小红书标题、正文与可见范围…")
+            await _notify_stage(on_stage, "Filling in the overseas Xiaohongshu (RedNote) title, body, and visibility…")
             if normalized_title:
                 title_input, _ = await _wait_visible(page, "publish.title", interaction)
                 if title_input is None:
@@ -894,7 +894,7 @@ async def publish_rednote_browser(
             except Exception as exc:
                 return RednoteWriteOutcome("failed", error=f"设置可见范围失败: {exc}")
 
-            action_label = "暂存草稿" if save_as_draft else "发布"
+            action_label = "Save draft" if save_as_draft else "Publish"
             submit_group = "publish.draft" if save_as_draft else "publish.submit"
             await _notify_stage(on_stage, f"正在准备点击「{action_label}」…")
             publish_button, publish_selector = await _wait_visible(
@@ -971,9 +971,9 @@ async def publish_rednote_browser(
                             return RednoteWriteOutcome("success", result=result)
                         return RednoteWriteOutcome(
                             "uncertain",
-                            error="平台进入了发布成功页，但无标题笔记缺少接口确认回执，请到平台核对",
+                            error="The platform reached the publish success page, but the untitled note lacks an API confirmation receipt; please verify on the platform",
                         )
-                    await _notify_stage(on_stage, "已提交，正在笔记管理页确认发布结果…")
+                    await _notify_stage(on_stage, "Submitted, verifying publish result on the note management page…")
                     await interaction.pause(0.8, 1.2)
                     confirmed = await _confirm_published_title(
                         page,
@@ -995,7 +995,7 @@ async def publish_rednote_browser(
                         return RednoteWriteOutcome("success", result=result)
                     return RednoteWriteOutcome(
                         "uncertain",
-                        error="平台进入了发布成功页，但笔记管理中未找到本次标题，请到平台核对",
+                        error="The platform reached the publish success page, but this title was not found in Note Management; please verify on the platform",
                     )
                 try:
                     if page.is_closed():
@@ -1013,7 +1013,7 @@ async def publish_rednote_browser(
             return RednoteWriteOutcome("uncertain", error=f"{detail}，请到平台核对")
     except Exception as exc:
         status = "uncertain" if submitted["clicked"] else "failed"
-        prefix = "发布已提交后页面异常" if submitted["clicked"] else "发布页面异常"
+        prefix = "Page error after publish was submitted" if submitted["clicked"] else "Publish page error"
         return RednoteWriteOutcome(status, error=f"{prefix}: {exc!r}")
     finally:
         if page is not None:
@@ -1025,7 +1025,7 @@ def _rednote_api_privacy_type(visibility: str) -> int:
     vis_map = {"public": 0, "private": 1}
     key = str(visibility or "public").strip().lower()
     if key not in vis_map:
-        raise ValueError("海外小红书 API 发布可见性须为 public（公开）或 private（仅自己可见）")
+        raise ValueError("Overseas RedNote API publish visibility must be public (everyone) or private (only visible to self)")
     return vis_map[key]
 
 
@@ -1126,9 +1126,9 @@ def _publish_rednote_api_sync(
             check_active()
             if ok:
                 return True, build_published_note_url(resp_json), ""
-            err = msg or "海外小红书 API 发布失败"
-            if any(k in err.lower() for k in ("登录", "过期", "expired", "login")):
-                err += " —— 请在「账号」页重新完成海外小红书扫码或创作者登录"
+            err = msg or "Overseas RedNote API publish failed"
+            if any(k in err.lower() for k in ("Log in", "Expired", "expired", "login")):
+                err += "—— Please redo the overseas Xiaohongshu QR scan or Creator Login on the \"Accounts\" page"
             return failure(err)
     except (RednotePublishError, RednoteApiError) as exc:
         return failure(exc)
@@ -1165,7 +1165,7 @@ async def publish_rednote(
 
     if selected_mode == "browser":
         if mgr is None or identity is None:
-            return False, "", "浏览器管理器或账号身份未就绪"
+            return False, "", "Browser manager or account identity not ready"
         outcome = await publish_rednote_browser(
             mgr,
             identity,
@@ -1193,7 +1193,7 @@ async def publish_rednote(
 
     cookie_str = cookie_str_from_state(storage_state_json)
     if not has_a1(cookie_str):
-        return False, "", "登录态缺少 rednote.com 的 a1 Cookie，请先完成海外小红书登录"
+        return False, "", "Login state missing the a1 cookie for rednote.com. Please complete overseas Xiaohongshu login first"
 
     effective_state = storage_state_json
     if (
@@ -1207,7 +1207,7 @@ async def publish_rednote(
                 mgr, identity, effective_state
             )
 
-    await _notify_stage(on_stage, "正在通过海外小红书实验协议通道（XYS + b1）上传与发布…")
+    await _notify_stage(on_stage, "Uploading and publishing via international Xiaohongshu experimental protocol channel (XYS + b1)…")
 
     proxy = getattr(identity, "proxy", "") if identity is not None else ""
     ua = getattr(identity, "ua", "") if identity is not None else _LIST_UA
@@ -1428,7 +1428,7 @@ async def list_published_rednote(
     api_err = ""
     if mode in {"hybrid", "api"}:
         if not has_a1(cookie_str):
-            api_err = "登录态缺少 rednote.com 的 a1 Cookie，请先登录海外小红书账号"
+            api_err = "Login state is missing the a1 Cookie for rednote.com; please log in to an overseas RedNote account first"
             if mode == "api":
                 return False, api_err, []
         else:
@@ -1450,7 +1450,7 @@ async def list_published_rednote(
                     if uid:
                         posted = await client.notes_by_creator(uid)
                         return True, "ok", posted.get("notes") or []
-                    api_err = "未能获取海外小红书账号 user_id，请先刷新资料或重新登录"
+                    api_err = "Failed to get the international Xiaohongshu account user_id. Please refresh the profile or log in again"
             except RednoteApiError as exc:
                 api_err = str(exc)
                 if mode == "api" or exc.category == "auth":
@@ -1470,7 +1470,7 @@ async def list_published_rednote(
             return False, berr.split(":", 1)[1], []
         return False, berr, []
 
-    return False, api_err or "未读取到海外小红书已发布作品", []
+    return False, api_err or "Failed to load published works on overseas Xiaohongshu", []
 
 
 async def delete_rednote_work(
@@ -1484,10 +1484,10 @@ async def delete_rednote_work(
     """Delete an own Rednote note via ``webapi.rednote.com``."""
     nid = str(note_id or "").strip()
     if not nid:
-        return False, "缺少笔记 ID"
+        return False, "Missing note ID"
     cookie_str = cookie_str_from_state(storage_state_json)
     if not has_a1(cookie_str):
-        return False, "登录态缺少 a1，请先登录海外小红书账号"
+        return False, "Login state missing a1. Please log in to an overseas Xiaohongshu account first"
     client = RednoteApiClient(
         cookie_str,
         user_agent or _LIST_UA,
@@ -1515,14 +1515,14 @@ async def update_rednote_visibility(
     """Update an own Rednote note's visibility (`public` -> 0, `private` -> 1)."""
     nid = str(note_id or "").strip()
     if not nid:
-        return False, "缺少笔记 ID"
+        return False, "Missing note ID"
     vis_map = {"public": 0, "private": 1}
     vis_key = str(visibility or "").strip().lower()
     if vis_key not in vis_map:
-        return False, "海外小红书可见性仅支持 public（公开）或 private（仅自己可见）"
+        return False, "Overseas RedNote visibility only supports public (everyone) or private (only visible to self)"
     cookie_str = cookie_str_from_state(storage_state_json)
     if not has_a1(cookie_str):
-        return False, "登录态缺少 a1，请先登录海外小红书账号"
+        return False, "Login state missing a1. Please log in to an overseas Xiaohongshu account first"
     client = RednoteApiClient(
         cookie_str,
         user_agent or _LIST_UA,

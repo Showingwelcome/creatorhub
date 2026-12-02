@@ -280,7 +280,7 @@ def _collect_top_comments(
                 continue
             seen.add(cid)
             out.append({
-                "user": (c.user_nickname or "观众").strip()[:40],
+                "user": (c.user_nickname or "Viewers").strip()[:40],
                 "text": text[:300],
                 "likes": int(c.like_count or 0),
             })
@@ -297,7 +297,7 @@ def _collect_top_comments(
             continue
         seen.add(cid)
         out.append({
-            "user": (c.user_nickname or "观众").strip()[:40],
+            "user": (c.user_nickname or "Viewers").strip()[:40],
             "text": text[:300],
             "likes": int(c.like_count or 0),
         })
@@ -337,7 +337,7 @@ def resolve_source_context(
         if kind == "monitor":
             rec = session.get(ContentRecord, source_id)
             if not rec:
-                raise MediaPrepError(f"监控作品记录 #{source_id} 不存在")
+                raise MediaPrepError(f"Monitored post record #{source_id} Does not exist")
             mon = session.get(MonitorTarget, rec.target_id) if rec.target_id else None
             author = ""
             if mon:
@@ -378,7 +378,7 @@ def resolve_source_context(
         if kind == "collection":
             rec = session.get(KeywordCollectionContent, source_id)
             if not rec:
-                raise MediaPrepError(f"关键词采集作品记录 #{source_id} 不存在")
+                raise MediaPrepError(f"Keyword collection post record #{source_id} Does not exist")
             local_files = resolve_record_local_files("collection", rec)
             platform = _canon_platform(rec.platform)
             item_key = (rec.aweme_id or "").strip()
@@ -416,7 +416,7 @@ def resolve_source_context(
         if kind == "share":
             rec = session.get(ShareDownloadRecord, source_id)
             if not rec:
-                raise MediaPrepError(f"链接下载记录 #{source_id} 不存在")
+                raise MediaPrepError(f"Link download record #{source_id} Does not exist")
             try:
                 meta = json.loads(rec.metadata_json or "{}")
                 if not isinstance(meta, dict):
@@ -466,7 +466,7 @@ def resolve_source_context(
         if kind == "own":
             rec = session.get(AccountWork, source_id)
             if not rec:
-                raise MediaPrepError(f"自有作品记录 #{source_id} 不存在")
+                raise MediaPrepError(f"Own works record #{source_id} Does not exist")
             acc = session.get(DouyinAccount, rec.account_id) if rec.account_id else None
             author = ((acc.alias or acc.nickname) if acc else "") or ""
             platform = _canon_platform(rec.platform)
@@ -531,7 +531,7 @@ def resolve_source_context(
         if kind == "local":
             rec = session.get(ContentTranscript, source_id)
             if not rec:
-                raise MediaPrepError(f"本地提取记录 #{source_id} 不存在")
+                raise MediaPrepError(f"Local extraction record #{source_id} Does not exist")
             local_files = resolve_record_local_files("local", rec)
             subs = _find_matching_subtitle_files(local_files, item_key=rec.item_key)
             return SourceMediaContext(
@@ -540,7 +540,7 @@ def resolve_source_context(
                 platform=_canon_platform(rec.platform),
                 item_key=rec.item_key or "",
                 title=rec.title or "",
-                author_name=rec.author_name or "本地上传",
+                author_name=rec.author_name or "Local upload",
                 media_type=_infer_media_type(local_files, rec.media_type),
                 duration_seconds=float(rec.duration_seconds or 0.0),
                 local_files=local_files,
@@ -548,7 +548,7 @@ def resolve_source_context(
                 comments=[],
             )
 
-    raise MediaPrepError(f"不支持的内容来源类型: {source_kind}")
+    raise MediaPrepError(f"Unsupported content source type: {source_kind}")
 
 
 def compute_media_sha256(files: list[Path]) -> str:
@@ -821,7 +821,7 @@ def _run_ffmpeg(
     if timeout <= 0:
         if allow_timeout:
             return -1, "timeout"
-        raise MediaPrepError("媒体预处理超时，请重试或检查本地视频文件。")
+        raise MediaPrepError("Media preprocessing timed out. Please retry or check the local video file.")
     try:
         with log_file.open("w+b") as log_fh:
             res = subprocess.run(
@@ -838,14 +838,14 @@ def _run_ffmpeg(
     except subprocess.TimeoutExpired as exc:
         if allow_timeout:
             return -1, "timeout"
-        raise MediaPrepError("FFmpeg 媒体处理超时，长视频请稍后重试或检查文件完整性。") from exc
+        raise MediaPrepError("FFmpeg media processing timed out. For long videos, please try again later or check the file integrity.") from exc
 
 
 def probe_media_streams(media_path: Path, *, timeout: float = 25.0) -> dict[str, Any]:
     """探测媒体时长、是否包含音轨、视频流及可提取的软字幕流。"""
     exe = find_ffmpeg()
     if not exe:
-        raise MediaPrepError("未找到内置 FFmpeg 组件，请检查 imageio-ffmpeg 环境或完整安装包。")
+        raise MediaPrepError("Built-in FFmpeg component not found; please check the imageio-ffmpeg environment or the full installation package.")
     source = media_path.resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="ch-probe-") as tmp:
         code, header = _run_ffmpeg(
@@ -986,7 +986,7 @@ def extract_and_slice_audio(
     """
     exe = find_ffmpeg()
     if not exe:
-        raise MediaPrepError("未检测到内置 FFmpeg，无法从视频抽取音频轨道。")
+        raise MediaPrepError("Built-in FFmpeg not detected; cannot extract audio track from video.")
     source = media_path.resolve(strict=True)
     info = probe_media_streams(source, timeout=25.0)
     duration = float(info.get("duration") or 0.0)
@@ -998,7 +998,7 @@ def extract_and_slice_audio(
     deadline = time.monotonic() + eff_total_timeout
 
     if cancel_event and cancel_event.is_set():
-        raise MediaPrepError("任务已取消")
+        raise MediaPrepError("Task canceled")
 
     full_mp3 = work_dir / "audio_full.mp3"
     rem = max(30.0, deadline - time.monotonic())
@@ -1048,7 +1048,7 @@ def extract_and_slice_audio(
     chunks: list[AudioChunk] = []
     for idx, (start_s, end_s) in enumerate(spans):
         if cancel_event and cancel_event.is_set():
-            raise MediaPrepError("任务已取消")
+            raise MediaPrepError("Task canceled")
         seg_dur = max(0.5, end_s - start_s)
         chunk_path = work_dir / f"chunk_{idx:03d}.mp3"
         rem = max(10.0, deadline - time.monotonic())

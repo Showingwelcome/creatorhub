@@ -34,9 +34,9 @@ def _to_int(val: Any) -> int:
         mult, s = 1_000_000.0, s[:-1]
     elif up.endswith("B"):
         mult, s = 1_000_000_000.0, s[:-1]
-    elif s.endswith("万"):
+    elif s.endswith("10K"):
         mult, s = 10_000.0, s[:-1]
-    elif s.endswith("亿"):
+    elif s.endswith("100M"):
         mult, s = 100_000_000.0, s[:-1]
     try:
         return max(0, int(float(s) * mult))
@@ -494,7 +494,7 @@ def parse_twitter_aweme(
         author_unique_id=screen_name or author_uid,
         media_type=media_type,
         medias=medias,
-        quality_label=q_label or ("原图" if medias and media_type == "images" else ""),
+        quality_label=q_label or ("Original image" if medias and media_type == "images" else ""),
         cover=cover,
         avatar=avatar,
         like_count=like_count,
@@ -537,7 +537,7 @@ def parse_twitter_creator_work(raw: Any) -> Optional[Dict[str, Any]]:
         "collect_count": bookmark_count,
         "share_count": retweet_count + quote_count,
         "play_count": play_count,
-        "status": "转推" if is_rt else "公开",
+        "status": "Retweet" if is_rt else "Public",
         "duration": aw.duration,
         "source_url": aw.source_url,
     }
@@ -839,7 +839,7 @@ def parse_twitter_dm_inbox(payload: Any, *, self_uid: str = "") -> List[Dict[str
             mdata.get("entities") if isinstance(mdata.get("entities"), Mapping) else None,
         )
         if not txt and isinstance(mdata.get("attachment"), Mapping):
-            txt = "[媒体附件]"
+            txt = "[Media attachment]"
         if cid and ts >= latest_by_conv.get(cid, (0, ""))[0]:
             latest_by_conv[cid] = (ts, txt)
 
@@ -948,13 +948,13 @@ def parse_twitter_dm_messages(
         if isinstance(att, Mapping):
             if "photo" in att:
                 msg_type = "image"
-                txt = txt or "[图片]"
+                txt = txt or "[Image]"
             elif "video" in att or "animated_gif" in att:
                 msg_type = "video"
-                txt = txt or "[视频]"
+                txt = txt or "[Video]"
             elif "tweet" in att:
                 msg_type = "share"
-                txt = txt or "[分享推文]"
+                txt = txt or "[Shared tweet]"
         out.append({
             "msg_id": mid,
             "server_msg_id": mid,

@@ -41,7 +41,7 @@ class CommentWatchMixin:
     async def scan_comment_watch(self, watch_id: int) -> dict:
         key = f"cw:{watch_id}"
         if key in self._inflight:
-            return {"ok": True, "new_comments": 0, "skipped": "正在抓取中"}
+            return {"ok": True, "new_comments": 0, "skipped": "Fetching"}
         self._inflight.add(key)
         try:
             with get_session() as s:
@@ -73,7 +73,7 @@ class CommentWatchMixin:
                 if acc:
                     if platform == "tiktok" and (
                             acc.platform != "tiktok" or acc.status != "active"):
-                        msg = "绑定的 TikTok 账号不存在或登录态已失效"
+                        msg = "The bound TikTok account doesn’t exist or its login has expired"
                         w.last_scan_at = datetime.utcnow()
                         w.last_error = msg
                         s.add(w); s.commit()
@@ -81,13 +81,13 @@ class CommentWatchMixin:
                     if (platform == "tiktok"
                             and not (acc.storage_state
                                      or acc.creator_storage_state)):
-                        msg = "绑定的 TikTok 账号缺少登录会话，请重新登录"
+                        msg = "The bound TikTok account has no login session. Please log in again"
                         w.last_scan_at = datetime.utcnow()
                         w.last_error = msg
                         s.add(w); s.commit()
                         return {"ok": False, "new_comments": 0, "error": msg}
                     if self._proxy_bad(acc):
-                        msg = "账号代理标记为不可用(proxy bad),已跳过以免暴露真实 IP"
+                        msg = "Account proxy marked unavailable (proxy bad), skipped to avoid exposing the real IP"
                         w2 = s.get(CommentWatch, watch_id)
                         if w2:
                             w2.last_scan_at = datetime.utcnow()
@@ -108,7 +108,7 @@ class CommentWatchMixin:
                 identity, anon_px = self._anon_identity_proxy(platform, session=s)
                 proxy = proxy or anon_px
             if platform == "tiktok" and not w.account_id:
-                msg = "TikTok 评论监控必须绑定已登录账号"
+                msg = "TikTok comment monitoring must be bound to a logged-in account"
                 w.last_scan_at = datetime.utcnow()
                 w.last_error = msg
                 s.add(w); s.commit()
@@ -116,7 +116,7 @@ class CommentWatchMixin:
             if platform == "instagram":
                 acc_ig = s.get(DouyinAccount, w.account_id) if w.account_id else None
                 if not w.account_id or not acc_ig or acc_ig.platform != "instagram" or acc_ig.status != "active" or not state:
-                    msg = "Instagram 评论监控必须绑定已登录且状态正常的 Instagram 账号"
+                    msg = "Instagram comment monitoring must be bound to a logged-in Instagram account in good standing"
                     w.last_scan_at = datetime.utcnow()
                     w.last_error = msg
                     s.add(w); s.commit()
@@ -124,7 +124,7 @@ class CommentWatchMixin:
             if platform == "twitter":
                 acc_tw = s.get(DouyinAccount, w.account_id) if w.account_id else None
                 if not w.account_id or not acc_tw or acc_tw.platform != "twitter" or acc_tw.status != "active" or not state:
-                    msg = "Twitter 评论监控必须绑定已登录且状态正常的 Twitter 账号"
+                    msg = "Twitter comment monitoring must be bound to a logged-in Twitter account in normal status"
                     w.last_scan_at = datetime.utcnow()
                     w.last_error = msg
                     s.add(w); s.commit()
@@ -132,7 +132,7 @@ class CommentWatchMixin:
             if platform == "facebook":
                 acc_fb = s.get(DouyinAccount, w.account_id) if w.account_id else None
                 if not w.account_id or not acc_fb or acc_fb.platform != "facebook" or acc_fb.status != "active" or not state:
-                    msg = "Facebook 评论监控必须绑定已登录且状态正常的 Facebook 账号"
+                    msg = "Facebook comment monitoring must be bound to a logged-in Facebook account in normal status"
                     w.last_scan_at = datetime.utcnow()
                     w.last_error = msg
                     s.add(w); s.commit()
@@ -140,7 +140,7 @@ class CommentWatchMixin:
             if platform == "youtube":
                 acc_yt = s.get(DouyinAccount, w.account_id) if w.account_id else None
                 if acc_yt and (acc_yt.platform != "youtube" or acc_yt.status != "active"):
-                    msg = "绑定的 YouTube 账号状态异常或已失效，请重新登录"
+                    msg = "The bound YouTube account is in an abnormal state or has expired. Please log in again"
                     w.last_scan_at = datetime.utcnow()
                     w.last_error = msg
                     s.add(w); s.commit()
@@ -163,7 +163,7 @@ class CommentWatchMixin:
         total_new = 0
         author = None
         if platform == "xhs" and not state:
-            msg = "小红书评论监控需要绑定一个已登录的小红书账号(笔记页需登录)"
+            msg = "Xiaohongshu comment monitoring requires a logged-in Xiaohongshu account (note pages require login)"
             with get_session() as s:
                 w = s.get(CommentWatch, watch_id)
                 if w:
@@ -172,7 +172,7 @@ class CommentWatchMixin:
                     s.add(w); s.commit()
             return {"ok": False, "new_comments": 0, "error": msg}
         if platform == "rednote" and not state:
-            msg = "海外小红书评论监控需要绑定一个已登录的海外小红书账号(笔记页需登录)"
+            msg = "Overseas Xiaohongshu comment monitoring requires binding a logged-in overseas Xiaohongshu account (note pages require login)"
             with get_session() as s:
                 w = s.get(CommentWatch, watch_id)
                 if w:
@@ -264,7 +264,7 @@ class CommentWatchMixin:
             error = (e if category in {
                 RiskCategory.RISK, RiskCategory.AUTH, RiskCategory.NETWORK
             } else repr(e))
-            log.warning("评论监控 %s 失败: %s", watch_id, e)
+            log.warning("Comment monitoring %s failed: %s", watch_id, e)
 
         with get_session() as s:
             w = s.get(CommentWatch, watch_id)
@@ -275,7 +275,7 @@ class CommentWatchMixin:
                     if (
                         not w.title
                         or (w.platform == "instagram" and w.title.startswith("IG "))
-                        or (w.platform == "twitter" and w.title.startswith("推文 "))
+                        or (w.platform == "twitter" and w.title.startswith("Tweet"))
                         or (w.platform == "facebook" and w.title.startswith("FB "))
                         or (w.platform == "youtube" and w.title.startswith("YT "))
                     ):
@@ -343,11 +343,11 @@ class CommentWatchMixin:
                 err = api_client.last_error or "empty_response"
                 if cfg.douyin_read_mode == "api":
                     raise RuntimeError(f"douyin_api_comments:{err}")
-                log.debug("抖音评论监控(视频=%s) API 空响应(%s)，回退浏览器", aweme_id, err)
+                log.debug("Douyin comment monitoring (video=%s) API returned an empty response (%s), falling back to browser", aweme_id, err)
             except Exception as exc:
                 err = f"api:{type(exc).__name__}"
                 if cfg.douyin_read_mode == "api":
-                    log.info("评论监控(视频)API 失败 %s: %s", aweme_id, exc)
+                    log.info("Comment monitoring (Video) API failed %s: %s", aweme_id, exc)
                     raise
         elif cfg.douyin_read_mode == "api":
             raise RuntimeError("douyin_api_comments:no_cookie")
@@ -357,7 +357,7 @@ class CommentWatchMixin:
             block_media=cfg.block_media_resources)
         err = browser_err or err
         if err:
-            log.info("评论监控(视频)%s: %s", aweme_id, err)
+            log.info("Comment monitoring (Video) %s: %s", aweme_id, err)
         fresh = [c for c in (parse_comment(rc) for rc in raw) if c]
         n = await self._ingest(watch_id, aweme_id, fresh, name,
                                work_desc or name, first_scan)
@@ -376,11 +376,11 @@ class CommentWatchMixin:
                 if not items:
                     err = api_client.last_error or "empty_response"
                 if not items and cfg.douyin_read_mode == "hybrid":
-                    log.debug("抖音评论监控(账号) API 作品空响应(%s)，回退浏览器", err)
+                    log.debug("Douyin comment monitoring (account) API returned an empty works response (%s), falling back to browser", err)
             except Exception as exc:
                 err = f"api:{type(exc).__name__}"
                 if cfg.douyin_read_mode == "api":
-                    log.info("评论监控(账号)API 失败 %s: %s", sec_uid, exc)
+                    log.info("Comment monitoring (Account) API failed %s: %s", sec_uid, exc)
                     raise
         if not items and cfg.douyin_read_mode != "api":
             items, author, browser_err = await fetch_videos(
@@ -390,7 +390,7 @@ class CommentWatchMixin:
         elif not items and err and cfg.douyin_read_mode == "api":
             raise RuntimeError(f"douyin_api_works:{err}")
         if err:
-            log.info("评论监控(账号)%s: %s", sec_uid, err)
+            log.info("Comment monitoring (Account) %s: %s", sec_uid, err)
         cutoff = int(time.time()) - settings["recent_days"] * 86400
         works = []
         for it in items:
@@ -426,7 +426,7 @@ class CommentWatchMixin:
                                            max_scrolls=settings["max_scrolls"],
                                            block_media=cfg.block_media_resources)
         if err:
-            log.info("评论监控(快手作品)%s: %s", photo_id, err)
+            log.info("Comment monitoring (Kuaishou post) %s: %s", photo_id, err)
         fresh = [c for c in (parse_ks_comment(rc) for rc in flatten_ks_comments(raw)) if c]
         n = await self._ingest(watch_id, photo_id, fresh, name, name, first_scan,
                                platform="kuaishou")
@@ -439,7 +439,7 @@ class CommentWatchMixin:
                                                    max_scrolls=4,
                                                    block_media=cfg.block_media_resources)
         if err:
-            log.info("评论监控(快手账号)%s: %s", user_id, err)
+            log.info("Comment monitoring (Kuaishou account) %s: %s", user_id, err)
         works = []
         cutoff = int(time.time()) - settings["recent_days"] * 86400
         for feed in items:
@@ -507,7 +507,7 @@ class CommentWatchMixin:
                                 s.add(w)
                                 s.commit()
                     elif read_mode == "protocol" or not state:
-                        raise RuntimeError(detail_err or "无法解析视频号作品详情(objectId/objectNonceId)")
+                        raise RuntimeError(detail_err or "Could not parse WeChat Channels post details (objectId/objectNonceId)")
 
                 if resolved_oid.isdecimal() and resolved_nid:
                     with get_session() as s:
@@ -535,7 +535,7 @@ class CommentWatchMixin:
 
         if read_mode == "protocol" or not state:
             raise RuntimeError(
-                "视频号评论监控需要连接本机已登录微信，请先在「设置 → 视频号微信通道」开启一键本地代理并在微信内打开一次视频号页面"
+                "Channels comment monitoring requires connecting to a WeChat account logged in on this machine. Please enable one-click local proxy in \"Settings → Channels WeChat Channel\" and open a Channels page once in WeChat"
             )
         with get_session() as s:
             known = set(s.exec(select(CommentRecord.comment_id).where(
@@ -546,7 +546,7 @@ class CommentWatchMixin:
             max_scrolls=settings["max_scrolls"],
             block_media=cfg.block_media_resources)
         if err:
-            log.info("评论监控(视频号作品)%s: %s", resolved_oid, err)
+            log.info("Comment monitoring (WeChat Channels post) %s: %s", resolved_oid, err)
         fresh = [
             c for c in (parse_channels_comment(rc) for rc in flatten_channels_comments(raw))
             if c and c["comment_id"] not in known
@@ -585,7 +585,7 @@ class CommentWatchMixin:
                         max_pages=min(40, cw_pages))
                 elif proto_client is None:
                     raise RuntimeError(
-                        "视频号创作者评论监控需要连接本机已登录微信，请先在「设置 → 视频号微信通道」开启一键本地代理并在微信内打开一次视频号页面"
+                        "Channels creator comment monitoring requires connecting to a WeChat account logged in on this machine. Please enable one-click local proxy in \"Settings → Channels WeChat Channel\" and open a Channels page once in WeChat"
                     )
                 elif err:
                     raise RuntimeError(err)
@@ -625,7 +625,7 @@ class CommentWatchMixin:
                                author_unique_id, name, first_scan, proxy,
                                work_desc=""):
         if not author_unique_id:
-            raise RuntimeError("TikTok 评论监控缺少作品作者 @username")
+            raise RuntimeError("TikTok comment monitoring is missing the post author @username")
         settings = self._comment_watch_settings(watch_id)
         with get_session() as s:
             known = set(s.exec(select(CommentRecord.comment_id).where(
@@ -650,7 +650,7 @@ class CommentWatchMixin:
                 raw = native.items
                 native_error = native.error or ""
             elif mode == "native":
-                raise RuntimeError(native.error or "TikTok 离线评论接口不可用")
+                raise RuntimeError(native.error or "TikTok offline comment API unavailable")
             else:
                 native_error = native.error or native.category
         if mode == "browser" or (mode == "auto" and not raw and native_error):
@@ -688,7 +688,7 @@ class CommentWatchMixin:
             if native.items or native.category == "empty_valid":
                 items = native.items
             elif mode == "native" or native.category in {"auth_failure", "verification_required"}:
-                error = native.error or "TikTok 离线主页接口不可用"
+                error = native.error or "TikTok offline profile API unavailable"
             else:
                 use_browser = True
         if use_browser:
@@ -722,7 +722,7 @@ class CommentWatchMixin:
 
     async def _cw_creator(self, watch_id, identity, has_creator, name, first_scan):
         if not has_creator:
-            log.warning("评论监控 %s 选创作中心,但账号无创作者登录态", watch_id)
+            log.warning("Comment monitoring %s selected Creator Center, but the account has no creator login session", watch_id)
             return 0, None
         cfg = self.cfg.engine
         settings = self._comment_watch_settings(watch_id)
@@ -737,7 +737,7 @@ class CommentWatchMixin:
                                                 max_scrolls=settings["max_scrolls"],
                                                 block_media=cfg.block_media_resources)
         if err:
-            log.info("评论监控(创作中心): %s", err)
+            log.info("Comment monitoring (Creator Center): %s", err)
         fresh = [c for c in (parse_creator_comment(rc) for rc in raw) if c]
         if not fresh:
             return 0, None
@@ -747,5 +747,5 @@ class CommentWatchMixin:
             s.commit()
         newer = [c for c in fresh if c["create_time"] > prev_max]
         if not first_scan and newer:
-            await self._notify_comments(name, "(创作中心)", newer)
+            await self._notify_comments(name, "(Creator Center)", newer)
         return len(fresh), None

@@ -68,7 +68,7 @@ def validate_facebook_publish_files(media_type: str, files: Sequence[str]) -> Tu
     has_video = any(p.suffix.lower() in VIDEO_EXTS for p in paths)
     if mtype == "video" or has_video:
         if len(paths) > 1:
-            return [], "Facebook 视频发布单次仅支持 1 个视频文件"
+            return [], "Facebook video posts support only 1 video file at a time"
         if paths[0].suffix.lower() not in VIDEO_EXTS and paths[0].suffix.lower() != ".gif":
             return [], f"不支持的视频格式: {paths[0].suffix}"
         return paths, ""
@@ -185,7 +185,7 @@ async def _upload_media_files(page, paths: Sequence[Path], *, has_video: bool) -
                 continue
 
     if file_input is None:
-        raise RuntimeError("未找到 Facebook 发帖弹窗的文件上传控件")
+        raise RuntimeError("File upload control not found in Facebook post dialog")
 
     str_paths = [str(p.resolve()) for p in paths]
     if len(str_paths) == 1:
@@ -254,7 +254,7 @@ async def _apply_facebook_video_cover(page, cover_path: str, on_stage=None) -> s
     resolved = str(Path(cover_path).resolve())
     if not Path(resolved).is_file():
         return f"自定义封面文件不存在: {cover_path}"
-    await _notify_stage(on_stage, "正在上传 Facebook 自定义视频缩略图…")
+    await _notify_stage(on_stage, "Uploading custom Facebook video thumbnail…")
     fc_state = {"handled": 0}
 
     def _on_fc(fc):
@@ -336,7 +336,7 @@ async def publish_facebook(
 ) -> Tuple[bool, str, str]:
     """执行 Facebook 帖子发布（支持视频自定义封面及支持页面的草稿保存），返回 `(ok, published_url_or_id, error)`。"""
     if mgr is None or identity is None:
-        return False, "", "浏览器管理器未就绪，无法执行 Facebook 发布"
+        return False, "", "Browser manager not ready; cannot perform Facebook posting"
 
     opts = dict(fb_options or {})
     target_type = str(opts.get("target_type") or "profile").strip().lower()
@@ -351,10 +351,10 @@ async def publish_facebook(
 
     caption = build_facebook_caption(title, desc, topics)
     if not caption and not paths:
-        return False, "", "Facebook 发布文案与媒体不能同时为空"
+        return False, "", "Facebook post text and media cannot both be empty"
 
     if storage_state and not has_facebook_login_cookies(storage_state):
-        return False, "", "logged_out:缺少 Facebook 登录态 Cookie (c_user / xs)"
+        return False, "", "logged_out:Missing Facebook login session cookies (c_user / xs)"
 
     has_video = any(p.suffix.lower() in VIDEO_EXTS for p in paths)
     from ...browser.facebook_fetcher import (
@@ -424,7 +424,7 @@ async def publish_facebook(
             nav_url = STORY_CREATE_URL
         elif target_type == "group" or target_group:
             if not target_group:
-                return False, "", "群组发布需要提供目标群组链接 (group_url)"
+                return False, "", "Group posting requires a target group link (group_url)"
             nav_url = group_url(target_group)
         else:
             nav_url = PROFILE_ME_URL
@@ -453,7 +453,7 @@ async def publish_facebook(
         # ── 快拍 Story 独立分支 ──
         if target_type == "story":
             if save_as_draft:
-                return False, "", "Facebook 快拍（Story）原生不支持平台草稿箱，请改用 CreatorHub 本地草稿"
+                return False, "", "Facebook Stories do not natively support the platform drafts folder; use CreatorHub local drafts instead"
             await _notify_stage(on_stage, "uploading")
             if paths:
                 f_in = page.locator('input[type="file"]').first
@@ -479,7 +479,7 @@ async def publish_facebook(
                 timeout_ms=12000,
             )
             if share_btn is None:
-                return False, "", "未找到 Facebook 快拍分享按钮"
+                return False, "", "Facebook Stories share button not found"
             await _notify_stage(on_stage, "submitting")
             await DEFAULT_HUMAN_ENGINE.click_locator(share_btn, page=page, timeout=5000)
             await _mark_submitted()
@@ -504,11 +504,11 @@ async def publish_facebook(
                     timeout_ms=6000,
                 )
             if trigger is None:
-                return False, "", "未找到 Facebook 发帖入口按钮（可能无该群组/主页发帖权限）"
+                return False, "", "Facebook post entry button not found (may lack posting permission for this group/page)"
             await DEFAULT_HUMAN_ENGINE.click_locator(trigger, page=page, timeout=5000)
             dialog_form = await _find_first_visible(page, COMPOSER_DIALOG_FORM_SELECTORS, timeout_ms=12000)
             if dialog_form is None:
-                return False, "", "未能打开发帖编辑弹窗"
+                return False, "", "Failed to open the post editor dialog"
 
         await human_wait(page, 1000)
 
@@ -516,7 +516,7 @@ async def publish_facebook(
         if caption:
             textbox = await _find_first_visible(page, COMPOSER_TEXTBOX_SELECTORS, timeout_ms=10000)
             if textbox is None:
-                return False, "", "未找到 Facebook 发帖正文输入框"
+                return False, "", "Facebook post text input not found"
             await DEFAULT_HUMAN_ENGINE.type_text(textbox, caption, page=page, clear=False, timeout=5000)
             await human_wait(page, 900)
 
@@ -533,7 +533,7 @@ async def publish_facebook(
 
         # 5.5) 平台草稿箱模式：绝不点击 Post/发布，尝试关闭弹窗触发「Save draft / 保存草稿」
         if save_as_draft:
-            await _notify_stage(on_stage, "正在尝试保存到 Facebook 平台草稿箱…")
+            await _notify_stage(on_stage, "Trying to save to Facebook drafts…")
             close_btn = await _find_first_visible(page, COMPOSER_CLOSE_BUTTON_SELECTORS, timeout_ms=5000)
             if close_btn is not None:
                 await DEFAULT_HUMAN_ENGINE.click_locator(close_btn, page=page, timeout=4000)
@@ -549,24 +549,24 @@ async def publish_facebook(
             return (
                 False,
                 "",
-                "当前 Facebook 发帖弹窗未提供「Save draft / 保存草稿」入口，已安全中止（未公开发布）；请使用 CreatorHub「存为本地草稿」",
+                "The current Facebook post dialog provides no ’Save draft’ entry; safely aborted (not published). Please use CreatorHub’s ’Save as local draft’.",
             )
 
         # 6) 点击发布提交（可能存在 Next -> Post 两步）
         await _notify_stage(on_stage, "submitting")
         submit_btn = await _find_first_visible(page, COMPOSER_SUBMIT_BUTTON_SELECTORS, timeout_ms=15000)
         if submit_btn is None:
-            return False, "", "未找到可用的 Facebook 发布按钮（可能媒体仍在处理或字数受限）"
+            return False, "", "No usable Facebook publish button found (media may still be processing or the text may exceed the length limit)"
 
         btn_label = str(
             (await submit_btn.get_attribute("aria-label")) or (await submit_btn.inner_text()) or ""
         ).strip().lower()
-        if btn_label in {"next", "下一步"}:
+        if btn_label in {"next", "Next"}:
             await DEFAULT_HUMAN_ENGINE.click_locator(submit_btn, page=page, timeout=5000)
             await human_wait(page, 1500)
             submit_btn = await _find_first_visible(page, COMPOSER_SUBMIT_BUTTON_SELECTORS, timeout_ms=10000)
             if submit_btn is None:
-                return False, "", "进入下一步后未找到最终发布按钮"
+                return False, "", "Final publish button not found after proceeding to the next step"
 
         try:
             await DEFAULT_HUMAN_ENGINE.click_locator(submit_btn, page=page, timeout=5000)

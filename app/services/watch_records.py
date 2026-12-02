@@ -16,7 +16,7 @@ from app.services import metadata as metadata_service
 
 # ─────────── 评论 / 弹幕记录来源 ───────────
 def _watch_source(watch_id: int | None, platform: str, model, watch=None) -> dict:
-    label = "评论" if model is CommentWatch else "弹幕"
+    label = "Comments" if model is CommentWatch else "Danmaku"
     module = "comments" if model is CommentWatch else "danmaku"
     wid = watch_id or 0
     missing = watch is None or watch.platform != platform
@@ -41,7 +41,7 @@ def _watch_record_filter(stmt, model, watch_id):
     if watch_id is None:
         return stmt
     if watch_id < 0:
-        raise HTTPException(400, "来源监控编号应为非负整数")
+        raise HTTPException(400, "The source monitoring ID must be a non-negative integer.")
     if watch_id == 0:
         return stmt.where(or_(model.watch_id == 0, model.watch_id.is_(None)))
     return stmt.where(model.watch_id == watch_id)

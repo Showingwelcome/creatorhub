@@ -35,9 +35,9 @@ def _to_int(v) -> int:
     if isinstance(v, str):
         s = v.strip()
         try:
-            if s.endswith("万"):
+            if s.endswith("10K"):
                 return int(float(s[:-1]) * 10000)
-            if s.endswith("亿"):
+            if s.endswith("100M"):
                 return int(float(s[:-1]) * 100000000)
             return int(float(s))
         except (ValueError, TypeError):

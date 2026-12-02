@@ -84,14 +84,14 @@ async def cancel_progress_task(task_key: str):
                     key,
                     status="canceled",
                     phase="canceled",
-                    phase_label="已取消",
+                    phase_label="Cancelled",
                     cancelable=False,
                     immediate=True,
                 )
             return {"ok": bool(ok)}
     result = await progress_hub.cancel_task(key)
     if not result.get("ok"):
-        raise HTTPException(409, result.get("error") or "无法取消该任务")
+        raise HTTPException(409, result.get("error") or "Cannot cancel this task")
     return result
 
 

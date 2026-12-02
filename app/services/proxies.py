@@ -45,71 +45,71 @@ class AccountFingerprintUpdateIn(BaseModel):
 def _validate_fingerprint_update(body: AccountFingerprintUpdateIn) -> dict:
     seed = str(body.seed or "").strip()
     if not seed or len(seed) > 128:
-        raise HTTPException(400, "指纹种子长度必须为 1 到 128 个字符")
+        raise HTTPException(400, "Fingerprint seed length must be 1 to 128 characters")
     source_ip = str(body.source_ip or "").strip()
     if source_ip:
         try:
             source_ip = str(ip_address(source_ip))
         except ValueError as exc:
-            raise HTTPException(400, "指纹来源 IP 格式无效") from exc
+            raise HTTPException(400, "Invalid fingerprint source IP format") from exc
     timezone_id = str(body.timezone or "").strip()
     try:
         ZoneInfo(timezone_id)
     except (ZoneInfoNotFoundError, ValueError) as exc:
-        raise HTTPException(400, "请输入有效的 IANA 时区") from exc
+        raise HTTPException(400, "Enter a valid IANA time zone") from exc
     locale = str(body.locale or "").strip()
     if not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", locale):
-        raise HTTPException(400, "语言格式无效，例如 zh-CN 或 en-US")
+        raise HTTPException(400, "Invalid language format, e.g. zh-CN or en-US")
     accepted = str(body.accept_languages or "").strip()
     if len(accepted) > 160 or any(ord(char) < 32 for char in accepted):
-        raise HTTPException(400, "Accept-Language 格式无效")
+        raise HTTPException(400, "Invalid Accept-Language format")
     if not 320 <= body.viewport_w <= 7680 \
             or not 240 <= body.viewport_h <= 4320:
-        raise HTTPException(400, "窗口尺寸超出允许范围")
+        raise HTTPException(400, "Window size exceeds the allowed range")
     if not -90 <= body.geo_lat <= 90 or not -180 <= body.geo_lon <= 180:
-        raise HTTPException(400, "地理坐标超出允许范围")
+        raise HTTPException(400, "Geographic coordinates out of allowed range")
     platform = str(body.platform or "").strip().lower()
     if platform not in {"", "windows", "linux", "macos"}:
-        raise HTTPException(400, "操作系统类型取值无效")
+        raise HTTPException(400, "Invalid OS type value")
     version_pattern = r"[0-9A-Za-z._-]{0,40}"
     platform_version = str(body.platform_version or "").strip()
     brand_version = str(body.brand_version or "").strip()
     if not re.fullmatch(version_pattern, platform_version) \
             or not re.fullmatch(version_pattern, brand_version):
-        raise HTTPException(400, "平台或浏览器版本格式无效")
+        raise HTTPException(400, "Invalid platform or browser version format")
     brand = str(body.brand or "").strip()
     if len(brand) > 40 or (brand and not re.fullmatch(r"[\w .-]+", brand)):
-        raise HTTPException(400, "浏览器品牌格式无效")
+        raise HTTPException(400, "Invalid browser brand format")
     if body.hardware_concurrency != 0 \
             and not 1 <= body.hardware_concurrency <= 256:
-        raise HTTPException(400, "CPU 核心数必须为 1 到 256，0 表示自动")
+        raise HTTPException(400, "CPU core count must be 1–256; 0 means auto")
     gpu_vendor = str(body.gpu_vendor or "").strip()
     gpu_renderer = str(body.gpu_renderer or "").strip()
     if len(gpu_vendor) > 160 or len(gpu_renderer) > 240 \
             or any(ord(char) < 32 for char in gpu_vendor + gpu_renderer):
-        raise HTTPException(400, "GPU 指纹文本格式无效")
+        raise HTTPException(400, "Invalid GPU fingerprint text format")
     allowed_spoofing = {"font", "audio", "canvas", "clientrects", "gpu"}
     disabled = []
     for value in body.disable_spoofing:
         name = str(value or "").strip().lower()
         if name not in allowed_spoofing:
-            raise HTTPException(400, f"未知指纹模块: {name}")
+            raise HTTPException(400, f"Unknown fingerprint module: {name}")
         if name not in disabled:
             disabled.append(name)
     modes = {
-        "fp_language_mode": (body.language_mode, {"auto", "custom"}, "语言模式"),
-        "fp_timezone_mode": (body.timezone_mode, {"auto", "custom"}, "时区模式"),
-        "fp_viewport_mode": (body.viewport_mode, {"auto", "custom"}, "窗口模式"),
-        "fp_location_mode": (body.location_mode, {"auto", "custom"}, "位置模式"),
+        "fp_language_mode": (body.language_mode, {"auto", "custom"}, "Language mode"),
+        "fp_timezone_mode": (body.timezone_mode, {"auto", "custom"}, "Time zone mode"),
+        "fp_viewport_mode": (body.viewport_mode, {"auto", "custom"}, "Window mode"),
+        "fp_location_mode": (body.location_mode, {"auto", "custom"}, "Location mode"),
         "fp_geolocation_permission": (
-            body.geolocation_permission, {"ask", "allow", "deny"}, "地理位置权限"),
-        "fp_webrtc_mode": (body.webrtc_mode, {"conceal", "allow"}, "WebRTC 模式"),
+            body.geolocation_permission, {"ask", "allow", "deny"}, "Location permission"),
+        "fp_webrtc_mode": (body.webrtc_mode, {"conceal", "allow"}, "WebRTC mode"),
     }
     normalized_modes = {}
     for field_name, (raw_value, allowed, label) in modes.items():
         selected = str(raw_value or "").strip().lower()
         if selected not in allowed:
-            raise HTTPException(400, f"{label}取值无效")
+            raise HTTPException(400, f"{label} Invalid value")
         normalized_modes[field_name] = selected
     extra_args = str(body.extra_args or "").strip()
     try:
@@ -119,14 +119,14 @@ def _validate_fingerprint_update(body: AccountFingerprintUpdateIn) -> dict:
     def _short(value: str, field: str) -> str:
         result = str(value or "").strip()
         if len(result) > 100:
-            raise HTTPException(400, f"{field}长度超过限制")
+            raise HTTPException(400, f"{field} Length exceeds limit")
         return result
     result = {
         "fp_seed": seed,
         "fp_source_ip": source_ip,
-        "fp_country": _short(body.country, "国家/地区"),
-        "fp_region": _short(body.region, "区域"),
-        "fp_city": _short(body.city, "城市"),
+        "fp_country": _short(body.country, "Country/Region"),
+        "fp_region": _short(body.region, "Region"),
+        "fp_city": _short(body.city, "City"),
         "timezone_id": timezone_id,
         "locale": locale,
         "fp_accept_languages": accepted,

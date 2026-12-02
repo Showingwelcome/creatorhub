@@ -71,16 +71,16 @@ async def sync_dm(account_id: int):
     with get_session() as s:
         acc = s.get(DouyinAccount, account_id)
         if not acc:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         platform = acc.platform
         dm_transport = (resolve_transport(app_runtime.cfg, platform, "dm_sync", acc)
                         if platform in {"douyin", "instagram", "twitter", "facebook", "youtube"} else None)
         if dm_transport and dm_transport["effective_mode"] == "unavailable":
-            raise HTTPException(409, dm_transport["reason"] or "当前私信同步通道不可用")
+            raise HTTPException(409, dm_transport["reason"] or "The DM sync channel is currently unavailable")
         effective_mode = (dm_transport["effective_mode"]
                           if dm_transport else "browser")
         if app_runtime.browser is None and effective_mode == "browser":
-            raise HTTPException(503, "浏览器未就绪")
+            raise HTTPException(503, "Browser not ready")
         identity = (app_runtime.browser.identity_for(acc)
                     if app_runtime.browser is not None and effective_mode != "api" else None)
         state = acc.storage_state or acc.creator_storage_state or ""
@@ -92,11 +92,11 @@ async def sync_dm(account_id: int):
         ig_tz = acc.timezone_id or "Asia/Shanghai"
         direct_environment = douyin_client_environment(acc)
     if app_runtime.engine is None:
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     if platform == "xhs":
         result = await app_runtime.engine.poll_xhs_dm_now(account_id)
         if not result.get("ok"):
-            raise HTTPException(400, result.get("error") or "私信同步失败")
+            raise HTTPException(400, result.get("error") or "DM sync failed")
         cached_conversations = 0
         if result.get("skipped"):
             with get_session() as session:
@@ -137,7 +137,7 @@ async def sync_dm(account_id: int):
                 return [], api_error or "empty_response"
         elif platform == "instagram" and effective_mode in {"api", "hybrid"}:
             if not state:
-                api_error = "logged_out:缺少 Instagram 登录态"
+                api_error = "logged_out:Missing Instagram login session"
             else:
                 icli = InstagramClient(
                     state,
@@ -157,7 +157,7 @@ async def sync_dm(account_id: int):
                 return [], api_error or "empty_response"
         elif platform == "twitter" and effective_mode in {"api", "hybrid"}:
             if not state:
-                api_error = "logged_out:缺少 Twitter 登录态"
+                api_error = "logged_out:Missing Twitter login session"
             else:
                 tcli = TwitterClient(
                     state,
@@ -187,7 +187,7 @@ async def sync_dm(account_id: int):
         return {"ok": True, "fetched": 0, "added": 0, "skipped": True,
                 "reason": err.split(":", 1)[-1]}
     if err and err.startswith("logged_out"):
-        raise HTTPException(400, "登录态已失效,请点「重新登录」")
+        raise HTTPException(400, "Login state has expired. Click \"Re-login\"")
     # 小红书网页端私信未开放(entry visible=false)等硬限制:直接把原因回给前端
     if not convs and err:
         raise HTTPException(400, err)
@@ -249,7 +249,7 @@ async def dm_stream(account_id: int):
     """私信实时事件流(SSE)。前端打开 DM 面板时订阅;订阅即为该账号拉起 frontier-im
     WS 长连接,新消息实时推来(也已入库)。最后一个订阅断开时自动停连。"""
     if app_runtime.im_receiver is None:
-        raise HTTPException(503, "实时接收未就绪")
+        raise HTTPException(503, "Real-time receiving not ready")
     q = await app_runtime.im_receiver.subscribe(account_id)
 
     async def gen():
@@ -291,7 +291,7 @@ async def fetch_dm_conversation_history(account_id: int, conv_id: str,
     with get_session() as s:
         acc = s.get(DouyinAccount, account_id)
         if not acc:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         platform = acc.platform
         ig_mode = str(getattr(app_runtime.cfg.engine, "instagram_read_mode", "hybrid") or "hybrid").lower()
         tw_mode = str(getattr(app_runtime.cfg.engine, "twitter_read_mode", "hybrid") or "hybrid").lower()
@@ -299,7 +299,7 @@ async def fetch_dm_conversation_history(account_id: int, conv_id: str,
             (platform == "instagram" and ig_mode in {"api", "hybrid"})
             or (platform == "twitter" and tw_mode in {"api", "hybrid"})
         ):
-            raise HTTPException(503, "浏览器未就绪")
+            raise HTTPException(503, "Browser not ready")
         identity = app_runtime.browser.identity_for(acc) if app_runtime.browser is not None else None
         acc_state = acc.storage_state or acc.creator_storage_state or acc.cookie or ""
         acc_ua = account_profiles_service._direct_request_ua(
@@ -312,16 +312,16 @@ async def fetch_dm_conversation_history(account_id: int, conv_id: str,
             DmConversation.account_id == account_id,
             DmConversation.conv_id == conv_id)).first()
         if not conv:
-            raise HTTPException(404, "会话不存在(先同步会话列表)")
+            raise HTTPException(404, "Session not found (sync the session list first)")
         short_id, self_uid = conv.conv_short_id, ""
         try:
             self_uid = (json.loads(conv.raw_json or "{}")).get("self_uid", "")
         except Exception:
             pass
     if platform == "douyin" and not short_id:
-        raise HTTPException(400, "该会话缺 conversation_short_id,请重新同步会话列表")
+        raise HTTPException(400, "This conversation is missing conversation_short_id. Please re-sync the conversation list")
     if app_runtime.engine is None:
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     async def _fetch_history():
         if platform == "instagram" and ig_mode in {"api", "hybrid"} and acc_state:
             icli = InstagramClient(
@@ -418,7 +418,7 @@ async def fetch_dm_conversation_history(account_id: int, conv_id: str,
 
 class DmAutoReplyRuleIn(BaseModel):
     account_id: int
-    name: str = "自动回复"
+    name: str = "Auto-reply"
     enabled: bool = True
     match_mode: str = "keywords"
     keywords: list[str] = PydanticField(default_factory=list)
@@ -467,15 +467,15 @@ def _dm_rule_dict(rule: DmAutoReplyRule) -> dict:
 
 def _apply_rule_input(rule: DmAutoReplyRule, body: DmAutoReplyRuleIn) -> None:
     if body.match_mode not in {"all", "keywords"}:
-        raise HTTPException(400, "match_mode 仅支持 all | keywords")
+        raise HTTPException(400, "match_mode only supports all | keywords")
     keywords = _clean_string_list(body.keywords, limit=30, item_limit=80)
     excludes = _clean_string_list(body.exclude_keywords, limit=30, item_limit=80)
     templates = _clean_string_list(body.reply_templates, limit=20, item_limit=500)
     if body.match_mode == "keywords" and not keywords:
-        raise HTTPException(400, "关键词模式至少填写一个关键词")
+        raise HTTPException(400, "Keyword mode requires at least one keyword")
     if not templates:
-        raise HTTPException(400, "至少填写一条回复模板")
-    rule.name = str(body.name or "自动回复").strip()[:80]
+        raise HTTPException(400, "Fill in at least one reply template")
+    rule.name = str(body.name or "Auto-reply").strip()[:80]
     rule.enabled = bool(body.enabled)
     rule.match_mode = body.match_mode
     rule.keywords = json.dumps(keywords, ensure_ascii=False)
@@ -506,7 +506,7 @@ async def create_dm_auto_reply_rule(body: DmAutoReplyRuleIn, request: Request = 
         def create():
             account = session.get(DouyinAccount, body.account_id)
             if not account or account.platform != "xhs":
-                raise HTTPException(404, "小红书账号不存在")
+                raise HTTPException(404, "Xiaohongshu account does not exist")
             rule = DmAutoReplyRule(account_id=body.account_id, platform="xhs")
             _apply_rule_input(rule, body)
             session.add(rule); session.flush()
@@ -520,9 +520,9 @@ async def update_dm_auto_reply_rule(rule_id: int, body: DmAutoReplyRuleIn):
     with get_session() as session:
         rule = session.get(DmAutoReplyRule, rule_id)
         if not rule:
-            raise HTTPException(404, "规则不存在")
+            raise HTTPException(404, "Rule does not exist")
         if rule.account_id != body.account_id:
-            raise HTTPException(400, "规则与账号不匹配")
+            raise HTTPException(400, "Rule does not match the account")
         _apply_rule_input(rule, body)
         session.add(rule); session.commit(); session.refresh(rule)
         return _dm_rule_dict(rule)
@@ -533,7 +533,7 @@ async def delete_dm_auto_reply_rule(rule_id: int):
     with get_session() as session:
         rule = session.get(DmAutoReplyRule, rule_id)
         if not rule:
-            raise HTTPException(404, "规则不存在")
+            raise HTTPException(404, "Rule does not exist")
         session.delete(rule); session.commit()
     return {"ok": True}
 
@@ -541,10 +541,10 @@ async def delete_dm_auto_reply_rule(rule_id: int):
 @router.post("/api/accounts/{account_id}/dm/automation/poll-now")
 async def poll_xhs_dm_automation_now(account_id: int):
     if app_runtime.engine is None:
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     result = await app_runtime.engine.poll_xhs_dm_now(account_id)
     if not result.get("ok"):
-        raise HTTPException(400, result.get("error") or "私信检查失败")
+        raise HTTPException(400, result.get("error") or "DM check failed")
     return result
 
 
@@ -553,7 +553,7 @@ async def xhs_dm_automation_status(account_id: int):
     with get_session() as session:
         account = session.get(DouyinAccount, account_id)
         if not account or account.platform != "xhs":
-            raise HTTPException(404, "小红书账号不存在")
+            raise HTTPException(404, "Xiaohongshu account does not exist")
         state = session.exec(select(DmMonitorState).where(
             DmMonitorState.account_id == account_id,
             DmMonitorState.platform == "xhs",

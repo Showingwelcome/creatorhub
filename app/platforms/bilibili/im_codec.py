@@ -321,7 +321,7 @@ async def receive_bili_broadcast(
     norm_proxy = curl_proxy_url(proxy)
     _im_log = logging.getLogger("creatorhub.im.bili")
     if not norm_proxy:
-        _im_log.debug("B站实时私信当前未配置代理，使用本机直连")
+        _im_log.debug("Bilibili real-time DM has no proxy configured; using direct local connection")
 
     ua = str(user_agent or "").strip() or _DEFAULT_WS_UA
     eff_seed = str(account_seed or "").strip()
@@ -340,7 +340,7 @@ async def receive_bili_broadcast(
             try:
                 await on_watch_notify()
             except Exception as exc:
-                _im_log.warning("B站 WatchNotify 增量同步失败: %r", exc)
+                _im_log.warning("Bilibili WatchNotify incremental sync failed: %r", exc)
             await asyncio.sleep(random.uniform(0.85, 1.35))
 
     while not stop_check():
@@ -436,7 +436,7 @@ async def receive_bili_broadcast(
                 break
             backoff = min(60.0, 4.0 * (2 ** min(attempt, 4))) * random.uniform(0.85, 1.25)
             attempt += 1
-            _im_log.warning("B站私信长连接断开(%r)，%.1fs 后重连", exc, backoff)
+            _im_log.warning("Bilibili DM long connection lost (%r), reconnecting in %.1fs", exc, backoff)
             await asyncio.sleep(backoff)
         finally:
             if heartbeat_task is not None and not heartbeat_task.done():

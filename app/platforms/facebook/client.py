@@ -80,13 +80,13 @@ def classify_facebook_payload_error(status_code: int, final_url: str = "", body:
     if any(tok in url_low for tok in ("/disabled", "/suspended")):
         return f"verification_required:Facebook 账号已被限制或停用({final_url})"
     if "/login" in url_low or 'name="login"' in body_low and 'type="password"' in body_low:
-        return "logged_out:Facebook 登录态已失效，请重新登录"
+        return "logged_out:Facebook login session has expired, please log in again"
     if status_code == 401:
-        return "logged_out:Facebook 会话未认证(http_401)"
+        return "logged_out:Facebook session unauthenticated (http_401)"
     if status_code == 429 or "temporarily blocked" in body_low or "you’re temporarily blocked" in body_low:
         return f"rate_limit:Facebook 请求触发临时限流(http_{status_code or 429})"
     if status_code == 404:
-        return "not_found:目标 Facebook 内容或主页不存在"
+        return "not_found:Target Facebook content or page does not exist"
     if status_code >= 400:
         return f"http_{status_code}"
     return ""
@@ -163,7 +163,7 @@ def _extract_profile_social_counts(page_html: str) -> Dict[str, Any]:
                 friends_count = max(friends_count, cnt)
             elif (
                 "/likes" in uri
-                or re.search(r"\blikes?\b|个赞|個讚|次赞|人赞", low)
+                or re.search(r"\\blikes?\\b|likes|likes|likes|people liked", low)
             ):
                 total_favorited = max(total_favorited, cnt)
 
@@ -223,7 +223,7 @@ def _extract_self_from_html(page_html: str, fallback_uid: str = "") -> Dict[str,
         if title_m:
             t = html_lib.unescape(title_m.group(1)).strip()
             t = re.sub(r"\s*[|\-–]\s*Facebook\s*$", "", t, flags=re.IGNORECASE).strip()
-            if t and t.lower() not in {"facebook", "log in or sign up", "登录或注册"}:
+            if t and t.lower() not in {"facebook", "log in or sign up", "Log in or sign up"}:
                 name = t
 
     vanity = ""
@@ -441,7 +441,7 @@ class FacebookClient:
         if self._gql_ctx.get("fb_dtsg") and self._gql_ctx.get("lsd"):
             return self._gql_ctx, ""
         if not self.has_login_cookies:
-            return {}, "logged_out:缺少 Facebook 核心登录 Cookie (c_user / xs)"
+            return {}, "logged_out:Missing Facebook core login cookies (c_user / xs)"
         try:
             status, final_url, body = await self._get_html(self._rewrite_to_base(HOME_URL))
         except Exception as exc:
@@ -451,10 +451,10 @@ class FacebookClient:
             return {}, err
         all_uids = re.findall(r'"USER_ID"\s*:\s*"(\d+)"', body)
         if all_uids and not any(u and u != "0" for u in all_uids):
-            return {}, "logged_out:Facebook 会话已失效 (USER_ID=0)"
+            return {}, "logged_out:Facebook session has expired (USER_ID=0)"
         ctx = self._extract_gql_context_from_html(body)
         if not ctx.get("fb_dtsg") and not ctx.get("lsd"):
-            return ctx, "未能从 Facebook 页面提取 fb_dtsg/lsd 会话令牌"
+            return ctx, "Failed to extract fb_dtsg/lsd session tokens from the Facebook page"
         return ctx, ""
 
     async def _discover_doc_ids_from_html(self, html_text: str, target_slots: Sequence[str]) -> int:
@@ -583,7 +583,7 @@ class FacebookClient:
                 if not isinstance(obj, Mapping):
                     continue
                 if obj.get("error") == 1357004 or obj.get("error") == 1357001:
-                    return [], "logged_out:Facebook GraphQL 会话已失效，请重新登录"
+                    return [], "logged_out:Facebook GraphQL session has expired, please log in again"
                 errs = obj.get("errors")
                 if isinstance(errs, list) and errs and not obj.get("data"):
                     first_e = errs[0] if isinstance(errs[0], Mapping) else {}
@@ -696,7 +696,7 @@ class FacebookClient:
     async def fetch_self_profile(self) -> Tuple[Optional[Dict[str, Any]], str]:
         """通过 Cookie 请求 `/profile.php` 校验会话并提取本账号资料与已管理的公共主页列表。"""
         if not self.has_login_cookies:
-            return None, "logged_out:缺少 Facebook 核心登录 Cookie (c_user / xs)"
+            return None, "logged_out:Missing Facebook core login cookies (c_user / xs)"
         try:
             status, final_url, body = await self._get_html(PROFILE_ME_URL)
         except Exception as exc:
@@ -710,11 +710,11 @@ class FacebookClient:
         all_uids = re.findall(r'"USER_ID"\s*:\s*"(\d+)"', body)
         non_zero_uids = [u for u in all_uids if u and u != "0"]
         if all_uids and not non_zero_uids:
-            return None, "logged_out:Facebook 会话已失效 (USER_ID=0)"
+            return None, "logged_out:Facebook session has expired (USER_ID=0)"
 
         prof = _extract_self_from_html(body, fallback_uid=(non_zero_uids[0] if non_zero_uids else self.self_uid))
         if not prof.get("uid"):
-            return None, "logged_out:未能确认当前 Facebook 登录账号"
+            return None, "logged_out:Unable to confirm the current Facebook login account"
 
         # 顺带尝试拉取管理的公共主页（失败不影响主资料返回）
         try:
@@ -728,7 +728,7 @@ class FacebookClient:
     async def fetch_managed_pages(self) -> Tuple[List[Dict[str, Any]], str]:
         """读取当前账号名下管理的公共主页列表。"""
         if not self.has_login_cookies:
-            return [], "logged_out:缺少 Facebook 登录凭证"
+            return [], "logged_out:Missing Facebook login credentials"
         try:
             status, final_url, body = await self._get_html(PAGES_SYNC_URL)
         except Exception as exc:
@@ -753,7 +753,7 @@ class FacebookClient:
         avatar = _extract_meta(body, "og:image")
         desc = _extract_meta(body, "og:description")
         if not title and not avatar:
-            return None, "not_found:未能读取目标主页信息"
+            return None, "not_found:Could not read target profile info"
         social = _extract_profile_social_counts(body)
         return parse_facebook_user({
             "uid": user_ref if str(user_ref).isdigit() else "",
@@ -774,7 +774,7 @@ class FacebookClient:
         )
         target_url = group_post_url_from_photo(expanded) or normalize_facebook_url(expanded)
         if not target_url.startswith(("http://", "https://")):
-            return None, "无效的 Facebook 链接"
+            return None, "Invalid Facebook link"
         try:
             status, final_url, body = await self._get_html(self._rewrite_to_base(target_url))
         except Exception as exc:
@@ -802,10 +802,10 @@ class FacebookClient:
         if raw_node is None:
             if err:
                 return None, err
-            return None, "未能从页面 SSR 提取 Facebook 帖子或视频数据，需回退隔离浏览器"
+            return None, "Failed to extract Facebook post or video data from page SSR; falling back to isolated browser"
         aw = parse_facebook_aweme(raw_node)
         if aw is None:
-            return None, "Facebook 帖子结构解析失败"
+            return None, "Failed to parse Facebook post structure"
         return aw, ""
 
     async def search_posts(
@@ -820,9 +820,9 @@ class FacebookClient:
         """纯 HTTP 协议关键词搜索 Facebook 帖子/视频（首屏 SSR Relay + 动态 GraphQL 游标翻页）。"""
         kw = str(keyword or "").strip()
         if not kw:
-            return [], "关键词不能为空"
+            return [], "Keyword cannot be empty"
         if not self.has_login_cookies:
-            return [], "logged_out:缺少 Facebook 核心登录 Cookie (c_user / xs)"
+            return [], "logged_out:Missing Facebook core login cookies (c_user / xs)"
 
         url = self._rewrite_to_base(post_search_url(kw, content_type=content_type, recent=recent))
         try:
@@ -835,7 +835,7 @@ class FacebookClient:
             return [], err
         all_uids = re.findall(r'"USER_ID"\s*:\s*"(\d+)"', body)
         if all_uids and not any(u and u != "0" for u in all_uids):
-            return [], "logged_out:Facebook 会话已失效 (USER_ID=0)"
+            return [], "logged_out:Facebook session has expired (USER_ID=0)"
 
         items_by_id: Dict[str, Dict[str, Any]] = {}
         cursor = ""
@@ -948,7 +948,7 @@ class FacebookClient:
     ) -> Tuple[List[Dict[str, Any]], Dict[str, Any], str]:
         """纯 HTTP 协议抓取个人主页 / 公共主页 / 群组时间线帖子（首屏 SSR + 动态 GraphQL 翻页）。"""
         if not self.has_login_cookies:
-            return [], {}, "logged_out:缺少 Facebook 核心登录 Cookie (c_user / xs)"
+            return [], {}, "logged_out:Missing Facebook core login cookies (c_user / xs)"
         known = set(known_ids or ())
         target_url = self._rewrite_to_base(profile_url(user_ref))
         is_group = "/groups/" in target_url.lower()
@@ -962,7 +962,7 @@ class FacebookClient:
             return [], {}, err
         all_uids = re.findall(r'"USER_ID"\s*:\s*"(\d+)"', body)
         if all_uids and not any(u and u != "0" for u in all_uids):
-            return [], {}, "logged_out:Facebook 会话已失效 (USER_ID=0)"
+            return [], {}, "logged_out:Facebook session has expired (USER_ID=0)"
 
         title = _extract_meta(body, "og:title")
         title = re.sub(r"\s*[|\-–]\s*Facebook\s*$", "", title, flags=re.IGNORECASE).strip()
@@ -1074,10 +1074,10 @@ class FacebookClient:
     ) -> Tuple[List[Dict[str, Any]], str]:
         """纯 HTTP 协议抓取 Facebook 帖子/视频/Reels 评论（首屏 SSR + 动态 GraphQL 翻页）。"""
         if not self.has_login_cookies:
-            return [], "logged_out:缺少 Facebook 核心登录 Cookie (c_user / xs)"
+            return [], "logged_out:Missing Facebook core login cookies (c_user / xs)"
         target_url = group_post_url_from_photo(post_url_raw) or normalize_facebook_url(post_url_raw)
         if not target_url.startswith(("http://", "https://")):
-            return [], "无效的 Facebook 帖子链接"
+            return [], "Invalid Facebook post link"
 
         try:
             status, final_url, body = await self._get_html(self._rewrite_to_base(target_url))
@@ -1089,7 +1089,7 @@ class FacebookClient:
             return [], err
         all_uids = re.findall(r'"USER_ID"\s*:\s*"(\d+)"', body)
         if all_uids and not any(u and u != "0" for u in all_uids):
-            return [], "logged_out:Facebook 会话已失效 (USER_ID=0)"
+            return [], "logged_out:Facebook session has expired (USER_ID=0)"
 
         comments_by_id: Dict[str, Dict[str, Any]] = {}
         feedback_id = ""

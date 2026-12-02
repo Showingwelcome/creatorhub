@@ -12,6 +12,8 @@ import threading
 import time
 from typing import Any, Callable
 
+from app.display_errors import display_error
+
 log = logging.getLogger("creatorhub.progress")
 
 TERMINAL_STATUSES = frozenset({"completed", "failed", "canceled"})
@@ -113,6 +115,8 @@ class ProgressHub:
 
     def _compute_public_task(self, raw: dict[str, Any], meta: dict[str, Any]) -> dict[str, Any]:
         item = dict(raw)
+        if isinstance(item.get("error"), str):
+            item["error"] = display_error(item["error"])
         started_mono = meta.get("started_mono")
         finished_mono = meta.get("finished_mono")
         if started_mono is not None:
@@ -159,7 +163,7 @@ class ProgressHub:
         """创建或增量更新一条进度任务；可从任意协程或工作线程安全调用。"""
         key = str(task_key or "").strip()
         if not key:
-            raise ValueError("task_key 不能为空")
+            raise ValueError("task_key cannot be empty")
         now_mono = time.monotonic()
         now_iso = _utc_iso()
         with self._lock:
@@ -170,14 +174,14 @@ class ProgressHub:
                 existing = {
                     "task_key": key,
                     "category": "task",
-                    "title": "后台任务",
+                    "title": "Background task",
                     "platform": "",
                     "account_id": None,
                     "account_name": "",
                     "source_tab": "queue",
                     "status": "queued",
                     "phase": "queued",
-                    "phase_label": "排队中",
+                    "phase_label": "Queued",
                     "detail": "",
                     "error": "",
                     "determinate": False,
@@ -281,18 +285,18 @@ class ProgressHub:
             cb = self._cancels.get(key)
             task = self._tasks.get(key)
         if task is None and cb is None:
-            return {"ok": False, "error": "任务不存在或已结束"}
+            return {"ok": False, "error": "Task not found or already finished"}
         if task is not None and task.get("status") in TERMINAL_STATUSES:
             return {"ok": True, "status": task.get("status"), "already_finished": True}
         if cb is None:
-            return {"ok": False, "error": "该任务当前阶段不支持取消"}
+            return {"ok": False, "error": "This task cannot be canceled at its current stage"}
         try:
             res = cb()
             if inspect.isawaitable(res):
                 res = await res
             return {"ok": True, "result": res}
         except Exception as exc:
-            log.warning("取消任务 %s 失败: %r", key, exc)
+            log.warning("Failed to cancel task %s: %r", key, exc)
             return {"ok": False, "error": str(exc) or repr(exc)}
 
     def remove(self, task_key: str) -> None:
@@ -456,14 +460,14 @@ class ProgressHub:
         return {
             "task_key": "runtime:chromium",
             "category": "runtime",
-            "title": "浏览器内核组件准备",
+            "title": "Preparing browser kernel components",
             "platform": "",
             "account_id": None,
             "account_name": "",
             "source_tab": "accounts",
             "status": "running",
             "phase": "downloading",
-            "phase_label": str(info.get("message") or "正在下载浏览器组件"),
+            "phase_label": str(info.get("message") or "Downloading browser components"),
             "detail": "",
             "error": "",
             "determinate": pct is not None,

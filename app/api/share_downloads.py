@@ -44,19 +44,19 @@ class TargetDetectIn(BaseModel):
 
 
 _DETECT_PLATFORM_NAMES = {
-    "douyin": "抖音",
-    "xhs": "小红书",
-    "rednote": "海外小红书",
-    "kuaishou": "快手",
-    "shipinhao": "视频号",
-    "wechat": "视频号",
+    "douyin": "Douyin",
+    "xhs": "Xiaohongshu",
+    "rednote": "Overseas Xiaohongshu",
+    "kuaishou": "Kuaishou",
+    "shipinhao": "Channels",
+    "wechat": "Channels",
     "tiktok": "TikTok",
-    "bilibili": "哔哩哔哩",
+    "bilibili": "Bilibili",
     "instagram": "Instagram",
     "twitter": "X (Twitter)",
     "facebook": "Facebook",
     "youtube": "YouTube",
-    "generic": "其他站点",
+    "generic": "Other sites",
 }
 
 _SHORT_LINK_HOSTS = {
@@ -134,33 +134,33 @@ def _classify_target_kind(platform: str, text: str) -> tuple[str, str, bool]:
     if platform == "douyin":
         if is_url:
             if qs.get("modal_id") or qs.get("vid") or _re.search(r"/(video|note|slides|share/video|share/note|share/slides)/", path_low):
-                return "video", "单条视频/图文", False
+                return "video", "Single video/image-text", False
             if _re.search(r"/(user|share/user)/", path_low):
-                return "user", "创作者主页", False
+                return "user", "Creator profile", False
             return "unknown", "", False
         if raw.startswith("MS4wLjABAAAA") and len(raw) >= 20:
-            return "user", "创作者 sec_uid", False
+            return "user", "Creator sec_uid", False
         if _re.fullmatch(r"\d{15,21}", raw):
-            return "video", "单条视频 ID", False
+            return "video", "Single video ID", False
         return "unknown", "", False
 
     if platform in ("xhs", "rednote"):
         if is_url:
             if _re.search(r"/(explore|discovery/item|note)/", path_low):
-                return "video", "单条笔记", False
+                return "video", "Single note", False
             if "/user/profile/" in path_low:
-                return "user", "创作者主页", False
+                return "user", "Creator profile", False
         return "unknown", "", False
 
     if platform == "kuaishou":
         if is_url:
             if _re.search(r"/(short-video|fw/photo|photo)/", path_low) or qs.get("photoId") or qs.get("photo_id"):
-                return "video", "单条作品", False
+                return "video", "Single post", False
             if "/profile/" in path_low:
-                return "user", "创作者主页", False
+                return "user", "Creator profile", False
             return "unknown", "", False
         if _re.fullmatch(r"3x[a-z0-9]{10,}", raw, _re.I):
-            return "user", "创作者 user_id", False
+            return "user", "Creator user_id", False
         return "unknown", "", False
 
     if platform == "shipinhao":
@@ -169,21 +169,21 @@ def _classify_target_kind(platform: str, text: str) -> tuple[str, str, bool]:
         ref = parse_channels_url(raw)
         if ref is not None:
             if ref.kind == "creator":
-                return "user", "创作者主页", False
-            return "video", "单条视频号作品", True
+                return "user", "Creator profile", False
+            return "video", "Single Channels post", True
         if raw.startswith("v2_") and "@finder" in raw:
-            return "user", "视频号创作者", False
+            return "user", "Channels creator", False
         if channels_looks_like_photo(raw):
-            return "video", "单条视频号作品", True
+            return "video", "Single Channels post", True
         return "unknown", "", False
 
     if platform == "tiktok":
         from app.platforms.tiktok.urls import parse_profile_reference, parse_video_reference
 
         if parse_video_reference(raw):
-            return "video", "单条视频", True
+            return "video", "Single video", True
         if (is_url or raw.startswith("@")) and parse_profile_reference(raw):
-            return "user", "创作者主页", False
+            return "user", "Creator profile", False
         return "unknown", "", False
 
     if platform == "bilibili":
@@ -192,43 +192,43 @@ def _classify_target_kind(platform: str, text: str) -> tuple[str, str, bool]:
         if is_url:
             host = (parsed.hostname or "").lower()
             if host == "space.bilibili.com" and _re.search(r"/\d+", path_low):
-                return "user", "UP 主空间", False
+                return "user", "Creator space", False
             if "/opus/" in path_low or host == "t.bilibili.com":
-                return "video", "单条图文动态", False
+                return "video", "Single image-and-text post", False
             if looks_like_bili_work(raw):
-                return "video", "单条视频", False
+                return "video", "Single video", False
             return "unknown", "", False
         if _re.fullmatch(r"BV1[0-9A-Za-z]{9}", raw, _re.I) or _re.fullmatch(r"av\d+", raw, _re.I):
-            return "video", "单条视频 BV/av 号", False
+            return "video", "Single video BV/av ID", False
         if _re.fullmatch(r"\d{1,14}", raw):
-            return "user", "UP 主 UID", False
+            return "user", "Creator UID", False
         return "unknown", "", False
 
     if platform == "instagram":
         from app.platforms.instagram import looks_like_ig_work, resolve_ig_user_target
 
         if looks_like_ig_work(raw):
-            return "video", "单条帖子/Reels", False
+            return "video", "Single post/Reels", False
         if (is_url or raw.startswith("@")) and resolve_ig_user_target(raw):
-            return "user", "创作者主页", False
+            return "user", "Creator profile", False
         return "unknown", "", False
 
     if platform == "twitter":
         from app.platforms.twitter import looks_like_twitter_tweet, resolve_twitter_user_target
 
         if looks_like_twitter_tweet(raw):
-            return "video", "单条推文", False
+            return "video", "Single tweet", False
         if (is_url or raw.startswith("@")) and resolve_twitter_user_target(raw):
-            return "user", "创作者主页", False
+            return "user", "Creator profile", False
         return "unknown", "", False
 
     if platform == "facebook":
         from app.platforms.facebook import looks_like_facebook_post, resolve_facebook_user_target
 
         if looks_like_facebook_post(raw):
-            return "video", "单条帖子/视频", False
+            return "video", "Single post/video", False
         if (is_url or low.startswith("groups/")) and resolve_facebook_user_target(raw):
-            label = "Facebook 群组" if "/groups/" in low or low.startswith("groups/") else "Facebook 主页"
+            label = "Facebook Groups" if "/groups/" in low or low.startswith("groups/") else "Facebook Page"
             return "user", label, False
         return "unknown", "", False
 
@@ -236,11 +236,11 @@ def _classify_target_kind(platform: str, text: str) -> tuple[str, str, bool]:
         from app.platforms.youtube import looks_like_youtube_video, resolve_youtube_channel_target
 
         if looks_like_youtube_video(raw):
-            return "video", "单条视频/Shorts", False
+            return "video", "Single video/Shorts", False
         if is_url or raw.startswith("@") or _re.fullmatch(r"UC[0-9A-Za-z_-]{20,}", raw):
             ch_key, _ = resolve_youtube_channel_target(raw)
             if ch_key:
-                return "user", "频道主页", False
+                return "user", "Channel homepage", False
         return "unknown", "", False
 
     return "unknown", "", False
@@ -251,7 +251,7 @@ async def detect_target_input(body: TargetDetectIn):
     """清洗粘贴文本、按需展开短链，并自动判断是单条作品链接还是创作者主页链接。"""
     text = str(body.raw_input or "").strip()
     if not text:
-        return {"ok": False, "error": "请输入链接、分享文案或目标 ID"}
+        return {"ok": False, "error": "Please enter a link, share copy, or target ID"}
     req_platform = str(body.platform or "").strip().lower()
     normalized = normalize_share_text(text)
     links = extract_share_urls(normalized, limit=5)
@@ -275,7 +275,7 @@ async def detect_target_input(body: TargetDetectIn):
                 "target_kind": "unknown",
                 "cleaned": text,
                 "links": [item.to_dict() for item in links],
-                "error": f"检测到{found_names}链接，但当前页面是{cur_name}；请切换到对应平台或粘贴{cur_name}链接",
+                "error": f"Detected {found_names} link, but the current page is {cur_name}；please switch to the corresponding platform or paste {cur_name} Link",
             }
         cleaned = matched[0].url
         detected_pf = req_platform
@@ -363,10 +363,10 @@ def _prepare_share_context(body: ShareDownloadIn):
         selected = links
     else:
         if body.link_index < 0 or body.link_index >= len(links):
-            raise HTTPException(400, f"link_index 超出范围（共识别到 {len(links)} 条链接）")
+            raise HTTPException(400, f"link_index out of range (total detected {len(links)} links)")
         selected = [links[body.link_index]]
     if body.max_filesize_mb < 0 or body.max_filesize_mb > 1024 * 100:
-        raise HTTPException(400, "max_filesize_mb 需为 0～102400")
+        raise HTTPException(400, "max_filesize_mb must be between 0 and 102400")
 
     default_root = get_setting("download_dir", app_runtime.cfg.engine.media_dir) or app_runtime.cfg.engine.media_dir
     output_root = Path(body.output_dir.strip()).expanduser() if body.output_dir and body.output_dir.strip() \
@@ -374,7 +374,7 @@ def _prepare_share_context(body: ShareDownloadIn):
     try:
         output_root.mkdir(parents=True, exist_ok=True)
     except Exception as exc:
-        raise HTTPException(400, f"下载目录不可用：{exc}")
+        raise HTTPException(400, f"Download directory unavailable: {exc}")
     return normalized, links, selected, output_root
 
 
@@ -397,7 +397,7 @@ async def _process_one_share_link(
             "canceled": True,
             "url": link.url,
             "input_platform": link.platform,
-            "error": "下载已取消",
+            "error": "Download canceled",
         }
 
     def report_stage(stage: str, label: str, **extra: Any) -> None:
@@ -410,7 +410,7 @@ async def _process_one_share_link(
     fallback_error = ""
     try:
         item = None
-        report_stage("resolving", "正在解析链接与作品信息")
+        report_stage("resolving", "Parsing link and post info")
         if link.platform == "douyin":
             try:
                 item = await share_native_service._douyin_native_share(
@@ -543,7 +543,7 @@ async def _process_one_share_link(
         if item is not None:
             pass
         elif body.download:
-            report_stage("downloading", "正在下载媒体文件")
+            report_stage("downloading", "Downloading media file")
             item = await downloader.download(
                 link.url,
                 quality=body.quality,
@@ -565,28 +565,28 @@ async def _process_one_share_link(
         if proxy_override_warning and proxy_override_warning not in item_warnings:
             item_warnings.append(proxy_override_warning)
         if not proxy and link.platform in {"tiktok", "rednote", "instagram", "twitter", "facebook", "youtube"}:
-            direct_warn = "提醒：当前未配置代理（走本机直连），海外平台若遇到连接超时建议配置代理"
+            direct_warn = "Reminder: No proxy is configured (direct local connection). If overseas platforms time out, configure a proxy."
             if direct_warn not in item_warnings:
                 item_warnings.append(direct_warn)
         item["warnings"] = item_warnings
         if fallback_error:
             item.setdefault("warnings", []).append(
-                fallback_error + "；已改用通用提取器完成处理")
+                fallback_error + "；switched to the generic extractor to complete processing")
     except asyncio.CancelledError:
         return {
             "ok": False,
             "canceled": True,
             "url": link.url,
             "input_platform": link.platform,
-            "error": "下载已取消",
+            "error": "Download canceled",
         }
     except ShareDownloadError as exc:
         item = {
             "ok": False,
-            "canceled": "下载已取消" in str(exc),
+            "canceled": "Download canceled" in str(exc),
             "url": link.url,
             "input_platform": link.platform,
-            "error": ((fallback_error + "；通用提取器：") if fallback_error else "") + str(exc),
+            "error": ((fallback_error + "；Generic extractor:") if fallback_error else "") + str(exc),
         }
         if getattr(exc, "diagnostics", None):
             item["diagnostics"] = dict(exc.diagnostics)
@@ -624,7 +624,7 @@ async def share_download(body: ShareDownloadIn):
         req_proxy = body.proxy.strip()
         proxy_override_warning = ""
         if body.account_id is not None and req_proxy and normalize_proxy(req_proxy) != normalize_proxy(account_proxy):
-            proxy_override_warning = "提醒：本次下载使用了与所选账号绑定环境不同的临时代理出口，请注意跨 IP 登录态关联风险"
+            proxy_override_warning = "Reminder: This download used a temporary proxy exit different from the environment bound to the selected account; watch for cross-IP login-state association risk."
             proxy = req_proxy
         else:
             proxy = account_proxy if body.account_id is not None else req_proxy
@@ -687,8 +687,8 @@ def _sync_share_job_to_hub(job: dict[str, Any], *, immediate: bool = False) -> N
         current = only.get("downloaded_bytes") or 0
         total = only.get("total_bytes") or 0
         unit = "bytes" if total > 0 or current > 0 else ""
-        phase_label = str(only.get("phase_label") or job.get("phase_label") or "处理中")
-        title = str(only.get("title") or only.get("host") or only.get("url") or "链接下载")
+        phase_label = str(only.get("phase_label") or job.get("phase_label") or "Processing")
+        title = str(only.get("title") or only.get("host") or only.get("url") or "Link download")
         detail = str(only.get("host") or "")
     else:
         frac = 0.0
@@ -707,12 +707,12 @@ def _sync_share_job_to_hub(job: dict[str, Any], *, immediate: bool = False) -> N
         unit = "items"
         running_items = [it for it in items if it.get("status") == "running"]
         phase_label = (
-            f"并发处理 {len(running_items)} 条 · 已完成 {done_count}/{total_links}"
+            f"Concurrent processing {len(running_items)} items · completed {done_count}/{total_links}"
             if job.get("status") == "running"
-            else str(job.get("phase_label") or "处理完成")
+            else str(job.get("phase_label") or "Processing complete")
         )
-        title = f"批量链接下载（{total_links} 条）"
-        detail = f"成功 {ok_count}" + (f" · 失败 {fail_count}" if fail_count else "")
+        title = f"Batch link download ({total_links} items)"
+        detail = f"Success {ok_count}" + (f" · Failed {fail_count}" if fail_count else "")
 
     public_items = [
         {
@@ -722,7 +722,7 @@ def _sync_share_job_to_hub(job: dict[str, Any], *, immediate: bool = False) -> N
             "host": it["host"],
             "title": it.get("title") or "",
             "status": it.get("status") or "queued",
-            "phase_label": it.get("phase_label") or "排队中",
+            "phase_label": it.get("phase_label") or "Queued",
             "determinate": bool(it.get("determinate")),
             "percent": it.get("percent"),
             "downloaded_bytes": int(it.get("downloaded_bytes") or 0),
@@ -780,7 +780,7 @@ async def _run_share_download_job(
         req_proxy = body.proxy.strip()
         proxy_override_warning = ""
         if body.account_id is not None and req_proxy and normalize_proxy(req_proxy) != normalize_proxy(account_proxy):
-            proxy_override_warning = "提醒：本次下载使用了与所选账号绑定环境不同的临时代理出口，请注意跨 IP 登录态关联风险"
+            proxy_override_warning = "Reminder: This download used a temporary proxy exit different from the environment bound to the selected account; watch for cross-IP login-state association risk."
             proxy = req_proxy
         else:
             proxy = account_proxy if body.account_id is not None else req_proxy
@@ -798,7 +798,7 @@ async def _run_share_download_job(
         )
         job["status"] = "running"
         job["phase"] = "running"
-        job["phase_label"] = "正在处理链接"
+        job["phase_label"] = "Processing link"
         _sync_share_job_to_hub(job, immediate=True)
 
         # 绑定同一账号时强制按账号串行，避免批量多链接在同一账号下并发撞风控；
@@ -812,11 +812,11 @@ async def _run_share_download_job(
             entry = job["items"][idx]
             if cancel_event.is_set():
                 entry["status"] = "canceled"
-                entry["phase_label"] = "已取消"
+                entry["phase_label"] = "Cancelled"
                 _sync_share_job_to_hub(job)
                 return {
                     "ok": False, "canceled": True, "url": link.url,
-                    "input_platform": link.platform, "error": "下载已取消",
+                    "input_platform": link.platform, "error": "Download canceled",
                 }
             async with link_sem:
                 if idx > 0 and len(selected) > 1:
@@ -828,14 +828,14 @@ async def _run_share_download_job(
                 async with app_runtime._share_download_sem:
                     if cancel_event.is_set():
                         entry["status"] = "canceled"
-                        entry["phase_label"] = "已取消"
+                        entry["phase_label"] = "Cancelled"
                         _sync_share_job_to_hub(job)
                         return {
                             "ok": False, "canceled": True, "url": link.url,
-                            "input_platform": link.platform, "error": "下载已取消",
+                            "input_platform": link.platform, "error": "Download canceled",
                         }
                     entry["status"] = "running"
-                    entry["phase_label"] = "正在解析作品信息"
+                    entry["phase_label"] = "Parsing post info"
                     _sync_share_job_to_hub(job, immediate=True)
 
                     def on_item_progress(data: dict[str, Any]) -> None:
@@ -855,15 +855,15 @@ async def _run_share_download_job(
                         if data.get("eta") is not None:
                             entry["eta_seconds"] = int(data["eta"])
                         if st == "postprocessing":
-                            entry["phase_label"] = "正在合并/封装音视频"
+                            entry["phase_label"] = "Merging/muxing audio and video"
                             entry["speed_bps"] = None
                             entry["eta_seconds"] = None
                         elif st == "finished":
-                            entry["phase_label"] = "下载完成，正在收尾"
+                            entry["phase_label"] = "Download complete, finalizing"
                             entry["percent"] = 99.0
                             entry["determinate"] = True
                         elif st == "downloading":
-                            entry["phase_label"] = "正在下载媒体"
+                            entry["phase_label"] = "Downloading media"
                         elif data.get("phase_label"):
                             entry["phase_label"] = str(data["phase_label"])
                         _sync_share_job_to_hub(job)
@@ -888,18 +888,18 @@ async def _run_share_download_job(
                     entry["eta_seconds"] = None
                     if result.get("canceled"):
                         entry["status"] = "canceled"
-                        entry["phase_label"] = "已取消"
+                        entry["phase_label"] = "Cancelled"
                         entry["error"] = ""
                     elif result.get("ok"):
                         entry["status"] = "completed"
-                        entry["phase_label"] = "下载完成" if body.download else "读取完成"
+                        entry["phase_label"] = "Download complete" if body.download else "Reading complete"
                         entry["determinate"] = True
                         entry["percent"] = 100.0
                         entry["error"] = ""
                     else:
                         entry["status"] = "failed"
-                        entry["phase_label"] = "下载失败"
-                        entry["error"] = str(result.get("error") or "未知错误")[:500]
+                        entry["phase_label"] = "Download failed"
+                        entry["error"] = str(result.get("error") or "Unknown error")[:500]
                     _sync_share_job_to_hub(job, immediate=True)
                     return result
 
@@ -909,40 +909,40 @@ async def _run_share_download_job(
         if cancel_event.is_set() and not any(r.get("ok") for r in results):
             job["status"] = "canceled"
             job["phase"] = "canceled"
-            job["phase_label"] = "已取消"
+            job["phase_label"] = "Cancelled"
         elif all(r.get("ok") for r in results):
             job["status"] = "completed"
             job["phase"] = "completed"
-            job["phase_label"] = "下载完成" if body.download else "读取完成"
+            job["phase_label"] = "Download complete" if body.download else "Reading complete"
         elif any(r.get("ok") for r in results):
             job["status"] = "completed"
             job["phase"] = "partial"
             ok_n = sum(1 for r in results if r.get("ok"))
-            job["phase_label"] = f"部分完成（{ok_n}/{len(results)} 成功）"
+            job["phase_label"] = f"Partially completed ({ok_n}/{len(results)} Success)"
             first_err = next((r.get("error") for r in results if not r.get("ok")), "")
             job["error"] = str(first_err or "")[:400]
         else:
             job["status"] = "failed"
             job["phase"] = "failed"
-            job["phase_label"] = "下载失败"
-            job["error"] = str((results[0].get("error") if results else "") or "未知错误")[:500]
+            job["phase_label"] = "Download failed"
+            job["error"] = str((results[0].get("error") if results else "") or "Unknown error")[:500]
         _sync_share_job_to_hub(job, immediate=True)
     except asyncio.CancelledError:
         cancel_event.set()
         job["status"] = "canceled"
         job["phase"] = "canceled"
-        job["phase_label"] = "已取消"
+        job["phase_label"] = "Cancelled"
         job["completed_at"] = datetime.utcnow().isoformat() + "Z"
         for entry in job.get("items") or []:
             if entry.get("status") in {"queued", "running"}:
                 entry["status"] = "canceled"
-                entry["phase_label"] = "已取消"
+                entry["phase_label"] = "Cancelled"
         _sync_share_job_to_hub(job, immediate=True)
         raise
     except Exception as exc:
         job["status"] = "failed"
         job["phase"] = "failed"
-        job["phase_label"] = "下载异常"
+        job["phase_label"] = "Download error"
         job["error"] = str(exc) or repr(exc)
         job["completed_at"] = datetime.utcnow().isoformat() + "Z"
         _sync_share_job_to_hub(job, immediate=True)
@@ -974,7 +974,7 @@ async def create_share_download_job(body: ShareDownloadIn):
         "account_id": body.account_id,
         "status": "queued",
         "phase": "queued",
-        "phase_label": "排队中",
+        "phase_label": "Queued",
         "error": "",
         "normalized_text": normalized,
         "links": [item.to_dict() for item in links],
@@ -986,7 +986,7 @@ async def create_share_download_job(body: ShareDownloadIn):
                 "host": link.host,
                 "title": "",
                 "status": "queued",
-                "phase_label": "等待下载",
+                "phase_label": "Waiting for download",
                 "determinate": False,
                 "percent": None,
                 "downloaded_bytes": 0,
@@ -1035,7 +1035,7 @@ async def list_share_download_jobs():
 async def get_share_download_job(job_id: str):
     job = app_runtime._share_download_jobs.get(job_id)
     if not job:
-        raise HTTPException(404, "下载任务不存在")
+        raise HTTPException(404, "Download task does not exist")
     return {k: v for k, v in job.items() if not k.startswith("_")}
 
 
@@ -1043,7 +1043,7 @@ async def get_share_download_job(job_id: str):
 async def cancel_share_download_job(job_id: str):
     job = app_runtime._share_download_jobs.get(job_id)
     if not job:
-        raise HTTPException(404, "下载任务不存在")
+        raise HTTPException(404, "Download task does not exist")
     ev = job.get("_cancel_event")
     if isinstance(ev, threading.Event):
         ev.set()
@@ -1080,7 +1080,7 @@ async def delete_share_download_history_batch(body: ShareHistoryBatchDeleteIn):
     """批量删除链接下载历史记录，不清理本地媒体文件。"""
     ids = {int(value) for value in (body.ids or []) if int(value) > 0}
     if len(ids) > 200:
-        raise HTTPException(400, "单次最多删除 200 条历史记录")
+        raise HTTPException(400, "Delete up to 200 history records at a time")
     if not ids:
         return {"ok": True, "deleted": 0}
     with get_session() as s:
@@ -1139,7 +1139,7 @@ async def share_download_history_cover(record_id: int):
     with get_session() as s:
         record = s.get(ShareDownloadRecord, record_id)
         if not record:
-            raise HTTPException(404, "下载历史不存在")
+            raise HTTPException(404, "Download history does not exist")
         local_cover = share_downloads_service._find_share_local_cover(record)
         raw_cover = record.cover_url
         platform = record.platform
@@ -1147,7 +1147,7 @@ async def share_download_history_cover(record_id: int):
         return thumb_cache.file_thumb_response(local_cover)
     if raw_cover:
         return await thumb_cache.serve_cached_thumb(raw_cover, platform=platform)
-    raise HTTPException(404, "封面不存在")
+    raise HTTPException(404, "Cover not found")
 
 
 @router.api_route("/api/share-download/history/{record_id}/media/{media_index}", methods=["GET", "HEAD"])
@@ -1156,10 +1156,10 @@ async def share_download_history_media(record_id: int, media_index: int):
     with get_session() as s:
         record = s.get(ShareDownloadRecord, record_id)
         if not record:
-            raise HTTPException(404, "下载历史不存在")
+            raise HTTPException(404, "Download history does not exist")
         path = _share_history_local_path(record, media_index)
     if not path or not path.is_file():
-        raise HTTPException(404, "本地媒体不存在")
+        raise HTTPException(404, "Local media does not exist")
     return FileResponse(
         path,
         filename=path.name,
@@ -1174,7 +1174,7 @@ async def share_download_history_preview(record_id: int):
     with get_session() as s:
         record = s.get(ShareDownloadRecord, record_id)
         if not record:
-            raise HTTPException(404, "下载历史不存在")
+            raise HTTPException(404, "Download history does not exist")
         files = _share_history_files(record)
         media_files = [item for item in files if item.get("role") == "media"]
         medias = []
@@ -1213,14 +1213,14 @@ async def reveal_share_download_history(record_id: int, request: Request):
     with get_session() as s:
         record = s.get(ShareDownloadRecord, record_id)
         if not record:
-            raise HTTPException(404, "下载历史不存在")
+            raise HTTPException(404, "Download history does not exist")
         path = _share_history_local_path(record)
     if not path:
-        raise HTTPException(404, "本地文件不存在")
+        raise HTTPException(404, "Local file does not exist")
     try:
         await asyncio.to_thread(contents_service._reveal_in_file_manager, path)
     except OSError as e:
-        raise HTTPException(500, f"打开文件夹失败:{e}") from e
+        raise HTTPException(500, f"Failed to open folder: {e}") from e
     return {"ok": True}
 
 
@@ -1230,7 +1230,7 @@ async def delete_share_download_history(record_id: int):
     with get_session() as s:
         record = s.get(ShareDownloadRecord, record_id)
         if not record:
-            raise HTTPException(404, "下载历史不存在")
+            raise HTTPException(404, "Download history does not exist")
         s.delete(record)
         s.commit()
     return {"ok": True}

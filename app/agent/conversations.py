@@ -30,13 +30,13 @@ def ancestry(session, run_id: str, *, limit: int, expected_key: str | None = Non
     current = run_id
     while current and len(rows) < limit:
         if current in seen:
-            raise HTTPException(409, "对话链异常，请新建对话")
+            raise HTTPException(409, "Conversation chain error. Please start a new conversation")
         seen.add(current)
         row = session.get(AgentRun, current)
         if row is None:
-            raise HTTPException(404, "对话记录不存在，请新建对话")
+            raise HTTPException(404, "Conversation not found. Please start a new conversation")
         if expected_key is not None and row.context_key != expected_key:
-            raise HTTPException(409, "分析范围、任务或渠道已变化，请新建对话后发送；原对话仍保留")
+            raise HTTPException(409, "The analysis scope, task, or channel has changed. Please start a new conversation before sending; the original conversation is kept")
         rows.append(row)
         current = row.parent_run_id
     return list(reversed(rows)), bool(current)
@@ -57,4 +57,4 @@ def history_context(rows, *, more: bool, secrets=()) -> dict:
         truncated |= len(question) > 2000 or len(answer) > 6000
         records.append(record); size += cost
     return {"turns": list(reversed(records)), "truncated": bool(truncated),
-            "note": "仅为过去的对话，不是当前证据；旧证据编号只属于对应 run_id。工具原始输出和旧审批不会重放。"}
+            "note": "Past conversation only, not current evidence; old evidence IDs belong to their corresponding run_id. Raw tool outputs and old approvals are not replayed."}

@@ -125,7 +125,7 @@ async def receive_messages(
 
     norm_proxy = curl_proxy_url(proxy)
     if not norm_proxy:
-        log("[im-ws] 提醒: 当前未配置代理，抖音实时私信使用本机直连（同平台多账号请注意真实 IP 关联风险）")
+        log("[im-ws] Reminder: No proxy configured; Douyin real-time DMs use direct local connection (for multiple accounts on the same platform, beware of real IP association risk)")
 
     ua = (user_agent or _UA).strip()
     impersonate = impersonate_for_ua(ua)

@@ -64,10 +64,10 @@ def _xhs_search_value(item: dict, field: str) -> int:
     interact = card.get("interact_info") or {}
     value = str(interact.get("liked_count") or interact.get("likedCount") or "0")
     try:
-        if "万" in value:
-            return int(float(value.replace("万", "")) * 10_000)
-        if "亿" in value:
-            return int(float(value.replace("亿", "")) * 100_000_000)
+        if "10K" in value:
+            return int(float(value.replace("10K", "")) * 10_000)
+        if "100M" in value:
+            return int(float(value.replace("100M", "")) * 100_000_000)
         return int(float(value.replace("+", "")))
     except (TypeError, ValueError):
         return 0
@@ -383,16 +383,16 @@ async def _xhs_page_failure(page) -> str:
     """
     current_url = str(getattr(page, "url", "") or "").lower()
     if "/website-login/captcha" in current_url or "error_code=300012" in current_url:
-        return "captcha:小红书要求安全验证"
+        return "captcha: Xiaohongshu requires security verification"
     if "passport" in current_url or "/login" in current_url:
-        return "logged_out:小红书登录态已失效"
+        return "logged_out:Xiaohongshu session expired"
     try:
         login_visible = await page.get_by_text(
-            "登录", exact=True).first.is_visible(timeout=1200)
+            "Log in", exact=True).first.is_visible(timeout=1200)
     except Exception:
         login_visible = False
     if login_visible:
-        return "logged_out:小红书登录态已失效"
+        return "logged_out:Xiaohongshu session expired"
     # The risk page is occasionally rendered without keeping the captcha URL
     # (or the URL changes after hydration).  Read only short, explicit page
     # messages so an empty/changed result page is not misclassified as risk.
@@ -407,8 +407,8 @@ async def _xhs_page_failure(page) -> str:
             body_text = ""
     normalized = " ".join(str(body_text or "").split())
     if any(marker in normalized for marker in (
-            "请求太频繁", "请求频繁", "操作频繁", "访问频繁",
-            "一分钟后再试", "安全验证", "扫码验证身份")):
+            "Too many requests", "Requests too frequent", "Too many operations", "Too many requests",
+            "Try again in one minute", "Security verification", "Scan QR code to verify identity")):
         return f"captcha:小红书平台频控/安全验证：{normalized[:120]}"
     return ""
 
@@ -493,9 +493,9 @@ async def fetch_xhs_notes(mgr: BrowserManager, identity: Identity, user_id: str,
                         if nid and nid not in collected:
                             collected[nid] = it
                             added += 1
-                    _log.debug("小红书 SSR 兜底合并笔记: ssr=%d merged=%d", len(ssr_items), added)
+                    _log.debug("Xiaohongshu SSR fallback merged notes: ssr=%d merged=%d", len(ssr_items), added)
                 except Exception as e:
-                    _log.debug("小红书 SSR 兜底失败: %r", e)
+                    _log.debug("Xiaohongshu SSR fallback failed: %r", e)
             # otherinfo 也可能不再发 XHR，作者资料和首屏笔记一样从 SSR 读取。
             if author is None:
                 try:
@@ -510,11 +510,11 @@ async def fetch_xhs_notes(mgr: BrowserManager, identity: Identity, user_id: str,
             if not collected:
                 page_failure = await _xhs_page_failure(page)
         if not collected and not error:
-            error = page_failure or "未拦截到笔记（创作者可能暂无公开笔记，或页面接口已调整）"
+            error = page_failure or "No notes intercepted (creator may have no public notes yet, or the page API has changed)"
         if not collected:
             saw = any("user_posted" in a for a in api_seen)
-            _log.warning("小红书主页未拦截到笔记: saw_posted_api=%s final_url=%s", saw, final_url)
-            _log.debug("小红书主页 api_seen(%d)=%s", len(api_seen), api_seen[:30])
+            _log.warning("Xiaohongshu profile captured no notes: saw_posted_api=%s final_url=%s", saw, final_url)
+            _log.debug("Xiaohongshu profile api_seen(%d)=%s", len(api_seen), api_seen[:30])
     except Exception as e:
         error = f"打开创作者主页失败: {e!r}"
 
@@ -631,11 +631,11 @@ async def fetch_xhs_search(mgr: BrowserManager, identity: Identity, keyword: str
             if not collected:
                 page_failure = await _xhs_page_failure(page)
         if not collected and not error:
-            error = page_failure or "未拦截到搜索结果（关键词可能无结果，或页面接口已调整）"
+            error = page_failure or "No search results intercepted (keyword may return no results, or the page API has changed)"
         if not collected:
             saw = any("search/notes" in a for a in api_seen)
-            _log.warning("小红书页面搜索无结果: saw_search_api=%s final_url=%s", saw, final_url)
-            _log.debug("小红书搜索 api_seen(%d)=%s", len(api_seen), api_seen[:30])
+            _log.warning("No results from Xiaohongshu page search: saw_search_api=%s final_url=%s", saw, final_url)
+            _log.debug("Xiaohongshu search api_seen(%d)=%s", len(api_seen), api_seen[:30])
     except Exception as e:
         error = f"打开搜索页失败: {e!r}"
 
@@ -679,7 +679,7 @@ async def fetch_xhs_favorite_boards(
             responses = _ResponseInbox(
                 page, lambda r: FAVORITE_BOARDS_API in r.url and r.status == 200)
             await page.goto(_profile_url(user_id), wait_until="domcontentloaded", timeout=30000)
-            for label in ("收藏", "收藏夹"):
+            for label in ("Favorite", "Favorites"):
                 try:
                     control = page.get_by_text(label, exact=True).first
                     if await control.is_visible(timeout=1200):
@@ -693,7 +693,7 @@ async def fetch_xhs_favorite_boards(
     except Exception as exc:
         error = f"打开收藏夹失败: {exc!r}"
     if not boards and not error:
-        error = "未读取到收藏夹列表（账号可能没有自建收藏夹，或页面接口已调整）"
+        error = "Failed to load collections list (the account may have no custom collections, or the page API has changed)"
     return list(boards.values()), error
 
 
@@ -726,7 +726,7 @@ async def fetch_xhs_favorites(
             responses = _ResponseInbox(
                 page, lambda r: endpoint in r.url and r.status == 200)
             await page.goto(_profile_url(user_id), wait_until="domcontentloaded", timeout=30000)
-            for label in ("收藏", "收藏夹"):
+            for label in ("Favorite", "Favorites"):
                 try:
                     control = page.get_by_text(label, exact=True).first
                     if await control.is_visible(timeout=1200):
@@ -766,7 +766,7 @@ async def fetch_xhs_favorites(
     except Exception as exc:
         error = f"读取收藏笔记失败: {exc!r}"
     if not collected and not error:
-        error = "未读取到收藏笔记（收藏夹可能为空，或页面接口已调整）"
+        error = "Failed to load collected notes (the collection may be empty, or the page API has changed)"
     return list(collected.values()), error
 
 
@@ -822,7 +822,7 @@ async def fetch_xhs_note_detail(mgr: BrowserManager, identity: Identity, note_id
                 page_failure = page_failure or await _xhs_page_failure(page)
         if not result:
             error = (page_failure
-                     or "页面已打开，但未读取到笔记详情媒体（页面结构可能已调整，或访问参数已过期）")
+                     or "Page opened, but note detail media was not read (page structure may have changed, or access parameters have expired)")
     except Exception as e:
         error = f"打开笔记详情失败: {e!r}"
     return (result or None), error
@@ -881,7 +881,7 @@ async def fetch_xhs_comments(mgr: BrowserManager, identity: Identity, note_id: s
             if not collected:
                 page_failure = await _xhs_page_failure(page)
         if not collected and not error:
-            error = page_failure or "未拦截到评论（笔记可能暂无评论，或 xsec_token 已过期）"
+            error = page_failure or "No comments intercepted (note may have no comments yet, or xsec_token has expired)"
     except Exception as e:
         error = f"打开笔记页失败: {e!r}"
 
@@ -960,7 +960,7 @@ async def fetch_creator_published(mgr: BrowserManager, identity: Identity,
                 await page.goto(
                     url, wait_until="domcontentloaded", timeout=40000)
                 if "login" in page.url or "passport" in page.url:
-                    error = "logged_out:创作平台未登录"
+                    error = "logged_out:Creator platform not logged in"
                     break
                 await responses.wait(
                     10000, on_response, ready=lambda: bool(collected))
@@ -971,7 +971,7 @@ async def fetch_creator_published(mgr: BrowserManager, identity: Identity,
                     break
             final_url = page.url
         if not collected:
-            _log.debug("小红书创作者中心作品为空: final_url=%s api_seen=%s", final_url, api_seen[:8])
+            _log.debug("Xiaohongshu Creator Center works list is empty: final_url=%s api_seen=%s", final_url, api_seen[:8])
     except Exception as e:
         error = f"打开创作平台失败: {e!r}"
     return list(collected.values()), error
@@ -1032,7 +1032,7 @@ async def fetch_xhs_self_profile(mgr: BrowserManager, identity: Identity,
                 logged_out = True
             try:
                 has_login_btn = await page.get_by_text(
-                    "登录", exact=True).first.is_visible(timeout=1200)
+                    "Log in", exact=True).first.is_visible(timeout=1200)
             except Exception:
                 has_login_btn = None
             authenticated_me = bool(
@@ -1073,11 +1073,11 @@ async def fetch_xhs_self_profile(mgr: BrowserManager, identity: Identity,
             error = "logged_out"
         elif not error:
             error = ("no_user_me_xhr" if not user_me_seen
-                     else "user/me 无有效用户字段")
+                     else "user/me has no valid user fields")
         _log.warning(
-            "小红书本人资料未获取: err=%s final_url=%s login_btn=%s guest=%s",
+            "Xiaohongshu own profile not fetched: err=%s final_url=%s login_btn=%s guest=%s",
             error, final_url, has_login_btn, me_data.get("guest"),
         )
-        _log.debug("小红书本人资料 api_seen(%d)=%s", len(api_seen), api_seen[:25])
+        _log.debug("Xiaohongshu own profile api_seen(%d)=%s", len(api_seen), api_seen[:25])
         return ({} if logged_out else result), error
     return result, error

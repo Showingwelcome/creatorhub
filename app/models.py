@@ -458,7 +458,7 @@ class KeywordCollectionJob(SQLModel, table=True):
     download_dir: str = ""
     status: str = Field(default="pending", index=True)  # pending | running | done | partial | failed | canceled
     current_keyword: str = ""
-    current_step: str = "等待执行"
+    current_step: str = "Waiting to run"
     processed_keyword_count: int = 0
     current_item_index: int = 0
     current_item_total: int = 0
@@ -893,7 +893,7 @@ class DmAutoReplyRule(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     platform: str = Field(default="xhs", index=True)
     account_id: int = Field(index=True)
-    name: str = "自动回复"
+    name: str = "Auto-reply"
     enabled: bool = True
     match_mode: str = "keywords"       # all | keywords
     keywords: str = "[]"               # JSON array; any term matches

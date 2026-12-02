@@ -41,7 +41,7 @@ async def list_follows(account_id: int, direction: str = "following",
                        page: int = 1, page_size: int = 50,
                        query: str = ""):
     if direction not in ("following", "fan"):
-        raise HTTPException(400, "direction 仅支持 following | fan")
+        raise HTTPException(400, "direction only supports following | fan")
     page = max(1, int(page or 1))
     page_size = max(1, min(int(page_size or 50), 200))
     query = " ".join(str(query or "").strip().split())[:100]
@@ -78,7 +78,7 @@ async def get_follow(edge_id: int, account_id: int):
     with get_session() as s:
         row = s.get(FollowEdge, edge_id)
         if not row or row.account_id != account_id:
-            raise HTTPException(404, "关注关系不存在")
+            raise HTTPException(404, "Follow relationship does not exist")
         return _follow_dict(row)
 
 
@@ -151,7 +151,7 @@ def _replace_follow_snapshot(account_id: int, platform: str, direction: str,
 async def _sync_follows_impl(account_id: int, direction: str = "following",
                              progress=None):
     if direction not in ("following", "fan"):
-        raise HTTPException(400, "direction 仅支持 following | fan")
+        raise HTTPException(400, "direction only supports following | fan")
 
     def report(**changes):
         if progress is not None:
@@ -160,7 +160,7 @@ async def _sync_follows_impl(account_id: int, direction: str = "following",
     with get_session() as s:
         acc = s.get(DouyinAccount, account_id)
         if not acc:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         platform = acc.platform
         uid = acc.sec_uid or ""
         operation = "following_list" if direction == "following" else "followers_list"
@@ -173,15 +173,15 @@ async def _sync_follows_impl(account_id: int, direction: str = "following",
         if effective_mode == "unavailable":
             raise HTTPException(
                 409,
-                f"当前读取方式与{('关注' if direction == 'following' else '粉丝')}列表不兼容："
-                f"{transport.get('reason') or transport.get('note') or '该通道不可用'}")
+                f"The current read method and {('Follow' if direction == 'following' else 'Followers')} Incompatible list: "
+                f"{transport.get('reason') or transport.get('note') or 'This channel is unavailable'}")
         if app_runtime.browser is None and effective_mode in {"browser"}:
-            raise HTTPException(503, "浏览器未就绪")
+            raise HTTPException(503, "Browser not ready")
         if app_runtime.browser is None and effective_mode == "hybrid" and platform not in {"bilibili", "instagram", "youtube"}:
-            raise HTTPException(503, "浏览器未就绪")
+            raise HTTPException(503, "Browser not ready")
         if platform == "douyin" and effective_mode in {"api", "hybrid"} \
                 and app_runtime.engine is None:
-            raise HTTPException(503, "抖音 API 读取引擎未就绪")
+            raise HTTPException(503, "Douyin API read engine not ready")
         identity = (
             None
             if platform in {"douyin", "bilibili", "instagram", "youtube"} and effective_mode == "api"
@@ -252,7 +252,7 @@ async def _sync_follows_impl(account_id: int, direction: str = "following",
                 source = "api"
                 return direct_users, direct_err or "empty_response"
             logging.getLogger("creatorhub.follows").info(
-                "抖音关系列表直连未完成(account=%s, err=%s, got=%d)，回退浏览器拦截",
+                "Douyin relationship list direct fetch incomplete (account=%s, err=%s, got=%d); falling back to browser interception",
                 account_id, direct_err, len(direct_users),
             )
         elif platform == "bilibili" and effective_mode in {"api", "hybrid"} and bili_state:
@@ -274,7 +274,7 @@ async def _sync_follows_impl(account_id: int, direction: str = "following",
                         return [], perr
                     t_mid = str(prof.get("uid") or prof.get("sec_uid") or "")
                 if not t_mid:
-                    return [], "missing_uid:账号缺自身 uid,请先点账号「刷新资料」"
+                    return [], "missing_uid:Account is missing its own uid, please tap \"Refresh Profile\" on the account first"
                 for pn in range(1, 11):
                     batch, has_more, berr = await bcli.fetch_follows(
                         t_mid, kind=kind_b, pn=pn, ps=50
@@ -314,7 +314,7 @@ async def _sync_follows_impl(account_id: int, direction: str = "following",
                         return [], perr
                     target_u = str(prof.get("uid") or prof.get("unique_id") or "")
                 if not target_u:
-                    return [], "missing_uid:账号缺自身 uid,请先点账号「刷新资料」"
+                    return [], "missing_uid:Account is missing its own uid, please tap \"Refresh Profile\" on the account first"
                 if direction == "fan":
                     ig_users, direct_err = await icli.fetch_followers(target_u, max_count=200)
                 else:
@@ -380,12 +380,12 @@ async def _sync_follows_impl(account_id: int, direction: str = "following",
     if err and err.startswith("missing_uid"):
         raise HTTPException(400, err.split(":", 1)[-1])
     if err and err.startswith("logged_out"):
-        raise HTTPException(400, "登录态已失效,请点「重新登录」")
+        raise HTTPException(400, "Login state has expired. Click \"Re-login\"")
     # 只有明确解析到平台的有效空列表("empty")才允许清空旧快照。超时、空 body、
     # 未命中接口等不确定结果必须保留旧数据，并把真实失败显示给前端。
     if err and err != "empty":
-        label = "关注" if direction == "following" else "粉丝"
-        raise HTTPException(502, f"{label}同步未取得有效列表，已保留原数据：{err}")
+        label = "Follow" if direction == "following" else "Followers"
+        raise HTTPException(502, f"{label} Sync returned no valid list; original data kept: {err}")
     now = datetime.utcnow()
     report(phase="saving", fetched=len(users), saved=0)
     added, stored = await asyncio.to_thread(
@@ -422,16 +422,16 @@ def _follow_sync_job_view(job: dict) -> dict:
 def _sync_follow_to_hub(job: dict, *, immediate: bool = False) -> None:
     view = _follow_sync_job_view(job)
     key = f"follow:{job['id']}"
-    direction_label = "粉丝列表" if job.get("direction") == "fan" else "关注列表"
+    direction_label = "Follower list" if job.get("direction") == "fan" else "Following list"
     phase_labels = {
-        "queued": "等待同步",
-        "fetching": "正在获取列表",
-        "saving": "正在写入本地库",
-        "completed": "同步完成",
-        "failed": "同步失败",
-        "canceled": "已取消",
-        "canceling": "正在取消",
-        "deferred": "风控暂缓",
+        "queued": "Waiting to sync",
+        "fetching": "Fetching list",
+        "saving": "Writing to local library",
+        "completed": "Sync complete",
+        "failed": "Sync failed",
+        "canceled": "Cancelled",
+        "canceling": "Canceling",
+        "deferred": "Risk control paused",
     }
     status_map = {
         "queued": "queued",
@@ -448,23 +448,23 @@ def _sync_follow_to_hub(job: dict, *, immediate: bool = False) -> None:
     pages = int(view.get("pages") or 0)
     phase = str(view.get("phase") or view.get("status") or "running")
     if phase == "saving":
-        detail = f"已写入 {saved} / {fetched} 条"
+        detail = f"Written {saved} / {fetched} items"
     elif expected:
-        detail = f"已获取 {fetched} / 约 {expected} 条 · 第 {pages} 页"
+        detail = f"Fetched {fetched} / approx. {expected} items · No. {pages} Page"
     else:
-        detail = f"已获取 {fetched} 条 · 第 {pages} 页"
+        detail = f"Fetched {fetched} items · No. {pages} Page"
     progress_hub.upsert(
         key,
         immediate=immediate,
         category="follow_sync",
-        title=f"{direction_label}同步 · {job.get('account_name') or ('账号 #' + str(job.get('account_id')))}",
+        title=f"{direction_label} Sync · {job.get('account_name') or ('Account #' + str(job.get('account_id')))}",
         platform=str(job.get("platform") or ""),
         account_id=job.get("account_id"),
         account_name=str(job.get("account_name") or ""),
         source_tab="hub",
         status=status_map.get(str(view.get("status") or "running"), "running"),
         phase=phase,
-        phase_label=phase_labels.get(phase, "同步中"),
+        phase_label=phase_labels.get(phase, "Syncing"),
         detail=detail,
         error=str(view.get("error") or ""),
         determinate=view.get("percent") is not None,
@@ -497,7 +497,7 @@ async def _run_follow_sync_job(job_id: str):
             int(job["account_id"]), str(job["direction"]), progress=update)
         if result.get("skipped"):
             update({"status": "deferred", "phase": "deferred",
-                    "error": str(result.get("reason") or "同步暂缓"),
+                    "error": str(result.get("reason") or "Sync deferred"),
                     "result": result,
                     "completed_at": datetime.utcnow().isoformat()})
             return
@@ -525,11 +525,11 @@ async def _run_follow_sync_job(job_id: str):
 async def start_follow_sync_job(account_id: int,
                                 direction: str = "following"):
     if direction not in ("following", "fan"):
-        raise HTTPException(400, "direction 仅支持 following | fan")
+        raise HTTPException(400, "direction only supports following | fan")
     with get_session() as s:
         account = s.get(DouyinAccount, account_id)
         if not account:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         expected_total = (account.following_count if direction == "following"
                           else account.follower_count)
         account_platform = str(account.platform or "")
@@ -569,7 +569,7 @@ async def start_follow_sync_job(account_id: int,
 async def get_follow_sync_job(job_id: str):
     job = app_runtime._follow_sync_jobs.get(job_id)
     if not job:
-        raise HTTPException(404, "同步任务不存在")
+        raise HTTPException(404, "Sync task does not exist")
     return _follow_sync_job_view(job)
 
 
@@ -588,11 +588,11 @@ async def get_latest_follow_sync_job(account_id: int,
 async def cancel_follow_sync_job(job_id: str):
     job = app_runtime._follow_sync_jobs.get(job_id)
     if not job:
-        raise HTTPException(404, "同步任务不存在")
+        raise HTTPException(404, "Sync task does not exist")
     if job.get("status") not in {"queued", "running"}:
         return _follow_sync_job_view(job)
     if job.get("phase") == "saving":
-        raise HTTPException(409, "数据正在提交，不能中途取消")
+        raise HTTPException(409, "Data is being submitted and cannot be canceled midway")
     job["status"] = "canceling"
     job["updated_at"] = datetime.utcnow().isoformat()
     _sync_follow_to_hub(job, immediate=True)

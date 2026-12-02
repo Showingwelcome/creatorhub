@@ -568,7 +568,7 @@ def set_runtime_log_level(level: str) -> str:
     if normalized == "warn":
         normalized = "warning"
     if normalized not in {"debug", "info", "warning"}:
-        raise ValueError("日志级别仅支持 info、debug 或 warning")
+        raise ValueError("Log level only supports info, debug, or warning")
     numeric = _LEVEL_MAP[normalized]
     with _LOCK:
         _CURRENT_LEVEL_NAME = normalized
@@ -581,7 +581,7 @@ def set_runtime_log_level(level: str) -> str:
                 handler.setLevel(logging.WARNING)
             else:
                 handler.setLevel(numeric)
-    logging.getLogger("creatorhub.logging").info("运行日志级别已切换为 %s", normalized.upper())
+    logging.getLogger("creatorhub.logging").info("Runtime log level switched to %s", normalized.upper())
     return normalized
 
 
@@ -687,7 +687,7 @@ def clear_log_files(cfg: "Config | None" = None) -> dict[str, Any]:
                     pass
         if _MEMORY_HANDLER is not None:
             _MEMORY_HANDLER.clear()
-    logging.getLogger("creatorhub.logging").info("已手动清理本地历史日志")
+    logging.getLogger("creatorhub.logging").info("Local history logs manually cleared")
     return {"ok": True, "cleared": removed_files}
 
 
@@ -749,7 +749,7 @@ class RequestLoggingMiddleware:
             duration_ms = int((time.monotonic() - started) * 1000)
             target = self._display_target(scope)
             self._http_log.exception(
-                "未处理接口异常 %s %s (%dms)", method, target, duration_ms
+                "Unhandled API exception %s %s (%dms)", method, target, duration_ms
             )
             raise
         finally:
@@ -773,7 +773,7 @@ class RequestLoggingMiddleware:
                     )
                 elif is_Slow:
                     self._http_log.warning(
-                        "慢请求 %s %s -> %d (%dms)",
+                        "Slow request %s %s -> %d (%dms)",
                         method, self._display_target(scope), status_code, duration_ms,
                     )
                 elif (

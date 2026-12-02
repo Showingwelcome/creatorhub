@@ -172,7 +172,7 @@ class XhsApiClient:
         owner = asyncio.current_task()
         if self._session_owner is not None:
             if self._session_owner is not owner:
-                raise RuntimeError("API session_scope 已由另一个任务持有")
+                raise RuntimeError("API session_scope is already held by another task")
             yield self
             return
         # Reserve ownership before entering a transport that may suspend.
@@ -317,16 +317,16 @@ class XhsApiClient:
                 signal="note_unavailable", payload=exc.payload, code=exc.code) from exc
         items = d.get("items") or []
         if not isinstance(items, list) or any(not isinstance(item, dict) for item in items):
-            raise XhsApiError("笔记详情返回了异常的列表结构", category="risk", signal="ambiguous_response")
+            raise XhsApiError("Note details returned an abnormal list structure", category="risk", signal="ambiguous_response")
         for item in items:
             card = item.get("note_card") or {}
             if not isinstance(card, dict):
-                raise XhsApiError("笔记详情卡片结构异常", category="risk", signal="ambiguous_response")
+                raise XhsApiError("Abnormal note detail card structure", category="risk", signal="ambiguous_response")
             actual_id = str(card.get("note_id") or card.get("id") or item.get("id") or "")
             if actual_id == note_id:
                 return item
         if items:
-            raise XhsApiError("笔记详情与请求的笔记 ID 不一致", signal="note_id_mismatch")
+            raise XhsApiError("Note details do not match the requested note ID", signal="note_id_mismatch")
         return {}
 
     async def note_detail(self, note_id: str, xsec_token: str = "",
@@ -378,7 +378,7 @@ class XhsApiClient:
                                 page_size: int = 10) -> dict:
         """Read one reply page; pagination and pacing live in comments.py."""
         if not note_id or not root_comment_id:
-            raise ValueError("读取回复需要笔记 ID 和根评论 ID")
+            raise ValueError("Reading replies requires note ID and root comment ID")
         return await self._get("/api/sns/web/v2/comment/sub/page", {
             "note_id": note_id, "root_comment_id": root_comment_id,
             "num": max(1, min(30, int(page_size))), "cursor": cursor,

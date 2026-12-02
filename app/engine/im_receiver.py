@@ -90,7 +90,7 @@ class ImReceiverManager:
             with get_session() as s:
                 acc = s.get(DouyinAccount, account_id)
                 if not acc or acc.platform != "douyin":
-                    _im_log.debug("实时私信跳过非抖音/不存在账号 account=%s", account_id)
+                    _im_log.debug("Real-time DM skipped: non-Douyin or nonexistent account account=%s", account_id)
                     return
                 uid = acc.uid
                 proxy = str(acc.proxy or "").strip()
@@ -107,20 +107,20 @@ class ImReceiverManager:
                 return
             await asyncio.sleep(2)
         if not uid:
-            _im_log.info("抖音实时私信等待账号 #%s 同步 uid 后自动连接", account_id)
+            _im_log.info("Douyin real-time DMs waiting for account #%s to sync uid before auto-connecting", account_id)
             return
         if not proxy:
-            _im_log.debug("抖音账号 #%s 未绑定代理，使用本机直连建立实时私信连接", account_id)
+            _im_log.debug("Douyin account #%s has no proxy bound; using local direct connection for real-time DM", account_id)
         if app_runtime.engine is not None:
             decision = app_runtime.engine.risk.preflight(account_id, OperationKind.READ_LIGHT)
             if not decision.allowed:
-                _im_log.debug("抖音实时私信受风控/休眠门禁延后(account=%s): %s", account_id, decision.reason)
+                _im_log.debug("Douyin real-time DMs delayed by risk control/sleep gate (account=%s): %s", account_id, decision.reason)
                 return
         try:
             async with self.browser.lock_for(account_id):
                 cookie = await _douyin_cookie_str(self.browser, identity)
         except Exception as e:
-            _im_log.warning("抖音实时私信获取账号 #%s Cookie 失败: %r", account_id, e)
+            _im_log.warning("Douyin real-time DMs failed to get cookies for account #%s: %r", account_id, e)
             return
 
         def on_msg(m):
@@ -158,11 +158,11 @@ class ImReceiverManager:
             self_uid = str(acc.uid or acc.sec_uid or "")
             fallback_cookie = cookie_str_from_state(acc.storage_state or acc.cookie or "")
         if not proxy:
-            _im_log.debug("B站账号 #%s 未绑定代理，使用本机直连建立实时私信连接", account_id)
+            _im_log.debug("Bilibili account #%s has no proxy bound; using local direct connection for real-time DM", account_id)
         if app_runtime.engine is not None:
             decision = app_runtime.engine.risk.preflight(account_id, OperationKind.READ_LIGHT)
             if not decision.allowed:
-                _im_log.debug("B站实时私信受风控/休眠门禁延后(account=%s): %s", account_id, decision.reason)
+                _im_log.debug("Bilibili real-time DM deferred by risk control/sleep gate (account=%s): %s", account_id, decision.reason)
                 return
         try:
             async with self.browser.lock_for(account_id):
@@ -170,7 +170,7 @@ class ImReceiverManager:
         except Exception:
             cookie = fallback_cookie
         if not cookie:
-            _im_log.warning("B站账号 #%s 缺少有效 Cookie，跳过实时私信连接", account_id)
+            _im_log.warning("Bilibili account #%s has no valid Cookie; skipping real-time DM connection", account_id)
             return
 
         begin_ts = int(time.time() * 1_000_000)
@@ -304,7 +304,7 @@ class ImReceiverManager:
                     s.add(conv)
                 s.commit()
         except Exception as e:
-            _im_log.warning("实时私信入库失败(account=%s): %r", account_id, e)
+            _im_log.warning("Failed to save real-time DM (account=%s): %r", account_id, e)
         # 推给 SSE 订阅者
         st = self._accts.get(account_id)
         if st:

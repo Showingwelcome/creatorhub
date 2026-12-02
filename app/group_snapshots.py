@@ -15,7 +15,7 @@ from .models import GroupConversation, GroupMember, GroupMemberEvent, GroupSnaps
 def _normalized_member(value: dict) -> dict:
     member_id = str(value.get("member_id") or value.get("user_id") or value.get("uid") or "").strip()
     if not member_id:
-        raise ValueError("群成员缺少 member_id/user_id/uid")
+        raise ValueError("Group member missing member_id/user_id/uid")
     return {
         "member_id": member_id,
         "nickname": str(value.get("nickname") or value.get("name") or "").strip(),

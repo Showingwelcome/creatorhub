@@ -66,7 +66,7 @@ async def login_browser_start(proxy: str = "auto", browser_backend: str = "defau
                               browser_runtime_id: str = "",
                               fingerprint: dict[str, Any] | None = None):
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     browser_backend, browser_runtime_id = login_flows_service._validate_login_browser_backend(
         browser_backend, browser_runtime_id)
     fingerprint_overrides = login_flows_service._validate_prelogin_fingerprint(
@@ -82,7 +82,7 @@ async def login_browser_start(proxy: str = "auto", browser_backend: str = "defau
         browser_runtime_id=browser_runtime_id,
         fingerprint_overrides=fingerprint_overrides))
     return {"task_id": task_id, "status": "opening",
-            "hint": "已打开浏览器窗口,请在其中点击“登录”并用抖音 App 扫码"}
+            "hint": "Browser window opened. Please click \"Login\" and scan with the Douyin app"}
 
 
 @router.post("/api/login/creator/start")
@@ -91,7 +91,7 @@ async def login_creator_start(proxy: str = "auto", browser_backend: str = "defau
                               fingerprint: dict[str, Any] | None = None):
     """创作中心登录(用于自有账号评论模式;其登录态同样可用于公开抓取)。"""
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     browser_backend, browser_runtime_id = login_flows_service._validate_login_browser_backend(
         browser_backend, browser_runtime_id)
     fingerprint_overrides = login_flows_service._validate_prelogin_fingerprint(
@@ -108,7 +108,7 @@ async def login_creator_start(proxy: str = "auto", browser_backend: str = "defau
         browser_runtime_id=browser_runtime_id,
         fingerprint_overrides=fingerprint_overrides))
     return {"task_id": task_id, "status": "opening",
-            "hint": "已打开创作中心窗口,请在其中扫码登录你的抖音号"}
+            "hint": "Creator Center window opened. Please scan the QR code to log in to your Douyin account"}
 
 
 @router.post("/api/login/xhs/start")
@@ -117,7 +117,7 @@ async def login_xhs_start(proxy: str = "auto", browser_backend: str = "default",
                           fingerprint: dict[str, Any] | None = None):
     """小红书扫码登录(用于监控/读取)。"""
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     browser_backend, browser_runtime_id = login_flows_service._validate_login_browser_backend(
         browser_backend, browser_runtime_id, platform="xhs")
     fingerprint_overrides = login_flows_service._validate_prelogin_fingerprint(
@@ -134,7 +134,7 @@ async def login_xhs_start(proxy: str = "auto", browser_backend: str = "default",
         browser_runtime_id=browser_runtime_id,
         fingerprint_overrides=fingerprint_overrides))
     return {"task_id": task_id, "status": "opening",
-            "hint": "已打开小红书官网首页,请在窗口中点击登录并用小红书 App 扫码"}
+            "hint": "Xiaohongshu homepage opened. Please click Login in the window and scan with the Xiaohongshu app"}
 
 
 @router.post("/api/login/xhs-creator/start")
@@ -143,7 +143,7 @@ async def login_xhs_creator_start(proxy: str = "auto", browser_backend: str = "d
                                   fingerprint: dict[str, Any] | None = None):
     """小红书「创作服务平台」登录(用于发布/已发布列表)。"""
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     browser_backend, browser_runtime_id = login_flows_service._validate_login_browser_backend(
         browser_backend, browser_runtime_id, platform="xhs")
     fingerprint_overrides = login_flows_service._validate_prelogin_fingerprint(
@@ -160,7 +160,7 @@ async def login_xhs_creator_start(proxy: str = "auto", browser_backend: str = "d
         browser_runtime_id=browser_runtime_id,
         fingerprint_overrides=fingerprint_overrides))
     return {"task_id": task_id, "status": "opening",
-            "hint": "已打开小红书创作平台窗口,请扫码登录(发布用)"}
+            "hint": "Xiaohongshu Creator Platform window opened. Please scan to log in (for publishing)"}
 
 
 @router.post("/api/login/kuaishou/start")
@@ -169,7 +169,7 @@ async def login_ks_start(proxy: str = "auto", browser_backend: str = "default",
                          fingerprint: dict[str, Any] | None = None):
     """快手扫码登录(用于监控/读取)。"""
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     browser_backend, browser_runtime_id = login_flows_service._validate_login_browser_backend(
         browser_backend, browser_runtime_id)
     fingerprint_overrides = login_flows_service._validate_prelogin_fingerprint(
@@ -187,7 +187,7 @@ async def login_ks_start(proxy: str = "auto", browser_backend: str = "default",
         browser_runtime_id=browser_runtime_id,
         fingerprint_overrides=fingerprint_overrides))
     return {"task_id": task_id, "status": "opening",
-            "hint": "已打开快手窗口,请在其中用快手 App 扫码登录"}
+            "hint": "Kuaishou window opened. Please scan with the Kuaishou app to log in"}
 
 
 @router.post("/api/login/kuaishou-creator/start")
@@ -196,7 +196,7 @@ async def login_ks_creator_start(proxy: str = "auto", browser_backend: str = "de
                                  fingerprint: dict[str, Any] | None = None):
     """快手「创作者服务平台」登录(用于发布)。"""
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     browser_backend, browser_runtime_id = login_flows_service._validate_login_browser_backend(
         browser_backend, browser_runtime_id)
     fingerprint_overrides = login_flows_service._validate_prelogin_fingerprint(
@@ -214,7 +214,7 @@ async def login_ks_creator_start(proxy: str = "auto", browser_backend: str = "de
         browser_runtime_id=browser_runtime_id,
         fingerprint_overrides=fingerprint_overrides))
     return {"task_id": task_id, "status": "opening",
-            "hint": "已打开快手创作平台窗口,请扫码登录(发布用)"}
+            "hint": "Kuaishou Creator Platform window opened. Please scan to log in (for publishing)"}
 
 
 @router.post("/api/login/shipinhao/start")
@@ -223,7 +223,7 @@ async def login_channels_start(proxy: str = "auto", browser_backend: str = "defa
                                fingerprint: dict[str, Any] | None = None):
     """视频号扫码登录(读取/发布共用,微信扫码)。"""
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     browser_backend, browser_runtime_id = login_flows_service._validate_login_browser_backend(
         browser_backend, browser_runtime_id)
     fingerprint_overrides = login_flows_service._validate_prelogin_fingerprint(
@@ -241,7 +241,7 @@ async def login_channels_start(proxy: str = "auto", browser_backend: str = "defa
         browser_runtime_id=browser_runtime_id,
         fingerprint_overrides=fingerprint_overrides))
     return {"task_id": task_id, "status": "opening",
-            "hint": "已打开视频号助手窗口,请用微信扫码登录"}
+            "hint": "Channels Assistant window opened. Please scan with WeChat to log in"}
 
 
 @router.post("/api/login/tiktok/start")
@@ -250,7 +250,7 @@ async def login_tiktok_start(proxy: str = "auto", browser_backend: str = "defaul
                              fingerprint: dict[str, Any] | None = None):
     """TikTok Web 登录；页面内动态签名和后续读写共用此 Profile。"""
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     browser_backend, browser_runtime_id = login_flows_service._validate_login_browser_backend(
         browser_backend, browser_runtime_id)
     fingerprint_overrides = login_flows_service._validate_prelogin_fingerprint(
@@ -267,7 +267,7 @@ async def login_tiktok_start(proxy: str = "auto", browser_backend: str = "defaul
         browser_runtime_id=browser_runtime_id,
         fingerprint_overrides=fingerprint_overrides))
     return {"task_id": task_id, "status": "opening",
-            "hint": "已打开 TikTok 窗口，请完成登录"}
+            "hint": "TikTok window opened. Please complete login"}
 
 
 @router.post("/api/login/bilibili/start")
@@ -276,7 +276,7 @@ async def login_bilibili_start(proxy: str = "auto", browser_backend: str = "defa
                                fingerprint: dict[str, Any] | None = None):
     """哔哩哔哩扫码/网页登录；主站、创作中心与私信共用同一 `.bilibili.com` 会话。"""
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     browser_backend, browser_runtime_id = login_flows_service._validate_login_browser_backend(
         browser_backend, browser_runtime_id)
     fingerprint_overrides = login_flows_service._validate_prelogin_fingerprint(
@@ -293,7 +293,7 @@ async def login_bilibili_start(proxy: str = "auto", browser_backend: str = "defa
         browser_runtime_id=browser_runtime_id,
         fingerprint_overrides=fingerprint_overrides))
     return {"task_id": task_id, "status": "opening",
-            "hint": "已打开哔哩哔哩登录窗口，请使用 B 站 App 扫码或完成网页登录"}
+            "hint": "Bilibili login window opened. Please scan with the Bilibili app or complete web login"}
 
 
 @router.post("/api/login/rednote/start")
@@ -302,7 +302,7 @@ async def login_rednote_start(proxy: str = "auto", browser_backend: str = "defau
                               fingerprint: dict[str, Any] | None = None):
     """海外小红书（Rednote）主站扫码/网页登录（www.rednote.com/zh）。"""
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     browser_backend, browser_runtime_id = login_flows_service._validate_login_browser_backend(
         browser_backend, browser_runtime_id, platform="rednote")
     fingerprint_overrides = login_flows_service._validate_prelogin_fingerprint(
@@ -319,7 +319,7 @@ async def login_rednote_start(proxy: str = "auto", browser_backend: str = "defau
         browser_runtime_id=browser_runtime_id,
         fingerprint_overrides=fingerprint_overrides))
     return {"task_id": task_id, "status": "opening",
-            "hint": "已打开海外小红书（www.rednote.com）窗口，请扫码或完成登录"}
+            "hint": "rednote (www.rednote.com) window opened. Please scan or complete login"}
 
 
 @router.post("/api/login/rednote-creator/start")
@@ -328,7 +328,7 @@ async def login_rednote_creator_start(proxy: str = "auto", browser_backend: str 
                                       fingerprint: dict[str, Any] | None = None):
     """海外小红书创作服务平台登录（creator.rednote.com/login，发布与笔记管理用）。"""
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     browser_backend, browser_runtime_id = login_flows_service._validate_login_browser_backend(
         browser_backend, browser_runtime_id, platform="rednote")
     fingerprint_overrides = login_flows_service._validate_prelogin_fingerprint(
@@ -345,7 +345,7 @@ async def login_rednote_creator_start(proxy: str = "auto", browser_backend: str 
         browser_runtime_id=browser_runtime_id,
         fingerprint_overrides=fingerprint_overrides))
     return {"task_id": task_id, "status": "opening",
-            "hint": "已打开海外小红书创作服务平台（creator.rednote.com）窗口，请扫码登录"}
+            "hint": "rednote Creator Platform (creator.rednote.com) window opened. Please scan to log in"}
 
 
 @router.post("/api/login/instagram/start")
@@ -354,7 +354,7 @@ async def login_instagram_start(proxy: str = "auto", browser_backend: str = "def
                                 fingerprint: dict[str, Any] | None = None):
     """Instagram 独立浏览器登录；`.instagram.com` 会话同时用于 Mobile API 与 Web 端。"""
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     browser_backend, browser_runtime_id = login_flows_service._validate_login_browser_backend(
         browser_backend, browser_runtime_id)
     fingerprint_overrides = login_flows_service._validate_prelogin_fingerprint(
@@ -371,7 +371,7 @@ async def login_instagram_start(proxy: str = "auto", browser_backend: str = "def
         browser_runtime_id=browser_runtime_id,
         fingerprint_overrides=fingerprint_overrides))
     return {"task_id": task_id, "status": "opening",
-            "hint": "已打开 Instagram 登录窗口，请完成登录及双重验证(如有)"}
+            "hint": "Instagram login window opened. Please complete login and two-factor verification (if any)"}
 
 
 @router.post("/api/login/twitter/start")
@@ -380,7 +380,7 @@ async def login_twitter_start(proxy: str = "auto", browser_backend: str = "defau
                               fingerprint: dict[str, Any] | None = None):
     """X (Twitter) 独立浏览器登录；`.x.com` 会话同时用于采集、互动、私信与发布。"""
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     browser_backend, browser_runtime_id = login_flows_service._validate_login_browser_backend(
         browser_backend, browser_runtime_id)
     fingerprint_overrides = login_flows_service._validate_prelogin_fingerprint(
@@ -397,7 +397,7 @@ async def login_twitter_start(proxy: str = "auto", browser_backend: str = "defau
         browser_runtime_id=browser_runtime_id,
         fingerprint_overrides=fingerprint_overrides))
     return {"task_id": task_id, "status": "opening",
-            "hint": "已打开 X (Twitter) 登录窗口，请完成登录及两步验证(如有)"}
+            "hint": "X (Twitter) login window opened. Please complete login and two-step verification (if any)"}
 
 
 @router.post("/api/login/facebook/start")
@@ -406,7 +406,7 @@ async def login_facebook_start(proxy: str = "auto", browser_backend: str = "defa
                                fingerprint: dict[str, Any] | None = None):
     """Facebook 独立浏览器登录；`.facebook.com` 会话同时用于采集、互动、私信与发布。"""
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     browser_backend, browser_runtime_id = login_flows_service._validate_login_browser_backend(
         browser_backend, browser_runtime_id)
     fingerprint_overrides = login_flows_service._validate_prelogin_fingerprint(
@@ -423,7 +423,7 @@ async def login_facebook_start(proxy: str = "auto", browser_backend: str = "defa
         browser_runtime_id=browser_runtime_id,
         fingerprint_overrides=fingerprint_overrides))
     return {"task_id": task_id, "status": "opening",
-            "hint": "已打开 Facebook 登录窗口，请完成登录及双重验证/安全检查(如有)"}
+            "hint": "Facebook login window opened. Please complete login and two-factor verification/security check (if any)"}
 
 
 @router.post("/api/login/youtube/start")
@@ -432,7 +432,7 @@ async def login_youtube_start(proxy: str = "auto", browser_backend: str = "defau
                               fingerprint: dict[str, Any] | None = None):
     """YouTube 独立浏览器登录；`.youtube.com` / Google 会话同时用于采集、互动与 Studio 发布。"""
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     browser_backend, browser_runtime_id = login_flows_service._validate_login_browser_backend(
         browser_backend, browser_runtime_id)
     fingerprint_overrides = login_flows_service._validate_prelogin_fingerprint(
@@ -449,14 +449,14 @@ async def login_youtube_start(proxy: str = "auto", browser_backend: str = "defau
         browser_runtime_id=browser_runtime_id,
         fingerprint_overrides=fingerprint_overrides))
     return {"task_id": task_id, "status": "opening",
-            "hint": "已打开 YouTube / Google 登录窗口，请完成登录及两步验证/通行密钥(如有)"}
+            "hint": "YouTube / Google login window opened. Please complete login and two-step verification/passkey (if any)"}
 
 
 @router.get("/api/login/browser/poll")
 async def login_browser_poll(task_id: str):
     info = app_runtime.login_tasks.get(task_id)
     if not info:
-        raise HTTPException(404, "task 不存在")
+        raise HTTPException(404, "task does not exist")
     if info.get("status") in ("confirmed", "error", "expired"):
         # 终态:取走后清理
         app_runtime.login_tasks.pop(task_id, None)
@@ -479,7 +479,7 @@ async def login_cookie(body: CookieIn):
         if not has_youtube_login_cookies(yt_cookies):
             raise HTTPException(
                 400,
-                "未识别到有效的 YouTube 登录 Cookie（需包含 SAPISID/__Secure-3PAPISID 以及 SID/__Secure-3PSID/HSID），可粘贴浏览器 Cookie 字符串、Netscape/JSON Cookie 或 Playwright storage_state",
+                "No valid YouTube login Cookie detected (must contain SAPISID/__Secure-3PAPISID and SID/__Secure-3PSID/HSID). You can paste a browser Cookie string, Netscape/JSON Cookie, or Playwright storage_state",
             )
         initial_state = build_youtube_storage_state(yt_cookies)
         with get_session() as s:
@@ -499,7 +499,7 @@ async def login_cookie(body: CookieIn):
         prof = prof if isinstance(prof, dict) else {}
 
         if err.startswith("logged_out:"):
-            raise HTTPException(400, "该 YouTube Cookie 无效或已过期，请核对后重试")
+            raise HTTPException(400, "This YouTube Cookie is invalid or expired. Please verify and try again")
 
         final_cookies = ycli.cookies if has_youtube_login_cookies(ycli.cookies) else yt_cookies
         final_state = build_youtube_storage_state(final_cookies)
@@ -509,7 +509,7 @@ async def login_cookie(body: CookieIn):
         resolved_nick = (
             body.nickname.strip()
             or str(prof.get("nickname") or "").strip()
-            or (resolved_handle if resolved_handle else "YouTube账号")
+            or (resolved_handle if resolved_handle else "YouTube account")
         )
 
         with get_session() as s:
@@ -581,7 +581,7 @@ async def login_cookie(body: CookieIn):
         if not has_facebook_login_cookies(fb_cookies):
             raise HTTPException(
                 400,
-                "未识别到有效的 Facebook 登录 Cookie（必须同时包含 c_user 和 xs），可粘贴浏览器 Cookie 字符串、JSON Cookie 数组或含 c_user/xs 的账号导出行",
+                "No valid Facebook login Cookie detected (must contain both c_user and xs). You can paste a browser Cookie string, a JSON Cookie array, or an account export line containing c_user/xs",
             )
         initial_state = build_facebook_storage_state(fb_cookies)
         c_user = extract_c_user_uid(fb_cookies)
@@ -618,7 +618,7 @@ async def login_cookie(body: CookieIn):
         prof = prof if isinstance(prof, dict) else {}
 
         if err.startswith("logged_out:"):
-            raise HTTPException(400, "该 Facebook Cookie (c_user/xs) 无效或已过期，请核对后重试")
+            raise HTTPException(400, "This Facebook Cookie (c_user/xs) is invalid or expired. Please verify and try again")
 
         final_cookies = fcli.cookies if has_facebook_login_cookies(fcli.cookies) else fb_cookies
         final_state = build_facebook_storage_state(final_cookies)
@@ -628,7 +628,7 @@ async def login_cookie(body: CookieIn):
         resolved_nick = (
             body.nickname.strip()
             or str(prof.get("nickname") or "").strip()
-            or (f"FB {resolved_uid}" if resolved_uid else "Facebook账号")
+            or (f"FB {resolved_uid}" if resolved_uid else "Facebook account")
         )
 
         with get_session() as s:
@@ -701,11 +701,11 @@ async def login_cookie(body: CookieIn):
             if re.search(r"[0-9a-fA-F]{6,}\s*(?:\.{2,}|…)\s*[0-9a-fA-F]{4,}", cookie_raw):
                 raise HTTPException(
                     400,
-                    "检测到粘贴的 Token 带有省略号(...)，请复制并粘贴完整的 40 位 auth_token",
+                    "The pasted token contains an ellipsis (...); please copy and paste the full 40-character auth_token",
                 )
             raise HTTPException(
                 400,
-                "未识别到有效的 Twitter Token (auth_token)，可直接粘贴 40 位 Token、账号----密码----Token 文本或完整 Cookie",
+                "No valid Twitter Token (auth_token) detected. You can paste a 40-character Token directly, account----password----Token text, or a full Cookie",
             )
         initial_state = build_twitter_storage_state(tw_cookies)
         with get_session() as s:
@@ -740,7 +740,7 @@ async def login_cookie(body: CookieIn):
             prof, err = {}, str(exc)
 
         if err.startswith("logged_out:"):
-            raise HTTPException(400, "该 Twitter Token (auth_token) 无效或已过期，请核对后重试")
+            raise HTTPException(400, "This Twitter Token (auth_token) is invalid or expired. Please verify and try again")
 
         final_cookies = tcli.cookies if tcli.cookies.get("auth_token") else tw_cookies
         final_state = build_twitter_storage_state(final_cookies)
@@ -750,7 +750,7 @@ async def login_cookie(body: CookieIn):
         resolved_nick = (
             body.nickname.strip()
             or str(prof.get("nickname") or "").strip()
-            or (f"@{resolved_sn}" if resolved_sn else "Twitter账号")
+            or (f"@{resolved_sn}" if resolved_sn else "Twitter account")
         )
 
         with get_session() as s:
@@ -822,7 +822,7 @@ async def login_cookie(body: CookieIn):
     with get_session() as s:
         allocated_proxy = assign_proxy_from_pool(s, app_runtime.cfg, platform=platform)
         acc = DouyinAccount(
-            nickname=body.nickname or "Cookie账号", platform=platform,
+            nickname=body.nickname or "Cookie account", platform=platform,
             identity_mode="native", cookie=body.cookie.strip(), storage_state=state,
             proxy=allocated_proxy,
             require_proxy=False,

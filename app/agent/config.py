@@ -34,11 +34,11 @@ class ConnectionSettings(BaseModel):
             parsed = urlsplit(value)
             port = parsed.port
         except ValueError as exc:
-            raise ValueError("模型地址格式无效") from exc
+            raise ValueError("Invalid model URL format") from exc
         if (parsed.scheme not in {"http", "https"} or not parsed.hostname
                 or parsed.username or parsed.password or parsed.query or parsed.fragment
                 or any(char.isspace() for char in value)):
-            raise ValueError("模型地址须为 HTTP(S) 基础地址，不含凭据、查询参数或片段")
+            raise ValueError("Model URL must be an HTTP(S) base URL without credentials, query parameters, or fragments")
         return value
 
     @field_validator("api_key")
@@ -46,7 +46,7 @@ class ConnectionSettings(BaseModel):
     def clean_key(cls, value: str) -> str:
         value = value.strip()
         if any(ord(char) < 32 or ord(char) == 127 for char in value):
-            raise ValueError("API Key 含控制字符，请重新粘贴密钥内容")
+            raise ValueError("API Key contains control characters. Please paste the key again")
         return value
 
 
@@ -60,7 +60,7 @@ class CatalogModel(BaseModel):
     def clean_label(cls, value: str, info) -> str:
         value = value.strip()
         if (info.field_name == "id" and not value) or any(ord(char) < 32 or ord(char) == 127 for char in value):
-            raise ValueError("模型 ID 须非空，模型字段不含控制字符")
+            raise ValueError("Model ID must be non-empty; the model field must contain no control characters")
         return value
 
 
@@ -83,9 +83,9 @@ class AgentSettings(ConnectionSettings):
         allowed = {"openai_responses": {"default", "summary"}, "anthropic": {"default", "adaptive", "enabled"},
                    "openai_compatible": {"default", "enabled"}}
         if self.reasoning_mode not in allowed[self.provider]:
-            raise ValueError("推理设置与当前协议不匹配，请选择跟随上游默认")
+            raise ValueError("Reasoning settings do not match the current protocol; choose to follow upstream defaults")
         if self.provider == "anthropic" and self.reasoning_mode == "enabled" and self.thinking_budget >= self.max_output_tokens:
-            raise ValueError("思考预算须小于输出上限，请为最终答复预留 token")
+            raise ValueError("Thinking budget must be less than the output limit; please reserve tokens for the final answer")
         return self
 
     @field_validator("display_name")
@@ -93,14 +93,14 @@ class AgentSettings(ConnectionSettings):
     def clean_display_name(cls, value: str) -> str:
         value = value.strip()
         if any(ord(char) < 32 or ord(char) == 127 for char in value):
-            raise ValueError("显示名称不含控制字符")
+            raise ValueError("Display name contains no control characters")
         return value
 
     @field_validator("models")
     @classmethod
     def unique_models(cls, value: list[CatalogModel]) -> list[CatalogModel]:
         if len({item.id for item in value}) != len(value):
-            raise ValueError("模型目录中的 ID 不应重复")
+            raise ValueError("IDs in the model catalog must not be duplicated")
         return value
 
     @field_validator("model")
@@ -145,7 +145,7 @@ def resolve_api_key(body: SettingsUpdate | ModelCatalogRequest, old: AgentSettin
     if body.api_key:
         return body.api_key
     if (body.base_url, body.provider) != (old.base_url, old.provider) and old.api_key:
-        raise ValueError("更换模型服务地址或协议时，请重新填写 API Key，或勾选清除密钥")
+        raise ValueError("When changing the model service address or protocol, re-enter the API Key or check the option to clear the key")
     return old.api_key
 
 
@@ -164,7 +164,7 @@ def _channel(store: ChannelStore, channel_id: str | None = None) -> SavedChannel
     for item in store.channels:
         if item.id == chosen:
             return item
-    raise ValueError("该模型渠道已不存在，请刷新渠道列表")
+    raise ValueError("This model channel no longer exists; please refresh the channel list")
 
 
 def get_settings(channel_id: str | None = None) -> AgentSettings:
@@ -205,7 +205,7 @@ def save_channel(body: SettingsUpdate, channel_id: str | None = None, *, create:
         store = _load_channels(session)
         if create:
             if len(store.channels) >= 20:
-                raise ValueError("最多保存 20 个模型渠道，请先删除不需要的渠道")
+                raise ValueError("Up to 20 model channels can be saved. Please delete unneeded channels first")
             chosen, old = uuid.uuid4().hex, AgentSettings()
         else:
             old = _channel(store, channel_id)
@@ -214,7 +214,7 @@ def save_channel(body: SettingsUpdate, channel_id: str | None = None, *, create:
         values["api_key"] = resolve_api_key(body, old)
         settings = SavedChannel(id=chosen, **values)
         if settings.enabled and not (settings.base_url and settings.model):
-            raise ValueError("启用前请填写模型基础地址和模型名称")
+            raise ValueError("Please fill in the model base URL and model name before enabling")
         if create:
             store.channels.append(settings)
         else:
@@ -235,7 +235,7 @@ def activate_channel(channel_id: str) -> dict:
         store = _load_channels(session)
         chosen = _channel(store, channel_id)
         if not chosen.base_url or not chosen.model:
-            raise ValueError("该渠道尚未配置模型地址和模型 ID，请先编辑保存")
+            raise ValueError("This channel has no model URL or model ID configured; edit and save first")
         store.active_channel_id = chosen.id
         _persist_channels(session, store)
         return _public_channels(store, chosen.id)
@@ -246,7 +246,7 @@ def delete_channel(channel_id: str) -> dict:
         store = _load_channels(session)
         _channel(store, channel_id)
         if channel_id == store.active_channel_id:
-            raise ValueError("请先切换到其他渠道，再删除当前使用的渠道")
+            raise ValueError("Please switch to another channel first, then delete the currently used channel")
         store.channels = [item for item in store.channels if item.id != channel_id]
         _persist_channels(session, store)
         return _public_channels(store)

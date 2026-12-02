@@ -122,11 +122,11 @@ _MEDIA_STATUS_ERR_SEL = ['.post-view .preview .media-status-content .error', '.p
 _CHECK_DIALOG_SEL = ['.post-view .post-check-dialog .check-content', '.post-check-dialog .check-content']
 _QR_GUIDE_SEL = ['.post-view .mobile-guide-qr-code .weui-desktop-dialog__title', '.mobile-guide-qr-code .weui-desktop-dialog__title']
 # 发布成功判据(页面跳转/出现提示)
-_OK_TEXTS = ["发表成功", "发布成功", "提交成功"]
-_DRAFT_OK_TEXTS = ["保存成功", "草稿保存成功", "已保存到草稿箱", "保存草稿成功", "已存入草稿箱"]
-_UPLOAD_BUSY_KW = ("正在上传", "上传中", "转码中", "处理中")
-_UPLOAD_ERR_KW = ("上传失败", "转码失败", "格式不支持", "超出时长", "超过大小")
-_VERIFY_KW = ("扫码验证", "人脸验证", "安全验证", "滑块验证", "身份验证", "请用官方发布页面完成验证")
+_OK_TEXTS = ["Posted successfully", "Published Successfully", "Submitted successfully"]
+_DRAFT_OK_TEXTS = ["Saved successfully", "Draft saved successfully", "Saved to drafts", "Draft saved successfully", "Saved to drafts"]
+_UPLOAD_BUSY_KW = ("Uploading", "Uploading", "Transcoding", "Processing")
+_UPLOAD_ERR_KW = ("Upload failed", "Transcode failed", "Unsupported format", "Exceeds duration limit", "Exceeds size")
+_VERIFY_KW = ("QR code verification", "Face verification", "Security verification", "Slider verification", "Authentication", "Please complete verification on the official publishing page")
 MANAGE_URL = "https://channels.weixin.qq.com/platform/post/list"
 DRAFT_URL = "https://channels.weixin.qq.com/platform/post/draft"
 
@@ -185,21 +185,21 @@ async def _set_location(page, location: str):
         return
     try:
         if not await _click_in_frames(page, _POI_TRIGGER, timeout=3000):
-            log.warning("[channels_publish] 未找到位置控件,跳过位置设置")
+            log.warning("[channels_publish] Location control not found, skipping location setting")
             return
         await human_wait(page, 1200)
         inp, _fr = await _find_in_frames(page, _POI_INPUT)
         if inp is None:
-            log.warning("[channels_publish] 未找到位置搜索框,跳过位置(位置选择器需校准 _POI_INPUT)")
+            log.warning("[channels_publish] Location search box not found, skipping location (location selector needs calibration _POI_INPUT)")
             return
         await DEFAULT_HUMAN_ENGINE.type_text(inp, location, page=page, clear=True, timeout=3000)
         await human_wait(page, 2200)      # 等搜索结果回来
         if not await _click_in_frames(page, _POI_RESULT, timeout=3000):
-            log.warning("[channels_publish] 位置「%s」无匹配结果或结果选择器需校准 _POI_RESULT", location)
+            log.warning("[channels_publish] No match for location \"%s\" or result selector needs calibration _POI_RESULT", location)
         else:
-            log.info("[channels_publish] 已设置位置: %s", location)
+            log.info("[channels_publish] Location set: %s", location)
     except Exception as e:
-        log.warning("[channels_publish] 设置位置异常(已跳过): %r", e)
+        log.warning("[channels_publish] Error setting location (skipped): %r", e)
 
 
 async def _find_in_frames(page, selectors):
@@ -242,7 +242,7 @@ async def _collect_diag(page, tag: str) -> str:
                 parts.append(f"f{i}:eval_err")
     except Exception:
         pass
-    summary = " | ".join(parts) or "无 frame 信息"
+    summary = " | ".join(parts) or "No frame info"
     log.warning("[channels_publish/%s] %s", tag, summary)
     return summary
 
@@ -273,10 +273,10 @@ async def _find_enabled_publish_button(page, *, save_as_draft: bool = False):
                         continue
                     txt = ((await cand.inner_text()) or "").strip()
                     if save_as_draft:
-                        if "草稿" not in txt or "发表" in txt or "发布" in txt:
+                        if "Draft" not in txt or "Post" in txt or "Publish" in txt:
                             continue
                     else:
-                        if "草稿" in txt:
+                        if "Draft" in txt:
                             continue
                     disabled_attr = await cand.get_attribute("disabled")
                     aria_disabled = await cand.get_attribute("aria-disabled")
@@ -300,7 +300,7 @@ async def _apply_channels_cover(page, cover_path: str, on_stage=None) -> str:
     resolved = str(Path(cover_path).resolve())
     if not Path(resolved).is_file():
         return f"自定义封面文件不存在: {cover_path}"
-    await _notify_stage(on_stage, "正在上传视频号自定义视频封面…")
+    await _notify_stage(on_stage, "Uploading WeChat Channels custom video cover…")
     fc_state = {"handled": 0}
 
     def _on_fc(fc):
@@ -310,7 +310,7 @@ async def _apply_channels_cover(page, cover_path: str, on_stage=None) -> str:
     page.on("filechooser", _on_fc)
     try:
         if not await _click_in_frames(page, _COVER_TRIGGER_SEL, timeout=3500):
-            return "未找到视频号「更换封面 / 编辑封面」入口，已停止提交以防使用默认封面"
+            return "WeChat Channels ’Change cover / Edit cover’ entry not found; submission stopped to avoid using the default cover"
         await human_wait(page, 1200)
 
         uploaded = fc_state["handled"] > 0
@@ -340,7 +340,7 @@ async def _apply_channels_cover(page, cover_path: str, on_stage=None) -> str:
                     break
 
         if not uploaded:
-            return "已打开视频号封面弹窗，但未找到封面图片上传控件"
+            return "Opened the Channels cover dialog, but no cover image upload control was found"
 
         await human_wait(page, 1500)
         confirmed = False
@@ -353,8 +353,8 @@ async def _apply_channels_cover(page, cover_path: str, on_stage=None) -> str:
             else:
                 await human_wait(page, 500)
         if not confirmed:
-            return "已选择视频号自定义封面图，但未找到弹窗「确认/完成」按钮"
-        log.info("[channels_publish] 已完成视频号自定义封面设置")
+            return "Channels custom cover selected, but the \"Confirm/Done\" button in the dialog was not found"
+        log.info("[channels_publish] Channels custom cover set")
         return ""
     except Exception as exc:
         return f"设置视频号自定义封面异常: {exc!r}"
@@ -439,7 +439,7 @@ async def _wait_upload_ready(page, media_type: str, timeout_seconds: int,
     title_el, _ = await _find_in_frames(page, _SHORT_TITLE_SEL)
     if desc_el is not None or title_el is not None:
         return True, ""
-    return False, "上传超时或未进入编辑表单"
+    return False, "Upload timed out or did not enter the edit form"
 
 
 async def _clear_and_fill(el, page, text: str, *, use_keyboard_fallback: bool = True) -> None:
@@ -480,7 +480,7 @@ async def publish_channels(mgr: BrowserManager, identity: Identity,
     storage_state_json 仅校验用,实际登录态在该账号持久 profile 里。"""
     files = [str(Path(p)) for p in media_paths if p and Path(p).exists()]
     if not files:
-        return False, "", "没有可用的本地媒体文件(路径不存在)"
+        return False, "", "No local media files available (path does not exist)"
     short_title = (title or "").strip()[:16]
     tags = [t.strip().lstrip("#") for t in (topics or "").split(",") if t.strip()]
     # 视频号正文:描述 + 话题(标题另填短标题框)
@@ -511,14 +511,14 @@ async def publish_channels(mgr: BrowserManager, identity: Identity,
             channels_state["logged_out"] = True
             return
         if "weixin110.qq.com/security/acct/commverifycodecgi" in url_l:
-            channels_state["verify_hint"] = "触发视频号滑块/安全验证"
+            channels_state["verify_hint"] = "WeChat Channels slider/security verification triggered"
             return
         if "check_finder_comm_face" in path:
             try:
                 data = await response.json()
                 inner = data.get("data") if isinstance(data, dict) else None
                 if isinstance(inner, dict) and inner.get("blockLevel"):
-                    channels_state["verify_hint"] = "视频号要求管理员扫码/过脸验证"
+                    channels_state["verify_hint"] = "Channels requires admin QR code scan / face verification"
             except Exception:
                 pass
             return
@@ -526,7 +526,7 @@ async def publish_channels(mgr: BrowserManager, identity: Identity,
             try:
                 data = await response.json()
                 if isinstance(data, dict) and (data.get("qrCodeToken") or (isinstance(data.get("data"), dict) and data["data"].get("qrCodeToken"))):
-                    channels_state["verify_hint"] = "视频号发布需要扫码/过脸验证"
+                    channels_state["verify_hint"] = "Channels publishing requires QR code scan / face verification"
             except Exception:
                 pass
             return
@@ -557,7 +557,7 @@ async def publish_channels(mgr: BrowserManager, identity: Identity,
         pass
 
     try:
-        await _notify_stage(on_stage, "正在打开视频号助手发布页…")
+        await _notify_stage(on_stage, "Opening WeChat Channels Assistant publish page…")
         # 视频号发布入口就是 create 页;图文/视频靠点左侧导航切换(finderNewLifeCreateg 会 302 回 create)
         await page.goto(CREATE_URL_VIDEO, wait_until="domcontentloaded", timeout=40000)
         await human_wait(page, 4000)
@@ -576,7 +576,7 @@ async def publish_channels(mgr: BrowserManager, identity: Identity,
                 diag = await _collect_diag(page, "no-create-image-btn")
                 return False, "", f"未找到「发表图文」按钮,无法进图文发布页。DOM诊断: {diag}"
 
-        await _notify_stage(on_stage, "正在上传媒体并等待处理…")
+        await _notify_stage(on_stage, "Uploading media and waiting for processing…")
         want = files if media_type == "images" else files[:1]
         uploaded = False
         # 首选:直接给隐藏 <input type=file> 塞文件(不弹原生对话框,最稳)
@@ -593,7 +593,7 @@ async def publish_channels(mgr: BrowserManager, identity: Identity,
             try:
                 async with page.expect_file_chooser(timeout=10000) as fc_info:
                     if not await _click_in_frames(page, _UPLOAD_ZONE, timeout=4000):
-                        raise RuntimeError("未点到上传区")
+                        raise RuntimeError("Upload area not clicked")
                 chooser = await fc_info.value
                 await chooser.set_files(want)
                 uploaded = True
@@ -610,7 +610,7 @@ async def publish_channels(mgr: BrowserManager, identity: Identity,
             diag = await _collect_diag(page, "upload-not-ready")
             return False, "", f"{upload_err}。DOM诊断: {diag}"
 
-        await _notify_stage(on_stage, "正在填写视频号标题、描述与位置…")
+        await _notify_stage(on_stage, "Filling in the WeChat Channels title, description, and location…")
         if short_title:
             el, _tf = await _find_in_frames(page, _SHORT_TITLE_SEL)
             if el is not None:
@@ -642,7 +642,7 @@ async def publish_channels(mgr: BrowserManager, identity: Identity,
         await _dismiss_original_intercept(page)
         await human_wait(page, 800)
 
-        action_label = "保存草稿" if save_as_draft else "发表"
+        action_label = "Save draft" if save_as_draft else "Post"
         await _notify_stage(on_stage, f"正在准备点击「{action_label}」…")
         pub = None
         btn_deadline = asyncio.get_running_loop().time() + max(5, min(120, int(timeout_seconds)))
@@ -714,7 +714,7 @@ async def publish_channels(mgr: BrowserManager, identity: Identity,
                 result_url = current if ("postlist" in current.lower() or "/post/list" in current.lower()) else MANAGE_URL
         elif not error:
             diag = await _collect_diag(page, "no-success")
-            hint = channels_state["verify_hint"] or "可能要求封面/实名/扫码或过脸验证"
+            hint = channels_state["verify_hint"] or "May require cover/real-name/QR scan or face verification"
             error = (f"write_uncertain:已点{action_label}但未确认成功({hint})，请先到视频号助手核对(系统不会自动重发)。"
                      f"当前页: {page.url}; DOM诊断: {diag}")
     except asyncio.CancelledError:

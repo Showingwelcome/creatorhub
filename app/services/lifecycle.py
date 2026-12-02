@@ -52,7 +52,7 @@ async def lifespan(app: FastAPI):
             if recovered_tr:
                 startup_notes.append(f"恢复中断文案提取={recovered_tr}")
         except Exception as e:
-            log.warning("文案提取中断任务恢复跳过(不影响启动): %r", e)
+            log.warning("Copy extraction interrupted-task recovery skipped (does not affect startup): %r", e)
 
         try:
             with get_session() as session:
@@ -67,7 +67,7 @@ async def lifespan(app: FastAPI):
             if removed_orphans:
                 startup_notes.append(f"清理残留目录={removed_orphans}")
         except Exception as e:
-            log.warning("账号去重或残留目录清理失败(不影响启动): %r", e)
+            log.warning("Failed to deduplicate accounts or clean up residual directories (does not affect startup): %r", e)
 
         if load_persisted_engine_settings(app_runtime.cfg):
             loaded_overrides.append("engine")
@@ -80,9 +80,9 @@ async def lifespan(app: FastAPI):
         try:
             proxy_recovery = recover_stale_system_proxy(channels_proxy_dir)
             if proxy_recovery.get("recovered"):
-                startup_notes.append("恢复残留系统代理")
+                startup_notes.append("Restore residual system proxy")
         except Exception as e:
-            log.warning("清理残留系统代理失败(不影响启动): %r", e)
+            log.warning("Failed to clean up leftover system proxy (does not affect startup): %r", e)
 
         if load_persisted_channels_settings(app_runtime.cfg):
             loaded_overrides.append("channels")
@@ -95,40 +95,40 @@ async def lifespan(app: FastAPI):
                 bound = auto_proxy.get("proxy", {}).get("proxy_port") or app_runtime.cfg.engine.channels_proxy_port
                 startup_notes.append(f"视频号本地代理=127.0.0.1:{bound}")
         except Exception as e:
-            log.warning("自动恢复视频号微信代理跳过(不影响启动): %r", e)
+            log.warning("Auto-restore WeChat Channels proxy skipped (does not affect startup): %r", e)
 
         try:
             repaired = watch_records_service._backfill_danmaku_records()
             if repaired:
                 startup_notes.append(f"补齐弹幕={repaired}")
         except Exception as e:
-            log.warning("弹幕存量字段补齐失败(不影响启动): %r", e)
+            log.warning("Failed to backfill existing danmaku fields (startup unaffected): %r", e)
 
         try:
             restored = share_downloads_service._backfill_share_download_history()
             if restored:
                 startup_notes.append(f"补录下载历史={restored}")
         except Exception as e:
-            log.warning("链接下载历史补录失败(不影响启动): %r", e)
+            log.warning("Failed to backfill link download history (does not affect startup): %r", e)
 
         try:
             seeded = seed_proxy_pool(app_runtime.cfg)
             if seeded:
                 startup_notes.append(f"导入代理池={seeded}")
         except Exception as e:
-            log.warning("代理池导入失败(不影响启动): %r", e)
+            log.warning("Proxy pool import failed (does not affect startup): %r", e)
 
         try:
             migrated = migrate_identities(app_runtime.cfg)
             if migrated:
                 startup_notes.append(f"补齐账号画像={migrated}")
         except Exception as e:
-            log.warning("账号画像迁移失败(不影响启动): %r", e)
+            log.warning("Account profile migration failed (does not affect startup): %r", e)
 
         try:
             runtime_specs = browser_runtimes_service._seed_browser_runtimes()
         except Exception as e:
-            log.warning("浏览器内核目录导入失败(不影响启动): %r", e)
+            log.warning("Failed to import browser kernel directory (startup not affected): %r", e)
             runtime_specs = []
 
         default_runtime_id = next(
@@ -166,7 +166,7 @@ async def lifespan(app: FastAPI):
             startup_notes.append(f"清理过期风控事件={pruned_risk_events}")
         recovered = app_runtime.engine.recover_interrupted_tasks()
         if recovered:
-            log.warning("启动时检测到 %d 条上次中断的写/采集任务，已按安全边界标记待核对或待恢复", recovered)
+            log.warning("Detected %d write/collection tasks interrupted last time at startup; they have been marked for verification or recovery based on safe boundaries", recovered)
         app_runtime.engine.start()
 
         from app.engine.im_receiver import ImReceiverManager
@@ -184,7 +184,7 @@ async def lifespan(app: FastAPI):
                 except asyncio.CancelledError:
                     raise
                 except Exception as exc:
-                    webhook_log.warning("事件投递循环异常: %r", exc)
+                    webhook_log.warning("Event delivery loop error: %r", exc)
                 await asyncio.sleep(15)
 
         app_runtime._webhook_delivery_task = asyncio.create_task(webhook_delivery_loop())
@@ -197,14 +197,14 @@ async def lifespan(app: FastAPI):
             summary_parts.append("persisted=" + ",".join(loaded_overrides))
         if startup_notes:
             summary_parts.append("actions=" + ";".join(startup_notes))
-        log.info("服务初始化就绪 (%s) | logs=%s", " | ".join(summary_parts), log_dir)
+        log.info("Service initialized and ready (%s) | logs=%s", " | ".join(summary_parts), log_dir)
 
         yield
     except Exception:
-        log.exception("服务生命周期异常中止")
+        log.exception("Service lifecycle aborted abnormally")
         raise
     finally:
-        log.info("正在优雅停止本地服务与浏览器会话…")
+        log.info("Gracefully stopping local services and browser sessions…")
         try:
             from app.agent.runtime import shutdown as shutdown_agent
             await shutdown_agent()
@@ -241,5 +241,5 @@ async def lifespan(app: FastAPI):
         await app_runtime.channels_bridge.stop()
         await app_runtime.channels_proxy.stop()
         progress_hub.shutdown()
-        log.info("服务已安全退出")
+        log.info("Service exited safely")
         shutdown_logging()

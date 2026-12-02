@@ -455,14 +455,14 @@ def build_clipboard_report(note: str = "") -> str:
         else ""
     )
     lines: list[str] = [
-        "### CreatorHub 问题排查摘要",
+        "### CreatorHub Troubleshooting Summary",
         f"- **生成时间**: {summary['generated_at']} (运行 {env['uptime_seconds']}s)",
         f"- **版本/模式**: `{summary['app_version']}` · `{summary['run_mode']}` · 日志级别 `{get_runtime_log_level().upper()}`",
         f"- **系统环境**: {env['os']} {env['os_release']} ({env['arch']}) · Python {env['python']}",
-        f"- **核心组件**: Patchright={'OK' if deps['patchright_driver_available'] else '缺失'} · "
-        f"Node={'OK' if deps['node_available'] else '缺失'} · "
-        f"FFmpeg={'OK' if deps['ffmpeg_available'] else '缺失'} · "
-        f"引擎={'运行中' if deps['engine_running'] else '未启动'}{open_hint}",
+        f"- **核心组件**: Patchright={'OK' if deps['patchright_driver_available'] else 'Missing'} · "
+        f"Node={'OK' if deps['node_available'] else 'Missing'} · "
+        f"FFmpeg={'OK' if deps['ffmpeg_available'] else 'Missing'} · "
+        f"引擎={'Running' if deps['engine_running'] else 'Not started'}{open_hint}",
         f"- **账号概览**: 共 {len(accs)} 个账号（登录失效 {len(invalid_accs)} 个，风控暂停写入 {len(paused_accs)} 个）",
     ]
 

@@ -550,7 +550,7 @@ class DouyinClient:
                     path,
                     r.status_code,
                     len(r.content),
-                    " (空 body:多半触发风控拦截)" if r.status_code == 200 else "",
+                    "(Empty body: likely triggered risk-control interception)" if r.status_code == 200 else "",
                 )
                 return []
             try:
@@ -574,7 +574,7 @@ class DouyinClient:
                     r"<title[^>]*>[^<]*(?:验证码中间页|安全验证|人机验证)", body, re.I)
                     else "invalid_json")
                 logging.getLogger("creatorhub.douyin.client").warning(
-                    "%s -> 非 JSON 响应 (%s, len=%d)",
+                    "%s -> Non-JSON response (%s, len=%d)",
                     path,
                     self.last_error,
                     len(r.content),
@@ -701,7 +701,7 @@ class DouyinClient:
             return True, ""
         message = str(data.get("status_msg") or data.get("message") or "")
         if str(code) == "8" and any(marker in message for marker in (
-                "用户未登录", "未登录", "登录态已失效")):
+                "User not logged in", "Not logged in", "Login state has expired")):
             if (self.last_response.get("browser_security_context_required")
                     and not self.last_response.get("dtrait_header_attached")):
                 self.last_error = "api_requires_browser_security:status_code=8"
@@ -732,9 +732,9 @@ class DouyinClient:
         """直连发表一级评论或回复，返回 ``(ok, comment_id, error)``。"""
         aweme_id, text = str(aweme_id or ""), str(text or "").strip()
         if not aweme_id:
-            return False, "", "缺少 aweme_id"
+            return False, "", "Missing aweme_id"
         if not text:
-            return False, "", "空评论"
+            return False, "", "Empty comment"
         reply_comment_id = str(reply_comment_id or "")
         data = await self._post_json(
             "/aweme/v1/web/comment/publish/",
@@ -766,7 +766,7 @@ class DouyinClient:
             user_id = str((profile or {}).get("uid")
                           or (profile or {}).get("user_id") or "")
         if not user_id:
-            return False, "缺少 target_uid，且无法由 sec_uid 解析用户"
+            return False, "Missing target_uid, and unable to resolve user from sec_uid"
         data = await self._post_json(
             "/aweme/v1/web/commit/follow/user/",
             {},
@@ -790,9 +790,9 @@ class DouyinClient:
         target_uid = str(target_uid or "").strip()
         self_uid = str(self_uid or "").strip()
         if not target_uid.isdigit() or not self_uid.isdigit():
-            return None, "建会需要目标和当前账号的数字 uid"
+            return None, "Group creation requires the numeric uids of both the target and the current account"
         if target_uid == self_uid:
-            return None, "不能给当前账号创建单聊"
+            return None, "Cannot create a direct chat for the current account"
         self.last_error = ""
         self.last_write_uncertain = False
         owned = self._session is None
@@ -843,9 +843,9 @@ class DouyinClient:
 
         text = str(text or "").strip()
         if not text:
-            return False, "空内容"
+            return False, "Empty content"
         if not (conv_id and conv_short_id and ticket):
-            return False, "缺 conv_id/short_id/ticket(先同步会话列表)"
+            return False, "Missing conv_id/short_id/ticket (sync the conversation list first)"
         self.last_error = ""
         self.last_write_uncertain = False
         owned = self._session is None
@@ -1077,12 +1077,12 @@ class DouyinClient:
             if code not in (None, 0, "0"):
                 marker = message.casefold()
                 if str(code) in {"8", "2483"} or any(word in marker for word in (
-                        "未登录", "登录后", "请先登录", "login")):
+                        "Not logged in", "After login", "Please log in first", "login")):
                     self.last_error = "logged_out"
                     return {"items": [], "has_more": False, "offset": current_offset,
                             "raw_count": 0, "error": "logged_out"}
                 if any(word in marker for word in (
-                        "verify", "captcha", "risk", "验证", "风控")):
+                        "verify", "captcha", "risk", "Verify", "Risk control")):
                     self.last_error = "verification_required"
                     return {"items": [], "has_more": False, "offset": current_offset,
                             "raw_count": 0, "error": "verification_required"}
@@ -1203,7 +1203,7 @@ class DouyinClient:
                         f"已保留前 {len(found)} 条符合条件的作品"
                     )
                     logging.getLogger("creatorhub.douyin.client").warning(
-                        "抖音搜索分页提前截断: keyword=%r page=%d offset=%d raw_seen=%d matched=%d err=%s",
+                        "Douyin search pagination truncated early: keyword=%r page=%d offset=%d raw_seen=%d matched=%d err=%s",
                         keyword, page_index + 1, offset, raw_candidates_seen, len(found), page_error,
                     )
                     break
@@ -1258,7 +1258,7 @@ class DouyinClient:
             items.sort(key=lambda x: int((x.get("statistics") or {}).get("digg_count") or 0), reverse=True)
         items = items[:max_results]
         logging.getLogger("creatorhub.douyin.client").info(
-            "抖音搜索完成: keyword=%r pages=%d raw_unique=%d matched=%d stop=%s",
+            "Douyin search completed: keyword=%r pages=%d raw_unique=%d matched=%d stop=%s",
             keyword, pages_fetched, len(seen_raw_ids), len(items), stop_reason,
         )
         return items, (truncation_error or ("" if (items or raw_candidates_seen > 0) else "empty_response"))
@@ -1323,25 +1323,25 @@ class DouyinClient:
         """
         raw = str(identifier or "").strip().lstrip("@")
         if not raw:
-            return None, "缺少抖音号"
+            return None, "Missing Douyin ID"
         try:
             parsed_url = urllib.parse.urlsplit(raw)
             if parsed_url.scheme in {"http", "https"}:
                 if not ((parsed_url.hostname or "").casefold() == "douyin.com"
                         or (parsed_url.hostname or "").casefold().endswith(
                             ".douyin.com")):
-                    return None, "目标主页不是 douyin.com"
+                    return None, "Target homepage is not douyin.com"
                 match = re.search(r"/user/([^/?#]+)", parsed_url.path)
                 raw = urllib.parse.unquote(match.group(1)) if match else ""
         except ValueError:
-            return None, "目标主页格式无效"
+            return None, "Invalid target homepage format"
         if not raw:
-            return None, "目标主页缺少用户标识"
+            return None, "Target homepage is missing a user identifier"
 
         if raw.startswith("MS4wLjAB"):
             profile = await self.fetch_profile(raw)
             if not profile:
-                return None, self.last_error or "sec_uid 查询无结果"
+                return None, self.last_error or "sec_uid query returned no results"
             return self._resolved_user(profile), ""
 
         payload = await self._get_json(
@@ -1358,7 +1358,7 @@ class DouyinClient:
             referer=f"{BASE}/search/{urllib.parse.quote(raw, safe='')}?type=user",
         )
         if not payload:
-            return None, self.last_error or "用户搜索无响应"
+            return None, self.last_error or "User search not responding"
         containers = [payload]
         for key in ("data", "result"):
             if isinstance(payload.get(key), dict):
@@ -1386,8 +1386,8 @@ class DouyinClient:
             resolved = self._resolved_user(user)
             if resolved.get("uid") and resolved.get("sec_uid"):
                 return resolved, ""
-            return None, "搜索结果缺少 uid/sec_uid"
-        return None, "未找到完全匹配的抖音号"
+            return None, "Search results missing uid/sec_uid"
+        return None, "No exact match found for the Douyin ID"
 
     @staticmethod
     def _resolved_user(user: dict) -> dict:
@@ -1418,9 +1418,9 @@ class DouyinClient:
         if code not in (None, 0, "0"):
             msg = str(data.get("status_msg") or data.get("message") or "")
             marker = msg.casefold()
-            if str(code) in {"8", "2483"} or any(w in marker for w in ("未登录", "登录后", "login")):
+            if str(code) in {"8", "2483"} or any(w in marker for w in ("Not logged in", "After login", "login")):
                 self.last_error = "logged_out"
-            elif any(w in marker for w in ("verify", "captcha", "risk", "验证", "风控")):
+            elif any(w in marker for w in ("verify", "captcha", "risk", "Verify", "Risk control")):
                 self.last_error = "risk:verification_required"
             else:
                 self.last_error = f"api_rejected:status_code={code}"
@@ -1472,7 +1472,7 @@ class DouyinClient:
                 last_err = err
                 if page_idx > 0:
                     logging.getLogger("creatorhub.douyin.client").warning(
-                        "抖音主页直连分页中途受阻: sec_uid=%s… page=%d collected=%d err=%s",
+                        "Douyin profile direct pagination blocked midway: sec_uid=%s… page=%d collected=%d err=%s",
                         sec_uid[:20], page_idx + 1, len(collected), err,
                     )
                 break

@@ -67,7 +67,7 @@ class TargetScanMixin:
 
     async def scan_target(self, target_id: int) -> dict:
         if target_id in self._inflight:
-            return {"ok": True, "new": 0, "skipped": "正在抓取中"}
+            return {"ok": True, "new": 0, "skipped": "Fetching"}
         self._inflight.add(target_id)
         try:
             with get_session() as s:
@@ -118,7 +118,7 @@ class TargetScanMixin:
             if not t0:
                 return {"ok": False, "error": "target not found"}
             if (t0.target_kind or "creator") != "creator":
-                msg = "历史关键词监控已下线，已自动跳过；按关键词搜索请使用「关键词采集」"
+                msg = "Legacy keyword monitoring has been retired and was skipped automatically. For keyword search, use \"Keyword Collection\""
                 t0.enabled = False
                 t0.last_error = msg
                 s.add(t0)
@@ -152,14 +152,14 @@ class TargetScanMixin:
             first_scan = target.last_scan_at is None   # 首扫建立时间基线，可按目标配置回填历史
             if not target.account_id:
                 return self._mark_target_skip(
-                    target_id, "抖音主页作品监控必须绑定已登录账号,匿名主页可能返回陈旧或残缺作品")
+                    target_id, "Douyin profile post monitoring requires a logged-in account; anonymous profiles may return stale or incomplete posts")
             acc = s.get(DouyinAccount, target.account_id)
             if not acc or acc.platform != "douyin" or acc.status != "active":
                 return self._mark_target_skip(
-                    target_id, "绑定的抖音账号不存在或登录态已失效,请重新绑定/登录")
+                    target_id, "The bound Douyin account doesn’t exist or its login has expired. Please re-bind/re-login")
             if self._proxy_bad(acc):
                 return self._mark_target_skip(
-                    target_id, "账号代理标记为不可用(proxy bad),已跳过以免暴露真实 IP")
+                    target_id, "Account proxy marked unavailable (proxy bad), skipped to avoid exposing the real IP")
             identity, proxy = self._identity_proxy(acc)
             dy_transport = resolve_transport(self.cfg, "douyin", "public_monitor", acc)
             dy_mode = dy_transport["effective_mode"]
@@ -228,7 +228,7 @@ class TargetScanMixin:
                 items, author, error = api_items, api_author, api_err
             else:
                 log.info(
-                    "抖音主页监控(target=%s) API 失败或中途截断(%s, 已拉=%d)，回退浏览器补全",
+                    "Douyin profile monitoring (target=%s) API failed or truncated midway (%s, fetched=%d); falling back to browser to complete",
                     target_id, api_err, len(api_items),
                 )
                 use_browser = True
@@ -339,7 +339,7 @@ class TargetScanMixin:
                 if acc:
                     if self._proxy_bad(acc):
                         return self._mark_target_skip(
-                            target_id, "账号代理标记为不可用(proxy bad),已跳过以免暴露真实 IP")
+                            target_id, "Account proxy marked unavailable (proxy bad), skipped to avoid exposing the real IP")
                     identity, proxy = self._identity_proxy(acc, platform="kuaishou", session=s)
             if identity is None and not target.account_id:
                 identity, proxy = self._anon_identity_proxy("kuaishou", session=s)
@@ -446,17 +446,17 @@ class TargetScanMixin:
             first_scan = target.last_scan_at is None
             if not target.account_id:
                 return self._mark_target_skip(
-                    target_id, "TikTok 主页作品监控必须绑定已登录账号")
+                    target_id, "TikTok profile posts monitoring requires a bound logged-in account")
             acc = s.get(DouyinAccount, target.account_id)
             if not acc or acc.platform != "tiktok" or acc.status != "active":
                 return self._mark_target_skip(
-                    target_id, "绑定的 TikTok 账号不存在或登录态已失效")
+                    target_id, "The bound TikTok account doesn’t exist or its login has expired")
             if not (acc.storage_state or acc.creator_storage_state):
                 return self._mark_target_skip(
-                    target_id, "绑定的 TikTok 账号缺少登录会话，请重新登录")
+                    target_id, "The bound TikTok account has no login session. Please log in again")
             if self._proxy_bad(acc):
                 return self._mark_target_skip(
-                    target_id, "账号代理标记为不可用(proxy bad),已跳过以免暴露真实 IP")
+                    target_id, "Account proxy marked unavailable (proxy bad), skipped to avoid exposing the real IP")
             identity, proxy = self._identity_proxy(acc)
             known = set(s.exec(select(ContentRecord.aweme_id).where(
                 ContentRecord.target_id == target_id)).all())
@@ -533,7 +533,7 @@ class TargetScanMixin:
                 error = ""
             elif tk_mode == "native" or native.category in {"auth_failure", "verification_required"}:
                 items = native_items
-                base_err = native.error or "TikTok 离线主页接口不可用"
+                base_err = native.error or "TikTok offline profile API unavailable"
                 error = (
                     f"{base_err}（如需自动回退浏览器，可在设置中将 TikTok 读取模式设为 auto）"
                     if tk_mode == "native" and native.category not in {"auth_failure", "verification_required"}
@@ -541,7 +541,7 @@ class TargetScanMixin:
                 )
             else:
                 log.info(
-                    "TikTok 主页监控(target=%s) 离线接口失败或截断(%s, HTTP=%s, 已拉=%d)，回退浏览器补全",
+                    "TikTok profile monitoring (target=%s): offline API failed or truncated (%s, HTTP=%s, fetched=%d), falling back to browser to complete",
                     target_id, native.category, native.http_status, len(native_items),
                 )
                 use_browser = True
@@ -593,7 +593,7 @@ class TargetScanMixin:
                 download_status=("pending" if should_download else
                                  "failed" if wants_download else "skipped"),
                 error=("" if aw.medias or not wants_download
-                       else "TikTok 主页数据未返回媒体直链"),
+                       else "TikTok profile data returned no direct media links"),
             )
             new_records.append((rec, aw, should_download))
 
@@ -654,7 +654,7 @@ class TargetScanMixin:
                 if acc:
                     if self._proxy_bad(acc):
                         return self._mark_target_skip(
-                            target_id, "账号代理标记为不可用(proxy bad),已跳过以免暴露真实 IP")
+                            target_id, "Account proxy marked unavailable (proxy bad), skipped to avoid exposing the real IP")
                     identity, proxy = self._identity_proxy(acc, platform="shipinhao", session=s)
                     acc_sec_uid = acc.sec_uid or ""
                     has_active_account = (
@@ -726,7 +726,7 @@ class TargetScanMixin:
             elif proto_client is None:
                 return self._mark_target_skip(
                     target_id,
-                    "视频号外部创作者监控需要连接本机已登录微信，请先在「设置 → 视频号微信通道」开启一键本地代理并检测连通",
+                    "External Channels creator monitoring requires connecting to a WeChat account logged in on this machine. Please enable one-click local proxy in \"Settings → Channels WeChat Channel\" and verify connectivity",
                 )
 
         selected = _select_channels_awemes(
@@ -764,7 +764,7 @@ class TargetScanMixin:
                 xsec_token=aw.object_nonce_id or "",
                 download_status="pending" if should_download else "skipped",
                 error=("" if aw.medias or not wants_download
-                       else "视频号助手未返回媒体直链，仅保存作品元数据"),
+                       else "Channels assistant did not return a direct media link; only post metadata was saved"),
             )
             new_records.append((rec, aw, should_download))
 

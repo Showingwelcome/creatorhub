@@ -112,7 +112,7 @@ def _run_certutil(
 def _run_elevated_certutil(args: list[str], *, timeout_ms: int = 60000) -> tuple[bool, int, str]:
     """Invoke `certutil` via Windows standard UAC elevation prompt (`ShellExecuteExW` runas)."""
     if sys.platform != "win32":
-        return False, 1, "仅 Windows 支持管理员 UAC 提权安装"
+        return False, 1, "Admin UAC elevated installation is only supported on Windows"
     import ctypes
     from ctypes import wintypes
 
@@ -164,7 +164,7 @@ def _run_elevated_certutil(args: list[str], *, timeout_ms: int = 60000) -> tuple
     if not shell32.ShellExecuteExW(ctypes.byref(sei)):
         err = ctypes.get_last_error()
         if err == ERROR_CANCELLED:
-            return False, ERROR_CANCELLED, "已取消系统管理员授权（UAC）弹窗，未能完成证书安装"
+            return False, ERROR_CANCELLED, "Cancelled the system administrator authorization (UAC) prompt; certificate installation was not completed"
         return False, err or 1, f"请求系统管理员授权失败（Win32={err}）"
 
     handle = sei.hProcess
@@ -173,12 +173,12 @@ def _run_elevated_certutil(args: list[str], *, timeout_ms: int = 60000) -> tuple
     try:
         wait_res = kernel32.WaitForSingleObject(handle, int(timeout_ms))
         if wait_res == WAIT_TIMEOUT:
-            return False, WAIT_TIMEOUT, "等待管理员证书命令执行超时"
+            return False, WAIT_TIMEOUT, "Timed out waiting for admin certificate command execution"
         if wait_res != WAIT_OBJECT_0:
-            return False, 1, "等待管理员证书命令执行异常"
+            return False, 1, "Error waiting for admin certificate command execution"
         exit_code = wintypes.DWORD(1)
         if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
-            return False, 1, "未能读取管理员证书命令退出状态"
+            return False, 1, "Failed to read the exit status of the admin certificate command"
         code = int(exit_code.value)
         return code == 0, code, "" if code == 0 else f"管理员 certutil 退出码 {code}"
     finally:
@@ -450,7 +450,7 @@ class LocalCaManager:
             return {
                 "ok": False,
                 **self.trust_status(),
-                "error": "等待系统根证书确认弹窗超时，请重试并在弹窗中点击「是」",
+                "error": "Timed out waiting for the system root certificate confirmation dialog. Please retry and click “Yes” in the dialog",
             }
         except Exception as exc:
             return {"ok": False, **self.trust_status(), "error": f"调用 certutil 安装证书失败: {exc}"}
@@ -479,16 +479,16 @@ class LocalCaManager:
         return {
             "ok": False,
             **after,
-            "error": detail or "根证书安装未完成（可能取消了系统安全提示弹窗）",
+            "error": detail or "Root certificate installation incomplete (system security prompt may have been dismissed)",
         }
 
     def uninstall_trust(self) -> dict[str, Any]:
         status = self.trust_status()
         thumb = status.get("thumbprint") or ""
         if not thumb or not status["trusted"]:
-            return {"ok": True, **status, "message": "本地根证书当前未安装"}
+            return {"ok": True, **status, "message": "Local root certificate is not currently installed"}
         if sys.platform != "win32":
-            return {"ok": False, **status, "error": "当前系统不支持自动卸载根证书"}
+            return {"ok": False, **status, "error": "The current system does not support automatic uninstallation of the root certificate"}
 
         store = str(status.get("store") or "")
         detail = ""
@@ -513,5 +513,5 @@ class LocalCaManager:
 
         after = self.trust_status()
         if not after["trusted"]:
-            return {"ok": True, **after, "message": "已从本机受信任根证书存储卸载"}
-        return {"ok": False, **after, "error": detail or "未能卸载根证书（若安装在本地计算机存储区需在 UAC 弹窗确认管理员权限）"}
+            return {"ok": True, **after, "message": "Uninstalled from the local trusted root certificate store"}
+        return {"ok": False, **after, "error": detail or "Failed to uninstall the root certificate (if installed in the Local Machine store, confirm admin permission in the UAC prompt)"}

@@ -487,19 +487,19 @@ def inspect_endpoint_file(path: str | Path) -> dict[str, Any]:
     """Validate a WMPF endpoint descriptor file without returning its WebSocket secret."""
     raw_path = str(path or "").strip()
     if not raw_path:
-        return {"path": "", "exists": False, "valid": False, "error": "未指定口令文件路径"}
+        return {"path": "", "exists": False, "valid": False, "error": "Password file path not specified"}
     try:
         fpath = Path(raw_path).expanduser()
         if not fpath.exists():
-            return {"path": str(fpath), "exists": False, "valid": False, "error": "口令文件不存在"}
+            return {"path": str(fpath), "exists": False, "valid": False, "error": "Passphrase file does not exist"}
         if not fpath.is_file():
-            return {"path": str(fpath), "exists": False, "valid": False, "error": "指定路径不是文件"}
+            return {"path": str(fpath), "exists": False, "valid": False, "error": "The specified path is not a file"}
         desc = json.loads(fpath.read_text("utf-8"))
     except Exception as exc:
         return {"path": raw_path, "exists": True, "valid": False, "error": f"无法解析口令文件: {exc}"}
 
     if not isinstance(desc, dict):
-        return {"path": str(fpath), "exists": True, "valid": False, "error": "口令文件内容格式无效"}
+        return {"path": str(fpath), "exists": True, "valid": False, "error": "Passphrase file content format is invalid"}
     bind_host = str(desc.get("bind_host") or "")
     ws_url = str(desc.get("browserWebSocketUrl") or "")
     parsed = urlsplit(ws_url)
@@ -521,7 +521,7 @@ def inspect_endpoint_file(path: str | Path) -> dict[str, Any]:
         "bind_host": bind_host,
         "server_pid": pid_int,
         "server_running": is_pid_running(pid_int) if pid_int is not None else None,
-        "error": "" if valid else "口令文件未通过本机回环与非凭据校验",
+        "error": "" if valid else "Passphrase file failed local loopback and non-credential validation",
     }
 
 

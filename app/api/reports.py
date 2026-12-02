@@ -62,7 +62,7 @@ def export_monitor_report(
     workbook also keeps each platform timestamp as a separate detail column.
     """
     if start_date and end_date and start_date > end_date:
-        raise HTTPException(400, "开始日期不能晚于结束日期")
+        raise HTTPException(400, "Start date cannot be later than end date")
 
     requested = {
         item.strip().lower()
@@ -73,7 +73,7 @@ def export_monitor_report(
     requested = {aliases.get(item, item) for item in requested}
     allowed = {"all", "contents", "comments", "danmaku"}
     if not requested or not requested <= allowed:
-        raise HTTPException(400, "data_types 只能是 all、contents、comments、danmaku 的逗号组合")
+        raise HTTPException(400, "data_types can only be a comma-separated combination of all, contents, comments, danmaku")
     include_all = "all" in requested
     include_contents = include_all or "contents" in requested
     include_comments = include_all or "comments" in requested
@@ -183,7 +183,7 @@ def _report_bounds(
     end_date: date | None,
 ) -> tuple[datetime | None, datetime | None]:
     if start_date and end_date and start_date > end_date:
-        raise HTTPException(400, "开始日期不能晚于结束日期")
+        raise HTTPException(400, "Start date cannot be later than end date")
     start = datetime.combine(start_date, time.min) if start_date else None
     end = (
         datetime.combine(end_date + timedelta(days=1), time.min)
@@ -246,18 +246,18 @@ def export_share_download_history_report(
     payload = build_share_history_report(
         records,
         filters=_report_filter_pairs([
-            ("导出范围", "当前平台全部记录" if full else "当前筛选结果"),
-            ("平台", platform),
-            ("搜索", q),
-            ("媒体类型", media_type),
-            ("下载状态", status),
+            ("Export scope", "All records for the current platform" if full else "Current filter results"),
+            ("Platform", platform),
+            ("Search", q),
+            ("Media type", media_type),
+            ("Download status", status),
         ]),
     )
     return metadata_service._report_download(payload, "share_download_history")
 
 
 def _report_filter_pairs(pairs: list[tuple[str, Any]]) -> list[tuple[str, Any]]:
-    return [(label, value if value not in (None, "") else "全部")
+    return [(label, value if value not in (None, "") else "All")
             for label, value in pairs]
 
 
@@ -300,8 +300,8 @@ def export_monitors_report(
         targets,
         contents,
         filters=_report_filter_pairs([
-            ("导出范围", "当前平台全部记录" if full else "当前筛选结果"),
-            ("平台", platform), ("搜索", q), ("分组", group_name), ("标签", tag),
+            ("Export scope", "All records for the current platform" if full else "Current filter results"),
+            ("Platform", platform), ("Search", q), ("Group", group_name), ("Tag", tag),
         ]),
     )
     return metadata_service._report_download(payload, "monitors")
@@ -338,8 +338,8 @@ def export_comment_watches_report(
     payload = build_watches_report(
         watches,
         filters=_report_filter_pairs([
-            ("导出范围", "当前平台全部记录" if full else "当前筛选结果"),
-            ("平台", platform), ("搜索", q), ("分组", group_name), ("标签", tag),
+            ("Export scope", "All records for the current platform" if full else "Current filter results"),
+            ("Platform", platform), ("Search", q), ("Group", group_name), ("Tag", tag),
         ]),
     )
     return metadata_service._report_download(payload, "comment_watches")
@@ -376,8 +376,8 @@ def export_danmaku_watches_report(
     payload = build_danmaku_watches_report(
         watches,
         filters=_report_filter_pairs([
-            ("导出范围", "当前平台全部记录" if full else "当前筛选结果"),
-            ("平台", platform), ("搜索", q), ("分组", group_name), ("标签", tag),
+            ("Export scope", "All records for the current platform" if full else "Current filter results"),
+            ("Platform", platform), ("Search", q), ("Group", group_name), ("Tag", tag),
         ]),
     )
     return metadata_service._report_download(payload, "danmaku_watches")
@@ -457,15 +457,15 @@ def export_contents_report(
         contents,
         targets,
         filters=_report_filter_pairs([
-            ("导出范围", "当前平台全部记录" if full else "当前筛选结果"),
-            ("平台", platform), ("来源监控", target_id), ("分组", group_name),
-            ("标签", tag), ("搜索", q), ("媒体类型", media_type),
-            ("下载状态", download_status), ("最低点赞", min_like_count or ""),
-            ("最低评论", min_comment_count or ""), ("排序", sort),
-            ("采集开始", start_date.isoformat() if start_date else ""),
-            ("采集结束", end_date.isoformat() if end_date else ""),
-            ("抓取起点 UTC（含）", captured_from.isoformat() if captured_from else ""),
-            ("抓取终点 UTC（不含）", captured_before.isoformat() if captured_before else ""),
+            ("Export scope", "All records for the current platform" if full else "Current filter results"),
+            ("Platform", platform), ("Source monitoring", target_id), ("Group", group_name),
+            ("Tag", tag), ("Search", q), ("Media type", media_type),
+            ("Download status", download_status), ("Minimum likes", min_like_count or ""),
+            ("Minimum comments", min_comment_count or ""), ("Sort", sort),
+            ("Collection started", start_date.isoformat() if start_date else ""),
+            ("Collection finished", end_date.isoformat() if end_date else ""),
+            ("Fetch start UTC (inclusive)", captured_from.isoformat() if captured_from else ""),
+            ("Fetch end UTC (exclusive)", captured_before.isoformat() if captured_before else ""),
         ]),
     )
     return metadata_service._report_download(payload, "contents")
@@ -548,15 +548,15 @@ def export_comments_report(
         comments,
         watches,
         filters=_report_filter_pairs([
-            ("导出范围", "当前平台全部记录" if full else "当前筛选结果"),
-            ("平台", platform), ("评论监控", watch_id), ("作品ID", aweme_id),
-            ("分组", group_name), ("标签", tag), ("搜索", q),
-            ("地区", ip_label),
-            ("评论类型", reply_type), ("最低点赞", min_like_count or ""),
-            ("排序", sort), ("采集开始", start_date.isoformat() if start_date else ""),
-            ("采集结束", end_date.isoformat() if end_date else ""),
-            ("抓取起点 UTC（含）", captured_from.isoformat() if captured_from else ""),
-            ("抓取终点 UTC（不含）", captured_before.isoformat() if captured_before else ""),
+            ("Export scope", "All records for the current platform" if full else "Current filter results"),
+            ("Platform", platform), ("Comment monitoring", watch_id), ("Work ID", aweme_id),
+            ("Group", group_name), ("Tag", tag), ("Search", q),
+            ("Region", ip_label),
+            ("Comment type", reply_type), ("Minimum likes", min_like_count or ""),
+            ("Sort", sort), ("Collection started", start_date.isoformat() if start_date else ""),
+            ("Collection finished", end_date.isoformat() if end_date else ""),
+            ("Fetch start UTC (inclusive)", captured_from.isoformat() if captured_from else ""),
+            ("Fetch end UTC (exclusive)", captured_before.isoformat() if captured_before else ""),
         ]),
     )
     return metadata_service._report_download(payload, "comments")
@@ -634,16 +634,16 @@ def export_danmaku_report(
         danmaku,
         watches,
         filters=_report_filter_pairs([
-            ("导出范围", "当前平台全部记录" if full else "当前筛选结果"),
-            ("平台", platform), ("弹幕监控", watch_id), ("作品ID", aweme_id),
-            ("分组", group_name), ("标签", tag), ("搜索", q),
-            ("视频内起点(ms)", min_video_time_ms or ""),
-            ("视频内终点(ms)", max_video_time_ms or ""),
-            ("最低点赞", min_like_count or ""), ("排序", sort),
-            ("采集开始", start_date.isoformat() if start_date else ""),
-            ("采集结束", end_date.isoformat() if end_date else ""),
-            ("抓取起点 UTC（含）", captured_from.isoformat() if captured_from else ""),
-            ("抓取终点 UTC（不含）", captured_before.isoformat() if captured_before else ""),
+            ("Export scope", "All records for the current platform" if full else "Current filter results"),
+            ("Platform", platform), ("Danmaku Monitoring", watch_id), ("Work ID", aweme_id),
+            ("Group", group_name), ("Tag", tag), ("Search", q),
+            ("Start point in video (ms)", min_video_time_ms or ""),
+            ("End point in video (ms)", max_video_time_ms or ""),
+            ("Minimum likes", min_like_count or ""), ("Sort", sort),
+            ("Collection started", start_date.isoformat() if start_date else ""),
+            ("Collection finished", end_date.isoformat() if end_date else ""),
+            ("Fetch start UTC (inclusive)", captured_from.isoformat() if captured_from else ""),
+            ("Fetch end UTC (exclusive)", captured_before.isoformat() if captured_before else ""),
         ]),
     )
     return metadata_service._report_download(payload, "danmaku")

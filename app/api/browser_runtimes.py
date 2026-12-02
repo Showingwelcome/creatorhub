@@ -20,7 +20,7 @@ router = APIRouter()
 @router.get("/api/browser-backends")
 async def list_browser_backends():
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     return app_runtime.browser.backend_catalog()
 
 
@@ -118,10 +118,10 @@ async def list_browser_runtimes():
 @router.post("/api/browser-runtimes")
 async def add_browser_runtime(body: BrowserRuntimeAddIn):
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     platform = str(body.platform or "auto").strip().lower()
     if platform not in {"auto", "windows", "linux", "macos"}:
-        raise HTTPException(400, "内核平台取值无效")
+        raise HTTPException(400, "Invalid kernel platform value")
     try:
         item = runtime_metadata(body.executable_path)
     except (OSError, ValueError) as exc:
@@ -146,12 +146,12 @@ async def add_browser_runtime(body: BrowserRuntimeAddIn):
 @router.post("/api/browser-runtimes/scan")
 async def scan_browser_runtimes(body: BrowserRuntimeScanIn | None = None):
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     requested_root = str(body.root if body else "").strip()
     roots = ([str(Path(requested_root).expanduser().resolve())]
              if requested_root else browser_runtimes_service._browser_runtime_scan_roots())
     if not roots:
-        raise HTTPException(400, "请先配置内核目录或输入扫描目录")
+        raise HTTPException(400, "Please configure the kernel directory first or enter a scan directory")
     discovered_by_id: dict[str, dict] = {}
     errors = []
     for root in roots:
@@ -202,14 +202,14 @@ async def scan_browser_runtimes(body: BrowserRuntimeScanIn | None = None):
 @router.put("/api/browser-runtimes/{runtime_id}")
 async def update_browser_runtime(runtime_id: str, body: BrowserRuntimeUpdateIn):
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     old_default = ""
     close_ids: list[int] = []
     with get_session() as session:
         row = session.exec(select(BrowserRuntime).where(
             BrowserRuntime.runtime_id == runtime_id)).first()
         if row is None:
-            raise HTTPException(404, "内核运行时不存在")
+            raise HTTPException(404, "Kernel runtime not found")
         old_default = next((candidate.runtime_id for candidate in session.exec(
             select(BrowserRuntime)).all() if candidate.is_default), "")
         if body.name is not None:
@@ -256,12 +256,12 @@ async def update_browser_runtime(runtime_id: str, body: BrowserRuntimeUpdateIn):
 @router.post("/api/browser-runtimes/{runtime_id}/test")
 async def test_browser_runtime(runtime_id: str):
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     with get_session() as session:
         row = session.exec(select(BrowserRuntime).where(
             BrowserRuntime.runtime_id == runtime_id)).first()
         if row is None:
-            raise HTTPException(404, "内核运行时不存在")
+            raise HTTPException(404, "Kernel runtime not found")
         payload = browser_runtimes_service._browser_runtime_dict(row)
     _register_runtime_with_manager(payload)
     checked_at = datetime.utcnow()
@@ -295,17 +295,17 @@ async def test_browser_runtime(runtime_id: str):
 @router.delete("/api/browser-runtimes/{runtime_id}")
 async def delete_browser_runtime(runtime_id: str):
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     with get_session() as session:
         row = session.exec(select(BrowserRuntime).where(
             BrowserRuntime.runtime_id == runtime_id)).first()
         if row is None:
-            raise HTTPException(404, "内核运行时不存在")
+            raise HTTPException(404, "Kernel runtime not found")
         bound = session.exec(select(DouyinAccount).where(
             DouyinAccount.browser_runtime_id == runtime_id)).all()
         if bound:
             raise HTTPException(
-                409, f"仍有 {len(bound)} 个账号绑定此内核，请先切换账号环境")
+                409, f"Still has {len(bound)} accounts are bound to this kernel; switch the account environment first")
         was_default = row.is_default
         session.delete(row)
         session.commit()

@@ -60,16 +60,16 @@ async def list_account_works(account_id: int, limit: int = 1000):
 async def sync_account_works(account_id: int, async_mode: bool = False):
     """打开账号自己的主页,拦截抓取本账号已发布作品,落库(upsert)。"""
     if app_runtime.engine is None:
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     with get_session() as s:
         acc = s.get(DouyinAccount, account_id)
         if not acc:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         if acc.status == "invalid":
-            raise HTTPException(400, "账号登录态已失效")
+            raise HTTPException(400, "Account login state has expired")
         if app_runtime.engine._proxy_bad(acc):
-            raise HTTPException(400, "账号代理不可用")
-        acc_label = str(acc.nickname or acc.douyin_id or f"账号 #{account_id}")
+            raise HTTPException(400, "Account proxy unavailable")
+        acc_label = str(acc.nickname or acc.douyin_id or f"Account #{account_id}")
         platform = acc.platform
         uid = (
             acc.douyin_id if platform == "tiktok"
@@ -92,9 +92,9 @@ async def sync_account_works(account_id: int, async_mode: bool = False):
             )
         )
         if app_runtime.browser is None and effective_mode in {"browser"}:
-            raise HTTPException(503, "浏览器未就绪")
+            raise HTTPException(503, "Browser not ready")
         if app_runtime.browser is None and effective_mode in {"hybrid", "auto"} and platform not in {"bilibili", "rednote", "instagram", "facebook", "youtube", "tiktok"}:
-            raise HTTPException(503, "浏览器未就绪")
+            raise HTTPException(503, "Browser not ready")
         identity = (
             None
             if platform in {"douyin", "bilibili", "rednote", "instagram", "facebook", "youtube"} and effective_mode == "api"
@@ -145,7 +145,7 @@ async def sync_account_works(account_id: int, async_mode: bool = False):
                 source = "api"
                 return api_items, api_err
             logging.getLogger("creatorhub.works").info(
-                "抖音本账号作品 API 空响应(%s)，账号#%s 回退浏览器获取", api_err, account_id
+                "Douyin account posts API returned empty response (%s), account #%s falling back to browser fetch", api_err, account_id
             )
             source = "browser_fallback"
         elif platform == "bilibili" and effective_mode in {"api", "hybrid"} and bili_state:
@@ -286,7 +286,7 @@ async def sync_account_works(account_id: int, async_mode: bool = False):
                         persist_refreshed_session(
                             account_id, "tiktok", tk_new,
                             expected_state=tk_state, scope="read",
-                            keepalive_note="TikTok 作品同步已刷新 Cookie/msToken",
+                            keepalive_note="TikTok post sync refreshed Cookie/msToken",
                         )
                 source = "api"
                 return tk_works, ("" if tk_works else "empty_confirmed")
@@ -298,7 +298,7 @@ async def sync_account_works(account_id: int, async_mode: bool = False):
                 source = "api"
                 return [], tk_res.error or "empty"
             logging.getLogger("creatorhub.works").info(
-                "TikTok 本账号作品直连未命中(%s, HTTP=%s)，账号#%s 回退浏览器获取",
+                "TikTok account posts direct fetch missed (%s, HTTP=%s), account #%s falling back to browser fetch",
                 tk_res.category, tk_res.http_status, account_id,
             )
             source = "browser_fallback"
@@ -351,8 +351,8 @@ async def sync_account_works(account_id: int, async_mode: bool = False):
         if not items:
             if err and err.startswith("missing_uid"):
                 raise HTTPException(400, err.split(":", 1)[-1])
-            raise HTTPException(400, f"未抓到作品:{err or '可能登录态失效/无公开作品'}"
-                                     "(详情见服务端控制台日志)")
+            raise HTTPException(400, f"No post captured: {err or 'Login may have expired / no public works'}"
+                                     "(See server console logs for details)")
         now = datetime.utcnow()
         added = 0
         with get_session() as s:
@@ -428,13 +428,13 @@ async def sync_account_works(account_id: int, async_mode: bool = False):
         task_key,
         immediate=True,
         category="works_sync",
-        title=f"同步本账号作品 · {acc_label}"[:120],
+        title=f"Sync this account's posts · {acc_label}"[:120],
         platform=str(platform or ""),
         account_id=account_id,
         source_tab="hub",
         status="running",
         phase="syncing",
-        phase_label="正在读取已发布作品…",
+        phase_label="Reading published posts…",
         determinate=False,
         percent=None,
         cancelable=False,
@@ -445,14 +445,14 @@ async def sync_account_works(account_id: int, async_mode: bool = False):
         try:
             res = await _execute_sync()
             if res.get("skipped"):
-                label = f"同步暂缓：{res.get('reason') or '操作间隔尚未结束'}"
+                label = f"Sync deferred: {res.get('reason') or 'Operation interval has not ended yet'}"
             else:
-                label = f"同步完成 · 抓到 {res.get('fetched', 0)} 条，新增 {res.get('added', 0)} 条"
+                label = f"Sync complete · fetched {res.get('fetched', 0)} items, newly added: {res.get('added', 0)} items"
             progress_hub.upsert(
                 task_key,
                 immediate=True,
                 category="works_sync",
-                title=f"同步本账号作品 · {acc_label}"[:120],
+                title=f"Sync this account's posts · {acc_label}"[:120],
                 platform=str(platform or ""),
                 account_id=account_id,
                 source_tab="hub",
@@ -469,13 +469,13 @@ async def sync_account_works(account_id: int, async_mode: bool = False):
                 task_key,
                 immediate=True,
                 category="works_sync",
-                title=f"同步本账号作品 · {acc_label}"[:120],
+                title=f"Sync this account's posts · {acc_label}"[:120],
                 platform=str(platform or ""),
                 account_id=account_id,
                 source_tab="hub",
                 status="canceled",
                 phase="canceled",
-                phase_label="已取消",
+                phase_label="Cancelled",
                 determinate=False,
                 percent=None,
                 cancelable=False,
@@ -486,14 +486,14 @@ async def sync_account_works(account_id: int, async_mode: bool = False):
                 task_key,
                 immediate=True,
                 category="works_sync",
-                title=f"同步本账号作品 · {acc_label}"[:120],
+                title=f"Sync this account's posts · {acc_label}"[:120],
                 platform=str(platform or ""),
                 account_id=account_id,
                 source_tab="hub",
                 status="failed",
                 phase="failed",
-                phase_label="同步失败",
-                error=str(exc.detail or "同步失败")[:400],
+                phase_label="Sync failed",
+                error=str(exc.detail or "Sync failed")[:400],
                 determinate=False,
                 percent=None,
                 cancelable=False,
@@ -504,13 +504,13 @@ async def sync_account_works(account_id: int, async_mode: bool = False):
                 task_key,
                 immediate=True,
                 category="works_sync",
-                title=f"同步本账号作品 · {acc_label}"[:120],
+                title=f"Sync this account's posts · {acc_label}"[:120],
                 platform=str(platform or ""),
                 account_id=account_id,
                 source_tab="hub",
                 status="failed",
                 phase="failed",
-                phase_label="同步失败",
+                phase_label="Sync failed",
                 error=str(exc)[:400],
                 determinate=False,
                 percent=None,
@@ -533,7 +533,7 @@ async def account_stats(account_id: int, days: int = 30):
     with get_session() as s:
         acc = s.get(DouyinAccount, account_id)
         if not acc:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         snaps = s.exec(select(AccountStatSnapshot)
                        .where(AccountStatSnapshot.account_id == account_id)
                        .order_by(AccountStatSnapshot.date.desc()).limit(days)).all()
@@ -577,7 +577,7 @@ async def list_work_comments(work_id: int, limit: int = 300):
     with get_session() as s:
         w = s.get(AccountWork, work_id)
         if not w:
-            raise HTTPException(404, "作品不存在")
+            raise HTTPException(404, "Work does not exist")
         item_id = w.item_id
         rows = s.exec(select(CommentRecord).where(
             CommentRecord.watch_id == 0,
@@ -589,17 +589,17 @@ async def list_work_comments(work_id: int, limit: int = 300):
 @router.post("/api/account-works/{work_id}/comments/sync")
 async def sync_work_comments(work_id: int):
     if app_runtime.engine is None:
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     with get_session() as s:
         w = s.get(AccountWork, work_id)
         if not w:
-            raise HTTPException(404, "作品不存在")
+            raise HTTPException(404, "Work does not exist")
         platform, item_id = w.platform, w.item_id
         account_id, xsec_token = w.account_id, w.xsec_token
     res = await app_runtime.engine.sync_work_comments(account_id, platform, item_id, xsec_token)
     if not res.get("ok") and not res.get("added"):
-        raise HTTPException(400, f"抓评论失败:{res.get('error') or '未知'}"
-                                 "(详情见服务端控制台日志)")
+        raise HTTPException(400, f"Failed to fetch comments: {res.get('error') or 'Unknown'}"
+                                 "(See server console logs for details)")
     return res
 
 
@@ -609,7 +609,7 @@ async def list_work_danmaku(work_id: int, limit: int = 300):
     with get_session() as s:
         w = s.get(AccountWork, work_id)
         if not w:
-            raise HTTPException(404, "作品不存在")
+            raise HTTPException(404, "Work does not exist")
         rows = s.exec(select(DanmakuRecord).where(
             DanmakuRecord.watch_id == 0,
             DanmakuRecord.aweme_id == w.item_id)
@@ -620,16 +620,16 @@ async def list_work_danmaku(work_id: int, limit: int = 300):
 @router.post("/api/account-works/{work_id}/danmaku/sync")
 async def sync_work_danmaku(work_id: int):
     if app_runtime.engine is None:
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     with get_session() as s:
         w = s.get(AccountWork, work_id)
         if not w:
-            raise HTTPException(404, "作品不存在")
+            raise HTTPException(404, "Work does not exist")
         platform, item_id, account_id = w.platform, w.item_id, w.account_id
     res = await app_runtime.engine.sync_work_danmaku(account_id, platform, item_id)
     if not res.get("ok") and not res.get("added"):
-        raise HTTPException(400, f"抓弹幕失败:{res.get('error') or '未知'}"
-                                 "(详情见服务端控制台日志)")
+        raise HTTPException(400, f"Failed to fetch danmaku: {res.get('error') or 'Unknown'}"
+                                 "(See server console logs for details)")
     return res
 
 
@@ -643,18 +643,18 @@ async def set_rednote_work_visibility(work_id: int, body: RednoteVisibilityIn):
     with get_session() as s:
         work = s.get(AccountWork, work_id)
         if not work:
-            raise HTTPException(404, "作品不存在")
+            raise HTTPException(404, "Work does not exist")
         if work.platform != "rednote":
-            raise HTTPException(400, "该接口仅支持海外小红书作品")
+            raise HTTPException(400, "This endpoint only supports overseas Xiaohongshu posts")
         acc = s.get(DouyinAccount, work.account_id)
         if not acc or acc.platform != "rednote":
-            raise HTTPException(400, "绑定账号不存在或非海外小红书账号")
+            raise HTTPException(400, "Bound account doesn't exist or is not an overseas Xiaohongshu account")
         state = acc.creator_storage_state or acc.storage_state or ""
         proxy = acc.proxy or ""
         ua = account_profiles_service._direct_request_ua(acc)
         item_id = work.item_id
     if not state:
-        raise HTTPException(400, "该海外小红书账号尚未登录")
+        raise HTTPException(400, "This overseas Xiaohongshu account is not logged in yet")
     ok, err = await update_rednote_visibility(
         state,
         item_id,
@@ -663,11 +663,11 @@ async def set_rednote_work_visibility(work_id: int, body: RednoteVisibilityIn):
         user_agent=ua,
     )
     if not ok:
-        raise HTTPException(400, err or "修改海外小红书作品可见性失败")
+        raise HTTPException(400, err or "Failed to update visibility of the overseas Xiaohongshu post")
     with get_session() as s:
         work = s.get(AccountWork, work_id)
         if work:
-            work.status = "仅自己可见" if body.visibility == "private" else ""
+            work.status = "Visible to me only" if body.visibility == "private" else ""
             s.add(work)
             s.commit()
     return {"ok": True, "work_id": work_id, "item_id": item_id, "visibility": body.visibility}
@@ -679,23 +679,23 @@ async def remove_rednote_work(work_id: int):
     with get_session() as s:
         work = s.get(AccountWork, work_id)
         if not work:
-            raise HTTPException(404, "作品不存在")
+            raise HTTPException(404, "Work does not exist")
         if work.platform != "rednote":
-            raise HTTPException(400, "该接口仅支持海外小红书作品")
+            raise HTTPException(400, "This endpoint only supports overseas Xiaohongshu posts")
         acc = s.get(DouyinAccount, work.account_id)
         if not acc or acc.platform != "rednote":
-            raise HTTPException(400, "绑定账号不存在或非海外小红书账号")
+            raise HTTPException(400, "Bound account doesn't exist or is not an overseas Xiaohongshu account")
         state = acc.creator_storage_state or acc.storage_state or ""
         proxy = acc.proxy or ""
         ua = account_profiles_service._direct_request_ua(acc)
         item_id = work.item_id
     if not state:
-        raise HTTPException(400, "该海外小红书账号尚未登录")
+        raise HTTPException(400, "This overseas Xiaohongshu account is not logged in yet")
     ok, err = await delete_rednote_work(
         state, item_id, proxy=proxy, user_agent=ua
     )
     if not ok:
-        raise HTTPException(400, err or "删除海外小红书作品失败")
+        raise HTTPException(400, err or "Failed to delete overseas Xiaohongshu post")
     with get_session() as s:
         work = s.get(AccountWork, work_id)
         if work:

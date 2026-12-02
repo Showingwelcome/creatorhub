@@ -169,16 +169,16 @@ class ProxyPlan:
         if not value:
             return None
         if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
-            raise ProxyConfigError("代理配置无效：请每行填写一条代理")
+            raise ProxyConfigError("Invalid proxy configuration: Please enter one proxy per line")
         has_scheme = bool(re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", value))
         scheme, value = value.split("://", 1) if has_scheme else (default_scheme, value)
         scheme = scheme.lower()
         if scheme in {"socks", "socks5h"}:
             scheme = "socks5"
         if scheme not in {"http", "https", "socks5"}:
-            raise ProxyConfigError("不支持的代理协议")
+            raise ProxyConfigError("Unsupported proxy protocol")
         if input_format != "auto" and input_format not in _INPUT_FORMATS:
-            raise ProxyConfigError("不支持的代理输入格式")
+            raise ProxyConfigError("Unsupported proxy input format")
 
         if input_format == "auto":
             endpoint = _proxy_endpoint(value.removesuffix("/") if has_scheme else value)
@@ -191,9 +191,9 @@ class ProxyPlan:
         candidates = {parts for fmt in formats if (parts := _proxy_input_parts(value, fmt)) is not None}
         if len(candidates) > 1:
             raise ProxyConfigError(
-                "代理格式有歧义：请选择对应输入格式，或填写 协议://用户名:密码@主机:端口")
+                "Ambiguous proxy format: please select the corresponding input format, or enter protocol://username:password@host:port")
         if not candidates:
-            raise ProxyConfigError("代理配置无效：请检查输入格式、主机及端口（1–65535）")
+            raise ProxyConfigError("Invalid proxy configuration: Please check the input format, host, and port (1–65535)")
         return cls(scheme, *candidates.pop())
 
     @property
@@ -239,7 +239,7 @@ class ProxyPlan:
     def chrome_server(self, relay_port: int | None = None) -> str:
         if self.authenticated:
             if relay_port is None or not (1 <= int(relay_port) <= 65535):
-                raise ProxyConfigError("认证代理需要已启动的本地转发器")
+                raise ProxyConfigError("Authenticated proxy requires a running local forwarder")
             scheme = "socks5" if self.scheme == "socks5" else "http"
             return f"{scheme}://127.0.0.1:{int(relay_port)}"
         return self.server
@@ -266,7 +266,7 @@ class HttpProxyAuthRelay:
 
     def __init__(self, plan: ProxyPlan):
         if plan.scheme not in {"http", "https"} or not plan.authenticated:
-            raise ProxyConfigError("本地 HTTP 转发器只接受认证 HTTP 代理")
+            raise ProxyConfigError("Local HTTP forwarder only accepts authenticated HTTP proxies")
         self.plan = plan
         self._server: asyncio.AbstractServer | None = None
         self._port = 0
@@ -279,7 +279,7 @@ class HttpProxyAuthRelay:
     @property
     def chrome_server(self) -> str:
         if not self._port:
-            raise ProxyConfigError("认证 HTTP 本地转发器尚未启动")
+            raise ProxyConfigError("Authenticated HTTP local forwarder is not running")
         return f"http://{self.listen_host}:{self._port}"
 
     @property
@@ -359,7 +359,7 @@ class HttpProxyAuthRelay:
                 status = response.split(b"\r\n", 1)[0].split(b" ", 2)
                 if len(status) < 2 or status[1] != b"200":
                     _log.warning(
-                        "HTTP 代理中继 CONNECT 被拒 proxy=%s status=%s",
+                        "HTTP proxy relay CONNECT rejected proxy=%s status=%s",
                         self.plan.redacted,
                         (status[1].decode("ascii", "ignore") if len(status) >= 2 else "unknown"),
                     )
@@ -370,7 +370,7 @@ class HttpProxyAuthRelay:
         except (ConnectionError, OSError, asyncio.IncompleteReadError,
                 asyncio.LimitOverrunError, asyncio.TimeoutError) as exc:
             _log.warning(
-                "HTTP 代理中继异常 proxy=%s err=%s: %s",
+                "HTTP proxy relay error proxy=%s err=%s: %s",
                 self.plan.redacted, type(exc).__name__, exc,
             )
         finally:
@@ -402,11 +402,11 @@ class Socks5AuthRelay:
 
     def __init__(self, plan: ProxyPlan):
         if plan.scheme != "socks5" or not plan.authenticated:
-            raise ProxyConfigError("本地转发器只接受认证 SOCKS5 代理")
+            raise ProxyConfigError("Local forwarder only accepts authenticated SOCKS5 proxies")
         if len(plan.username.encode("utf-8")) > 255:
-            raise ProxyConfigError("SOCKS5 用户名过长")
+            raise ProxyConfigError("SOCKS5 username too long")
         if len(plan.password.encode("utf-8")) > 255:
-            raise ProxyConfigError("SOCKS5 密码过长")
+            raise ProxyConfigError("SOCKS5 password too long")
         self.plan = plan
         self._server: asyncio.AbstractServer | None = None
         self._port = 0
@@ -419,7 +419,7 @@ class Socks5AuthRelay:
     @property
     def chrome_server(self) -> str:
         if not self._port:
-            raise ProxyConfigError("认证 SOCKS5 本地转发器尚未启动")
+            raise ProxyConfigError("Authenticated SOCKS5 local forwarder is not running")
         return f"socks5://{self.listen_host}:{self._port}"
 
     @property
@@ -504,7 +504,7 @@ class Socks5AuthRelay:
                 writer.drain(), timeout=_RELAY_HANDSHAKE_TIMEOUT)
             if response_head[0] != 5 or response_head[1] != 0:
                 _log.warning(
-                    "SOCKS5 上游 CONNECT 被拒 proxy=%s target=%s rep=0x%02x",
+                    "SOCKS5 upstream CONNECT rejected proxy=%s target=%s rep=0x%02x",
                     self.plan.redacted, target_desc or "-", response_head[1],
                 )
                 return
@@ -517,7 +517,7 @@ class Socks5AuthRelay:
         except (ConnectionError, OSError, asyncio.IncompleteReadError,
                 asyncio.TimeoutError, ProxyConfigError) as exc:
             _log.warning(
-                "SOCKS5 本地转发失败 proxy=%s target=%s stage=%s err=%s: %s",
+                "SOCKS5 local forwarding failed proxy=%s target=%s stage=%s err=%s: %s",
                 self.plan.redacted, target_desc or "-", stage,
                 type(exc).__name__, exc,
             )
@@ -579,7 +579,7 @@ class Socks5AuthRelay:
         await writer.drain()
         reply = await reader.readexactly(2)
         if reply[0] != 5:
-            raise ProxyConfigError("SOCKS5 上游协议版本异常")
+            raise ProxyConfigError("SOCKS5 upstream protocol version error")
         if reply[1] == 0:
             return
         if reply[1] != 2:
@@ -593,7 +593,7 @@ class Socks5AuthRelay:
         await writer.drain()
         response = await reader.readexactly(2)
         if response != b"\x01\x00":
-            raise ProxyConfigError("SOCKS5 上游认证失败")
+            raise ProxyConfigError("SOCKS5 upstream authentication failed")
 
     @staticmethod
     async def _read_address(
@@ -606,7 +606,7 @@ class Socks5AuthRelay:
         elif atyp == 4:
             body = await reader.readexactly(16)
         else:
-            raise ProxyConfigError("SOCKS5 地址类型不受支持")
+            raise ProxyConfigError("SOCKS5 address type not supported")
         port = await reader.readexactly(2)
         return bytes([atyp]) + body + port
 

@@ -45,13 +45,13 @@ class Turn:
 def _arguments(value) -> dict:
     if isinstance(value, str):
         if len(value) > 16000:
-            raise ModelError("模型工具参数过长")
+            raise ModelError("Model tool arguments are too long")
         try:
             value = json.loads(value)
         except (ValueError, RecursionError) as exc:
-            raise ModelError("模型工具参数不是完整的 JSON；请检查渠道的工具调用兼容性") from exc
+            raise ModelError("Model tool arguments are not complete JSON; check the channel's tool-call compatibility") from exc
     if not isinstance(value, dict):
-        raise ModelError("模型工具参数须为 JSON 对象")
+        raise ModelError("Model tool arguments must be a JSON object")
     return value
 
 
@@ -106,7 +106,7 @@ class ModelSession:
         try:
             return await asyncio.wait_for(self._complete_stream(tools), timeout=self.settings.timeout_seconds)
         except asyncio.TimeoutError as exc:
-            raise ModelError("模型流式请求超时；已保留接收内容，未自动重试", telemetry=self._last_telemetry) from exc
+            raise ModelError("Streaming request timed out; received content was kept, no automatic retry", telemetry=self._last_telemetry) from exc
 
     def _progress(self, stream):
         telemetry = extract_telemetry(stream.payload(), self.settings.provider, secrets=(self.settings.api_key,))
@@ -127,19 +127,19 @@ class ModelSession:
                     if response.status_code != 200:
                         # Vendor errors often include request bodies and credentials.
                         if response.status_code == 401:
-                            raise ModelError("模型服务返回 HTTP 401：推理接口鉴权失败；请检查该渠道的密钥和鉴权协议")
+                            raise ModelError("Model service returned HTTP 401: inference API authentication failed; check the channel's key and authentication protocol")
                         if response.status_code == 403:
-                            raise ModelError("模型服务返回 HTTP 403：推理请求被拒绝；请检查密钥的模型/接口权限及上游访问策略。模型目录可用不代表推理权限可用")
+                            raise ModelError("Model service returned HTTP 403: inference request denied; check the key's model/API permissions and the upstream access policy. Model catalog availability does not imply inference access")
                         if response.status_code == 429:
-                            raise ModelError("模型服务返回 HTTP 429：请求频率或额度受限；请检查上游额度，未自动重试")
+                            raise ModelError("Model service returned HTTP 429: rate or quota limited; check the upstream quota, no automatic retry")
                         if response.status_code in {404, 405}:
-                            raise ModelError(f"模型服务返回 HTTP {response.status_code}：推理接口路径不存在；请检查 /v1 前缀、路径模式和所选协议")
-                        raise ModelError(f"模型服务返回 HTTP {response.status_code}；请检查地址、协议、模型与额度")
+                            raise ModelError(f"Model service returned HTTP {response.status_code}：Inference API path does not exist; please check the /v1 prefix, path pattern, and selected protocol")
+                        raise ModelError(f"Model service returned HTTP {response.status_code}；please check the address, protocol, model, and quota")
                     content_type = response.headers.get("content-type", "").lower()
                     if "text/html" in content_type:
-                        raise ModelError("模型接口返回 HTML 网页，而非 SSE；请检查 /v1 前缀、协议或反向代理路由")
+                        raise ModelError("Model API returned an HTML page instead of SSE; check the /v1 prefix, protocol, or reverse proxy routing")
                     if content_type and "text/event-stream" not in content_type:
-                        raise ModelError("上游未返回 SSE 流；本项目仅支持流式请求，请检查网关是否支持 stream=true。未自动重试")
+                        raise ModelError("Upstream did not return an SSE stream; this project only supports streaming requests. Check whether the gateway supports stream=true. No automatic retry")
                     async for chunk in response.aiter_bytes():
                         for name, data in decoder.feed(chunk):
                             stream.feed(name, data)
@@ -150,11 +150,11 @@ class ModelSession:
         except StreamError as exc:
             raise ModelError(str(exc), telemetry=self._last_telemetry) from exc
         except httpx.TimeoutException as exc:
-            raise ModelError("模型流式请求超时；已保留接收内容，未自动重试", telemetry=self._last_telemetry) from exc
+            raise ModelError("Streaming request timed out; received content was kept, no automatic retry", telemetry=self._last_telemetry) from exc
         except httpx.HTTPError as exc:
-            raise ModelError("模型流式连接中断；已保留接收内容，请检查服务地址与网络，未自动重试", telemetry=self._last_telemetry) from exc
+            raise ModelError("Streaming connection was interrupted; received content was kept. Please check the service address and network; no automatic retry", telemetry=self._last_telemetry) from exc
         except (ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError) as exc:
-            raise ModelError("模型流式字段格式异常；请检查上游是否完整实现所选协议", telemetry=self._last_telemetry) from exc
+            raise ModelError("Streaming field format is invalid; please check whether the upstream fully implements the selected protocol", telemetry=self._last_telemetry) from exc
 
     def parse(self, response: dict) -> Turn:
         telemetry = extract_telemetry(response, self.settings.provider, secrets=(self.settings.api_key,))
@@ -169,17 +169,17 @@ class ModelSession:
             exc.telemetry = telemetry
             raise
         except (ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError) as exc:
-            raise ModelError("模型响应字段缺失或类型异常；请检查上游是否完整实现所选协议", telemetry=telemetry) from exc
+            raise ModelError("Model response field is missing or has an unexpected type; check whether the upstream fully implements the selected protocol", telemetry=telemetry) from exc
 
     def _parse(self, response: dict) -> Turn:
         if not isinstance(response, dict):
-            raise ModelError("模型响应应为 JSON 对象，实际收到其他结构")
+            raise ModelError("Model response should be a JSON object, but another structure was received")
         if response.get("error") or response.get("type") == "error":
-            raise ModelError("上游在 HTTP 200 中返回了错误对象；请检查渠道的模型权限、额度和请求参数")
+            raise ModelError("Upstream returned an error object with HTTP 200; check the channel's model permissions, quota, and request parameters")
         if response.get("stop_reason") in {"max_tokens", "model_context_window_exceeded"}:
-            raise ModelError("模型输出被长度限制截断；请增加输出上限")
+            raise ModelError("Model output truncated by the length limit; increase the output limit")
         if response.get("status") in {"failed", "incomplete"}:
-            raise ModelError("模型未完成输出；请检查输出上限或稍后重试")
+            raise ModelError("Model output incomplete; check the output limit or try again later")
         expected = {"anthropic": ("content", "Anthropic Messages"),
                     "openai_responses": ("output", "OpenAI Responses"),
                     "openai_compatible": ("choices", "OpenAI Chat Completions")}
@@ -188,8 +188,8 @@ class ModelSession:
             detected = next((name for key, name in expected.values()
                              if key != field_name and isinstance(response.get(key), list)), None)
             if detected:
-                raise ModelError(f"协议不匹配：当前选择 {label}，上游返回 {detected} 格式；请修改渠道协议后再测试")
-            raise ModelError(f"{label} 响应缺少 {field_name} 数组；请检查模型推理接口，不要使用模型列表接口")
+                raise ModelError(f"Protocol mismatch: current selection {label}, upstream returned {detected} format; please modify the channel protocol and test again")
+            raise ModelError(f"{label} Response is missing {field_name} Array; please check the model inference API, and do not use the model list API")
         turn = Turn()
         pending_history = []
         provider = self.settings.provider
@@ -215,9 +215,9 @@ class ModelSession:
         else:
             choice = response["choices"][0]
             if choice.get("finish_reason") == "length":
-                raise ModelError("模型输出被长度限制截断；请增加输出上限")
+                raise ModelError("Model output truncated by the length limit; increase the output limit")
             if choice.get("finish_reason") == "content_filter":
-                raise ModelError("上游内容过滤中止了本次输出；已保留用量，未自动重试")
+                raise ModelError("Upstream content filter aborted this output; usage was recorded, no automatic retry")
             message = choice["message"]
             saved = {"role": "assistant", "content": message.get("content") or ""}
             if message.get("tool_calls"):
@@ -234,15 +234,15 @@ class ModelSession:
                 turn.calls.append(ToolCall(call["id"], call["function"]["name"],
                                            _arguments(call["function"]["arguments"])))
         if not isinstance(turn.text, str) or len(turn.text) > 32000 or len(turn.calls) > 4:
-            raise ModelError("模型输出超出本轮限制（最多 4 次工具调用）")
+            raise ModelError("Model output exceeded this round's limit (max 4 tool calls)")
         if any(not isinstance(call.id, str) or not isinstance(call.name, str)
                or not call.name or len(call.id) > 200 or len(call.name) > 100 for call in turn.calls):
-            raise ModelError("模型工具调用的编号或名称格式异常")
+            raise ModelError("Model tool call index or name has an invalid format")
         ids = [call.id for call in turn.calls]
         if len(set(ids)) != len(ids) or any(not value for value in ids):
-            raise ModelError("模型工具调用编号无效")
+            raise ModelError("Invalid model tool call index")
         if not turn.text.strip() and not turn.calls:
-            raise ModelError("模型未返回可显示文本或工具调用；可能只有推理内容，请检查输出上限和上游模型状态")
+            raise ModelError("Model returned no displayable text or tool calls; possibly reasoning content only; check the output limit and upstream model status")
         self.history.extend(pending_history)
         return turn
 

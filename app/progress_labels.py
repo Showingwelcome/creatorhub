@@ -1,0 +1,205 @@
+"""English display labels for publish stages and previously saved collection steps.
+
+The engine also uses the original stage text to detect progress and requests for
+user input. Apply these dictionary translations when serializing progress.
+"""
+
+from __future__ import annotations
+
+
+_LABELS = {
+    "API risk-control cooldown, waiting to retry": "API risk-control cooldown, waiting to retry",
+    "X standard tweet composer does not support custom video thumbnails; the video’s default thumbnail was used": "X standard tweet composer does not support custom video thumbnails; the video's default thumbnail was used",
+    "Upload and property fill completed. Closing the dialog to save as a YouTube Studio draft...": "Upload and property fill completed. Closing the dialog to save as a YouTube Studio draft...",
+    "Preparing to search": "Preparing to search",
+    "Publish Failed": "Publish Failed",
+    "Published Successfully": "Published Successfully",
+    "Start Facebook protocol-first collection": "Start Facebook protocol-first collection",
+    "Start Facebook browser collection": "Start Facebook browser collection",
+    "Start Facebook pure-protocol collection": "Start Facebook pure-protocol collection",
+    "Start Instagram collection task": "Start Instagram collection task",
+    "Start TikTok visible collection window": "Start TikTok visible collection window",
+    "Start TikTok offline-signed API collection": "Start TikTok offline-signed API collection",
+    "Start X (Twitter) collection task": "Start X (Twitter) collection task",
+    "Start YouTube protocol-first collection": "Start YouTube protocol-first collection",
+    "Start YouTube browser collection": "Start YouTube browser collection",
+    "Start YouTube pure-protocol collection": "Start YouTube pure-protocol collection",
+    "Start Bilibili collection task": "Start Bilibili collection task",
+    "Start Douyin API-first collection": "Start Douyin API-first collection",
+    "Start Douyin API collection": "Start Douyin API collection",
+    "Start Douyin visible collection window": "Start Douyin visible collection window",
+    "Start overseas Xiaohongshu collection task": "Start overseas Xiaohongshu collection task",
+    "Completed, but some content has errors": "Completed, but some content has errors",
+    "Saved to the platform’s drafts": "Saved to the platform's drafts",
+    "Cancelled": "Cancelled",
+    "Completed": "Completed",
+    "Submitted, verifying publish result on the note management page…": "Submitted, verifying publish result on the note management page…",
+    "Clicked \"Publish\" on the post, waiting for Bilibili to confirm…": "Clicked \"Publish\" on the post, waiting for Bilibili to confirm…",
+    "Aborted": "Aborted",
+    "Execution failed": "Execution failed",
+    "Search works": "Search works",
+    "Failed to save draft": "Failed to save draft",
+    "Service stopped, waiting to resume": "Service stopped, waiting to resume",
+    "Waiting to resume after service restart": "Waiting to resume after service restart",
+    "Uploading custom Facebook video thumbnail…": "Uploading custom Facebook video thumbnail…",
+    "Uploading Instagram photo (rupload_igphoto)…": "Uploading Instagram photo (rupload_igphoto)…",
+    "Uploading custom Instagram video cover…": "Uploading custom Instagram video cover…",
+    "Uploading Instagram video stream (rupload_igvideo)…": "Uploading Instagram video stream (rupload_igvideo)…",
+    "Uploading custom TikTok video cover…": "Uploading custom TikTok video cover…",
+    "Uploading custom X video thumbnail…": "Uploading custom X video thumbnail…",
+    "Uploading YouTube custom cover thumbnail...": "Uploading YouTube custom cover thumbnail...",
+    "Uploading video cover with same ID (rupload_igphoto)…": "Uploading video cover with same ID (rupload_igphoto)…",
+    "Uploading media and waiting for processing…": "Uploading media and waiting for processing…",
+    "Uploading Kuaishou custom video cover…": "Uploading Kuaishou custom video cover…",
+    "Uploading Douyin custom video cover…": "Uploading Douyin custom video cover…",
+    "Uploading overseas Xiaohongshu custom video cover…": "Uploading overseas Xiaohongshu custom video cover…",
+    "Uploading custom video cover…": "Uploading custom video cover…",
+    "Uploading video chunks and waiting for the edit form…": "Uploading video chunks and waiting for the edit form…",
+    "Uploading video to TikTok Studio…": "Uploading video to TikTok Studio…",
+    "Uploading WeChat Channels custom video cover…": "Uploading WeChat Channels custom video cover…",
+    "Auto-extracting cover from video and uploading…": "Auto-extracting cover from video and uploading…",
+    "Preparing the publishing environment": "Preparing the publishing environment",
+    "Preparing the draft-box push environment": "Preparing the draft-box push environment",
+    "Preparing video and cover…": "Preparing video and cover…",
+    "Filling in the Bilibili video title, tags, and declarations…": "Filling in the Bilibili video title, tags, and declarations…",
+    "Filling in the work title, description, and publishing settings…": "Filling in the work title, description, and publishing settings…",
+    "Filling in the post body and uploading images…": "Filling in the post body and uploading images…",
+    "Filling in the post copy and hashtags…": "Filling in the post copy and hashtags…",
+    "Filling in the Kuaishou description and visibility…": "Filling in the Kuaishou description and visibility…",
+    "Filling in the title, description, audience, and advanced attributes...": "Filling in the title, description, audience, and advanced attributes...",
+    "Filling in the overseas Xiaohongshu (RedNote) title, body, and visibility…": "Filling in the overseas Xiaohongshu (RedNote) title, body, and visibility…",
+    "Filling in the WeChat Channels title, description, and location…": "Filling in the WeChat Channels title, description, and location…",
+    "Filling in the description, visibility, and interaction settings…": "Filling in the description, visibility, and interaction settings…",
+    "Stopping safely": "Stopping safely",
+    "Saving tweet to X (Twitter) drafts…": "Saving tweet to X (Twitter) drafts…",
+    "Trying to save to Facebook drafts…": "Trying to save to Facebook drafts…",
+    "Trying to save to Instagram web drafts…": "Trying to save to Instagram web drafts…",
+    "Opening Bilibili Creator Center upload page…": "Opening Bilibili Creator Center upload page…",
+    "Opening Bilibili feed page…": "Opening Bilibili feed page…",
+    "Opening Instagram create page…": "Opening Instagram create page…",
+    "Opening TikTok Studio and loading the upload page…": "Opening TikTok Studio and loading the upload page…",
+    "Opening X tweet composer…": "Opening X tweet composer…",
+    "Opening publish page and uploading media…": "Opening publish page and uploading media…",
+    "Opening Kuaishou publish page and uploading media…": "Opening Kuaishou publish page and uploading media…",
+    "Opening overseas Xiaohongshu Creator Center and uploading media…": "Opening overseas Xiaohongshu Creator Center and uploading media…",
+    "Opening WeChat Channels Assistant publish page…": "Opening WeChat Channels Assistant publish page…",
+    "Proceeding with crop and filter steps…": "Proceeding with crop and filter steps…",
+    "Submitting Instagram photo configure…": "Submitting Instagram photo configure…",
+    "Submitting Instagram video configure…": "Submitting Instagram video configure…",
+    "Submitting Instagram carousel configure_sidecar…": "Submitting Instagram carousel configure_sidecar…",
+    "Submitting publish to YouTube...": "Submitting publish to YouTube...",
+    "Injecting local media files…": "Injecting local media files…",
+    "Clicking Post to submit tweet…": "Clicking Post to submit tweet…",
+    "Clicking Share to submit post…": "Clicking Share to submit post…",
+    "Waiting for X media upload and processing to complete…": "Waiting for X media upload and processing to complete…",
+    "Waiting for international Xiaohongshu media upload to complete…": "Waiting for international Xiaohongshu media upload to complete…",
+    "Waiting for edit form to load…": "Waiting for edit form to load…",
+    "Waiting for edit page to load…": "Waiting for edit page to load…",
+    "Waiting for video upload and copyright check...": "Waiting for video upload and copyright check...",
+    "Setting tweet reply permissions…": "Setting tweet reply permissions…",
+    "Entering tweet body and hashtags…": "Entering tweet body and hashtags…",
+    "Entering YouTube Studio upload page...": "Entering YouTube Studio upload page...",
+    "Adding first self-comment thread…": "Adding first self-comment thread…",
+    "Uploading and publishing via Xiaohongshu Creator API…": "Uploading and publishing via Xiaohongshu Creator API…",
+    "Uploading and publishing via international Xiaohongshu experimental protocol channel (XYS + b1)…": "Uploading and publishing via international Xiaohongshu experimental protocol channel (XYS + b1)…",
+    "Awaiting manual verification (please go to the Risk Control Center to resolve)": "Awaiting manual verification (please go to the Risk Control Center to resolve)",
+    "Awaiting manual verification (click ’Open Verification Page’ to handle it, or resolve it in the Risk Control Center)": "Awaiting manual verification (click 'Open Verification Page' to handle it, or resolve it in the Risk Control Center)",
+    "Waiting to run": "Waiting to run",
+    "Waiting to continue": "Waiting to continue",
+    "Waiting for account read cooldown": "Waiting for account read cooldown",
+    "Result pending manual review": "Result pending manual review",
+    "Video published successfully, sending first comment...": "Video published successfully, sending first comment...",
+    "Account recovered, waiting to continue": "Account recovered, waiting to continue",
+    "Configuration updated; you can click Resume": "Configuration updated; you can click Resume",
+    "Delayed by risk control, waiting to retry": "Delayed by risk control, waiting to retry",
+    "Risk control rules relaxed, waiting to continue": "Risk control rules relaxed, waiting to continue",
+}
+
+
+# Alternating literal parts and runtime values are handled separately so that
+# filenames, quoted platform UI, and other inserted values stay verbatim.
+_TEMPLATES = (
+    (('Manual security verification required (page prompt: "', '"), please complete the SMS verification code or scan the QR code with the original device in the popped-up browser window'),
+     ('Manual security verification required (page prompt: "', '"), please complete the SMS verification code or scan the QR code with the original device in the popped-up browser window')),
+    (('Manual security verification required (page prompt: "', '"), please complete verification in the popped-up TikTok window'),
+     ('Manual security verification required (page prompt: "', '"), please complete verification in the popped-up TikTok window')),
+    (('Manual security verification required (', '), please complete the SMS verification code or scan the QR code on the original device in the pop-up browser window'),
+     ('Manual security verification required (', '), please complete the SMS verification code or scan the QR code on the original device in the pop-up browser window')),
+    (('Manual security verification required (', '), please complete QR-code/slider/face verification in the pop-up Channels window'),
+     ('Manual security verification required (', '), please complete QR-code/slider/face verification in the pop-up Channels window')),
+    (('Manual security verification required (page prompt: "', '"), please complete verification in the popped-up Bilibili window'),
+     ('Manual security verification required (page prompt: "', '"), please complete verification in the popped-up Bilibili window')),
+    (('Manual security verification required (page prompt: "', '"), please complete verification in the popped-up Kuaishou window'),
+     ('Manual security verification required (page prompt: "', '"), please complete verification in the popped-up Kuaishou window')),
+    (('Manual security verification required (', '), please complete verification in the pop-up international Xiaohongshu window'),
+     ('Manual security verification required (', '), please complete verification in the pop-up international Xiaohongshu window')),
+    (('Uploading Instagram carousel assets (', 'items)…'),
+     ('Uploading Instagram carousel assets ( ', ' items)…')),
+    (('Manual security verification or confirmation required (', '), please check the pop-up Channels window'),
+     ('Manual security verification or confirmation required (', '), please check the pop-up Channels window')),
+    (('Clicked "', '", waiting for TikTok confirmation…'),
+     ('Clicked "', '", waiting for TikTok confirmation…')),
+    (('Waiting for video processing and "', '" button ready…'),
+     ('Waiting for video processing and "', '" button ready…')),
+    (('Clicked "', '", waiting for Bilibili confirmation…'),
+     ('Clicked "', '", waiting for Bilibili confirmation…')),
+    (('Setting video visibility (', ')...'),
+     ('Setting video visibility (', ')...')),
+    (('Uploading images (remaining ', ' images)…'),
+     ('Uploading images (remaining ', ' images)…')),
+    (('Clicked "', '", waiting for Channels confirmation…'),
+     ('Clicked "', '", waiting for Channels confirmation…')),
+    (('Waiting for background media download to complete (', '/', ')'),
+     ('Waiting for background media download to complete (', '/', ')')),
+    (('Download media in background', '/', '(Parallel', '/', '）'),
+     ('Download media in background ', '/', '(Parallel ', '/', '）')),
+    (('Uploading Bilibili video (', '）…'),
+     ('Uploading Bilibili video (', '）…')),
+    (('Clicked "', '", waiting', 'Confirm…'),
+     ('Clicked "', '", waiting ', ' Confirm…')),
+    (('Clicked "', '", waiting for Douyin confirmation…'),
+     ('Clicked "', '", waiting for Douyin confirmation…')),
+    (('Clicked "', '", waiting for Kuaishou confirmation…'),
+     ('Clicked "', '", waiting for Kuaishou confirmation…')),
+    (('Uploading', 'media files…'),
+     ('Uploading ', ' media files…')),
+    (('Uploading video file', '...'),
+     ('Uploading video file ', '...')),
+    (('Uploading #', '/', 'items of media…'),
+     ('Uploading # ', '/', ' items of media…')),
+    (('Preparing to auto-click "', '」…'),
+     ('Preparing to auto-click "', '」…')),
+    (('Preparing to click "', '」…'),
+     ('Preparing to click "', '」…')),
+    (('Uploading media (', '）…'),
+     ('Uploading media (', '）…')),
+    (('Uploading video (', '）…'),
+     ('Uploading video (', ')…')),
+    (('正在处理作品 ', '/', ''),
+     ('Process posts ', '/', '')),
+    (('Fetch comments', ''),
+     ('Fetch comments ', '')),
+)
+
+
+def progress_label(value: str) -> str:
+    if not value or value.isascii():
+        return value
+    if value in _LABELS:
+        return _LABELS[value]
+    for source, translated in _TEMPLATES:
+        if not value.startswith(source[0]) or not value.endswith(source[-1]):
+            continue
+        stop = len(value) - len(source[-1])
+        if stop < len(source[0]):
+            continue
+        remaining = value[len(source[0]):stop]
+        result = [translated[0]]
+        for index, separator in enumerate(source[1:-1], start=1):
+            field, found, remaining = remaining.partition(separator)
+            if not found:
+                break
+            result.extend((field, translated[index]))
+        else:
+            return "".join((*result, remaining, translated[-1]))
+    return value

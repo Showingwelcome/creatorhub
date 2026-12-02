@@ -13,6 +13,7 @@ from app.db import get_session
 from app.engine.collection_helpers import _author_id, _collection_content_matches, _collection_should_download, _loads_keywords, _sort_ks_search_items, _xhs_count
 from app.models import KeywordCollectionComment, KeywordCollectionContent, KeywordCollectionJob
 from app.progress_hub import progress_hub
+from app.progress_labels import progress_label
 from app.platforms.bilibili import BilibiliClient, parse_bili_aweme
 from app.platforms.channels import ChannelsProtocolClient, parse_channels_feed
 from app.platforms.douyin import DouyinClient, cookie_from_state as douyin_cookie_from_state, parse_aweme
@@ -160,14 +161,14 @@ class KeywordCollector(
         title = str(rt.get("title") or "")
         if not title:
             kws = _loads_keywords(job.keywords) if job.source_type == "keyword" else []
-            title = ("、".join(kws[:3]) + (f" 等 {len(kws)} 词" if len(kws) > 3 else "")) if kws else (job.source_name or job.source_type or f"采集任务 #{job.id}")
+            title = ("、".join(kws[:3]) + (f" etc. {len(kws)} Word" if len(kws) > 3 else "")) if kws else (job.source_name or job.source_type or f"Collection task #{job.id}")
 
         detail_parts = []
         if job.current_keyword:
-            detail_parts.append(f"当前：{job.current_keyword}")
-        detail_parts.append(f"已采 {int(job.content_count or 0)} 作品 / {int(job.comment_count or 0)} 评论")
+            detail_parts.append(f"Current: {job.current_keyword}")
+        detail_parts.append(f"Collected {int(job.content_count or 0)} Post / {int(job.comment_count or 0)} Comments")
         if has_dl and dl_total > 0:
-            detail_parts.append(f"媒体 {dl_done}/{dl_total}")
+            detail_parts.append(f"Media {dl_done}/{dl_total}")
 
         progress_hub.upsert(
             f"collection:{job.id}",
@@ -178,7 +179,7 @@ class KeywordCollector(
             source_tab="collections",
             status="running",
             phase="downloading" if (it_total > 0 and it_idx >= it_total and dl_active > 0) else ("processing" if it_total > 0 else "discovering"),
-            phase_label=str(job.current_step or "采集中"),
+            phase_label=progress_label(job.current_step or "Collecting"),
             detail=" · ".join(detail_parts),
             determinate=determinate,
             percent=pct,
@@ -281,12 +282,12 @@ class KeywordCollector(
     async def run(self, job_id: int, account) -> dict:
         job = self._job(job_id)
         if not job:
-            raise RuntimeError("采集任务不存在")
+            raise RuntimeError("Collection task does not exist")
         if str(job.source_type or "keyword") != "keyword":
-            raise RuntimeError("关键词采集仅支持关键词来源，历史非关键词任务已下线不可继续执行")
+            raise RuntimeError("Keyword collection only supports keyword sources; legacy non-keyword tasks have been retired and cannot continue")
         keywords = _loads_keywords(job.keywords)
         if not keywords:
-            raise RuntimeError("采集任务没有可执行关键词")
+            raise RuntimeError("Collection task has no executable keywords")
 
         if account is not None:
             identity = self.browser.identity_for(account)
@@ -309,7 +310,7 @@ class KeywordCollector(
         elif job.platform == "xhs" and not self._xhs_browser_reads_enabled():
             cookie = cookie_str_from_state(account.storage_state)
             if not has_a1(cookie):
-                raise RuntimeError("小红书登录态缺少 a1，请重新扫码登录")
+                raise RuntimeError("Xiaohongshu login state is missing a1; please scan the QR code to log in again")
             xhs_client = XhsApiClient(
                 cookie,
                 self._direct_request_ua(identity),
@@ -324,7 +325,7 @@ class KeywordCollector(
             if mode == "api":
                 # 纯 API：只创建 HTTP session，不启动 Chromium，也不给后续评论
                 # 路径传 page context。失败由任务记录，不做隐式浏览器回退。
-                self._progress(job_id, step="启动抖音 API 采集")
+                self._progress(job_id, step="Start Douyin API collection")
                 async with douyin_client.session_scope():
                     return await self._run_keywords(
                         job_id, job, account, keywords, proxy,
@@ -333,12 +334,12 @@ class KeywordCollector(
             # Hybrid 先走 API；只有普通兼容性失败才允许浏览器回退。
             # verification_required/风控/登录/网络信号由调度器冷却，不开浏览器。
             if mode == "hybrid":
-                self._progress(job_id, step="启动抖音 API 优先采集")
+                self._progress(job_id, step="Start Douyin API-first collection")
                 async with douyin_client.session_scope():
                     return await self._run_keywords(
                         job_id, job, account, keywords, proxy,
                         douyin_client=douyin_client, context=None)
-            self._progress(job_id, step="启动抖音可见采集窗口")
+            self._progress(job_id, step="Start Douyin visible collection window")
             async with self.browser.temporary_headed_context(identity) as context:
                 return await self._run_keywords(
                     job_id, job, account, keywords, proxy,
@@ -349,12 +350,12 @@ class KeywordCollector(
         if job.platform == "tiktok":
             mode = str(getattr(self.cfg.engine, "tiktok_read_mode", "native") or "native")
             if mode == "browser":
-                self._progress(job_id, step="启动 TikTok 可见采集窗口")
+                self._progress(job_id, step="Start TikTok visible collection window")
                 async with self.browser.temporary_headed_context(identity) as context:
                     return await self._run_keywords(
                         job_id, job, account, keywords, proxy,
                         identity=identity, context=context)
-            self._progress(job_id, step="启动 TikTok 离线签名 API 采集")
+            self._progress(job_id, step="Start TikTok offline-signed API collection")
             return await self._run_keywords(
                 job_id, job, account, keywords, proxy,
                 identity=identity, context=None)
@@ -375,7 +376,7 @@ class KeywordCollector(
                 proxy=proxy,
                 timeout=self.cfg.engine.request_timeout_seconds,
             )
-            self._progress(job_id, step="启动哔哩哔哩采集任务")
+            self._progress(job_id, step="Start Bilibili collection task")
             async with bili_client.session_scope():
                 return await self._run_keywords(
                     job_id, job, account, keywords, proxy,
@@ -399,8 +400,8 @@ class KeywordCollector(
                         storage_state=rn_state,
                     )
                 elif rn_mode == "api":
-                    raise RuntimeError("海外小红书登录态缺少 a1，请重新扫码登录或切换为浏览器读取模式")
-            self._progress(job_id, step="启动海外小红书采集任务")
+                    raise RuntimeError("Overseas RedNote login state is missing a1; please scan the QR code to log in again or switch to browser read mode")
+            self._progress(job_id, step="Start overseas Xiaohongshu collection task")
             if rednote_client is not None:
                 async with rednote_client.session_scope():
                     return await self._run_keywords(
@@ -419,7 +420,7 @@ class KeywordCollector(
                 account_seed=(getattr(account, "fp_seed", "") or str(getattr(account, "id", "") or "")),
                 timezone_id=(getattr(account, "timezone_id", "Asia/Shanghai") if account else "Asia/Shanghai"),
             )
-            self._progress(job_id, step="启动 Instagram 采集任务")
+            self._progress(job_id, step="Start Instagram collection task")
             async with ig_client.session_scope():
                 return await self._run_keywords(
                     job_id, job, account, keywords, proxy,
@@ -432,7 +433,7 @@ class KeywordCollector(
                 proxy=proxy,
                 timeout=self.cfg.engine.request_timeout_seconds,
             )
-            self._progress(job_id, step="启动 X (Twitter) 采集任务")
+            self._progress(job_id, step="Start X (Twitter) collection task")
             async with tw_client.session_scope():
                 return await self._run_keywords(
                     job_id, job, account, keywords, proxy,
@@ -451,9 +452,9 @@ class KeywordCollector(
             )
             fb_mode = str(getattr(self.cfg.engine, "facebook_read_mode", "hybrid") or "hybrid").lower()
             step_label = (
-                "启动 Facebook 纯协议采集" if fb_mode == "api"
-                else "启动 Facebook 浏览器采集" if fb_mode == "browser"
-                else "启动 Facebook 协议优先采集"
+                "Start Facebook pure-protocol collection" if fb_mode == "api"
+                else "Start Facebook browser collection" if fb_mode == "browser"
+                else "Start Facebook protocol-first collection"
             )
             self._progress(job_id, step=step_label)
             async with fb_client.session_scope():
@@ -474,9 +475,9 @@ class KeywordCollector(
             )
             yt_mode = str(getattr(self.cfg.engine, "youtube_read_mode", "hybrid") or "hybrid").lower()
             step_label = (
-                "启动 YouTube 纯协议采集" if yt_mode == "api"
-                else "启动 YouTube 浏览器采集" if yt_mode == "browser"
-                else "启动 YouTube 协议优先采集"
+                "Start YouTube pure-protocol collection" if yt_mode == "api"
+                else "Start YouTube browser collection" if yt_mode == "browser"
+                else "Start YouTube protocol-first collection"
             )
             self._progress(job_id, step=step_label)
             async with yt_client.session_scope():
@@ -556,7 +557,7 @@ class KeywordCollector(
             self._progress(
                 job_id,
                 keyword=keyword_label or None,
-                step=f"等待后台媒体下载完成 ({rt['dl_done']}/{rt['dl_total']})",
+                step=f"Waiting for background media download to complete ({rt['dl_done']}/{rt['dl_total']})",
             )
             await asyncio.gather(*alive, return_exceptions=True)
 
@@ -594,7 +595,7 @@ class KeywordCollector(
             self._progress(
                 job_id,
                 keyword=keyword,
-                step="搜索作品",
+                step="Search works",
                 processed_keyword_count=keyword_index,
                 current_item_index=0,
                 current_item_total=0,
@@ -638,7 +639,7 @@ class KeywordCollector(
                     xhs_client, keyword, job)
             if search_error:
                 self._record_error(job_id, f"{keyword}: {search_error}")
-                if "登录态已失效" in search_error and account is not None:
+                if "Login state has expired" in search_error and account is not None:
                     self._mark_account_invalid(account.id)
                 category, _ = classify_platform_error(search_error)
                 if category in {
@@ -665,7 +666,7 @@ class KeywordCollector(
                     return {"canceled": True, "errors": self._job(job_id).error_count}
                 self._progress(
                     job_id, keyword=keyword,
-                    step=f"处理作品 {index}/{len(candidates)}",
+                    step=f"Process posts {index}/{len(candidates)}",
                     processed_keyword_count=keyword_index,
                     current_item_index=index,
                     current_item_total=len(candidates),
@@ -686,7 +687,7 @@ class KeywordCollector(
                             author_name=author.get("nickname") or "",
                             media_type="images" if raw.get("images") else "video",
                         )
-                        detail_error = "未取得媒体地址"
+                        detail_error = "Failed to get media URL"
                     token = ""
                 elif job.platform == "kuaishou":
                     aweme = parse_ks_feed(raw, job.video_quality or "highest")
@@ -882,7 +883,7 @@ class KeywordCollector(
                     self._progress(
                         job_id,
                         keyword=keyword,
-                        step=f"后台下载媒体 {index}/{len(candidates)}（并行 {rt['dl_done']}/{rt['dl_total']}）",
+                        step=f"Download media in background {index}/{len(candidates)}(Parallel {rt['dl_done']}/{rt['dl_total']}）",
                     )
 
                 if self._cancel_requested(job_id):
@@ -896,7 +897,7 @@ class KeywordCollector(
                     )
                 )
                 if should_collect_comments:
-                    self._progress(job_id, keyword=keyword, step=f"抓取评论 {index}")
+                    self._progress(job_id, keyword=keyword, step=f"Fetch comments {index}")
                     if job.platform == "douyin":
                         comments, comment_error = await self._douyin_comments(
                             account, douyin_client, aweme,

@@ -68,7 +68,7 @@ def _require_risk_admin(request: Request) -> str:
     expected = os.environ.get("CREATORHUB_ADMIN_TOKEN", "").strip()
     supplied = request.headers.get("X-CreatorHub-Admin-Token", "").strip()
     if expected and not secrets.compare_digest(expected.encode(), supplied.encode()):
-        raise HTTPException(403, "需要风控管理口令")
+        raise HTTPException(403, "Risk-control admin passcode required")
     actor = request.headers.get("X-CreatorHub-Actor", "").strip()[:64]
     if actor:
         return actor
@@ -192,15 +192,15 @@ def _clean_platform_target_input(value: str, platform: str) -> str:
     if detected_links and not any(
             item.platform == expected_share_platform for item in detected_links):
         platform_name = {
-            "douyin": "抖音", "xhs": "小红书", "rednote": "海外小红书", "kuaishou": "快手",
-            "shipinhao": "视频号", "tiktok": "TikTok", "bilibili": "哔哩哔哩",
+            "douyin": "Douyin", "xhs": "Xiaohongshu", "rednote": "Overseas Xiaohongshu", "kuaishou": "Kuaishou",
+            "shipinhao": "Channels", "tiktok": "TikTok", "bilibili": "Bilibili",
             "instagram": "Instagram", "twitter": "Twitter", "facebook": "Facebook", "youtube": "YouTube",
         }.get(platform, platform)
         detected_names = {
-            "douyin": "抖音", "xhs": "小红书", "rednote": "海外小红书", "kuaishou": "快手",
-            "wechat": "微信/视频号", "tiktok": "TikTok", "bilibili": "哔哩哔哩",
+            "douyin": "Douyin", "xhs": "Xiaohongshu", "rednote": "Overseas Xiaohongshu", "kuaishou": "Kuaishou",
+            "wechat": "WeChat/Channels", "tiktok": "TikTok", "bilibili": "Bilibili",
             "instagram": "Instagram", "twitter": "Twitter", "facebook": "Facebook", "youtube": "YouTube",
-            "generic": "其他站点",
+            "generic": "Other sites",
         }
         names = "、".join(dict.fromkeys(
             detected_names.get(item.platform, item.platform)
@@ -208,8 +208,8 @@ def _clean_platform_target_input(value: str, platform: str) -> str:
         ))
         raise HTTPException(
             400,
-            f"分享文案中识别到{names}链接，但当前页面是{platform_name}；"
-            f"请粘贴{platform_name}链接或完整分享文案",
+            f"Detected in share text {names} link, but the current page is {platform_name}；please "
+            f"paste {platform_name} Link or full share text",
         )
     return target_input
 

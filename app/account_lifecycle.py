@@ -17,15 +17,15 @@ class AccountUnavailableError(RuntimeError):
 
 def active_account_task(session, account_id: int) -> str:
     for model, statuses, label in (
-        (PublishTask, ("publishing",), "发布"),
-        (CommentTask, ("doing",), "评论"),
-        (AccountActionTask, ("doing",), "账号操作"),
-        (KeywordCollectionJob, ("running",), "采集"),
+        (PublishTask, ("publishing",), "Publish"),
+        (CommentTask, ("doing",), "Comments"),
+        (AccountActionTask, ("doing",), "Account operations"),
+        (KeywordCollectionJob, ("running",), "Collect"),
     ):
         row = session.exec(select(model).where(
             model.account_id == account_id, model.status.in_(statuses))).first()
         if row is not None:
-            return f"{label}任务 #{row.id} 正在执行，请等待完成或先停止任务"
+            return f"{label} Task #{row.id} Task is running; please wait for it to finish or stop it first"
     return ""
 
 
@@ -36,7 +36,7 @@ def retire_account_tasks(session, account_id: int) -> dict[str, int]:
     account IDs are permanently reserved and will never identify a new user.
     """
     counts = {"canceled_tasks": 0, "disabled_rules": 0, "disabled_monitors": 0}
-    reason = "绑定账号已删除；历史保留，任务已停止"
+    reason = "The bound account has been deleted; history retained, task stopped"
     for model in (PublishTask, CommentTask, AccountActionTask):
         for row in session.exec(select(model).where(
                 model.account_id == account_id,

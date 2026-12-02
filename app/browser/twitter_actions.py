@@ -124,7 +124,7 @@ async def post_twitter_comment(
     """在推文（或指定子评论推文）下发表回复，返回 `(ok, reply_tweet_id_or_ok, error)`。"""
     body = trim_to_twitter_limit(str(content or "").strip(), limit=280)
     if not body:
-        return False, "", "评论内容不能为空"
+        return False, "", "Comment content cannot be empty"
 
     # 在 X 中每条评论本身也是一条 status 推文；指定 reply_to_comment_id 时直接打开该评论推文即可精准楼中楼回复
     effective_tid = str(reply_to_comment_id or "").strip()
@@ -134,7 +134,7 @@ async def post_twitter_comment(
         ref = resolve_twitter_tweet_ref(target_url or aweme_id)
         tid = ref.tweet_id if ref else str(aweme_id or "").strip()
         if not tid:
-            return False, "", "缺少目标推文 ID 或链接"
+            return False, "", "Missing target tweet ID or link"
         url = target_url or (ref.url if ref else tweet_url(tid))
 
     submitted = False
@@ -182,7 +182,7 @@ async def post_twitter_comment(
                     await human_wait(page, 900)
                 box = await _wait_visible(page, COMPOSE_TEXTBOX_SELECTORS, timeout_ms=8000)
             if box is None:
-                return False, "", "未找到推文回复输入框（该推文可能限制了可回复受众）"
+                return False, "", "Tweet reply input box not found (the tweet may restrict who can reply)"
 
             from ..platforms.twitter.formatter import twitter_weighted_length
             from ..platforms.twitter.publish import (
@@ -209,7 +209,7 @@ async def post_twitter_comment(
                 page, COMPOSE_SUBMIT_BUTTON_SELECTORS, timeout_ms=8000
             )
             if send_btn is None:
-                return False, "", "X 回复按钮不可用（可能受限于作者回复权限设置）"
+                return False, "", "X reply button is unavailable (may be restricted by the author’s reply permission settings)"
 
             async def _mark():
                 nonlocal submitted
@@ -246,7 +246,7 @@ async def post_twitter_comment(
                     return True, (ref_new.tweet_id if ref_new else "ok"), ""
                 await human_wait(page, 800)
 
-            return False, "", "write_uncertain:已点击回复提交，但未收到 X CreateTweet 确认响应，请人工核对"
+            return False, "", "write_uncertain:Clicked to submit the reply but received no X CreateTweet confirmation response; please verify manually"
         finally:
             try:
                 page.remove_listener("response", on_response)
@@ -273,7 +273,7 @@ async def do_twitter_like(
     """点赞或取消点赞单条推文（具备当前点赞态幂等预检与响应确认）。"""
     ref = resolve_twitter_tweet_ref(tweet_or_url)
     if ref is None:
-        return False, "无效的 X 推文链接或推文 ID"
+        return False, "Invalid X tweet link or tweet ID"
 
     submitted = False
     confirmed = False
@@ -319,7 +319,7 @@ async def do_twitter_like(
                 btn = await _wait_visible(page, LIKE_BUTTON_SELECTORS, timeout_ms=5000)
 
             if btn is None:
-                return False, "未在推文详情页定位到点赞按钮"
+                return False, "Like button not found on tweet detail page"
 
             await notify_submit(on_submit)
             submitted = True
@@ -336,7 +336,7 @@ async def do_twitter_like(
                     return True, ""
                 await human_wait(page, 500)
 
-            return False, "write_uncertain:点赞请求已触发但未确认状态变更"
+            return False, "write_uncertain:Like request triggered but status change unconfirmed"
         finally:
             try:
                 page.remove_listener("response", on_response)
@@ -364,7 +364,7 @@ async def do_twitter_retweet(
     """执行转推 (Repost)、取消转推或带评论引用推文 (Quote)，返回 `(ok, result_id_or_ok, error)`。"""
     ref = resolve_twitter_tweet_ref(tweet_or_url)
     if ref is None:
-        return False, "", "无效的 X 推文链接或推文 ID"
+        return False, "", "Invalid X tweet link or tweet ID"
     q_body = trim_to_twitter_limit(str(quote_text or "").strip(), limit=280)
     submitted = False
     confirmed_id = ""
@@ -413,7 +413,7 @@ async def do_twitter_retweet(
                     page, UNRETWEET_BUTTON_SELECTORS, timeout_ms=5000
                 )
                 if btn is None:
-                    return False, "", "未找到取消转推按钮"
+                    return False, "", "Un-retweet button not found"
                 await DEFAULT_HUMAN_ENGINE.click_locator(btn, page=page, timeout=3000)
                 await human_wait(page, 600)
                 confirm = page.locator('[data-testid="unretweetConfirm"]').first
@@ -429,7 +429,7 @@ async def do_twitter_retweet(
                     timeout_ms=6000,
                 )
                 if rt_btn is None:
-                    return False, "", "未找到转推/引用按钮"
+                    return False, "", "Retweet/quote button not found"
                 await DEFAULT_HUMAN_ENGINE.click_locator(
                     rt_btn, page=page, timeout=3000
                 )
@@ -438,7 +438,7 @@ async def do_twitter_retweet(
                     page, QUOTE_MENUITEM_SELECTORS, timeout_ms=5000
                 )
                 if quote_item is None:
-                    return False, "", "未找到 Quote(引用) 菜单项"
+                    return False, "", "\"Quote\" menu item not found"
                 await DEFAULT_HUMAN_ENGINE.click_locator(
                     quote_item, page=page, timeout=3000
                 )
@@ -447,7 +447,7 @@ async def do_twitter_retweet(
                     page, COMPOSE_TEXTBOX_SELECTORS, timeout_ms=8000
                 )
                 if box is None:
-                    return False, "", "未找到引用推文输入框"
+                    return False, "", "Quote tweet input box not found"
                 from ..platforms.twitter.formatter import twitter_weighted_length
                 from ..platforms.twitter.publish import (
                     _TRAILING_ENTITY_RE,
@@ -472,7 +472,7 @@ async def do_twitter_retweet(
                     page, COMPOSE_SUBMIT_BUTTON_SELECTORS, timeout_ms=8000
                 )
                 if send_btn is None:
-                    return False, "", "引用推文发送按钮不可用"
+                    return False, "", "The quote tweet send button is unavailable"
 
                 async def _mark_q():
                     nonlocal submitted
@@ -493,7 +493,7 @@ async def do_twitter_retweet(
                     page, RETWEET_BUTTON_SELECTORS, timeout_ms=6000
                 )
                 if rt_btn is None:
-                    return False, "", "未找到转推按钮"
+                    return False, "", "Retweet button not found"
                 await DEFAULT_HUMAN_ENGINE.click_locator(
                     rt_btn, page=page, timeout=3000
                 )
@@ -502,7 +502,7 @@ async def do_twitter_retweet(
                     page, RETWEET_CONFIRM_SELECTORS, timeout_ms=5000
                 )
                 if confirm is None:
-                    return False, "", "未找到确认转推菜单项"
+                    return False, "", "Confirm retweet menu item not found"
                 await notify_submit(on_submit)
                 submitted = True
                 await DEFAULT_HUMAN_ENGINE.click_locator(
@@ -524,7 +524,7 @@ async def do_twitter_retweet(
                         return True, "ok", ""
                 await human_wait(page, 600)
 
-            return False, "", "write_uncertain:转推/引用已提交但未收到明确确认，请人工核对"
+            return False, "", "write_uncertain: Retweet/quote submitted but no explicit confirmation received, please verify manually"
         finally:
             try:
                 page.remove_listener("response", on_response)
@@ -551,7 +551,7 @@ async def do_twitter_follow(
     """在目标用户主页执行关注或取关（具备已关注状态预检与二次确认框处理）。"""
     target = resolve_twitter_user_target(target_user) or str(target_user or "").strip().lstrip("@")
     if not target:
-        return False, "缺少目标 X 用户名或数字 ID"
+        return False, "Missing target X username or numeric ID"
 
     submitted = False
     confirmed = False
@@ -592,14 +592,14 @@ async def do_twitter_follow(
                     return True, ""
                 btn = await _wait_visible(page, UNFOLLOW_BUTTON_SELECTORS, timeout_ms=5000)
                 if btn is None:
-                    return False, "未在主页定位到「正在关注」按钮"
+                    return False, "\"Following\" button not found on profile"
                 await DEFAULT_HUMAN_ENGINE.click_locator(btn, page=page, timeout=3000)
                 await human_wait(page, 600)
                 confirm_btn = await _wait_visible(
                     page, CONFIRM_SHEET_BUTTON_SELECTORS, timeout_ms=5000
                 )
                 if confirm_btn is None:
-                    return False, "未弹出取关二次确认框"
+                    return False, "Unfollow confirmation dialog did not appear"
                 await notify_submit(on_submit)
                 submitted = True
                 await DEFAULT_HUMAN_ENGINE.click_locator(
@@ -610,7 +610,7 @@ async def do_twitter_follow(
                     return True, ""
                 btn = await _wait_visible(page, FOLLOW_BUTTON_SELECTORS, timeout_ms=5000)
                 if btn is None:
-                    return False, "未在主页定位到 Follow(关注) 按钮（目标账号可能不存在或已屏蔽）"
+                    return False, "Follow button not found on profile (account may not exist or has blocked you)"
                 await notify_submit(on_submit)
                 submitted = True
                 await DEFAULT_HUMAN_ENGINE.click_locator(btn, page=page, timeout=3500)
@@ -626,7 +626,7 @@ async def do_twitter_follow(
                     return True, ""
                 await human_wait(page, 500)
 
-            return False, "write_uncertain:关注/取关点击已执行，但未观测到按钮状态翻转，请人工核对"
+            return False, "write_uncertain:Follow/unfollow click was executed, but no button state change observed; please verify manually"
         finally:
             try:
                 page.remove_listener("response", on_response)
@@ -654,7 +654,7 @@ async def send_twitter_dm(
     """向已有会话 `conv_id` 或指定 `@username` 发送 X 私信。"""
     msg_text = str(text or "").strip()
     if not msg_text:
-        return False, "私信内容不能为空"
+        return False, "DM content cannot be empty"
 
     cid = str(conv_id or "").strip()
     raw_target = str(target_user_or_conv or "").strip()
@@ -695,7 +695,7 @@ async def send_twitter_dm(
             else:
                 user_target = resolve_twitter_user_target(raw_target) or raw_target.lstrip("@")
                 if not user_target:
-                    return False, "缺少私信接收方 @username、UID 或会话 ID"
+                    return False, "Missing DM recipient @username, UID, or conversation ID"
                 await page.goto(
                     profile_url(user_target), wait_until="domcontentloaded", timeout=38000
                 )
@@ -705,7 +705,7 @@ async def send_twitter_dm(
                     return False, risk_err
                 dm_btn = await _wait_visible(page, DM_PROFILE_BUTTON_SELECTORS, timeout_ms=7000)
                 if dm_btn is None:
-                    return False, "该 X 用户未开放陌生人私信入口（主页无发私信按钮）"
+                    return False, "This X user has not enabled DMs from strangers (no message button on their profile)"
                 await DEFAULT_HUMAN_ENGINE.click_locator(dm_btn, page=page, timeout=3500)
                 await human_wait(page, 2000)
 
@@ -720,14 +720,14 @@ async def send_twitter_dm(
                     if await loc.count() and await loc.is_visible():
                         return (
                             False,
-                            "X 加密私信要求先解锁安全 PIN 码，请在账号页点击「打开浏览器」输入一次 PIN",
+                            "X encrypted DMs require unlocking the security PIN first; click \"Open Browser\" on the account page to enter the PIN once",
                         )
                 except Exception:
                     continue
 
             composer = await _wait_visible(page, DM_COMPOSER_INPUT_SELECTORS, timeout_ms=10000)
             if composer is None:
-                return False, "未找到 X 私信消息输入框"
+                return False, "X DM input box not found"
 
             await DEFAULT_HUMAN_ENGINE.type_text(
                 composer, msg_text, page=page, clear=False, timeout=4000
@@ -768,7 +768,7 @@ async def send_twitter_dm(
                     pass
                 await human_wait(page, 700)
 
-            return False, "write_uncertain:私信已点击发送但未确认回执，请到 X 私信列表核对以免重发"
+            return False, "write_uncertain:DM send clicked but receipt unconfirmed; please check the X DM list to avoid resending"
         finally:
             try:
                 page.remove_listener("response", on_response)

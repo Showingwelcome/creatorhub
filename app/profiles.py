@@ -28,12 +28,12 @@ OVERSEAS_PLATFORMS = {"tiktok", "rednote", "instagram", "twitter", "facebook", "
 
 def is_mainland_geo(country: str, region: str = "", city: str = "") -> bool:
     """Return True only when geo metadata resolves to mainland China."""
-    if str(country or "").strip() not in ("中国", "China", "CN"):
+    if str(country or "").strip() not in ("China", "China", "CN"):
         return False
     blob = (region or "") + (city or "")
     return not any(
         mark in blob
-        for mark in ("香港", "澳门", "澳門", "台湾", "台灣", "Hong Kong", "Macau", "Taiwan")
+        for mark in ("Hong Kong", "Macau", "Macau", "Taiwan", "Taiwan", "Hong Kong", "Macau", "Taiwan")
     )
 
 
@@ -135,7 +135,7 @@ def inspect_account_proxy_risk(
     if not norm:
         if pf in OVERSEAS_PLATFORMS:
             warnings.append(
-                "本机直连提醒：当前未绑定代理，海外平台直连可能受网络环境限制或暴露真实 IP，建议配置境外住宅代理"
+                "Local direct connection notice: no proxy is currently bound. Direct connections to overseas platforms may be limited by network conditions or expose your real IP. It is recommended to configure an overseas residential proxy"
             )
         elif len(same_pf_others) >= 1:
             same_pf_direct = [a for a in same_pf_others if not str(a.proxy or "").strip()]
@@ -146,7 +146,7 @@ def inspect_account_proxy_risk(
                 )
             else:
                 warnings.append(
-                    "本机直连提醒：同平台已有其他账号，当前账号走本机真实 IP，建议按需绑定独立代理以降低关联风险"
+                    "Local direct connection notice: other accounts already exist on this platform, and the current account uses the local real IP. Consider binding a dedicated proxy as needed to reduce the risk of account linkage"
                 )
         return warnings
 
@@ -184,9 +184,9 @@ def inspect_account_proxy_risk(
     if pool_row is not None and (pool_row.exit_ip or pool_row.country):
         mainland = is_mainland_geo(pool_row.country, pool_row.region, pool_row.city)
         if pf in DOMESTIC_PLATFORMS and not mainland:
-            warnings.append("代理地区提醒：国内平台账号绑定了非中国大陆节点，可能触发异地验证或限流")
+            warnings.append("Proxy region reminder: domestic platform accounts are bound to a non-mainland-China node, which may trigger remote-location verification or rate limiting")
         elif pf in OVERSEAS_PLATFORMS and mainland:
-            warnings.append("代理地区提醒：海外平台账号绑定了中国大陆节点，可能导致无法连接或风控异常")
+            warnings.append("Proxy region reminder: overseas platform accounts are bound to a mainland-China node, which may cause connection failures or risk-control anomalies")
 
     return warnings
 
@@ -308,7 +308,7 @@ def explain_empty_auto_proxy(session, cfg, *, platform: str = "") -> str:
                 "代理池暂无境外（或未测地区）节点；池内现有节点均为中国大陆出口，"
                 "无法直达海外平台，请先添加境外代理节点"
             )
-    return "代理池暂无已启用且连通正常的代理节点，请先在「代理池」添加或启用节点"
+    return "The proxy pool has no enabled, reachable proxy nodes. Please add or enable nodes in \"Proxy Pool\" first"
 
 
 def assign_proxy_from_pool(session, cfg, *, platform: str = "") -> str:

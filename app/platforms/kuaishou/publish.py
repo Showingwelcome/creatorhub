@@ -66,10 +66,10 @@ _UPLOAD_ERR_SEL = (
     '#main-container .error',
     '#preview-tours div[class*="phone-item"]',
 )
-_UPLOAD_ERR_KW = ("上传失败", "转码失败", "超过限制", "格式不支持")
-_SUCCESS_KW = ("发布成功", "作品发布成功", "投稿成功", "提交成功", "审核中")
-_DRAFT_SUCCESS_KW = ("草稿保存成功", "已存入草稿箱", "已保存至草稿箱", "暂存成功", "保存草稿成功", "保存成功")
-_VERIFY_KW = ("安全验证", "扫码验证", "短信验证", "验证码", "拖动滑块", "身份验证")
+_UPLOAD_ERR_KW = ("Upload failed", "Transcode failed", "Exceeds limit", "Unsupported format")
+_SUCCESS_KW = ("Published Successfully", "Work published successfully", "Post submitted successfully", "Submitted successfully", "Under review")
+_DRAFT_SUCCESS_KW = ("Draft saved successfully", "Saved to drafts", "Saved to drafts", "Draft saved successfully", "Draft saved successfully", "Saved successfully")
+_VERIFY_KW = ("Security verification", "QR code verification", "SMS verification", "Verification code", "Drag the slider", "Authentication")
 _COVER_TRIGGER_SEL = (
     'button:has-text("封面设置")',
     'button:has-text("更换封面")',
@@ -116,7 +116,7 @@ _pub_log = logging.getLogger("creatorhub.publish.kuaishou")
 
 
 def _log(message: str) -> None:
-    if any(k in message for k in ("失败", "超时", "异常", "验证", "拦截")):
+    if any(k in message for k in ("Failed", "Timeout", "Exception", "Verify", "Intercepted")):
         _pub_log.warning("%s", message)
     else:
         _pub_log.info("%s", message)
@@ -188,7 +188,7 @@ async def _visible_text(page, keywords) -> str:
 
 async def _upload_files(page, media_type: str, files: List[str]) -> bool:
     """优先通过上传按钮的 file chooser 选择文件；CSS input 只作兜底。"""
-    label = "上传图片" if media_type == "images" else "上传视频"
+    label = "Upload image" if media_type == "images" else "Upload video"
     want = files if media_type == "images" else files[:1]
     try:
         async with page.expect_file_chooser(timeout=8000) as chooser_info:
@@ -234,7 +234,7 @@ async def _upload_error_message(page) -> str:
             loc = page.locator(sel).first
             if await loc.count() and await loc.is_visible():
                 txt = (await loc.inner_text() or "").strip()
-                if txt and ("#main-container .error" in sel or "上传失败" in txt):
+                if txt and ("#main-container .error" in sel or "Upload failed" in txt):
                     return txt
         except Exception:
             continue
@@ -266,7 +266,7 @@ async def _wait_upload_complete(page, timeout_ms: int, on_stage=None) -> str:
             last_prog = busy_prog
             await _notify_stage(on_stage, f"正在上传媒体（{busy_prog}）…")
         await human_wait(page, 1200)
-    return "快手媒体上传超时，请检查视频格式/大小后重试"
+    return "Kuaishou media upload timed out, please check video format/size and retry"
 
 
 async def _wait_editor(page, timeout_ms: int) -> bool:
@@ -286,9 +286,9 @@ async def _wait_editor(page, timeout_ms: int) -> bool:
 async def _primary_publish_button(page, *, save_as_draft: bool = False):
     """优先查找表单底部提交容器中的可用「发布」或「存草稿」控件。"""
     want_labels = (
-        {"存草稿", "保存草稿", "暂存草稿", "暂存离开"}
+        {"Save draft", "Save draft", "Save draft", "Save draft and leave"}
         if save_as_draft
-        else {"发布"}
+        else {"Publish"}
     )
     selectors = (
         (
@@ -339,7 +339,7 @@ async def _apply_kuaishou_cover(page, cover_path: str, on_stage=None) -> str:
     resolved = str(Path(cover_path).resolve())
     if not Path(resolved).is_file():
         return f"自定义封面文件不存在: {cover_path}"
-    await _notify_stage(on_stage, "正在上传快手自定义视频封面…")
+    await _notify_stage(on_stage, "Uploading Kuaishou custom video cover…")
     fc_state = {"handled": 0}
 
     def _on_fc(fc):
@@ -350,7 +350,7 @@ async def _apply_kuaishou_cover(page, cover_path: str, on_stage=None) -> str:
     try:
         opened = await _click_first_visible(page, _COVER_TRIGGER_SEL, timeout=3500)
         if not opened:
-            return "未找到快手「封面设置 / 编辑封面」入口，已停止提交以防使用默认封面"
+            return "Kuaishou ’Cover settings / Edit cover’ entry not found; submission stopped to avoid using the default cover"
         await human_wait(page, 1200)
 
         uploaded = fc_state["handled"] > 0
@@ -377,7 +377,7 @@ async def _apply_kuaishou_cover(page, cover_path: str, on_stage=None) -> str:
                     continue
 
         if not uploaded:
-            return "已打开快手封面弹窗，但未找到封面图片上传控件"
+            return "Kuaishou cover dialog opened, but no cover image upload control found"
 
         await human_wait(page, 1400)
         confirmed = False
@@ -392,8 +392,8 @@ async def _apply_kuaishou_cover(page, cover_path: str, on_stage=None) -> str:
             else:
                 await human_wait(page, 500)
         if not confirmed:
-            return "已选择快手自定义封面图，但未找到弹窗「确认/完成」按钮"
-        _log("已完成快手自定义视频封面设置")
+            return "Kuaishou custom cover selected, but the \"Confirm/Done\" button in the dialog was not found"
+        _log("Completed Kuaishou custom video cover setup")
         return ""
     except Exception as exc:
         return f"设置快手自定义封面异常: {exc!r}"
@@ -413,10 +413,10 @@ def _is_kuaishou_draft_path(path: str) -> bool:
 
 async def _choose_visibility(page, visibility: str) -> bool:
     label = {
-        "public": "所有人可见",
-        "friends": "好友可见",
-        "private": "仅自己可见",
-    }.get(visibility, "所有人可见")
+        "public": "Visible to everyone",
+        "friends": "Visible to friends",
+        "private": "Visible to me only",
+    }.get(visibility, "Visible to everyone")
     if visibility == "public":
         return True  # 当前默认即所有人可见，少一次点击更稳。
     try:
@@ -456,7 +456,7 @@ async def publish_kuaishou(mgr: BrowserManager, identity: Identity,
     files = [str(Path(path).resolve()) for path in media_paths
              if path and Path(path).exists()]
     if not files:
-        return False, "", "没有可用的本地媒体文件(路径不存在)"
+        return False, "", "No local media files available (path does not exist)"
     tags = [tag.strip().lstrip("#") for tag in (topics or "").split(",")
             if tag.strip()]
     body = ((title + "\n" if title else "") + (desc or "")
@@ -504,7 +504,7 @@ async def publish_kuaishou(mgr: BrowserManager, identity: Identity,
     page.on("response", on_response)
     try:
         _log(f"打开统一发布页 media_type={media_type}, files={len(files)}")
-        await _notify_stage(on_stage, "正在打开快手发布页并上传媒体…")
+        await _notify_stage(on_stage, "Opening Kuaishou publish page and uploading media…")
         await page.goto(PUBLISH_URL, wait_until="domcontentloaded", timeout=40000)
         await human_wait(page, 3500)
         body_text = ""
@@ -513,33 +513,33 @@ async def publish_kuaishou(mgr: BrowserManager, identity: Identity,
         except Exception:
             pass
         if ("passport" in page.url or "/login" in page.url
-                or "立即登录" in body_text):
+                or "Log in now" in body_text):
             await _dump(page, "loggedout")
-            return False, "", "logged_out:快手创作平台未登录"
+            return False, "", "logged_out:Kuaishou creator platform not logged in"
 
         await _dismiss_guides(page)
         if media_type == "images":
             if not await _click_first_visible(page, _IMAGE_TAB, timeout=3500):
                 await _dump(page, "no-image-tab")
-                return False, "", "未找到“上传图文”标签(发布页可能改版)"
+                return False, "", "\"Upload image & text\" tab not found (publish page may have changed)"
             await human_wait(page, 700)
 
         if not await _upload_files(page, media_type, files):
             await _dump(page, "upload-failed")
-            return False, "", "上传文件失败:未找到可用的快手上传入口"
+            return False, "", "File upload failed: no available Kuaishou upload entry found"
 
         editor_timeout = 120000 if media_type == "video" else 45000
-        await _notify_stage(on_stage, "正在等待编辑页加载…")
+        await _notify_stage(on_stage, "Waiting for edit page to load…")
         if not await _wait_editor(page, editor_timeout):
             await _dump(page, "no-editor")
             return False, "", ("文件已选择，但上传后未进入编辑页。请查看弹出的快手窗口，"
                                   "确认文件格式、尺寸或转码状态")
 
         await _dismiss_guides(page)
-        await _notify_stage(on_stage, "正在填写快手描述与可见权限…")
+        await _notify_stage(on_stage, "Filling in the Kuaishou description and visibility…")
         if body and not await _fill_first(page, _DESC_SEL, body):
             await _dump(page, "no-editor-fill")
-            return False, "", "已上传媒体，但未找到作品描述输入框"
+            return False, "", "Media uploaded, but the post description input field was not found"
         if not await _choose_visibility(page, visibility):
             await _dump(page, "visibility-failed")
             return False, "", f"未能设置快手查看权限({visibility})，已停止提交以保留你的权限设置"
@@ -560,7 +560,7 @@ async def publish_kuaishou(mgr: BrowserManager, identity: Identity,
             await human_wait(page, 600)
 
         await _dismiss_guides(page)
-        action_label = "存草稿" if save_as_draft else "发布"
+        action_label = "Save draft" if save_as_draft else "Publish"
         await _notify_stage(on_stage, f"正在准备点击「{action_label}」…")
         button = None
         for _index in range(90):
@@ -588,8 +588,8 @@ async def publish_kuaishou(mgr: BrowserManager, identity: Identity,
                     ok = True
                     break
                 error = (f"write_uncertain:快手返回{action_label}拒绝("
-                         + (publish_response["message"] or "未知原因")
-                         + ")，结果需到快手创作平台核对，系统不会自动重发")
+                         + (publish_response["message"] or "Unknown reason")
+                         + ", check the result on Kuaishou Creator Platform; the system will not automatically repost")
                 break
             if any(part in url_lower for part in (
                     "/article/manage", "/content/manage", "/article/list", "/article/draft")):

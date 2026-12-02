@@ -46,7 +46,7 @@ class MediaDownloadMixin:
         try:
             await notify_all(channels, title, "\n".join(lines))
         except Exception as e:
-            log.warning("评论通知失败: %s", e)
+            log.warning("Comment notification failed: %s", e)
 
     async def _notify_danmaku(self, target_name: str, work_desc: str,
                               danmakus: list):
@@ -61,14 +61,14 @@ class MediaDownloadMixin:
         for item in danmakus[:6]:
             point = int(item.get("video_time_ms") or 0) // 1000
             stamp = f"{point // 60}:{point % 60:02d}"
-            lines.append(f"· [{stamp}] {item.get('user_nickname') or '用户'}: "
+            lines.append(f"· [{stamp}] {item.get('user_nickname') or 'User'}: "
                          f"{(item.get('text') or '')[:40]}")
         if len(danmakus) > 6:
             lines.append(f"… 等共 {len(danmakus)} 条")
         try:
             await notify_all(channels, title, "\n".join(lines))
         except Exception as e:
-            log.warning("弹幕通知失败: %s", e)
+            log.warning("Danmaku notification failed: %s", e)
 
     async def _notify_new(self, target_name: str, awemes: list):
         """有新作品时推送到所有启用的通知渠道。"""
@@ -81,14 +81,14 @@ class MediaDownloadMixin:
         title = f"主页作品监控 · {target_name} 新增 {len(awemes)} 个作品"
         lines = []
         for aw in awemes[:6]:
-            tag = "图集" if aw.media_type == "images" else "视频"
+            tag = "Gallery" if aw.media_type == "images" else "Video"
             lines.append(f"· [{tag}] {(aw.desc or aw.aweme_id)[:30]}")
         if len(awemes) > 6:
             lines.append(f"… 等共 {len(awemes)} 个")
         try:
             await notify_all(channels, title, "\n".join(lines))
         except Exception as e:
-            log.warning("通知发送失败: %s", e)
+            log.warning("Notification failed to send: %s", e)
 
     @staticmethod
     def _publish_download_progress(record_id: int, aweme, data: dict) -> None:
@@ -98,12 +98,12 @@ class MediaDownloadMixin:
         progress_hub.upsert(
             f"download:content:{record_id}",
             category="monitor_download",
-            title=str(getattr(aweme, "desc", "") or getattr(aweme, "aweme_id", "") or f"作品 #{record_id}")[:120],
+            title=str(getattr(aweme, "desc", "") or getattr(aweme, "aweme_id", "") or f"Post #{record_id}")[:120],
             platform=str(getattr(aweme, "platform", "") or ""),
             source_tab="monitors",
             status="running",
             phase=str(data.get("phase") or "downloading"),
-            phase_label=str(data.get("phase_label") or "正在下载媒体"),
+            phase_label=str(data.get("phase_label") or "Downloading media"),
             determinate=tot > 0,
             percent=pct,
             current=dl,
@@ -134,7 +134,7 @@ class MediaDownloadMixin:
                 source_tab="monitors",
                 status="running",
                 phase="downloading",
-                phase_label="开始下载媒体",
+                phase_label="Starting media download",
                 determinate=False,
                 percent=None,
                 unit="bytes",
@@ -154,7 +154,7 @@ class MediaDownloadMixin:
                 source_tab="monitors",
                 status="completed" if ok else "failed",
                 phase="completed" if ok else "failed",
-                phase_label="下载完成" if ok else "下载失败",
+                phase_label="Download complete" if ok else "Download failed",
                 error="" if ok else str(err or ""),
                 determinate=True if ok else False,
                 percent=100.0 if ok else None,
@@ -193,7 +193,7 @@ class MediaDownloadMixin:
         with get_session() as s:
             rec = s.get(ContentRecord, record_id)
             if not rec:
-                return {"ok": False, "error": "记录不存在"}
+                return {"ok": False, "error": "Record not found"}
             t = s.get(MonitorTarget, rec.target_id)
             base_dir = (t.download_dir if t else "") or get_setting(
                 "download_dir", self.cfg.engine.media_dir)
@@ -343,9 +343,9 @@ class MediaDownloadMixin:
                     if rec:
                         rec.retry_count = (rec.retry_count or 0) + 1
                         rec.download_status = "failed"
-                        rec.error = tw_err or "重拉 Twitter 推文详情仍无可用媒体直链(可能为纯文本推文)"
+                        rec.error = tw_err or "Re-fetched Twitter tweet details but still no available media direct link (tweet may be text-only)"
                         s.add(rec); s.commit()
-                return {"ok": False, "error": tw_err or "重拉 Twitter 推文详情仍无可用媒体直链"}
+                return {"ok": False, "error": tw_err or "Re-fetched Twitter tweet details but still no available media direct link"}
 
         if platform == "instagram" and (not media_json or not aw.medias):
             async def _refetch_ig():
@@ -400,9 +400,9 @@ class MediaDownloadMixin:
                     if rec:
                         rec.retry_count = (rec.retry_count or 0) + 1
                         rec.download_status = "failed"
-                        rec.error = ig_err or "重拉 Instagram 作品详情仍无可用媒体直链"
+                        rec.error = ig_err or "No available media direct link after re-fetching Instagram post details"
                         s.add(rec); s.commit()
-                return {"ok": False, "error": ig_err or "重拉 Instagram 作品详情仍无可用媒体直链"}
+                return {"ok": False, "error": ig_err or "No available media direct link after re-fetching Instagram post details"}
 
         if platform == "bilibili" and (not media_json or not aw.medias):
             async def _refetch_bili():
@@ -451,9 +451,9 @@ class MediaDownloadMixin:
                     if rec:
                         rec.retry_count = (rec.retry_count or 0) + 1
                         rec.download_status = "failed"
-                        rec.error = berr or "重拉 B 站稿件详情仍无可用直链"
+                        rec.error = berr or "No available direct link after re-fetching Bilibili post details"
                         s.add(rec); s.commit()
-                return {"ok": False, "error": berr or "重拉 B 站稿件详情仍无可用直链"}
+                return {"ok": False, "error": berr or "No available direct link after re-fetching Bilibili post details"}
 
         # 小红书 / 海外小红书:无媒体快照时,重新拉详情补齐媒体直链
         if platform == "rednote" and (not media_json or not aw.medias):
@@ -465,7 +465,7 @@ class MediaDownloadMixin:
             )
             use_browser = rmode == "browser" or rcli is None
             if not account_id:
-                derr = "监控目标未绑定海外小红书账号,请先编辑监控并选择账号"
+                derr = "Monitor target is not bound to an overseas RedNote account; edit the monitor and select an account first"
             else:
                 async def _refetch_rn_detail():
                     try:
@@ -481,7 +481,7 @@ class MediaDownloadMixin:
                                 if rmode == "api":
                                     return {}, str(api_exc)
                         if identity is None:
-                            return {}, "缺少浏览器身份"
+                            return {}, "Missing browser identity"
                         return await fetch_rednote_note_detail(
                             self.browser, identity, note_id,
                             xsec_token=note_tok,
@@ -520,19 +520,19 @@ class MediaDownloadMixin:
                     rec = s.get(ContentRecord, record_id)
                     if rec:
                         rec.download_status = "failed"
-                        rec.error = derr or "重拉海外小红书详情仍无媒体(笔记可能已删/私密)"
+                        rec.error = derr or "Re-fetched overseas Xiaohongshu details but still no media (note may be deleted/private)"
                         s.add(rec); s.commit()
-                return {"ok": False, "error": derr or "重拉海外小红书详情仍无媒体"}
+                return {"ok": False, "error": derr or "Re-fetched overseas Xiaohongshu details but still no media"}
         elif platform == "xhs" and (not media_json or not aw.medias):
             browser_reads = bool(identity is not None and self._xhs_browser_reads_enabled())
             client = None if browser_reads else self._xhs_client(
                 identity, acc_state, acc_proxy)
             if not account_id:
-                derr = "监控目标未绑定小红书账号,请先编辑监控并选择账号"
+                derr = "Monitor target is not bound to a Xiaohongshu account; edit the monitor and select an account first"
             elif browser_reads or client:
                 derr = ""
             else:
-                derr = "账号登录态缺少 a1,请重新扫码登录"
+                derr = "Account login state is missing a1. Please scan the QR code to log in again"
             card = {}
             if browser_reads or client:
                 async def _refetch_note_detail():
@@ -583,17 +583,17 @@ class MediaDownloadMixin:
                     rec = s.get(ContentRecord, record_id)
                     if rec:
                         rec.download_status = "failed"
-                        rec.error = derr or "重拉详情仍无媒体(笔记可能已删/私密)"
+                        rec.error = derr or "Re-fetched details but still no media (note may be deleted/private)"
                         s.add(rec); s.commit()
-                return {"ok": False, "error": derr or "重拉详情仍无媒体"}
+                return {"ok": False, "error": derr or "Re-fetched details but still no media"}
         elif not media_json or not aw.medias:
             with get_session() as s:
                 rec = s.get(ContentRecord, record_id)
                 if rec:
                     rec.download_status = "failed"
-                    rec.error = "无媒体直链快照,请对该目标重新抓取"
+                    rec.error = "No direct media link snapshot; please re-scrape this target"
                     s.add(rec); s.commit()
-            return {"ok": False, "error": "无媒体直链快照"}
+            return {"ok": False, "error": "No direct media link snapshot"}
 
         download_ua = ""
         download_cookies = None
@@ -688,12 +688,12 @@ class MediaDownloadMixin:
             f"download:content:{record_id}",
             immediate=True,
             category="monitor_download",
-            title=str(getattr(aw, "desc", "") or getattr(aw, "aweme_id", "") or f"作品 #{record_id}")[:120],
+            title=str(getattr(aw, "desc", "") or getattr(aw, "aweme_id", "") or f"Post #{record_id}")[:120],
             platform=str(platform or ""),
             source_tab="monitors",
             status="completed" if ok else "failed",
             phase="completed" if ok else "failed",
-            phase_label="下载完成" if ok else "下载失败",
+            phase_label="Download complete" if ok else "Download failed",
             error="" if ok else str(err or ""),
             determinate=True if ok else False,
             percent=100.0 if ok else None,
@@ -734,12 +734,12 @@ class MediaDownloadMixin:
                     f"download:content:{rid}",
                     immediate=True,
                     category="monitor_download",
-                    title=str(rec.desc or rec.aweme_id or f"作品 #{rid}")[:120],
+                    title=str(rec.desc or rec.aweme_id or f"Post #{rid}")[:120],
                     platform=str(rec.platform or ""),
                     source_tab="monitors",
                     status="queued",
                     phase="queued",
-                    phase_label="已加入批量下载队列",
+                    phase_label="Added to batch download queue",
                     determinate=False,
                     percent=None,
                     unit="bytes",
@@ -762,7 +762,7 @@ class MediaDownloadMixin:
                         s.commit()
                 raise
             except Exception as exc:
-                log.warning("批量补下载异常(record=%s): %s", rid, exc)
+                log.warning("Batch re-download error (record=%s): %s", rid, exc)
                 with get_session() as s:
                     rec = s.get(ContentRecord, rid)
                     if rec and rec.download_status != "done":
@@ -774,11 +774,11 @@ class MediaDownloadMixin:
                     f"download:content:{rid}",
                     immediate=True,
                     category="monitor_download",
-                    title=f"作品 #{rid}",
+                    title=f"Post #{rid}",
                     source_tab="monitors",
                     status="failed",
                     phase="failed",
-                    phase_label="下载失败",
+                    phase_label="Download failed",
                     error=str(exc)[:300],
                     determinate=False,
                     percent=None,

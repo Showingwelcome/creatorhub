@@ -155,7 +155,7 @@ def recover_interrupted_transcripts() -> int:
         ).all()
         for row in rows:
             row.status = "failed"
-            row.error = "服务重启，上次文案提取任务已安全中断，可点击重新提取"
+            row.error = "Service restarted; the last copy extraction task was safely interrupted, click to re-extract"
             row.updated_at = now
             row.finished_at = now
             session.add(row)
@@ -166,7 +166,7 @@ def recover_interrupted_transcripts() -> int:
         ).all()
         for b in batches:
             b.status = "failed"
-            b.error = "服务重启，批量文案提取任务已安全中断"
+            b.error = "Service restarted; the batch copy extraction task was safely interrupted"
             b.finished_at = now
             session.add(b)
             recovered += 1
@@ -210,7 +210,7 @@ def _update_progress(
         f"transcript:{rec_id}",
         immediate=immediate,
         category="transcript",
-        title=(title or f"文案提取 #{rec_id}")[:120],
+        title=(title or f"Copy extraction #{rec_id}")[:120],
         platform=platform,
         source_tab="media-hub",
         status=status,
@@ -240,10 +240,10 @@ def cancel_transcript(transcript_id: int) -> dict[str, Any]:
     with get_session() as session:
         rec = session.get(ContentTranscript, transcript_id)
         if not rec:
-            raise ValueError("文案提取记录不存在")
+            raise ValueError("Copy extraction record not found")
         if rec.status in ACTIVE_TRANSCRIPT_STATUSES:
             rec.status = "canceled"
-            rec.error = "已手动取消"
+            rec.error = "Manually canceled"
             rec.updated_at = now
             rec.finished_at = now
             session.add(rec)
@@ -251,13 +251,13 @@ def cancel_transcript(transcript_id: int) -> dict[str, Any]:
             session.refresh(rec)
             _update_progress(
                 rec.id,
-                title=rec.title or f"文案提取 #{rec.id}",
+                title=rec.title or f"Copy extraction #{rec.id}",
                 platform=rec.platform,
                 source_kind=rec.source_kind,
                 source_id=rec.source_id,
                 status="canceled",
                 phase="canceled",
-                phase_label="已取消",
+                phase_label="Cancelled",
                 immediate=True,
             )
             _emit_transcript_sse(rec)
@@ -272,7 +272,7 @@ def cancel_batch_job(batch_id: int) -> dict[str, Any]:
     with get_session() as session:
         job = session.get(TranscriptBatchJob, batch_id)
         if not job:
-            raise ValueError("批量提取任务不存在")
+            raise ValueError("Batch extraction task does not exist")
         job.cancel_requested = True
         if job.status in {"queued", "running"}:
             job.status = "canceled"
@@ -284,7 +284,7 @@ def cancel_batch_job(batch_id: int) -> dict[str, Any]:
             f"transcript_batch:{batch_id}",
             status="canceled",
             phase="canceled",
-            phase_label="批量提取已取消",
+            phase_label="Batch extraction cancelled",
             cancelable=False,
             immediate=True,
         )
@@ -336,7 +336,7 @@ async def _execute_transcript_job(
         with get_session() as session:
             rec = session.get(ContentTranscript, transcript_id)
             if not rec:
-                raise MediaPrepError("文案记录已被删除")
+                raise MediaPrepError("Copy record has been deleted")
             source_kind = rec.source_kind
             source_id = rec.source_id
             rec.status = "analyzing" if reanalyze_only else "preparing"
@@ -357,7 +357,7 @@ async def _execute_transcript_job(
             source_id=source_id,
             status="running",
             phase="analyzing" if reanalyze_only else "preparing",
-            phase_label="正在准备复用已有转写文本…" if reanalyze_only else "正在解析媒体与探测原生字幕…",
+            phase_label="Preparing to reuse the existing transcript…" if reanalyze_only else "Parsing media and detecting native subtitles…",
             percent=65.0 if reanalyze_only else 10.0,
             immediate=True,
         )
@@ -436,7 +436,7 @@ async def _execute_transcript_job(
                             source_id=source_id,
                             status="running",
                             phase="transcribing",
-                            phase_label=f"正在压缩并识别图集画面文字（共 {min(9, len(ctx.local_files))} 张）…",
+                            phase_label=f"Compressing and recognizing on-screen text in gallery images (total {min(9, len(ctx.local_files))} images)…",
                             percent=35.0,
                         )
                         vision_route = resolve_runtime_vision(cfg)
@@ -461,13 +461,13 @@ async def _execute_transcript_job(
                                 except TranscriptAsrError as v_exc:
                                     if not ctx.title.strip():
                                         raise
-                                    log.warning("图集视觉提取降级为原描述文本: %s", v_exc)
+                                    log.warning("Gallery visual extraction fell back to original description text: %s", v_exc)
                                     extract_source = "metadata_only"
                         elif ctx.title.strip():
                             extract_source = "metadata_only"
                         else:
                             raise MediaPrepError(
-                                "图集画面文字识别需要配置视觉大模型：请前往「设置 → 文案提取」或「AI 助手」配置支持图片输入的模型渠道"
+                                "Gallery on-screen text recognition requires a vision LLM: go to \"Settings → Caption Extraction\" or \"AI Assistant\" to configure a model channel that supports image input"
                             )
 
                     elif ctx.media_type in {"video", "audio"} and ctx.local_files:
@@ -495,7 +495,7 @@ async def _execute_transcript_job(
                                 source_id=source_id,
                                 status="running",
                                 phase="preparing",
-                                phase_label="正在使用 FFmpeg 抽取 16kHz 音频与静音检测…",
+                                phase_label="Using FFmpeg to extract 16kHz audio and detect silence…",
                                 percent=22.0,
                             )
                             with tempfile.TemporaryDirectory(prefix="ch-asr-") as tmp_dir:
@@ -519,7 +519,7 @@ async def _execute_transcript_job(
                                             source_id=source_id,
                                             status="running",
                                             phase="transcribing",
-                                            phase_label=f"正在语音转写（分片 {done_c}/{total_c}）…",
+                                            phase_label=f"Transcribing audio (chunk {done_c}/{total_c}）…",
                                             percent=round(pct, 1),
                                         )
 
@@ -531,7 +531,7 @@ async def _execute_transcript_job(
                                         source_id=source_id,
                                         status="running",
                                         phase="transcribing",
-                                        phase_label=f"正在调用语音转写服务（共 {len(chunks)} 个音频片）…",
+                                        phase_label=f"Calling speech transcription service (total {len(chunks)} audio clips)…",
                                         percent=28.0,
                                     )
 
@@ -541,7 +541,7 @@ async def _execute_transcript_job(
                                                 cfg=cfg, channel_id_override=channel_id, model_override=model_override
                                             )
                                             if not mm_route:
-                                                raise TranscriptAsrError("多模态音频直出需先配置可用的 AI 模型渠道")
+                                                raise TranscriptAsrError("Multimodal audio direct output requires an available AI model channel to be configured first")
                                             asr_res = await transcribe_audio_multimodal(
                                                 chunks,
                                                 title=ctx.title,
@@ -570,7 +570,7 @@ async def _execute_transcript_job(
                                         language = str(asr_res.get("language") or "")
                                     except TranscriptAsrError as asr_exc:
                                         if ctx.media_type == "video" and resolve_runtime_vision(cfg) and not force_asr:
-                                            log.warning("ASR 转写未成功，自动切换画面关键帧视觉识别兜底: %s", asr_exc)
+                                            log.warning("ASR transcription failed; automatically falling back to keyframe visual recognition: %s", asr_exc)
                                         else:
                                             raise
                         else:
@@ -594,7 +594,7 @@ async def _execute_transcript_job(
                                     source_id=source_id,
                                     status="running",
                                     phase="transcribing",
-                                    phase_label="检测到无声或少口播视频，正在抽取关键帧提取画面花字…",
+                                    phase_label="Detected a video with no or little voiceover; extracting key frames to capture on-screen text…",
                                     percent=58.0,
                                 )
                                 frame_uris = await run_in_media_pool(
@@ -617,14 +617,14 @@ async def _execute_transcript_job(
                                         if not raw_transcript:
                                             extract_source = "ocr_vlm"
                                     except TranscriptAsrError as v_exc:
-                                        log.warning("关键帧视觉花字识别跳过: %s", v_exc)
+                                        log.warning("Keyframe stylized-text recognition skipped: %s", v_exc)
 
                         if not raw_transcript and not visual_ocr_text and not ctx.title.strip():
                             if asr_cfg["mode"] == "subtitle_only":
                                 raise MediaPrepError(
-                                    "该视频未包含原生软字幕且未提取到画面文字；请在「设置 → 文案提取」中开启语音转写 API"
+                                    "This video has no native soft subtitles and no on-screen text was extracted; enable the speech transcription API in 'Settings → Copy Extraction'"
                                 )
-                            raise MediaPrepError("未能从该媒体中识别到有效人声或画面文字")
+                            raise MediaPrepError("No valid voice or on-screen text detected in this media")
                         if not extract_source:
                             extract_source = "metadata_only"
 
@@ -634,7 +634,7 @@ async def _execute_transcript_job(
                             raw_transcript = ctx.title.strip()
                             extract_source = "metadata_only"
                         else:
-                            raise MediaPrepError("该作品媒体尚未下载到本地，请先下载视频/图集文件后再提取文案")
+                            raise MediaPrepError("This post's media has not been downloaded locally. Please download the video/gallery files before extracting the caption")
 
             if cancel_event.is_set():
                 cancel_transcript(transcript_id)
@@ -645,7 +645,7 @@ async def _execute_transcript_job(
             with get_session() as session:
                 rec = session.get(ContentTranscript, transcript_id)
                 if not rec:
-                    raise MediaPrepError("文案记录不存在")
+                    raise MediaPrepError("Copy record not found")
                 if not reanalyze_only:
                     rec.title = ctx.title or rec.title
                     rec.author_name = ctx.author_name or rec.author_name
@@ -693,7 +693,7 @@ async def _execute_transcript_job(
                     source_id=source_id,
                     status="running",
                     phase="analyzing",
-                    phase_label=f"正在执行 AI 解析（{preset_obj.name} · {llm_route['model']}）…",
+                    phase_label=f"Running AI parsing ({preset_obj.name} · {llm_route['model']}）…",
                     percent=76.0,
                 )
                 ai_res = await analyze_transcript(
@@ -716,12 +716,12 @@ async def _execute_transcript_job(
             else:
                 if reanalyze_only:
                     raise TranscriptAnalyzeError(
-                        "尚未配置可用的 AI 解析模型：请先在右下角「AI 助手」或「设置 → 文案提取」中配置模型渠道"
+                        "No usable AI parsing model configured: first set up a model channel in \"AI Assistant\" (bottom right) or \"Settings → Caption Extraction\""
                     )
                 polished_text = (raw_transcript or visual_ocr_text or ctx.title or "").strip()
                 structured = {
                     "preset_kind": preset_id or cfg.default_preset_id,
-                    "summary": "当前未配置或未启用 AI 解析渠道，已直接输出原始转写/画面提取文本。",
+                    "summary": "No AI parsing channel is configured or enabled; the raw transcription/visual extraction text is output directly.",
                     "keywords": [],
                     "hook": "",
                     "pain_points": [],
@@ -735,7 +735,7 @@ async def _execute_transcript_job(
             with get_session() as session:
                 rec = session.get(ContentTranscript, transcript_id)
                 if not rec:
-                    raise MediaPrepError("文案记录不存在")
+                    raise MediaPrepError("Copy record not found")
                 rec.llm_provider = llm_provider_name
                 rec.llm_model = llm_model_name
                 rec.analysis_preset = preset_id or cfg.default_preset_id
@@ -782,7 +782,7 @@ async def _execute_transcript_job(
                 source_id=source_id,
                 status="completed",
                 phase="completed",
-                phase_label="文案提取与 AI 解析完成",
+                phase_label="Copy extraction and AI analysis complete",
                 percent=100.0,
                 immediate=True,
             )
@@ -813,7 +813,7 @@ async def _execute_transcript_job(
                         source_id=source_id,
                         status="failed",
                         phase="failed",
-                        phase_label="提取失败",
+                        phase_label="Extraction failed",
                         error=safe_err,
                         immediate=True,
                     )
@@ -839,7 +839,7 @@ def enqueue_extract(
     """创建或复用指定源记录的文案提取任务并异步入队执行。"""
     kind = str(source_kind or "").strip().lower()
     if kind not in {"monitor", "collection", "share", "own", "local"}:
-        raise ValueError("不支持的内容来源类型")
+        raise ValueError("Unsupported content source type")
     cfg = get_transcript_settings()
     eff_preset = (preset_id or "").strip() or cfg.default_preset_id
 
@@ -906,13 +906,13 @@ def enqueue_extract(
     task_key = f"transcript:{rec_id}"
     _update_progress(
         rec_id,
-        title=(ctx.title or f"{ctx.platform} 作品 #{source_id}").splitlines()[0][:80],
+        title=(ctx.title or f"{ctx.platform} Post #{source_id}").splitlines()[0][:80],
         platform=ctx.platform,
         source_kind=kind,
         source_id=source_id,
         status="queued",
         phase="queued",
-        phase_label="已加入文案提取队列",
+        phase_label="Added to the caption extraction queue",
         percent=2.0,
         immediate=True,
     )
@@ -932,7 +932,7 @@ def enqueue_extract(
                 cancel_event=cancel_ev,
             )
         except Exception as exc:
-            log.debug("文案提取任务 #%s 结束异常: %s", rec_id, exc)
+            log.debug("Copy extraction task #%s ended abnormally: %s", rec_id, exc)
         finally:
             app_runtime._transcript_tasks.pop(task_key, None)
 
@@ -957,7 +957,7 @@ def enqueue_reanalyze(
     with get_session() as session:
         rec = session.get(ContentTranscript, transcript_id)
         if not rec:
-            raise ValueError("文案提取记录不存在")
+            raise ValueError("Copy extraction record not found")
         if rec.status in ACTIVE_TRANSCRIPT_STATUSES:
             return {"queued": True, "already_running": True, "transcript": serialize_transcript(rec)}
         has_raw = bool(
@@ -991,7 +991,7 @@ def enqueue_reanalyze(
         source_id=sid,
         status="queued",
         phase="queued",
-        phase_label="准备换模板重新 AI 解析…",
+        phase_label="Preparing to switch template and re-run AI parsing…",
         percent=50.0,
         immediate=True,
     )
@@ -1011,7 +1011,7 @@ def enqueue_reanalyze(
                 cancel_event=cancel_ev,
             )
         except Exception as exc:
-            log.debug("文案重分析 #%s 异常: %s", transcript_id, exc)
+            log.debug("Copy re-analysis #%s error: %s", transcript_id, exc)
         finally:
             app_runtime._transcript_tasks.pop(task_key, None)
 
@@ -1032,7 +1032,7 @@ def enqueue_local_upload_extract(
 ) -> dict[str, Any]:
     """针对用户直接上传的本地视频/音频/图集创建 source_kind='local' 记录并异步提取。"""
     if not saved_paths:
-        raise ValueError("请至少上传一个媒体文件")
+        raise ValueError("Please upload at least one media file")
     cfg = get_transcript_settings()
     eff_preset = (preset_id or "").strip() or cfg.default_preset_id
     eff_title = (title or "").strip() or saved_paths[0].stem
@@ -1044,7 +1044,7 @@ def enqueue_local_upload_extract(
             platform=(platform or "generic").strip().lower() or "generic",
             item_key=saved_paths[0].stem[:64],
             title=eff_title,
-            author_name="本地上传",
+            author_name="Local upload",
             local_media_path=str(saved_paths[0].resolve()),
             media_paths_json=json.dumps([str(p.resolve()) for p in saved_paths], ensure_ascii=False),
             media_type=media_type,
@@ -1093,9 +1093,9 @@ def enqueue_batch_extract(
             cleaned_refs.append({"source_kind": sk, "source_id": sid})
 
     if not cleaned_refs:
-        raise ValueError("请至少选择一条要提取文案的作品记录")
+        raise ValueError("Please select at least one post record to extract captions from")
     if len(cleaned_refs) > 200:
-        raise ValueError("单次批量提取最多支持 200 条记录")
+        raise ValueError("Batch extraction supports up to 200 records at a time")
 
     cfg = get_transcript_settings()
     eff_preset = (preset_id or "").strip() or cfg.default_preset_id
@@ -1131,7 +1131,7 @@ def enqueue_batch_extract(
         source_tab="media-hub",
         status="running",
         phase="running",
-        phase_label=f"排队准备批量提取（0/{len(cleaned_refs)}）",
+        phase_label=f"Queued for batch extraction (0/{len(cleaned_refs)}）",
         determinate=True,
         percent=0.0,
         current=0,
@@ -1168,7 +1168,7 @@ def enqueue_batch_extract(
                     batch_key,
                     status="running",
                     phase="running",
-                    phase_label=f"正在处理第 {idx + 1}/{total} 条（成功 {done_cnt} · 失败 {fail_cnt}）",
+                    phase_label=f"Processing item {idx + 1}/{total} items (success: {done_cnt} · Failed {fail_cnt}）",
                     current=done_cnt + fail_cnt + skip_cnt,
                     total=total,
                     unit="items",
@@ -1288,7 +1288,7 @@ def enqueue_batch_extract(
                 immediate=True,
                 status=hub_status,
                 phase=hub_status,
-                phase_label=f"批量提取结束：成功 {done_cnt} · 跳过已提取 {skip_cnt}" + (f" · 失败 {fail_cnt}" if fail_cnt else ""),
+                phase_label=f"Batch extraction finished: success {done_cnt} · Skip already extracted {skip_cnt}" + (f" · Failed {fail_cnt}" if fail_cnt else ""),
                 current=total,
                 total=total,
                 percent=100.0 if hub_status == "completed" else None,

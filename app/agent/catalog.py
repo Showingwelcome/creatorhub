@@ -21,24 +21,24 @@ class CatalogError(Exception):
 
 def status_error(status: int, *, has_key: bool) -> CatalogError:
     if status == 401:
-        detail = ("已携带 API Key，请检查密钥是否有效、是否属于该上游，以及鉴权协议是否正确"
-                  if has_key else "本次未携带 API Key，请填写该上游的密钥后重试")
-        return CatalogError(f"上游返回 401：鉴权未通过。{detail}；未自动重试。")
+        detail = ("API Key was sent; please check whether the key is valid, belongs to this upstream, and the auth scheme is correct"
+                  if has_key else "No API Key was provided this time. Please fill in the key for this upstream and try again")
+        return CatalogError(f"Upstream returned 401: authentication failed.{detail}；No automatic retry was performed.")
     if status == 403:
-        return CatalogError("上游返回 403：访问被拒绝，请检查密钥权限、模型目录权限或上游访问策略。")
+        return CatalogError("Upstream returned 403: access denied. Check key permissions, model catalog permissions, or upstream access policy.")
     if status in {404, 405}:
-        return CatalogError(f"上游返回 {status}：该基础地址未开放模型列表，请检查 /v1 等前缀；也可直接填写模型 ID。")
+        return CatalogError(f"Upstream returned {status}：The model list is not exposed at this base URL; check prefixes such as /v1, or enter the model ID directly.")
     if status == 429:
-        return CatalogError("上游返回 429：请求受限，请稍后重试；未自动重试。")
+        return CatalogError("Upstream returned 429: rate limited. Please try again later; no automatic retry.")
     if 300 <= status < 400:
-        return CatalogError("模型列表接口返回重定向，已停止转发密钥；请填写最终模型基础地址。")
-    return CatalogError(f"获取模型列表失败：上游返回 HTTP {status}，请检查基础地址、协议及服务状态。")
+        return CatalogError("The model list endpoint returned a redirect; key forwarding has stopped; please enter the final model base URL.")
+    return CatalogError(f"Failed to fetch model list: upstream returned HTTP {status}，please check the base URL, protocol, and service status.")
 
 
 def parse_models(payload, api_key: str = "") -> dict:
     rows = payload.get("data", payload.get("models")) if isinstance(payload, dict) else payload
     if not isinstance(rows, list):
-        raise CatalogError("上游模型列表格式不符合预期，需要 data 或 models 数组；仍可手动填写模型 ID。")
+        raise CatalogError("Upstream model list format is unexpected; a data or models array is required. You can still enter model IDs manually.")
     models, seen = [], set()
     skipped = 0
     for item in rows[:MAX_MODELS]:
@@ -64,9 +64,9 @@ def parse_models(payload, api_key: str = "") -> dict:
 
 async def discover_models(settings: ConnectionSettings) -> dict:
     if not settings.base_url:
-        raise CatalogError("请先填写模型基础地址。")
+        raise CatalogError("Please fill in the model base address first.")
     if settings.base_url.endswith("/models"):
-        raise CatalogError("请填写模型基础地址（例如 https://HOST/v1），不要带 /models。")
+        raise CatalogError("Please enter the model base URL (e.g., https://HOST/v1), without /models.")
     headers = {"Accept": "application/json"}
     if settings.api_key:
         if settings.provider == "anthropic":
@@ -100,14 +100,14 @@ async def discover_models(settings: ConnectionSettings) -> dict:
                         async for chunk in response.aiter_bytes():
                             data.extend(chunk)
                             if len(data) > MAX_BYTES:
-                                raise CatalogError("上游模型列表超过 2 MB 限制；仍可手动填写模型 ID。")
+                                raise CatalogError("Upstream model list exceeds the 2 MB limit. You can still enter model IDs manually.")
                     return {**parse_models(json.loads(data), settings.api_key), "path_prefix_added": endpoint_index > 0}
 
     try:
         return await asyncio.wait_for(fetch(), timeout=CATALOG_TIMEOUT)
     except (asyncio.TimeoutError, httpx.TimeoutException) as exc:
-        raise CatalogError("获取模型列表超时，请检查网络或上游服务；未自动重试。") from exc
+        raise CatalogError("Model list request timed out. Check your network or upstream service; no automatic retry was performed.") from exc
     except httpx.HTTPError as exc:
-        raise CatalogError("连接上游模型列表失败，请检查基础地址、网络和代理。") from exc
+        raise CatalogError("Failed to fetch the upstream model list. Please check the base URL, network, and proxy.") from exc
     except (ValueError, TypeError, KeyError, RecursionError) as exc:
-        raise CatalogError("上游模型列表格式异常，请检查基础地址和接口协议；仍可手动填写模型 ID。") from exc
+        raise CatalogError("Upstream model list format is abnormal; check the base URL and API protocol. You can still enter model IDs manually.") from exc

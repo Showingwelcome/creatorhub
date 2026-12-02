@@ -106,7 +106,7 @@ async def _xhs_profile(state: str, proxy: str = "", *,
             return {}, exc
         return {}, "logged_out" if exc.category == "auth" else exc.category
     except Exception as e:
-        logging.getLogger("creatorhub.profile").warning("小红书 self_info 拉取失败: %r", e)
+        logging.getLogger("creatorhub.profile").warning("Xiaohongshu self_info fetch failed: %r", e)
         return ({}, e) if detailed else ({}, "error")
     if not me or me.get("guest") is True or not me.get("user_id"):
         return {}, "logged_out"
@@ -129,7 +129,7 @@ async def _xhs_profile(state: str, proxy: str = "", *,
                 new_state,
                 expected_state=state,
                 scope="read",
-                keepalive_note="小红书主站 Cookie 已同步",
+                keepalive_note="Xiaohongshu main-site Cookie synced",
             )
     return merged, ""
 
@@ -154,7 +154,7 @@ async def _run_account_read(account_id: int, kind: OperationKind, key: str,
                             interactive_read: bool = False):
     """Run one account-bound API read through the engine's unified gates."""
     if app_runtime.engine is None:
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     guarded_empty = empty_result
     if unexpected_detail and isinstance(empty_result, dict):
         guarded_empty = dict(empty_result)
@@ -227,7 +227,7 @@ async def _enrich_account_profile(account_id: int, state: str, *,
         *,
         scope: str = "read",
         sync_cookie_str: bool = False,
-        note: str = "已同步浏览器最新登录态",
+        note: str = "Synced the browser’s latest login state",
     ) -> bool:
         if (
             not getattr(app_runtime.cfg.engine, "keepalive_cookie_sync_enabled", True)
@@ -268,7 +268,7 @@ async def _enrich_account_profile(account_id: int, state: str, *,
         exp_creator_state: str = "",
         scope: str = "read",
         sync_cookie_str: bool = False,
-        note: str = "已同步平台最新 Cookie",
+        note: str = "Synced the latest platform Cookie",
     ) -> bool:
         if (
             not getattr(app_runtime.cfg.engine, "keepalive_cookie_sync_enabled", True)
@@ -322,7 +322,7 @@ async def _enrich_account_profile(account_id: int, state: str, *,
                     acc.status = "active"
                     acc.last_active_at = now_utc
                     acc.last_keepalive_at = now_utc
-                    acc.keepalive_note = "小红书创作者登录态有效"
+                    acc.keepalive_note = "Xiaohongshu creator session is valid"
                     s.add(acc); s.commit()
             return _done("ok")
         if profile_error:
@@ -340,7 +340,7 @@ async def _enrich_account_profile(account_id: int, state: str, *,
                 "xhs", c_new, c_changed,
                 exp_creator_state=creator_state,
                 scope="creator",
-                note="小红书创作者 Cookie 已同步",
+                note="Xiaohongshu creator Cookie synced",
             )
             with get_session() as s:
                 acc = s.get(DouyinAccount, account_id)
@@ -349,7 +349,7 @@ async def _enrich_account_profile(account_id: int, state: str, *,
                     acc.status = "active"
                     acc.last_active_at = now_utc
                     acc.last_keepalive_at = now_utc
-                    acc.keepalive_note = "小红书创作者 Cookie 已同步" if synced else "小红书创作者登录态有效"
+                    acc.keepalive_note = "Xiaohongshu creator Cookie synced" if synced else "Xiaohongshu creator session is valid"
                     s.add(acc); s.commit()
             return _done("ok")
         if check_error:
@@ -365,7 +365,7 @@ async def _enrich_account_profile(account_id: int, state: str, *,
             acc = s.get(DouyinAccount, account_id)
             if acc:
                 acc.status = "invalid"
-                acc.keepalive_note = "登录态已失效，请重新登录"
+                acc.keepalive_note = "Login state has expired. Please log in again"
                 s.add(acc); s.commit()
         return _done("invalid", check_error or "logged_out")
 
@@ -376,10 +376,10 @@ async def _enrich_account_profile(account_id: int, state: str, *,
             if _xhs_browser_reads_enabled():
                 u, err = await fetch_xhs_self_profile(app_runtime.browser, identity)
                 if u and await _sync_browser_state(
-                    "xhs", identity, state, scope="read", note="小红书浏览器登录态已同步"
+                    "xhs", identity, state, scope="read", note="Xiaohongshu browser login state synced"
                 ):
                     cookie_refreshed = True
-                    keepalive_note = "小红书浏览器登录态已同步"
+                    keepalive_note = "Xiaohongshu browser login state synced"
             else:
                 u, err = await _xhs_profile(
                     state, proxy, detailed=detailed,
@@ -389,20 +389,20 @@ async def _enrich_account_profile(account_id: int, state: str, *,
             u, err = await fetch_ks_self_profile(app_runtime.browser, identity)
             if u and await _sync_browser_state(
                 "kuaishou", identity, state, creator_state,
-                scope="read", note="快手浏览器登录态已保活同步"
+                scope="read", note="Kuaishou browser login state kept alive and synced"
             ):
                 cookie_refreshed = True
-                keepalive_note = "快手登录态已同步"
+                keepalive_note = "Kuaishou login state synced"
         elif platform == "shipinhao":
             # 视频号扫码授权后，服务端会话偶尔要数秒才在新页面中生效。
             # 单次打开被重定向到登录页不能立即把刚添加的账号判为失效。
             u, err = await _fetch_channels_profile_with_retry(identity)
             if u and await _sync_browser_state(
                 "shipinhao", identity, state, creator_state,
-                scope="read", note="视频号助手会话已保活同步"
+                scope="read", note="Channels assistant session keep-alive synced"
             ):
                 cookie_refreshed = True
-                keepalive_note = "视频号会话 Cookie 已同步"
+                keepalive_note = "Channels session cookies synced"
         elif platform == "tiktok":
             tk_mode = str(getattr(app_runtime.cfg.engine, "tiktok_read_mode", "native") or "native").lower()
             u, err = None, ""
@@ -429,10 +429,10 @@ async def _enrich_account_profile(account_id: int, state: str, *,
                     if _sync_api_state(
                         "tiktok", tk_new, tk_changed,
                         exp_state=state, scope="read",
-                        note="TikTok 直连 Cookie/msToken 已同步",
+                        note="TikTok direct-connection Cookie/msToken synced",
                     ):
                         cookie_refreshed = True
-                        keepalive_note = "TikTok Cookie 已同步"
+                        keepalive_note = "TikTok Cookie synced"
             hard_stop = native_category in {"auth_failure", "verification_required"}
             tk_browser_state: dict = {}
             if not u and not hard_stop:
@@ -442,7 +442,7 @@ async def _enrich_account_profile(account_id: int, state: str, *,
                 else:
                     if tk_mode != "browser" and err:
                         logging.getLogger("creatorhub.profile").info(
-                            "TikTok 账号 #%s 离线资料未命中(%s)，回退隔离浏览器校验",
+                            "TikTok account #%s offline profile not found (%s), falling back to isolated browser verification",
                             account_id, native_category or err,
                         )
                     u, browser_err = await fetch_tiktok_self_profile(
@@ -468,16 +468,16 @@ async def _enrich_account_profile(account_id: int, state: str, *,
                             expected_state=state,
                             expected_creator_state=creator_state,
                             scope="read",
-                            keepalive_note="TikTok 浏览器登录态已同步至直连快照",
+                            keepalive_note="TikTok browser login state synced to direct-connection snapshot",
                         )
                 if not synced_browser:
                     synced_browser = await _sync_browser_state(
                         "tiktok", identity, state, creator_state,
-                        scope="read", note="TikTok 浏览器登录态已同步至直连快照"
+                        scope="read", note="TikTok browser login state synced to direct-connection snapshot"
                     )
                 if synced_browser:
                     cookie_refreshed = True
-                    keepalive_note = "TikTok Cookie 已同步"
+                    keepalive_note = "TikTok Cookie synced"
         elif platform == "bilibili":
             bmode = str(getattr(app_runtime.cfg.engine, "bilibili_read_mode", "hybrid") or "hybrid").lower()
             u, err = None, ""
@@ -505,33 +505,33 @@ async def _enrich_account_profile(account_id: int, state: str, *,
                                 if _sync_api_state(
                                     "bilibili", ref["state"], True,
                                     exp_state=state, scope="read",
-                                    note="B站官方 RSA-OAEP Cookie 续期成功",
+                                    note="Bilibili official RSA-OAEP cookie renewal succeeded",
                                 ):
                                     cookie_refreshed = True
-                                    keepalive_note = "B站官方 Cookie 续期成功"
+                                    keepalive_note = "Bilibili official cookie renewal succeeded"
                             elif ref.get("missing_refresh_token") and bmode == "hybrid" and app_runtime.browser is not None and identity is not None:
                                 bu, _berr = await fetch_bili_self_profile(app_runtime.browser, identity)
                                 if bu:
                                     u = bu
                                     used_browser = True
-                                    keepalive_note = "B站已通过浏览器触发续期并补采令牌"
+                                    keepalive_note = "Bilibili renewal triggered via browser and tokens re-collected"
                             elif ref.get("changed") and ref.get("state"):
                                 if _sync_api_state(
                                     "bilibili", ref["state"], True,
                                     exp_state=state, scope="read",
-                                    note="B站 API 响应 Cookie 已同步",
+                                    note="Bilibili API response cookies synced",
                                 ):
                                     cookie_refreshed = True
-                                    keepalive_note = "B站响应 Cookie 已同步"
+                                    keepalive_note = "Bilibili response cookies synced"
                         else:
                             b_new, b_changed = bcli.export_refreshed_state(state)
                             if _sync_api_state(
                                 "bilibili", b_new, b_changed,
                                 exp_state=state, scope="read",
-                                note="B站 API 响应 Cookie 已同步",
+                                note="Bilibili API response cookies synced",
                             ):
                                 cookie_refreshed = True
-                                keepalive_note = "B站响应 Cookie 已同步"
+                                keepalive_note = "Bilibili response cookies synced"
             auth_failed = classify_platform_error(err)[0] == RiskCategory.AUTH
             if not u and bmode == "hybrid" and not auth_failed and app_runtime.browser is not None:
                 u, err = await fetch_bili_self_profile(app_runtime.browser, identity)
@@ -543,10 +543,10 @@ async def _enrich_account_profile(account_id: int, state: str, *,
                 used_browser = True
             if u and used_browser and await _sync_browser_state(
                 "bilibili", identity, state, creator_state,
-                scope="read", note="B站浏览器登录态与续期令牌已同步"
+                scope="read", note="Bilibili browser session and renewal token synced"
             ):
                 cookie_refreshed = True
-                keepalive_note = keepalive_note or "B站浏览器登录态已同步"
+                keepalive_note = keepalive_note or "Bilibili browser session synced"
         elif platform == "rednote":
             rmode = str(getattr(app_runtime.cfg.engine, "rednote_read_mode", "hybrid") or "hybrid").lower()
             u, err = None, ""
@@ -573,10 +573,10 @@ async def _enrich_account_profile(account_id: int, state: str, *,
                             exp_state=(state if rn_scope == "read" else ""),
                             exp_creator_state=(creator_state if rn_scope == "creator" else ""),
                             scope=rn_scope,
-                            note="Rednote API 响应 Cookie 已同步",
+                            note="Rednote API response Cookie synced",
                         ):
                             cookie_refreshed = True
-                            keepalive_note = "Rednote Cookie 已同步"
+                            keepalive_note = "Rednote Cookie synced"
                 except Exception as exc:
                     err = exc
             if not u and creator_state and rmode in {"api", "hybrid"}:
@@ -604,7 +604,7 @@ async def _enrich_account_profile(account_id: int, state: str, *,
                             acc.status = "active"
                             acc.last_active_at = now_utc
                             acc.last_keepalive_at = now_utc
-                            acc.keepalive_note = "Rednote 创作者登录态有效"
+                            acc.keepalive_note = "Rednote creator login state is valid"
                             s.add(acc); s.commit()
                     return _done("ok")
                 if perr and not err:
@@ -617,10 +617,10 @@ async def _enrich_account_profile(account_id: int, state: str, *,
                 used_browser = True
             if u and used_browser and await _sync_browser_state(
                 "rednote", identity, state, creator_state,
-                scope="read", note="Rednote 浏览器登录态已同步"
+                scope="read", note="Rednote browser login state synced"
             ):
                 cookie_refreshed = True
-                keepalive_note = "Rednote 浏览器登录态已同步"
+                keepalive_note = "Rednote browser login state synced"
         elif platform == "instagram":
             imode = str(getattr(app_runtime.cfg.engine, "instagram_read_mode", "hybrid") or "hybrid").lower()
             u, err = None, ""
@@ -641,10 +641,10 @@ async def _enrich_account_profile(account_id: int, state: str, *,
                     if _sync_api_state(
                         "instagram", ig_new, ig_changed,
                         exp_state=state, scope="read",
-                        note="Instagram API 会话凭据/Cookie 已同步",
+                        note="Instagram API session credentials/Cookie synced",
                     ):
                         cookie_refreshed = True
-                        keepalive_note = "Instagram 会话已同步"
+                        keepalive_note = "Instagram session synced"
             err_category = classify_platform_error(err)[0] if err else RiskCategory.BUSINESS
             hard_block = err_category in {RiskCategory.AUTH, RiskCategory.RISK}
             if not u and imode == "hybrid" and not hard_block and app_runtime.browser is not None:
@@ -657,10 +657,10 @@ async def _enrich_account_profile(account_id: int, state: str, *,
                 used_browser = True
             if u and used_browser and await _sync_browser_state(
                 "instagram", identity, state, creator_state,
-                scope="read", note="Instagram 浏览器登录态已同步"
+                scope="read", note="Instagram browser login state synced"
             ):
                 cookie_refreshed = True
-                keepalive_note = "Instagram 浏览器登录态已同步"
+                keepalive_note = "Instagram browser login state synced"
         elif platform == "twitter":
             tmode = str(getattr(app_runtime.cfg.engine, "twitter_read_mode", "hybrid") or "hybrid").lower()
             u, err = None, ""
@@ -682,10 +682,10 @@ async def _enrich_account_profile(account_id: int, state: str, *,
                     if _sync_api_state(
                         "twitter", tw_new, tw_changed,
                         exp_state=state, scope="read", sync_cookie_str=True,
-                        note="X (Twitter) API Cookie/ct0 已同步",
+                        note="X (Twitter) API Cookie/ct0 synced",
                     ):
                         cookie_refreshed = True
-                        keepalive_note = "X Cookie/ct0 已同步"
+                        keepalive_note = "X Cookie/ct0 synced"
                     elif tcli.cookies.get("auth_token") and tcli.cookies.get("ct0"):
                         tw_enriched_state = build_twitter_storage_state(tcli.cookies)
             auth_failed = classify_platform_error(err)[0] == RiskCategory.AUTH
@@ -700,10 +700,10 @@ async def _enrich_account_profile(account_id: int, state: str, *,
             if u and used_browser and await _sync_browser_state(
                 "twitter", identity, state, creator_state,
                 scope="read", sync_cookie_str=True,
-                note="X (Twitter) 浏览器登录态已同步"
+                note="X (Twitter) browser login state synced"
             ):
                 cookie_refreshed = True
-                keepalive_note = "X 浏览器登录态已同步"
+                keepalive_note = "X browser login state synced"
         elif platform == "facebook":
             fmode = str(getattr(app_runtime.cfg.engine, "facebook_read_mode", "hybrid") or "hybrid").lower()
             u, err = None, ""
@@ -732,10 +732,10 @@ async def _enrich_account_profile(account_id: int, state: str, *,
             if u and used_browser and await _sync_browser_state(
                 "facebook", identity, state, creator_state,
                 scope="read", sync_cookie_str=True,
-                note="Facebook 浏览器登录态已同步"
+                note="Facebook browser login state synced"
             ):
                 cookie_refreshed = True
-                keepalive_note = "Facebook 浏览器登录态已同步"
+                keepalive_note = "Facebook browser login state synced"
         elif platform == "youtube":
             ymode = str(getattr(app_runtime.cfg.engine, "youtube_read_mode", "hybrid") or "hybrid").lower()
             u, err = None, ""
@@ -764,10 +764,10 @@ async def _enrich_account_profile(account_id: int, state: str, *,
             if u and used_browser and await _sync_browser_state(
                 "youtube", identity, state, creator_state,
                 scope="read", sync_cookie_str=True,
-                note="YouTube 浏览器登录态已同步"
+                note="YouTube browser login state synced"
             ):
                 cookie_refreshed = True
-                keepalive_note = "YouTube 浏览器登录态已同步"
+                keepalive_note = "YouTube browser login state synced"
         else:
             mode = dy_transport["effective_mode"]
             u, err = None, ""
@@ -796,10 +796,10 @@ async def _enrich_account_profile(account_id: int, state: str, *,
                             if _sync_api_state(
                                 "douyin", exported, changed,
                                 exp_state=state, scope="read",
-                                note="抖音 API 响应 Cookie/msToken 已续期同步",
+                                note="Douyin API response cookies/msToken renewed and synced",
                             ):
                                 cookie_refreshed = True
-                                keepalive_note = "抖音 API Cookie 已同步"
+                                keepalive_note = "Douyin API cookies synced"
                     except Exception as exc:
                         err = exc
             auth_failed = classify_platform_error(err)[0] == RiskCategory.AUTH
@@ -816,10 +816,10 @@ async def _enrich_account_profile(account_id: int, state: str, *,
                 used_browser = True
             if u and used_browser and await _sync_browser_state(
                 "douyin", identity, state, creator_state,
-                scope="read", note="抖音浏览器登录态已同步"
+                scope="read", note="Douyin browser login state synced"
             ):
                 cookie_refreshed = True
-                keepalive_note = "抖音浏览器登录态已同步"
+                keepalive_note = "Douyin browser login state synced"
     except Exception as exc:
         category, _signal = classify_platform_error(exc)
         status = "invalid" if detailed and category == RiskCategory.AUTH else "error"
@@ -968,7 +968,7 @@ async def _enrich_account_profile(account_id: int, state: str, *,
             acc.last_keepalive_at = now_utc
             acc.keepalive_note = (
                 keepalive_note
-                or ("已同步最新登录态" if cookie_refreshed else "登录态有效")
+                or ("Synced the latest login state" if cookie_refreshed else "Login state is valid")
             )[:200]
             s.add(acc)
             if getattr(app_runtime.cfg.engine, "work_health_stat_snapshots", True):
@@ -986,12 +986,12 @@ async def _enrich_account_profile(account_id: int, state: str, *,
             return _done("ok")
         if classify_platform_error(err)[0] == RiskCategory.AUTH:
             acc.status = "invalid"
-            acc.keepalive_note = "登录态已失效，请重新登录"
+            acc.keepalive_note = "Login state has expired. Please log in again"
             s.add(acc); s.commit()
             return _done("invalid", err or "logged_out")
     if err:
         logging.getLogger("creatorhub.profile").warning(
-            "账号资料读取失败 account=%s platform=%s err=%s", account_id, platform, err,
+            "Failed to read account profile account=%s platform=%s err=%s", account_id, platform, err,
         )
     return _done("error", err or "error")
 

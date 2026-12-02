@@ -115,13 +115,13 @@ def _seed_browser_runtimes() -> list[dict]:
             item = runtime_metadata(configured_path)
             discovered[item["runtime_id"]] = item
         except (OSError, ValueError) as exc:
-            logging.getLogger("creatorhub.startup").warning("指纹内核路径不可用: %s", exc)
+            logging.getLogger("creatorhub.startup").warning("Fingerprint kernel path unavailable: %s", exc)
     for root in _browser_runtime_scan_roots():
         try:
             for item in discover_chromium_runtimes(root):
                 discovered[item["runtime_id"]] = item
         except (OSError, ValueError) as exc:
-            logging.getLogger("creatorhub.startup").warning("指纹内核扫描失败 (%s): %s", root, exc)
+            logging.getLogger("creatorhub.startup").warning("Fingerprint kernel scan failed (%s): %s", root, exc)
 
     with get_session() as session:
         existing = {

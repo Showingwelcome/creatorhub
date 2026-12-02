@@ -41,11 +41,11 @@ async def create_group_snapshot(body: GroupSnapshotIn):
     platform = body.platform.strip().lower()
     group_id = body.group_id.strip()
     if platform not in {"douyin", "xhs", "kuaishou"} or not group_id:
-        raise HTTPException(422, "平台或群 ID 无效")
+        raise HTTPException(422, "Invalid platform or group ID")
     with get_session() as session:
         account = session.get(DouyinAccount, body.account_id)
         if not account or account.platform != platform:
-            raise HTTPException(400, "账号不存在或与平台不匹配")
+            raise HTTPException(400, "Account does not exist or does not match the platform")
     try:
         result = ingest_group_snapshot(
             platform=platform, account_id=body.account_id,
@@ -57,8 +57,8 @@ async def create_group_snapshot(body: GroupSnapshotIn):
         platform=platform, account_id=body.account_id,
         task_type="group_snapshot", task_id=result["snapshot_id"],
         action="snapshot", status="done", target=body.group_name or group_id,
-        channel="api", detail=(f"成员 {result['member_count']}，新增 {len(result['joined'])}，"
-                               f"退出 {len(result['left'])}，变化 {len(result['changed'])}"))
+        channel="api", detail=(f"Members {result['member_count']}, added {len(result['joined'])}，Exit "
+                               f"{len(result['left'])}, changed {len(result['changed'])}"))
     return result
 
 
@@ -132,11 +132,11 @@ class LiveLeadUpdate(BaseModel):
 @router.post("/api/live-leads")
 async def create_live_lead(body: LiveLeadIn):
     if not body.room_id.strip() or not body.user_id.strip():
-        raise HTTPException(422, "直播间 ID 和用户 ID 必填")
+        raise HTTPException(422, "Live room ID and user ID are required")
     with get_session() as session:
         account = session.get(DouyinAccount, body.account_id)
         if not account or account.platform != body.platform:
-            raise HTTPException(400, "账号不存在或与平台不匹配")
+            raise HTTPException(400, "Account does not exist or does not match the platform")
         row = LiveLead(
             platform=body.platform, account_id=body.account_id,
             room_id=body.room_id.strip(), user_id=body.user_id.strip(),
@@ -179,10 +179,10 @@ async def update_live_lead(lead_id: int, body: LiveLeadUpdate):
     with get_session() as session:
         row = session.get(LiveLead, lead_id)
         if not row:
-            raise HTTPException(404, "直播线索不存在")
+            raise HTTPException(404, "Live stream lead does not exist")
         if body.status is not None:
             if body.status not in {"new", "following", "won", "lost"}:
-                raise HTTPException(422, "线索状态无效")
+                raise HTTPException(422, "Invalid lead status")
             row.status = body.status
         if body.assignee is not None:
             row.assignee = body.assignee.strip()[:120]

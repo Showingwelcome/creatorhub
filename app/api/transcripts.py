@@ -109,9 +109,9 @@ async def test_asr_endpoint(body: AsrTestIn | None = Body(default=None)):
             if llm_res.get("ok"):
                 return {
                     "ok": True,
-                    "detail": f"当前为免额外语音 Key 模式（原生字幕 + 画面字幕视觉兜底）· {llm_res.get('detail', '')}",
+                    "detail": f"Currently in no-extra-voice-key mode (native subtitles + on-screen subtitle visual fallback) · {llm_res.get('detail', '')}",
                 }
-            return {"ok": False, "error": llm_res.get("error") or "AI 拆解渠道未就绪"}
+            return {"ok": False, "error": llm_res.get("error") or "AI breakdown channel is not ready"}
         result = await test_asr_connection(asr_cfg)
         return result
     except (TranscriptAsrError, TranscriptAnalyzeError) as exc:
@@ -136,13 +136,13 @@ async def test_setup_endpoint(body: AsrTestIn | None = Body(default=None)):
         asr_part = {
             "ok": True,
             "skipped": True,
-            "detail": "免语音接口模式（优先直读原生字幕，无软字幕视频自动提取画面硬字幕/花字）",
+            "detail": "Voice-API-free mode (reads native subtitles directly first; auto-extracts on-screen hard subtitles/stylized text for videos without soft subtitles)",
         }
     elif asr_cfg["mode"] == "multimodal_audio":
         asr_part = {
             "ok": True,
             "skipped": True,
-            "detail": "多模态音频直出模式（音频直接交由所选多模态模型识别）",
+            "detail": "Multimodal audio direct output mode (audio is sent directly to the selected multimodal model for recognition)",
         }
     else:
         try:
@@ -155,7 +155,7 @@ async def test_setup_endpoint(body: AsrTestIn | None = Body(default=None)):
     llm_part: dict[str, Any]
     llm_enabled = draft.llm_enabled if draft is not None else get_transcript_settings().llm_enabled
     if not llm_enabled:
-        llm_part = {"ok": True, "skipped": True, "detail": "AI 拆解开关已关闭（仅输出逐字稿）"}
+        llm_part = {"ok": True, "skipped": True, "detail": "AI breakdown toggle is off (transcript only)"}
     else:
         try:
             llm_route = resolve_runtime_llm(draft=draft)
@@ -167,8 +167,8 @@ async def test_setup_endpoint(body: AsrTestIn | None = Body(default=None)):
 
     both_ok = bool(asr_part.get("ok") and llm_part.get("ok"))
     summary_parts = [
-        asr_part.get("detail") or f"语音层：{asr_part.get('error')}",
-        llm_part.get("detail") or f"AI 拆解层：{llm_part.get('error')}",
+        asr_part.get("detail") or f"Voice layer: {asr_part.get('error')}",
+        llm_part.get("detail") or f"AI breakdown layer: {llm_part.get('error')}",
     ]
     return {
         "ok": both_ok,
@@ -222,9 +222,9 @@ async def extract_upload_endpoint(
     model: str = Form(""),
 ):
     if not files:
-        raise HTTPException(400, "请选择要提取文案的本地视频、音频或图片文件")
+        raise HTTPException(400, "Please select a local video, audio, or image file to extract copy from")
     if len(files) > 18:
-        raise HTTPException(400, "单次最多上传 18 个文件")
+        raise HTTPException(400, "Upload up to 18 files at a time")
 
     TRANSCRIPT_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     saved_paths: list[Path] = []
@@ -235,7 +235,7 @@ async def extract_upload_endpoint(
         for uf in files:
             ext = Path(uf.filename or "").suffix.lower()
             if ext not in MEDIA_EXTENSIONS:
-                raise HTTPException(400, f"不支持的媒体格式：{uf.filename or ext}（支持常见视频/音频/图片）")
+                raise HTTPException(400, f"Unsupported media format: {uf.filename or ext}(supports common video/audio/image formats)")
             exts.add(ext)
             safe_name = f"{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}{ext}"
             dest = TRANSCRIPT_UPLOAD_DIR / safe_name
@@ -243,7 +243,7 @@ async def extract_upload_endpoint(
                 while chunk := await uf.read(1 << 20):
                     total_written += len(chunk)
                     if total_written > MAX_UPLOAD_TOTAL_BYTES:
-                        raise HTTPException(413, "上传媒体总大小超过 1 GB 上限")
+                        raise HTTPException(413, "Total media size exceeds the 1 GB limit")
                     await run_in_io_pool(_write_chunk, out_fh, chunk)
             if dest.stat().st_size == 0:
                 dest.unlink(missing_ok=True)
@@ -257,7 +257,7 @@ async def extract_upload_endpoint(
         raise
 
     if not saved_paths:
-        raise HTTPException(400, "上传的文件内容为空")
+        raise HTTPException(400, "The uploaded file is empty")
 
     if exts & VIDEO_EXTENSIONS:
         media_type = "video"
@@ -347,7 +347,7 @@ async def get_batch_extract_endpoint(batch_id: int):
     with get_session() as session:
         job = session.get(TranscriptBatchJob, batch_id)
         if not job:
-            raise HTTPException(404, "批量提取任务不存在")
+            raise HTTPException(404, "Batch extraction task does not exist")
         return serialize_batch_job(job)
 
 
@@ -446,7 +446,7 @@ async def get_transcript_endpoint(transcript_id: int):
     with get_session() as session:
         rec = session.get(ContentTranscript, transcript_id)
         if not rec:
-            raise HTTPException(404, "文案提取记录不存在")
+            raise HTTPException(404, "Copy extraction record not found")
         return serialize_transcript(rec, include_heavy=True)
 
 
@@ -461,7 +461,7 @@ async def update_transcript_endpoint(transcript_id: int, body: TranscriptEditIn)
     with get_session() as session:
         rec = session.get(ContentTranscript, transcript_id)
         if not rec:
-            raise HTTPException(404, "文案提取记录不存在")
+            raise HTTPException(404, "Copy extraction record not found")
         if body.title is not None:
             rec.title = body.title.strip()[:2000]
         if body.polished_text is not None:
@@ -500,7 +500,7 @@ async def delete_transcript_endpoint(transcript_id: int):
     with get_session() as session:
         rec = session.get(ContentTranscript, transcript_id)
         if not rec:
-            raise HTTPException(404, "文案提取记录不存在")
+            raise HTTPException(404, "Copy extraction record not found")
         is_active = rec.status in ACTIVE_TRANSCRIPT_STATUSES
     if is_active:
         try:
@@ -534,7 +534,7 @@ async def export_single_transcript_endpoint(
     with get_session() as session:
         rec = session.get(ContentTranscript, transcript_id)
         if not rec:
-            raise HTTPException(404, "文案提取记录不存在")
+            raise HTTPException(404, "Copy extraction record not found")
 
     fmt = format.lower()
     base_stem = f"creatorhub_transcript_{rec.platform}_{rec.item_key or rec.id}"[:80]
@@ -588,7 +588,7 @@ async def export_transcripts_xlsx_endpoint(body: ExportTranscriptsXlsxIn | None 
         ids=clean_ids or None,
     )
     if not rows:
-        raise HTTPException(400, "当前筛选范围内暂无可导出的文案提取记录")
+        raise HTTPException(400, "No exportable copy-extraction records within the current filter range")
 
     xlsx_bytes = await run_in_io_pool(build_transcripts_workbook, rows)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")

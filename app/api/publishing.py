@@ -15,6 +15,7 @@ from sqlalchemy import func
 from sqlmodel import select
 
 from app import runtime as app_runtime
+from app.display_errors import display_error
 from app.db import get_session
 from app.models import DouyinAccount, PublishTask
 from app.platforms.bilibili import VIDEO_MANAGE_URL as BILI_MANAGE_URL
@@ -111,7 +112,7 @@ _COVER_EXTS = frozenset({".jpg", ".jpeg", ".png", ".webp"})
 def _norm_publish_action(raw: str | None) -> str:
     val = str(raw or "publish").strip().lower()
     if val not in ("publish", "draft"):
-        raise HTTPException(422, "publish_action 须为 publish（正式发布）或 draft（暂存到平台草稿箱）")
+        raise HTTPException(422, "publish_action must be publish (publish now) or draft (save to platform drafts)")
     return val
 
 
@@ -121,14 +122,14 @@ def _validate_cover_path(raw: str | None) -> str:
         return ""
     path = Path(text).expanduser()
     if not path.is_file():
-        raise HTTPException(422, f"自定义封面文件不存在: {text}")
+        raise HTTPException(422, f"Custom cover file does not exist: {text}")
     try:
         if path.stat().st_size <= 0:
-            raise HTTPException(422, f"自定义封面文件为空: {path.name}")
+            raise HTTPException(422, f"Custom cover file is empty: {path.name}")
     except OSError as exc:
-        raise HTTPException(400, f"无法读取自定义封面文件: {path.name}") from exc
+        raise HTTPException(400, f"Unable to read custom cover file: {path.name}") from exc
     if path.suffix.lower() not in _COVER_EXTS:
-        raise HTTPException(422, f"自定义封面仅支持 JPG / PNG / WEBP 图片格式: {path.suffix or path.name}")
+        raise HTTPException(422, f"Custom cover only supports JPG / PNG / WEBP image formats: {path.suffix or path.name}")
     return str(path)
 
 
@@ -166,9 +167,9 @@ def _validate_publish_media_for_platform(
             raise HTTPException(422, str(exc)) from exc
     paths = _validate_non_xhs_publish_files(platform, media_type, clean_raw)
     if platform == "twitter" and not paths and not (title.strip() or desc.strip()):
-        raise HTTPException(400, "Twitter 纯文本发布请至少填写推文内容，或上传 1~4 张图片 / 1 个视频")
+        raise HTTPException(400, "For plain-text Twitter publishing, please enter tweet content, or upload 1–4 images / 1 video")
     if platform == "facebook" and not paths and not (title.strip() or desc.strip()):
-        raise HTTPException(400, "Facebook 纯文本发布请至少填写正文内容，或上传 1~20 张图片 / 1 个视频")
+        raise HTTPException(400, "For Facebook text-only posts, fill in the body text, or upload 1~20 images / 1 video")
     return paths
 
 
@@ -232,14 +233,14 @@ def _publish_dict(t: PublishTask) -> dict:
         "tw_options": tw_opts if isinstance(tw_opts, dict) else {},
         "fb_options": fb_opts if isinstance(fb_opts, dict) else {},
         "yt_options": yt_opts if isinstance(yt_opts, dict) else {},
-        "error": t.error, "live_stage": app_runtime.engine.get_publish_stage(t.id) if (app_runtime.engine and hasattr(app_runtime.engine, "get_publish_stage")) else "",
+        "error": display_error(t.error), "live_stage": app_runtime.engine.get_publish_stage(t.id) if (app_runtime.engine and hasattr(app_runtime.engine, "get_publish_stage")) else "",
         "media_count": len(json.loads(t.media_json or "[]")),
         "source_platform": t.source_platform, "source_content_id": t.source_content_id,
         "scheduled_at": (utc_iso(t.scheduled_at) if t.scheduled_at_is_utc
                          else t.scheduled_at.isoformat() if t.scheduled_at else None),
         "schedule_needs_confirmation": bool(t.scheduled_at and not t.scheduled_at_is_utc),
         "next_allowed_at": utc_iso(t.next_allowed_at),
-        "blocked_reason": t.blocked_reason,
+        "blocked_reason": display_error(t.blocked_reason),
         "blocked_signal": getattr(t, "blocked_signal", "") or "",
         "created_at": utc_iso(t.created_at),
     }
@@ -251,7 +252,7 @@ async def get_publish_cover(tid: int):
     with get_session() as s:
         t = s.get(PublishTask, tid)
         if not t:
-            raise HTTPException(404, "发布任务不存在")
+            raise HTTPException(404, "Publish task does not exist")
         raw = str(getattr(t, "cover_path", "") or "").strip()
         if not raw and t.platform == "youtube":
             try:
@@ -264,10 +265,10 @@ async def get_publish_cover(tid: int):
             except Exception:
                 raw = ""
     if not raw:
-        raise HTTPException(404, "该任务未设置自定义封面")
+        raise HTTPException(404, "No custom cover is set for this task")
     p = Path(raw).expanduser()
     if not p.is_file() or p.suffix.lower() not in _COVER_EXTS:
-        raise HTTPException(404, "自定义封面文件不存在")
+        raise HTTPException(404, "Custom cover file does not exist")
     return FileResponse(p, filename=p.name, content_disposition_type="inline")
 
 
@@ -293,9 +294,9 @@ def _validate_non_xhs_publish_files(platform: str, media_type: str,
         if path.is_file():
             try:
                 if path.stat().st_size <= 0:
-                    raise HTTPException(422, f"媒体文件为空，无法发布: {path.name}")
+                    raise HTTPException(422, f"Media file is empty, cannot publish: {path.name}")
             except OSError as exc:
-                raise HTTPException(400, f"无法读取媒体文件: {path.name}") from exc
+                raise HTTPException(400, f"Unable to read media file: {path.name}") from exc
             paths.append(raw)
     if platform == "twitter":
         checked, tw_err = validate_twitter_publish_files(media_type, paths)
@@ -316,20 +317,20 @@ def _validate_non_xhs_publish_files(platform: str, media_type: str,
             out_paths.append(str(yt_thumb))
         return out_paths
     if not paths:
-        raise HTTPException(400, "没有可用的媒体文件,请先上传")
+        raise HTTPException(400, "No media files available, please upload first")
     if platform == "tiktok" and media_type != "video":
-        raise HTTPException(422, "TikTok 网页发布当前仅支持视频")
+        raise HTTPException(422, "TikTok web publishing currently supports only video")
     if platform == "instagram":
         if len(paths) > 10:
-            raise HTTPException(422, "Instagram 单次发布最多支持 10 个媒体文件")
+            raise HTTPException(422, "Instagram supports up to 10 media files per publish")
         return paths
     if media_type == "video" and not (
         len(paths) == 1 or (platform == "bilibili" and len(paths) == 2)
     ):
-        label = "TikTok" if platform == "tiktok" else "视频发布"
-        raise HTTPException(422, f"{label} 每个发布任务须选择一个视频")
+        label = "TikTok" if platform == "tiktok" else "Video Publishing"
+        raise HTTPException(422, f"{label} A video must be selected for each publish task")
     if media_type == "images" and len(paths) > 18:
-        raise HTTPException(422, "单次图文发布最多支持 18 张图片")
+        raise HTTPException(422, "A single image-text post supports up to 18 images")
     return paths
 
 
@@ -338,16 +339,16 @@ async def add_publish(body: PublishIn, request: Request = None):
     with get_session() as s:
         def create():
             if body.media_type not in ("images", "video"):
-                raise HTTPException(400, "media_type 须为 images 或 video")
+                raise HTTPException(400, "media_type must be images or video")
             acc = s.get(DouyinAccount, body.account_id)
             if not acc or acc.platform not in (
                     "xhs", "rednote", "kuaishou", "douyin", "shipinhao", "tiktok", "bilibili", "instagram", "twitter", "facebook", "youtube"):
                 raise HTTPException(
-                    400, "请选择一个已登录的抖音 / 小红书 / 海外小红书 / 快手 / 视频号 / TikTok / 哔哩哔哩 / Instagram / Twitter / Facebook / YouTube 账号")
+                    400, "Please select a logged-in Douyin / Xiaohongshu / overseas Xiaohongshu / Kuaishou / Channels / TikTok / Bilibili / Instagram / Twitter / Facebook / YouTube account")
             if str(acc.account_role or "hybrid").strip().lower() == "crawler":
                 raise HTTPException(
                     400,
-                    "该账号角色设为「仅采集号 (crawler)」，已物理禁止执行作品发布以隔离主号风控；请改选「发布主号 (publish)」或「混合号 (hybrid)」",
+                    "This account's role is set to \"Crawler only (crawler)\", so publishing is physically blocked to isolate it from the main account's risk control; please switch to \"Publish main (publish)\" or \"Hybrid (hybrid)\"",
                 )
             publish_action = _norm_publish_action(body.publish_action)
             save_as_draft = bool(body.save_as_draft)
@@ -371,20 +372,20 @@ async def add_publish(body: PublishIn, request: Request = None):
                 allow_empty_for_draft=save_as_draft,
             )
             if save_as_draft and not paths and not (body.title.strip() or body.desc.strip() or cover_path):
-                raise HTTPException(400, "暂存本地草稿请至少填写标题/正文，或上传媒体/封面文件")
-            pname = {"kuaishou": "快手", "douyin": "抖音",
-                     "shipinhao": "视频号", "tiktok": "TikTok",
-                     "bilibili": "哔哩哔哩", "rednote": "海外小红书", "instagram": "Instagram",
+                raise HTTPException(400, "To save a local draft, fill in the title/body, or upload media/cover files")
+            pname = {"kuaishou": "Kuaishou", "douyin": "Douyin",
+                     "shipinhao": "Channels", "tiktok": "TikTok",
+                     "bilibili": "Bilibili", "rednote": "Overseas Xiaohongshu", "instagram": "Instagram",
                      "twitter": "Twitter", "facebook": "Facebook", "youtube": "YouTube"}.get(
-                         acc.platform, "小红书")
+                         acc.platform, "Xiaohongshu")
             if acc.platform == "rednote":
                 if not (acc.creator_storage_state or acc.storage_state):
-                    raise HTTPException(400, f"该{pname}账号不可发布:请先在账号页完成登录")
+                    raise HTTPException(400, f"This {pname} Account cannot publish: please log in on the account page first")
             elif acc.platform in ("kuaishou", "douyin", "shipinhao", "tiktok", "bilibili", "instagram", "twitter", "facebook", "youtube"):
                 if not (acc.creator_storage_state or acc.storage_state or acc.cookie):
-                    raise HTTPException(400, f"该{pname}账号不可发布:请先在账号页完成登录")
+                    raise HTTPException(400, f"This {pname} Account cannot publish: please log in on the account page first")
             elif not (acc.creator_storage_state or has_creator_cookies(acc.storage_state)):
-                raise HTTPException(400, "该账号不可发布:请对该号完成「小红书扫码登录」或「创作者登录」")
+                raise HTTPException(400, "This account cannot publish: complete 'Xiaohongshu QR code login' or 'Creator login' for this account")
             allowed_vis = ("public", "friends", "unlisted", "private") if acc.platform == "youtube" else ("public", "friends", "private")
             vis = body.visibility if body.visibility in allowed_vis else "public"
             title_cap = _publish_title_cap(acc.platform)
@@ -425,22 +426,22 @@ async def update_publish(tid: int, body: PublishUpdate):
         if not t or t.archived:
             raise HTTPException(404)
         if t.status not in ("draft", "pending", "failed", "canceled"):
-            raise HTTPException(400, f"任务状态为 {t.status},不可编辑")
+            raise HTTPException(400, f"Task status is {t.status}, not editable")
         if t.scheduled_at and not t.scheduled_at_is_utc and "scheduled_at" not in body.model_fields_set:
-            raise HTTPException(422, "请确认预约时间，或明确清空时间选择尽快发布")
+            raise HTTPException(422, "Please confirm the scheduled time, or explicitly clear the time selection to publish as soon as possible")
         if body.account_id is not None:
             acc = s.get(DouyinAccount, body.account_id)
             if not acc or acc.platform != t.platform or acc.status != "active":
-                raise HTTPException(400, "发布账号不存在、登录态失效或与任务平台不匹配")
+                raise HTTPException(400, "Publish account doesn't exist, login session expired, or doesn't match the task platform")
             if str(acc.account_role or "hybrid").strip().lower() == "crawler":
                 raise HTTPException(
                     400,
-                    "该账号角色设为「仅采集号 (crawler)」，禁止绑定发布任务",
+                    "This account's role is set to \"Crawler only (crawler)\"; it cannot be bound to publish tasks",
                 )
             t.account_id = body.account_id
         if body.media_type is not None:
             if body.media_type not in ("images", "video"):
-                raise HTTPException(400, "media_type 须为 images 或 video")
+                raise HTTPException(400, "media_type must be images or video")
             t.media_type = body.media_type
         if body.title is not None:
             t.title = (
@@ -459,7 +460,7 @@ async def update_publish(tid: int, body: PublishUpdate):
         if body.visibility is not None:
             allowed_vis = ("public", "friends", "unlisted", "private") if t.platform == "youtube" else ("public", "friends", "private")
             if body.visibility not in allowed_vis:
-                raise HTTPException(400, "可见范围无效")
+                raise HTTPException(400, "Invalid visibility")
             t.visibility = body.visibility
         if body.allow_save is not None:
             t.allow_save = body.allow_save
@@ -554,11 +555,11 @@ async def enqueue_publish_draft(tid: int):
     with get_session() as s:
         t = s.get(PublishTask, tid)
         if not t or t.archived:
-            raise HTTPException(404, "发布任务不存在")
+            raise HTTPException(404, "Publish task does not exist")
         if t.status not in ("draft", "failed", "canceled"):
-            raise HTTPException(400, f"任务状态为 {t.status}，无法重新入队")
+            raise HTTPException(400, f"Task status is {t.status}, cannot re-enqueue")
         if t.scheduled_at and not t.scheduled_at_is_utc:
-            raise HTTPException(422, "请先编辑并确认预约时区，再加入队列")
+            raise HTTPException(422, "Please edit and confirm the scheduled timezone first, then add to the queue")
         try:
             cur_paths = json.loads(t.media_json or "[]")
         except Exception:
@@ -586,14 +587,14 @@ async def enqueue_publish_draft(tid: int):
 @router.post("/api/publish/{tid}/run-now")
 async def run_publish(tid: int, close_open_browser: bool = False, async_mode: bool = False):
     if not app_runtime.engine:
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     with get_session() as s:
         t = s.get(PublishTask, tid)
         if not t or t.archived:
-            return {"ok": False, "error": "任务不存在"}
+            return {"ok": False, "error": "Task not found"}
         if t.status == "draft":
             if t.scheduled_at and not t.scheduled_at_is_utc:
-                return {"ok": False, "error": "请先编辑并确认预约时区，再执行发布"}
+                return {"ok": False, "error": "Please edit and confirm the scheduled timezone first, then publish"}
             try:
                 cur_paths = json.loads(t.media_json or "[]")
                 _validate_publish_media_for_platform(
@@ -605,7 +606,7 @@ async def run_publish(tid: int, close_open_browser: bool = False, async_mode: bo
                     allow_empty_for_draft=False,
                 )
             except HTTPException as exc:
-                return {"ok": False, "error": f"草稿内容未完善：{exc.detail}"}
+                return {"ok": False, "error": f"Draft content is incomplete: {exc.detail}"}
             t.status = "pending"
             t.error = ""
             s.add(t); s.commit()
@@ -618,12 +619,12 @@ async def run_publish(tid: int, close_open_browser: bool = False, async_mode: bo
     with get_session() as s:
         t = s.get(PublishTask, tid)
         if not t:
-            return {"ok": False, "error": "任务不存在"}
+            return {"ok": False, "error": "Task not found"}
         if t.status not in ("pending", "failed"):
-            return {"ok": False, "error": f"任务状态为 {t.status}"}
+            return {"ok": False, "error": f"Task status is {t.status}"}
         account_id = t.account_id
         platform = t.platform
-        title = t.title or (t.desc or "")[:40] or f"发布任务 #{tid}"
+        title = t.title or (t.desc or "")[:40] or f"Publish Task #{tid}"
         acc = s.get(DouyinAccount, account_id) if account_id else None
         api_only = app_runtime.engine._publish_is_api_only(
             platform, acc, publish_action=getattr(t, "publish_action", "publish")
@@ -636,7 +637,7 @@ async def run_publish(tid: int, close_open_browser: bool = False, async_mode: bo
                 "deferred": True,
                 "blocked_by": "open_browser",
                 "account_id": account_id,
-                "error": "该账号手动浏览器窗口仍开着，请先关闭窗口后再发布",
+                "error": "This account's manual browser window is still open; please close the window before publishing",
             }
     pub_sem = (
         getattr(app_runtime.engine, "_api_publish_sem", app_runtime.engine._publish_sem)
@@ -649,7 +650,7 @@ async def run_publish(tid: int, close_open_browser: bool = False, async_mode: bo
             "deferred": True,
             "blocked_by": "publish_busy",
             "account_id": account_id,
-            "error": "当前已有另一条发布任务正在执行，请等待完成后再试",
+            "error": "Another publishing task is already running; please wait for it to finish and try again",
         }
     progress_hub.upsert(
         f"publish:{tid}",
@@ -661,7 +662,7 @@ async def run_publish(tid: int, close_open_browser: bool = False, async_mode: bo
         source_tab="publish",
         status="queued",
         phase="queued",
-        phase_label="正在启动发布任务",
+        phase_label="Starting the publishing task",
         determinate=False,
         extra={"task_id": tid},
     )
@@ -721,7 +722,7 @@ async def del_publish(tid: int):
         t = s.get(PublishTask, tid)
         if t:
             if t.status in _PROTECTED_PUBLISH_STATUSES:
-                raise HTTPException(409, "任务正在执行或结果待核对，请先确认平台结果")
+                raise HTTPException(409, "Task is running or its result is pending verification; please confirm the platform result first")
             outcome = _clean_publish_task_row(s, t)
             s.commit()
     return {"ok": True, "outcome": outcome}
@@ -732,7 +733,7 @@ async def batch_del_publish(body: PublishBatchDeleteIn):
     """批量清理选中的发布任务，自动跳过执行中与结果待确认任务。"""
     ids = list(dict.fromkeys(int(i) for i in (body.ids or []) if int(i) > 0))
     if not ids:
-        raise HTTPException(422, "请先选择要清理的发布记录")
+        raise HTTPException(422, "Please select the publish records to clean up first")
     archived = removed = 0
     skipped_ids: list[int] = []
     with get_session() as s:
@@ -763,10 +764,10 @@ async def clear_publish_tasks(body: PublishClearIn):
     if platform == "all":
         platform = ""
     if platform and platform not in _VALID_PUBLISH_PLATFORMS:
-        raise HTTPException(422, "平台参数无效")
+        raise HTTPException(422, "Invalid platform parameters")
     statuses = _PUBLISH_CLEAR_SCOPES.get(str(body.scope or "").strip().lower())
     if not statuses:
-        raise HTTPException(422, "清理范围无效，仅支持 failed_canceled / done / finished / draft / all")
+        raise HTTPException(422, "Invalid cleanup scope; only failed_canceled / done / finished / draft / all are supported")
     archived = removed = protected = 0
     with get_session() as s:
         base_q = select(PublishTask).where(PublishTask.archived == False)  # noqa: E712

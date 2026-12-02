@@ -138,7 +138,7 @@ def normalize_share_text(value: str | bytes) -> str:
         else:
             value = value.decode("utf-8", errors="replace")
     if not isinstance(value, str):
-        raise TypeError("分享内容必须是字符串或字节串")
+        raise TypeError("Share content must be a string or bytes")
 
     text = _decode_backslash_escapes(value)
     for _ in range(3):
@@ -340,7 +340,7 @@ def extract_share_urls(value: str | bytes, limit: int = 10) -> list[ShareURL]:
 def require_share_urls(value: str | bytes, limit: int = 10) -> list[ShareURL]:
     links = extract_share_urls(value, limit=limit)
     if not links:
-        raise ShareLinkError("分享内容中没有识别到 http(s) 链接")
+        raise ShareLinkError("No http(s) link found in share content")
     return links
 
 
@@ -397,11 +397,11 @@ class _YDLLogger:
 
 def _quality_format(quality: str, *, allow_merge: bool = True) -> str:
     q = (quality or "highest").lower().strip()
-    if q in {"highest", "best", "原画"}:
+    if q in {"highest", "best", "Original quality"}:
         return "bv*+ba/b" if allow_merge else "b/bv*"
-    if q in {"lowest", "worst", "省流"}:
+    if q in {"lowest", "worst", "Save data"}:
         return "wv*+wa/w" if allow_merge else "w/wv*"
-    if q in {"audio", "音频"}:
+    if q in {"audio", "Audio"}:
         # 有 ffmpeg 时允许回退到音视频合一流，随后由后处理器提取音轨；
         # 没有 ffmpeg 时只能选择平台提供的独立音频，不能把 MP4 当成“仅音频”返回。
         return "ba/b" if allow_merge else "ba"
@@ -420,7 +420,7 @@ def _quality_format(quality: str, *, allow_merge: bool = True) -> str:
 
 
 def _is_audio_quality(quality: str) -> bool:
-    return (quality or "").lower().strip() in {"audio", "音频"}
+    return (quality or "").lower().strip() in {"audio", "Audio"}
 
 
 def _find_ffmpeg() -> str:
@@ -556,16 +556,16 @@ class ShareDownloader:
             import yt_dlp  # type: ignore
         except ImportError as exc:
             raise ShareDownloadError(
-                "缺少 yt-dlp 依赖，请先执行：python -m pip install -r requirements.txt"
+                "Missing yt-dlp dependency, please run first: python -m pip install -r requirements.txt"
             ) from exc
         return yt_dlp
 
     def _check_url(self, url: str) -> None:
         canonical = _canonical_url(url)
         if not canonical:
-            raise ShareDownloadError("链接格式无效，只接受 http(s) URL")
+            raise ShareDownloadError("Invalid link format, only http(s) URLs are accepted")
         if not self.allow_private and is_private_url(canonical):
-            raise ShareDownloadError("链接指向本机或内网地址，已停止请求")
+            raise ShareDownloadError("Link points to a local or intranet address, request stopped")
 
     def _base_options(
         self,
@@ -713,7 +713,7 @@ class ShareDownloader:
     ) -> dict[str, Any]:
         self._check_url(url)
         if cancel_event is not None and cancel_event.is_set():
-            raise ShareDownloadError("下载已取消")
+            raise ShareDownloadError("Download canceled")
         yt_dlp = self._load_yt_dlp()
         logger = _YDLLogger()
         root = self.output_dir.resolve()
@@ -738,7 +738,7 @@ class ShareDownloader:
 
         def hook(data: dict[str, Any]) -> None:
             if cancel_event is not None and cancel_event.is_set():
-                raise ShareDownloadError("下载已取消")
+                raise ShareDownloadError("Download canceled")
             status = str(data.get("status") or "")
             progress["status"] = status
             for key in (
@@ -754,7 +754,7 @@ class ShareDownloader:
 
         def post_hook(data: dict[str, Any]) -> None:
             if cancel_event is not None and cancel_event.is_set():
-                raise ShareDownloadError("下载已取消")
+                raise ShareDownloadError("Download canceled")
             pp_status = str(data.get("status") or "")
             if pp_status == "started":
                 progress["status"] = "postprocessing"
@@ -794,7 +794,7 @@ class ShareDownloader:
         options.update(_download_format_options(quality, ffmpeg_location))
         if max_filesize_mb:
             if max_filesize_mb < 1:
-                raise ShareDownloadError("max_filesize_mb 必须大于 0")
+                raise ShareDownloadError("max_filesize_mb must be greater than 0")
             options["max_filesize"] = int(max_filesize_mb) * 1024 * 1024
 
         attempts = (
@@ -841,7 +841,7 @@ class ShareDownloader:
                 f"提取已完成，但没有生成媒体文件；请检查该链接是否为可下载作品：{job_dir}"
             )
         warnings = logger.warnings[-10:]
-        if not has_ffmpeg and (quality or "").lower() not in {"audio", "音频"}:
+        if not has_ffmpeg and (quality or "").lower() not in {"audio", "Audio"}:
             warnings.append(
                 "未检测到 ffmpeg，已优先选择平台提供的音视频合一格式；"
                 "安装 ffmpeg 后可下载并合并更高画质的分离流"
@@ -921,7 +921,7 @@ def _clean_ydl_error(message: str) -> str:
             "这是抖音图文作品；请在“复用账号登录态”中选择一个已登录的抖音账号，"
             "CreatorHub 将通过原生抖音接口下载全部图片和作品元数据"
         )
-    return clean or "媒体提取失败"
+    return clean or "Media extraction failed"
 
 
 async def download_from_share_text(
@@ -979,12 +979,12 @@ async def download_from_share_text(
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="从平台分享文案中提取链接并下载媒体与元数据"
+        description="Extract links from platform-shared copy and download media and metadata"
     )
-    parser.add_argument("share_text", help="分享链接或包含链接的完整分享文案")
+    parser.add_argument("share_text", help="Share link or full share text containing a link")
     parser.add_argument("-o", "--output", default="./data/media/share")
     parser.add_argument("-q", "--quality", default="highest")
-    parser.add_argument("--all", action="store_true", help="下载文案里的所有链接")
+    parser.add_argument("--all", action="store_true", help="Download all links in the caption")
     parser.add_argument("--no-metadata", action="store_true")
     parser.add_argument("--no-thumbnail", action="store_true")
     parser.add_argument("--subtitles", action="store_true")
@@ -992,7 +992,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-filesize-mb", type=int, default=0)
     parser.add_argument("--allow-private", action="store_true")
     parser.add_argument(
-        "--links-only", action="store_true", help="只清洗并输出链接，不请求网络"
+        "--links-only", action="store_true", help="Only clean and output links, no network requests"
     )
     return parser
 

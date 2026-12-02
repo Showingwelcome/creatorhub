@@ -39,6 +39,7 @@ from app.platforms.tiktok import publish_tiktok
 from app.platforms.twitter import publish_twitter, trim_to_twitter_limit
 from app.platforms.xhs import publish_xhs
 from app.progress_hub import progress_hub
+from app.progress_labels import progress_label
 from app.risk import OperationKind, RiskCategory
 from app.transport_matrix import resolve_transport
 
@@ -86,7 +87,7 @@ class PublishJobMixin:
         with (nullcontext(session) if session is not None else get_session()) as s:
             acc_row = s.get(DouyinAccount, account_id) if account_id else None
             if acc_row and str(acc_row.account_role or "hybrid").strip().lower() == "crawler":
-                raise ValueError("所选账号角色为「仅采集号 (crawler)」，禁止用于跨平台转发发布")
+                raise ValueError("The selected account's role is \"Crawler-only (crawler)\", which is not allowed for cross-platform reposting and publishing")
             rec = s.get(ContentRecord, content_id)
             if not rec:
                 return None
@@ -100,25 +101,25 @@ class PublishJobMixin:
                         or any(type(i) is not int or not 0 <= i < len(files)
                                for i in media_order)
                         or len(set(media_order)) != len(media_order)):
-                    raise ValueError("转发媒体选择须为非空、不重复且未越界的整数序号列表")
+                    raise ValueError("Forward media selection must be a non-empty, non-duplicate list of integer indices within range")
                 files = [files[i] for i in media_order]
             if target_platform == "tiktok" and rec.media_type != "video":
-                raise ValueError("TikTok 网页发布当前仅支持视频")
+                raise ValueError("TikTok web publishing currently supports only video")
             if target_platform == "instagram" and len(files) > 10:
-                raise ValueError("Instagram 轮播发布最多支持 10 个媒体文件")
+                raise ValueError("Instagram carousel publish supports up to 10 media files")
             if target_platform == "twitter":
                 if rec.media_type == "video" and len(files) > 1:
                     files = files[:1]
                 elif rec.media_type != "video" and len(files) > 4:
-                    raise ValueError("Twitter 图集发布单次最多支持 4 张图片，请先勾选最多 4 张图片")
+                    raise ValueError("Twitter image gallery publishing supports at most 4 images at a time; please select at most 4 images first")
             if target_platform == "facebook":
                 if rec.media_type == "video" and len(files) > 1:
                     files = files[:1]
                 elif rec.media_type != "video" and len(files) > MAX_FACEBOOK_IMAGES:
-                    raise ValueError(f"Facebook 图集发布单次最多支持 {MAX_FACEBOOK_IMAGES} 张图片，请先勾选最多 {MAX_FACEBOOK_IMAGES} 张图片")
+                    raise ValueError(f"Facebook album posts support up to {MAX_FACEBOOK_IMAGES} images. Please first select at most {MAX_FACEBOOK_IMAGES} images")
             if target_platform == "youtube":
                 if rec.media_type != "video":
-                    raise ValueError("YouTube 仅支持视频或 Shorts 发布，暂不支持纯图集作品")
+                    raise ValueError("YouTube only supports video or Shorts publishing; image-only posts are not supported yet")
                 if len(files) > 1:
                     files = files[:1]
             if target_platform in {"xhs", "rednote"}:
@@ -180,20 +181,20 @@ class PublishJobMixin:
 
     @staticmethod
     def _build_publish_steps(stage: str, *, status: str = "running") -> tuple[list[dict], int]:
-        labels = ["准备环境", "上传媒体", "填写文案", "校验/验证", "提交确认"]
+        labels = ["Preparing environment", "Upload media", "Fill in caption", "Verify/Validate", "Confirm submission"]
         text = str(stage or "")
         if status == "completed":
             return [{"label": lb, "state": "done"} for lb in labels], 100
         idx = 0
-        if any(k in text for k in ("提交", "点击发布", "确认发布", "完成发布", "发布成功", "等待结果")):
+        if any(k in text for k in ("Submit", "Click Publish", "Confirm publish", "Finish publishing", "Published Successfully", "Waiting for results")):
             idx = 4
-        elif any(k in text for k in ("验证", "滑块", "扫码", "验证码", "校验", "风控", "检查")):
+        elif any(k in text for k in ("Verify", "Slider", "Scan QR code", "Verification code", "Verify", "Risk control", "Check")):
             idx = 3
-        elif any(k in text for k in ("标题", "正文", "文案", "话题", "分区", "标签", "填写", "选项")):
+        elif any(k in text for k in ("Title", "Body", "Copy", "Topic", "Section", "Tag", "Fill in", "Options")):
             idx = 2
-        elif any(k in text for k in ("上传", "素材", "视频", "图片", "封面", "转码")):
+        elif any(k in text for k in ("Upload", "Media assets", "Video", "Image", "Cover", "Transcode")):
             idx = 1
-        waiting = any(k in text for k in ("安全验证", "验证码", "滑块", "扫码"))
+        waiting = any(k in text for k in ("Security verification", "Verification code", "Slider", "Scan QR code"))
         steps = []
         for i, lb in enumerate(labels):
             if i < idx:
@@ -224,35 +225,36 @@ class PublishJobMixin:
                 with get_session() as s:
                     row = s.get(PublishTask, task_id)
                     if row:
-                        title = title or row.title or (row.desc or "")[:40] or f"发布任务 #{task_id}"
+                        title = title or row.title or (row.desc or "")[:40] or f"Publish Task #{task_id}"
                         platform = platform or row.platform or ""
                         account_id = account_id if account_id is not None else row.account_id
             except Exception:
                 pass
         steps, pct = self._build_publish_steps(stage, status=status)
-        waiting = any(k in str(stage or "") for k in ("安全验证", "验证码", "滑块", "扫码"))
+        waiting = any(k in str(stage or "") for k in ("Security verification", "Verification code", "Slider", "Scan QR code"))
         eff_status = "waiting_user" if (status == "running" and waiting) else status
+        display_stage = progress_label(stage)
         eff_action = action_required
         if eff_action is None and waiting:
-            eff_action = {"kind": "focus_tab", "label": "查看发布状态", "task_id": task_id}
+            eff_action = {"kind": "focus_tab", "label": "View publish status", "task_id": task_id}
         progress_hub.upsert(
             f"publish:{task_id}",
             immediate=immediate or waiting,
             category="publish",
-            title=str(title or f"发布任务 #{task_id}")[:120],
+            title=str(title or f"Publish Task #{task_id}")[:120],
             platform=str(platform or ""),
             account_id=account_id,
             source_tab="publish",
             status=eff_status,
             phase=eff_status,
-            phase_label=str(stage or ("发布完成" if status == "completed" else "发布中")),
+            phase_label=str(display_stage or ("Publish Complete" if status == "completed" else "Publishing")),
             error=str(error or ""),
             determinate=status in {"running", "waiting_user", "completed"},
             percent=100.0 if status == "completed" else (float(pct) if status in {"running", "waiting_user"} else None),
             steps=steps,
             action_required=eff_action,
             cancelable=False,
-            extra={"task_id": task_id, "live_stage": str(stage or "")},
+            extra={"task_id": task_id, "live_stage": display_stage or ""},
         )
 
     def _mark_publish_open_browser_blocked(
@@ -263,7 +265,7 @@ class PublishJobMixin:
         *,
         log_once: bool = True,
     ) -> None:
-        reason = "该账号手动浏览器窗口仍开着，关闭窗口后将自动发布"
+        reason = "This account’s manual browser window is still open; publishing will start automatically once the window is closed"
         prev_signal = ""
         with get_session() as s:
             t = s.get(PublishTask, task_id)
@@ -283,12 +285,12 @@ class PublishJobMixin:
             stage=reason,
             platform=platform,
             account_id=account_id,
-            action_required={"kind": "close_and_publish", "label": "关闭窗口并发布", "task_id": task_id},
+            action_required={"kind": "close_and_publish", "label": "Close window and publish", "task_id": task_id},
             immediate=True,
         )
         if not log_once or prev_signal != "open_browser":
             log.warning(
-                "发布任务 #%s(%s, 账号#%s) 暂缓：该账号手动浏览器窗口仍开着，请关闭窗口后再发布",
+                "Publish task #%s(%s, account#%s) postponed: the manual browser window for this account is still open, please close it before publishing",
                 task_id,
                 platform or "-",
                 account_id or "-",
@@ -320,7 +322,7 @@ class PublishJobMixin:
             for t in tasks:
                 if t.scheduled_at and not t.scheduled_at_is_utc:
                     t.status = "draft"
-                    t.error = "旧预约未记录时区，请编辑并确认发布时间后再入队"
+                    t.error = "Legacy scheduled posts have no recorded time zone. Please edit and confirm the publish time before enqueueing"
                     s.add(t)
                     continue
                 if self._task_due(t, now):
@@ -351,7 +353,7 @@ class PublishJobMixin:
             except asyncio.CancelledError:
                 raise
             except Exception:
-                log.exception("后台调度发布任务 #%s 异常", tid)
+                log.exception("Background scheduled publish task #%s error", tid)
 
     async def publish_task(
         self,
@@ -361,13 +363,13 @@ class PublishJobMixin:
         close_open_browser: bool = False,
     ) -> dict:
         if task_id in self._publishing:
-            return {"ok": False, "error": "正在发布中"}
+            return {"ok": False, "error": "Publishing"}
         self._publishing.add(task_id)
         try:
             with get_session() as s:
                 t = s.get(PublishTask, task_id)
                 if not t:
-                    return {"ok": False, "error": "任务不存在"}
+                    return {"ok": False, "error": "Task not found"}
                 if t.status not in ("pending", "failed"):
                     return {"ok": False, "error": f"任务状态为 {t.status}"}
                 account_id = t.account_id
@@ -383,7 +385,7 @@ class PublishJobMixin:
                 if close_open_browser:
                     await close_open_browser_for_account(account_id, nudge=False)
                     log.info(
-                        "发布任务 #%s(%s, 账号#%s) 已按确认保存登录态并关闭手动浏览器窗口，继续执行发布",
+                        "Publish task #%s(%s, account#%s) saved login state as confirmed and closed the manual browser window, continuing publish",
                         task_id,
                         platform,
                         account_id or "-",
@@ -397,7 +399,7 @@ class PublishJobMixin:
                         "deferred": True,
                         "blocked_by": "open_browser",
                         "account_id": account_id,
-                        "error": "该账号手动浏览器窗口仍开着，请先关闭窗口后再发布",
+                        "error": "This account’s manual browser window is still open; please close the window before publishing",
                     }
 
             # 2) 先判目标发布通道是否繁忙（纯 API 与有头浏览器通道相互独立）。
@@ -407,7 +409,7 @@ class PublishJobMixin:
                     "deferred": True,
                     "blocked_by": "publish_busy",
                     "account_id": account_id,
-                    "error": "当前已有另一条发布任务正在执行，请等待完成后再试",
+                    "error": "Another publishing task is already running; please wait for it to finish and try again",
                 }
 
             # 3) 先非阻塞获取账号锁（手动点立即发布时最多短暂等待 3 秒让正在收尾的轻读结束），
@@ -430,12 +432,12 @@ class PublishJobMixin:
                         "deferred": True,
                         "blocked_by": "open_browser",
                         "account_id": account_id,
-                        "error": "该账号手动浏览器窗口仍开着，请先关闭窗口后再发布",
+                        "error": "This account’s manual browser window is still open; please close the window before publishing",
                     }
                 if acc_lock.locked():
                     if not scheduled:
                         log.warning(
-                            "发布任务 #%s(%s, 账号#%s) 暂不可执行：账号锁正被其他任务占用",
+                            "Publish task #%s(%s, account#%s) cannot run yet: account lock is held by another task",
                             task_id,
                             platform,
                             account_id or "-",
@@ -445,7 +447,7 @@ class PublishJobMixin:
                         "deferred": True,
                         "blocked_by": "account_busy",
                         "account_id": account_id,
-                        "error": "该账号当前正在执行其他浏览器操作（如巡检/采集/登录），请稍后再试",
+                        "error": "This account is currently running another browser operation (e.g., inspection/collection/login); please try again later",
                     }
 
             async with self._operation_guard(
@@ -458,7 +460,7 @@ class PublishJobMixin:
                         "deferred": True,
                         "blocked_by": "publish_busy",
                         "account_id": account_id,
-                        "error": "当前已有另一条发布任务正在执行，请等待完成后再试",
+                        "error": "Another publishing task is already running; please wait for it to finish and try again",
                     }
                 async with pub_sem:
                     return await self._publish_task_locked(task_id)
@@ -472,14 +474,14 @@ class PublishJobMixin:
                     "deferred": True,
                     "blocked_by": "open_browser",
                     "account_id": account_id,
-                    "error": "该账号手动浏览器窗口仍开着，请先关闭窗口后再发布",
+                    "error": "This account’s manual browser window is still open; please close the window before publishing",
                 }
             return {
                 "ok": False,
                 "deferred": True,
                 "blocked_by": "account_busy",
                 "account_id": account_id,
-                "error": "该账号当前正在执行其他浏览器操作，稍后将自动重试",
+                "error": "This account is currently running another browser operation; it will retry automatically later",
             }
         except AccountUnavailableError:
             return self._fail_missing_account_task(PublishTask, task_id)
@@ -490,31 +492,31 @@ class PublishJobMixin:
         with get_session() as s:
             t = s.get(PublishTask, task_id)
             if not t:
-                return {"ok": False, "error": "任务不存在"}
+                return {"ok": False, "error": "Task not found"}
             if t.status not in ("pending", "failed"):
                 return {"ok": False, "error": f"任务状态为 {t.status}"}
             if t.scheduled_at and not t.scheduled_at_is_utc:
-                return {"ok": False, "error": "请先编辑并确认预约时区，再执行发布"}
+                return {"ok": False, "error": "Please edit and confirm the scheduled timezone first, then publish"}
             deferred = self._task_deferral(t)
             if deferred:
                 return deferred
             acc = s.get(DouyinAccount, t.account_id) if t.account_id else None
             if not acc:
                 t.status = "failed"
-                t.error = "绑定账号不存在(可能已删除/重登成新号)"
+                t.error = "Bound account doesn’t exist (may have been deleted or re-logged-in as a new account)"
                 s.add(t); s.commit()
                 return {"ok": False, "error": "account_missing"}
             if str(acc.account_role or "hybrid").strip().lower() == "crawler":
                 t.status = "failed"
-                t.error = "账号角色设为「仅采集号 (crawler)」，已拦截作品发布"
+                t.error = "Account role set to \"Crawler only (crawler)\", publishing is blocked"
                 s.add(t); s.commit()
                 return {"ok": False, "error": "role_forbidden_crawler"}
             if acc.status == "invalid":
-                self._defer_row(t, "账号登录态已失效，等待重新登录", fallback_seconds=900)
+                self._defer_row(t, "Account login state has expired; waiting to log in again", fallback_seconds=900)
                 s.add(t); s.commit()
                 return {"ok": False, "error": "account_invalid"}
             if self._proxy_bad(acc):
-                self._defer_row(t, "账号代理当前不可用", fallback_seconds=300)
+                self._defer_row(t, "Account proxy is currently unavailable", fallback_seconds=300)
                 s.add(t); s.commit()
                 return {"ok": False, "error": "proxy unavailable"}
             platform = t.platform
@@ -557,7 +559,7 @@ class PublishJobMixin:
                 s.add(t); s.commit()
                 return {"ok": False, "error": pause_error}
             if not self._in_active_window(t.account_id):
-                self._defer_row(t, "当前处于非活跃时段，发布任务已保留在队列")
+                self._defer_row(t, "Currently in an inactive period; publishing tasks have been kept in the queue")
                 s.add(t); s.commit()
                 return {"ok": False, "error": t.error}
             decision = self.risk.preflight(t.account_id, OperationKind.PUBLISH)
@@ -600,7 +602,7 @@ class PublishJobMixin:
         self._emit_publish_progress(
             task_id,
             status="running",
-            stage="正在准备草稿箱推送环境" if save_to_platform_draft else "正在准备发布环境",
+            stage="Preparing the draft-box push environment" if save_to_platform_draft else "Preparing the publishing environment",
             title=pub_title,
             platform=platform,
             account_id=pub_acc_id,
@@ -618,7 +620,7 @@ class PublishJobMixin:
             if not state:
                 return await self._finish_publish(
                     task_id, False, "",
-                    "该账号未完成快手「创作者登录」,请先在账号页点「创作者登录」",
+                    "This account hasn’t completed Kuaishou \"Creator Login\"; please click \"Creator Login\" on the Accounts page first",
                     platform="kuaishou")
             return await self._run_browser_publish(
                 task_id, "kuaishou", publish_kuaishou,
@@ -632,7 +634,7 @@ class PublishJobMixin:
             if not state:
                 return await self._finish_publish(
                     task_id, False, "",
-                    "该账号未完成视频号登录,请先在账号页点「视频号登录」",
+                    "This account hasn’t completed WeChat Channels login; please click \"Channels Login\" on the Accounts page first",
                     platform="shipinhao")
             return await self._run_browser_publish(
                 task_id, "shipinhao", publish_channels,
@@ -645,7 +647,7 @@ class PublishJobMixin:
             if not state:
                 return await self._finish_publish(
                     task_id, False, "",
-                    "该账号未完成抖音「创作者登录」,请先在账号页点「创作者登录」",
+                    "This account hasn’t completed Douyin \"Creator Login\"; please click \"Creator Login\" on the Accounts page first",
                     platform="douyin")
             return await self._run_browser_publish(
                 task_id, "douyin", publish_douyin,
@@ -657,7 +659,7 @@ class PublishJobMixin:
         if platform == "tiktok":
             if not state:
                 return await self._finish_publish(
-                    task_id, False, "", "该账号未完成 TikTok 登录，请先在账号页登录",
+                    task_id, False, "", "This account hasn’t completed TikTok login; please log in on the Accounts page first",
                     platform="tiktok")
             return await self._run_browser_publish(
                 task_id, "tiktok", publish_tiktok,
@@ -670,7 +672,7 @@ class PublishJobMixin:
         if platform == "bilibili":
             if not state:
                 return await self._finish_publish(
-                    task_id, False, "", "该账号未完成哔哩哔哩登录，请先在账号页扫码登录",
+                    task_id, False, "", "This account hasn’t completed Bilibili login; please scan the QR code to log in on the Accounts page first",
                     platform="bilibili")
             return await self._run_browser_publish(
                 task_id, "bilibili", publish_bilibili,
@@ -683,7 +685,7 @@ class PublishJobMixin:
         if platform == "rednote":
             if not state:
                 return await self._finish_publish(
-                    task_id, False, "", "该账号未完成海外小红书登录，请先在账号页扫码或创作者登录",
+                    task_id, False, "", "This account hasn’t completed overseas Xiaohongshu login; please scan the QR code or use Creator Login on the Accounts page first",
                     platform="rednote")
             rn_mode = "browser" if save_to_platform_draft else self._rednote_publish_mode()
             return await self._run_browser_publish(
@@ -693,12 +695,12 @@ class PublishJobMixin:
                 visibility=visibility, cover_path=cover_path,
                 save_as_draft=save_to_platform_draft,
                 preserve_error=True, channel=rn_mode,
-                cancel_message="write_uncertain:海外小红书发布已中断，结果需到平台核对")
+                cancel_message="write_uncertain:Overseas Xiaohongshu publish was interrupted; result needs to be verified on the platform")
 
         if platform == "instagram":
             if not state:
                 return await self._finish_publish(
-                    task_id, False, "", "该账号未完成 Instagram 登录，请先在账号页登录或导入 Cookie",
+                    task_id, False, "", "This account hasn’t completed Instagram login; please log in on the Accounts page or import a Cookie first",
                     platform="instagram")
             ig_write_mode = (
                 "browser"
@@ -719,7 +721,7 @@ class PublishJobMixin:
         if platform == "twitter":
             if not state:
                 return await self._finish_publish(
-                    task_id, False, "", "该账号未完成 Twitter 登录，请先在账号页登录或导入 Cookie",
+                    task_id, False, "", "This account hasn’t completed Twitter login; please log in on the Accounts page or import a Cookie first",
                     platform="twitter")
             return await self._run_browser_publish(
                 task_id, "twitter", publish_twitter,
@@ -732,7 +734,7 @@ class PublishJobMixin:
         if platform == "facebook":
             if not state:
                 return await self._finish_publish(
-                    task_id, False, "", "该账号未完成 Facebook 登录，请先在账号页登录或导入 Cookie",
+                    task_id, False, "", "This account hasn’t completed Facebook login; please log in on the Accounts page or import a Cookie first",
                     platform="facebook")
             return await self._run_browser_publish(
                 task_id, "facebook", publish_facebook,
@@ -745,7 +747,7 @@ class PublishJobMixin:
         if platform == "youtube":
             if not state:
                 return await self._finish_publish(
-                    task_id, False, "", "该账号未完成 YouTube 登录，请先在账号页登录或导入 Cookie",
+                    task_id, False, "", "This account hasn’t completed YouTube login; please log in on the Accounts page or import a Cookie first",
                     platform="youtube")
             return await self._run_browser_publish(
                 task_id, "youtube", publish_youtube,
@@ -757,7 +759,7 @@ class PublishJobMixin:
 
         if not state:
             return await self._finish_publish(
-                task_id, False, "", "该账号未完成小红书「创作者登录」,请先在账号页点「创作者登录」",
+                task_id, False, "", "This account hasn’t completed Xiaohongshu \"Creator Login\"; please click \"Creator Login\" on the Accounts page first",
                 platform="xhs")
 
         xhs_mode = ("browser" if (native_mode or save_to_platform_draft)
@@ -769,11 +771,11 @@ class PublishJobMixin:
             visibility=visibility, cover_path=cover_path,
             save_as_draft=save_to_platform_draft,
             preserve_error=True, channel=xhs_mode,
-            cancel_message="write_uncertain:发布已中断，结果需到平台核对")
+            cancel_message="write_uncertain:Publishing was interrupted; verify the result on the platform")
 
     def get_publish_stage(self, task_id: int) -> str:
         """Return transient browser publish progress/verification hint for UI polling."""
-        return str((getattr(self, "_publish_stages", None) or {}).get(task_id) or "")
+        return progress_label((getattr(self, "_publish_stages", None) or {}).get(task_id) or "")
 
     def _set_publish_stage(self, task_id: int, stage: str) -> None:
         stages = getattr(self, "_publish_stages", None)
@@ -791,11 +793,11 @@ class PublishJobMixin:
                                      *args, channel: str = "browser",
                                      cancel_message: str = "", **kwargs) -> dict:
         """Execute one platform publisher with uniform submit-boundary & cancel protection."""
-        pname = {"kuaishou": "快手", "douyin": "抖音",
-                 "shipinhao": "视频号", "tiktok": "TikTok",
-                 "bilibili": "哔哩哔哩", "rednote": "海外小红书", "instagram": "Instagram",
+        pname = {"kuaishou": "Kuaishou", "douyin": "Douyin",
+                 "shipinhao": "Channels", "tiktok": "TikTok",
+                 "bilibili": "Bilibili", "rednote": "Overseas Xiaohongshu", "instagram": "Instagram",
                  "twitter": "Twitter", "facebook": "Facebook", "youtube": "YouTube",
-                 "xhs": "小红书"}.get(platform, platform)
+                 "xhs": "Xiaohongshu"}.get(platform, platform)
         call_kwargs = dict(kwargs)
         try:
             params = inspect.signature(publish_fn).parameters
@@ -821,7 +823,7 @@ class PublishJobMixin:
             await self._finish_publish(task_id, False, "", msg, platform=platform)
             raise
         except Exception as e:
-            log.exception("发布任务 #%s(%s) 执行异常", task_id, platform)
+            log.exception("Publish task #%s(%s) execution error", task_id, platform)
             ok, url, err = False, "", f"发布异常: {e!r}"
         finally:
             self._set_publish_stage(task_id, "")
@@ -881,21 +883,21 @@ class PublishJobMixin:
             else "blocked" if (failure and failure.controlled and failure.category in {RiskCategory.RISK, RiskCategory.NETWORK, RiskCategory.AUTH})
             else "failed"
         )
-        ok_stage = "已保存至平台草稿箱" if is_platform_draft else "发布成功"
-        fail_stage = "暂存草稿失败" if is_platform_draft else "发布失败"
+        ok_stage = "Saved to the platform’s drafts" if is_platform_draft else "Published Successfully"
+        fail_stage = "Failed to save draft" if is_platform_draft else "Publish Failed"
         self._emit_publish_progress(
             task_id,
             status=final_hub_status,
-            stage=(ok_stage if ok else "结果待人工核对" if uncertain else "风控延后，等待重试" if final_hub_status == "blocked" else fail_stage),
+            stage=(ok_stage if ok else "Result pending manual review" if uncertain else "Delayed by risk control, waiting to retry" if final_hub_status == "blocked" else fail_stage),
             platform=platform,
             account_id=account_id,
             error="" if ok else err[:400],
             immediate=True,
         )
         if ok:
-            log.info("%s任务 #%s(%s, 账号#%s) 已完成%s", "平台草稿" if is_platform_draft else "发布", task_id, platform, account_id or "-", f": {url}" if url else "")
+            log.info("%s task #%s(%s, account #%s) completed%s", "Platform draft" if is_platform_draft else "Publish", task_id, platform, account_id or "-", f": {url}" if url else "")
         else:
-            log.warning("%s任务 #%s(%s, 账号#%s) 未完成: %s", "平台草稿" if is_platform_draft else "发布", task_id, platform, account_id or "-", err[:300])
+            log.warning("%s task #%s(%s, account #%s) incomplete: %s", "Platform draft" if is_platform_draft else "Publish", task_id, platform, account_id or "-", err[:300])
         if ok:
             try:
                 with get_session() as s:
@@ -903,15 +905,15 @@ class PublishJobMixin:
                                    .where(NotificationChannel.enabled == True)).all()  # noqa: E712
                     channels = [{"type": c.type, "config": _loads(c.config)} for c in chans]
                 if channels:
-                    pname = {"kuaishou": "快手", "douyin": "抖音",
-                             "shipinhao": "视频号", "tiktok": "TikTok",
-                             "bilibili": "哔哩哔哩", "rednote": "海外小红书", "instagram": "Instagram",
+                    pname = {"kuaishou": "Kuaishou", "douyin": "Douyin",
+                             "shipinhao": "Channels", "tiktok": "TikTok",
+                             "bilibili": "Bilibili", "rednote": "Overseas Xiaohongshu", "instagram": "Instagram",
                              "twitter": "Twitter", "facebook": "Facebook", "youtube": "YouTube"}.get(
-                                 platform, "小红书")
+                                 platform, "Xiaohongshu")
                     if is_platform_draft:
-                        await notify_all(channels, f"{pname}已存平台草稿", url or "已保存一条作品到平台草稿箱")
+                        await notify_all(channels, f"{pname}已存平台草稿", url or "Saved one post to the platform’s drafts")
                     else:
-                        await notify_all(channels, f"{pname}发布成功", url or "已发布一条作品")
+                        await notify_all(channels, f"{pname}发布成功", url or "Published 1 post")
             except Exception:
                 pass
         return {"ok": ok, "url": url, "error": err}

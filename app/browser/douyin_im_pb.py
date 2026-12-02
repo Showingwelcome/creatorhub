@@ -75,13 +75,13 @@ def _s(v) -> str:
 
 
 # 非文本消息按 aweType 给占位(会话列表预览用)
-_AWE_LABEL = {507: "[表情]", 5: "[表情]", 11048: "[小程序卡片]",
-              100157: "[系统通知]", 2702: "[小程序]"}
+_AWE_LABEL = {507: "[Emoji]", 5: "[表情]", 11048: "[Mini program card]",
+              100157: "[System notification]", 2702: "[Mini program]"}
 
 # 消息类型(MessageBody.field6)→ 占位。字段号由抖音网页端响应实测标定:
 #   7=文本 5=表情 17=语音 27=图片 8=分享视频。媒体类消息 content 里没有 .text,
 #   只认 .text 会让分享视频/图片/语音等显示成空气泡,故按 msg_type 兜底给占位。
-_MSG_TYPE_LABEL = {5: "[表情]", 8: "[视频]", 17: "[语音]", 27: "[图片]"}
+_MSG_TYPE_LABEL = {5: "[Emoji]", 8: "[Video]", 17: "[Voice]", 27: "[Image]"}
 
 
 def _share_video_text(obj: dict) -> str:
@@ -91,11 +91,11 @@ def _share_video_text(obj: dict) -> str:
     标题优先;标题空退回 @作者;都没有才纯 [视频],绝不返回空。"""
     title = obj.get("content_title")
     if isinstance(title, str) and title.strip():
-        return "[视频] " + title.strip()
+        return "[Video]" + title.strip()
     author = obj.get("content_name")
     if isinstance(author, str) and author.strip():
-        return "[视频] @" + author.strip()
-    return "[视频]"
+        return "[Video] @" + author.strip()
+    return "[Video]"
 
 
 def _first_url(d) -> str:
@@ -146,7 +146,7 @@ def _preview_text(content: bytes, msg_type=None) -> str:
     if msg_type == 8 or obj.get("itemId"):     # 分享视频
         return _share_video_text(obj)
     if obj.get("trans_type") is not None:      # 转账
-        return "[转账] " + str(obj.get("title") or "")
+        return "[Transfer]" + str(obj.get("title") or "")
     lbl = _AWE_LABEL.get(obj.get("aweType"))
     if lbl:
         return lbl
@@ -369,9 +369,9 @@ def build_create_conversation_request(target_uid: str, self_uid: str,
     """
     participants = [str(target_uid or "").strip(), str(self_uid or "").strip()]
     if any(not uid.isdigit() or int(uid) <= 0 for uid in participants):
-        raise ValueError("建会参与者必须是正整数 uid")
+        raise ValueError("Group creation participants must be positive integer uids")
     if participants[0] == participants[1]:
-        raise ValueError("建会目标不能是当前账号")
+        raise ValueError("The group creation target cannot be the current account")
     body609 = _enc_v(1, 1) + b"".join(
         _enc_v(2, int(uid)) for uid in participants)
     # 当前网页端 cmd=609 的 Request.inbox_type(field 6) 为 0；读取和发送
@@ -412,7 +412,7 @@ def build_send_request(conv_id: str, conv_type: int, conv_short_id: int,
 def parse_send_response(resp: bytes) -> dict:
     """解析 IM protobuf 信封或内容协商返回的 JSON 信封。"""
     if not resp:
-        return {"ok": False, "msg": "空响应", "cmd": 0, "error_code": 0}
+        return {"ok": False, "msg": "Empty response", "cmd": 0, "error_code": 0}
     if resp.lstrip().startswith((b"{", b"[")):
         invalid = {"ok": False, "msg": "", "cmd": 0, "error_code": 0}
         try:

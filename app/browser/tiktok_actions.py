@@ -59,9 +59,9 @@ async def post_tiktok_comment(
 ) -> tuple[bool, str, str]:
     content = str(content or "").strip()
     if not content:
-        return False, "", "空文案"
+        return False, "", "Empty caption"
     if require_reply and not str(reply_to_text or "").strip():
-        return False, "", "缺少目标评论原文，已跳过回复"
+        return False, "", "Missing target comment text; reply skipped"
     ctx = await mgr.open_headed(identity) if headed else None
     page = (
         await ctx.new_page()
@@ -92,7 +92,7 @@ async def post_tiktok_comment(
         await page.goto(url, wait_until="domcontentloaded", timeout=30000)
         await human_wait(page, 1800)
         if "/login" in str(page.url).lower():
-            return False, "", "logged_out:账号未登录,无法发评论"
+            return False, "", "logged_out:Account not logged in, cannot post comments"
         if reply_to_text:
             item = page.locator('[data-e2e*="comment"]', has_text=reply_to_text[:24]).first
             try:
@@ -105,10 +105,10 @@ async def post_tiktok_comment(
                         await human_wait(page, 500)
             except Exception:
                 if require_reply:
-                    return False, "", "未找到目标评论回复区，未发送成顶层评论"
+                    return False, "", "Target comment reply area not found; not sent as a top-level comment"
         editor = await _visible(page, COMMENT_INPUTS)
         if editor is None:
-            return False, "", "未找到 TikTok 评论输入框"
+            return False, "", "TikTok comment box not found"
         await DEFAULT_HUMAN_ENGINE.type_text(
             editor, content, page=page, timeout=10000
         )
@@ -129,8 +129,8 @@ async def post_tiktok_comment(
         if result["seen"] and result["ok"] and result["id"]:
             return True, result["id"], ""
         if result["seen"] and not result["ok"]:
-            return False, "", f"TikTok 拒绝评论: {result['message'] or '未知原因'}"
-        return False, "", "write_uncertain:评论已提交但未取得评论 ID，请到 TikTok 核对"
+            return False, "", f"TikTok 拒绝评论: {result['message'] or 'Unknown reason'}"
+        return False, "", "write_uncertain: Comment submitted but no comment ID obtained, please verify on TikTok"
     except Exception as exc:
         if submitted:
             return False, "", f"write_uncertain:评论提交后页面异常，请人工核对: {exc}"
@@ -163,10 +163,10 @@ async def do_tiktok_follow(
         await page.goto(profile_url(unique_id), wait_until="domcontentloaded", timeout=30000)
         await human_wait(page, 1800)
         if "/login" in str(page.url).lower():
-            return False, "logged_out:账号未登录"
+            return False, "logged_out:Account not logged in"
         button = await _visible(page, FOLLOW_BUTTONS)
         if button is None:
-            return False, "未找到 TikTok 关注按钮"
+            return False, "TikTok follow button not found"
         text = (await button.inner_text()).strip().lower()
         following = "following" in text or "friends" in text
         if following == (not unfollow):
@@ -191,7 +191,7 @@ async def do_tiktok_follow(
             now = (await current.inner_text()).strip().lower()
             if ("following" in now or "friends" in now) == (not unfollow):
                 return True, ""
-        return False, "write_uncertain:已点击关注状态按钮但未确认最终状态，请到 TikTok 核对"
+        return False, "write_uncertain:Clicked the follow status button but final status unconfirmed; please verify on TikTok"
     except Exception as exc:
         if clicked:
             return False, f"write_uncertain:关注操作提交后页面异常，请人工核对: {exc}"
@@ -214,7 +214,7 @@ async def send_tiktok_dm(
 ) -> tuple[bool, str]:
     text = str(text or "").strip()
     if not text:
-        return False, "空内容"
+        return False, "Empty content"
     page = None
     submitted = False
     try:
@@ -223,10 +223,10 @@ async def send_tiktok_dm(
         await page.goto(profile_url(unique_id), wait_until="domcontentloaded", timeout=30000)
         await human_wait(page, 1800)
         if "/login" in str(page.url).lower():
-            return False, "logged_out:账号未登录"
+            return False, "logged_out:Account not logged in"
         entry = await _visible(page, MESSAGE_BUTTONS)
         if entry is None:
-            return False, "未找到 TikTok 私信入口（对方可能关闭私信）"
+            return False, "TikTok DM entry not found (the recipient may have DMs disabled)"
         await DEFAULT_HUMAN_ENGINE.click_locator(entry, page=page, timeout=4000)
         await human_wait(page, 1200)
         target = page
@@ -241,7 +241,7 @@ async def send_tiktok_dm(
             target = page
         editor = await _visible(target, MESSAGE_INPUTS)
         if editor is None:
-            return False, "未找到 TikTok 私信输入框"
+            return False, "TikTok DM input box not found"
         await DEFAULT_HUMAN_ENGINE.type_text(
             editor, text, page=page, timeout=6000
         )
@@ -250,7 +250,7 @@ async def send_tiktok_dm(
         await page.keyboard.press("Enter")
         submitted = True
         await human_wait(page, 1000)
-        return False, "write_uncertain:私信已提交但 TikTok Web 未提供明确回执，请到会话核对"
+        return False, "write_uncertain:DM submitted but TikTok Web gave no explicit receipt; please verify in the conversation"
     except Exception as exc:
         if submitted:
             return False, f"write_uncertain:私信提交后页面异常，请人工核对: {exc}"

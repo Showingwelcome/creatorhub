@@ -26,7 +26,7 @@ TRANSCRIPT_SETTINGS_KEY = "transcript.settings.v1"
 _settings_lock = threading.RLock()
 
 
-def _validate_http_url(value: str, *, allow_socks: bool = False, label: str = "地址") -> str:
+def _validate_http_url(value: str, *, allow_socks: bool = False, label: str = "Address") -> str:
     value = (value or "").strip().rstrip("/")
     if not value:
         return ""
@@ -34,12 +34,12 @@ def _validate_http_url(value: str, *, allow_socks: bool = False, label: str = "�
         parsed = urlsplit(value)
         _ = parsed.port
     except ValueError as exc:
-        raise ValueError(f"{label}格式无效") from exc
+        raise ValueError(f"{label} Invalid format") from exc
     schemes = {"http", "https", "socks5", "socks5h"} if allow_socks else {"http", "https"}
     if parsed.scheme not in schemes or not parsed.hostname or any(c.isspace() for c in value):
-        raise ValueError(f"{label}格式无效，请填写合法的协议与主机地址")
+        raise ValueError(f"{label} Invalid format. Please enter a valid protocol and host address")
     if not allow_socks and (parsed.username or parsed.password or parsed.query or parsed.fragment):
-        raise ValueError(f"{label}不应包含账号凭据、查询参数或片段")
+        raise ValueError(f"{label} Should not contain credentials, query parameters, or fragments")
     return value
 
 
@@ -58,7 +58,7 @@ def detect_system_proxy_url() -> str:
     if raw.lower().startswith(("https://127.0.0.1:", "https://localhost:")):
         raw = "http://" + raw[8:]
     try:
-        return _validate_http_url(raw, allow_socks=True, label="系统代理")
+        return _validate_http_url(raw, allow_socks=True, label="System proxy")
     except ValueError:
         return ""
 
@@ -126,8 +126,8 @@ class AnalysisPreset(BaseModel):
 BUILTIN_ANALYSIS_PRESETS: tuple[AnalysisPreset, ...] = (
     AnalysisPreset(
         id="clean_copy",
-        name="口播精校纯文案",
-        description="剔除口癖语气词、修复语音同音错别字、按语义自然分段标点，完整保留作者原意与核心信息。",
+        name="Voiceover-polished pure copy",
+        description="Remove filler words, fix homophone typos from speech recognition, and add natural punctuation by meaning — fully preserving the author's original intent and key information.",
         output_kind="clean_copy",
         system_prompt=(
             "请将原始口播逐字稿与画面文字融合整理为一篇通顺、干净、可直接阅读和复用的精校纯文案。\n"
@@ -140,8 +140,8 @@ BUILTIN_ANALYSIS_PRESETS: tuple[AnalysisPreset, ...] = (
     ),
     AnalysisPreset(
         id="viral_breakdown",
-        name="爆款结构拆解",
-        description="深度拆解黄金前 3 秒钩子、核心痛点爽点、情绪节奏推进、转化话术及评论区观众关注点对照。",
+        name="Viral post structure breakdown",
+        description="In-depth breakdown of the golden first 3 seconds hook, core pain and satisfaction points, emotional pacing, conversion copy, and a mapping of audience focus points in the comment section.",
         output_kind="viral_breakdown",
         system_prompt=(
             "请以资深短视频/图文内容策略专家视角，对该作品进行全维度爆款结构拆解，同时给出精校后的完整文案。\n"
@@ -156,8 +156,8 @@ BUILTIN_ANALYSIS_PRESETS: tuple[AnalysisPreset, ...] = (
     ),
     AnalysisPreset(
         id="storyboard_script",
-        name="分镜逐字脚本表",
-        description="结合时间轴分段与画面信息，还原可直接用于拍摄复刻的「时间段 / 画面要点 / 口播台词 / 剪辑建议」脚本表。",
+        name="Storyboard verbatim script table",
+        description="Combines timeline segmentation and visual details to reconstruct a script table of \"Time Segment / Key Visuals / Voiceover Lines / Editing Tips\" ready for direct use in recreating the shoot.",
         output_kind="storyboard_script",
         system_prompt=(
             "请结合带时间戳的逐字稿与画面文字信息，将作品拆解为一份结构清晰、可直接指导拍摄与剪辑的分镜逐字脚本表。\n"
@@ -170,8 +170,8 @@ BUILTIN_ANALYSIS_PRESETS: tuple[AnalysisPreset, ...] = (
     ),
     AnalysisPreset(
         id="cross_platform_rewrite",
-        name="跨平台二创改写",
-        description="提炼原作品核心观点与高光信息，去重重构为可直接用于矩阵发布的「吸睛标题 + 结构化正文 + 推荐话题标签」。",
+        name="Cross-platform derivative rewrite",
+        description="Distill the original work's core ideas and highlights, deduplicate and restructure them into a ready-to-publish matrix format: 'catchy title + structured body + recommended topic tags'.",
         output_kind="cross_platform_rewrite",
         system_prompt=(
             "请提炼原作品的核心干货、亮点论据与受众痛点，在不照搬原句的前提下进行高质量跨平台二创改写。\n"
@@ -252,7 +252,7 @@ class TranscriptSettings(BaseModel):
     def clean_ident(cls, value: str) -> str:
         value = (value or "").strip()
         if any(ord(c) < 32 or ord(c) == 127 for c in value):
-            raise ValueError("配置字段包含非法控制字符")
+            raise ValueError("Configuration field contains illegal control characters")
         return value
 
     @field_validator("asr_api_key", "llm_api_key")
@@ -260,30 +260,30 @@ class TranscriptSettings(BaseModel):
     def clean_secret(cls, value: str) -> str:
         value = (value or "").strip()
         if any(ord(c) < 32 or ord(c) == 127 for c in value):
-            raise ValueError("API Key 包含非法控制字符，请重新粘贴")
+            raise ValueError("API Key contains invalid control characters. Please paste it again")
         return value
 
     @field_validator("asr_base_url")
     @classmethod
     def clean_asr_base(cls, value: str) -> str:
-        return _validate_http_url(value, allow_socks=False, label="语音转写接口地址")
+        return _validate_http_url(value, allow_socks=False, label="Speech-to-text endpoint URL")
 
     @field_validator("llm_base_url")
     @classmethod
     def clean_llm_base(cls, value: str) -> str:
-        return _validate_http_url(value, allow_socks=False, label="AI 解析接口地址")
+        return _validate_http_url(value, allow_socks=False, label="AI parsing API endpoint")
 
     @field_validator("proxy_url")
     @classmethod
     def clean_proxy(cls, value: str) -> str:
-        return _validate_http_url(value, allow_socks=True, label="代理地址")
+        return _validate_http_url(value, allow_socks=True, label="Proxy address")
 
     @field_validator("sidecar_dir")
     @classmethod
     def clean_sidecar_dir(cls, value: str) -> str:
         value = (value or "").strip()
         if any(ord(c) < 32 or ord(c) == 127 for c in value):
-            raise ValueError("归档目录路径包含非法控制字符")
+            raise ValueError("Archive directory path contains invalid control characters")
         return value
 
     @field_validator("custom_presets")
@@ -293,9 +293,9 @@ class TranscriptSettings(BaseModel):
         cleaned: list[AnalysisPreset] = []
         for item in items:
             if item.id in BUILTIN_PRESET_IDS:
-                raise ValueError(f"自定义预设 ID 不能与内置预设冲突: {item.id}")
+                raise ValueError(f"Custom preset ID must not conflict with built-in presets: {item.id}")
             if item.id in seen:
-                raise ValueError(f"自定义预设 ID 重复: {item.id}")
+                raise ValueError(f"Duplicate custom preset ID: {item.id}")
             seen.add(item.id)
             cleaned.append(item.model_copy(update={"builtin": False}))
         return cleaned
@@ -303,7 +303,7 @@ class TranscriptSettings(BaseModel):
     @model_validator(mode="after")
     def validate_combinations(self):
         if self.proxy_mode == "custom" and not self.proxy_url:
-            raise ValueError("选择自定义代理时，请填写代理地址（如 http://127.0.0.1:7890）")
+            raise ValueError("When using a custom proxy, please enter the proxy address (e.g., http://127.0.0.1:7890)")
         valid_ids = set(BUILTIN_PRESET_IDS) | {p.id for p in self.custom_presets}
         if self.default_preset_id not in valid_ids:
             self.default_preset_id = "clean_copy"
@@ -350,7 +350,7 @@ def _resolve_asr_key(body: TranscriptSettingsUpdate, old: TranscriptSettings) ->
         and old.asr_api_key
         and body.asr_base_url != old.asr_base_url
     ):
-        raise ValueError("更换语音转写接口地址时，请重新填写 ASR API Key，或勾选清除已保存密钥")
+        raise ValueError("When changing the speech-to-text endpoint address, re-enter the ASR API Key or check the option to clear the saved key")
     return old.asr_api_key
 
 
@@ -364,7 +364,7 @@ def _resolve_llm_key(body: TranscriptSettingsUpdate, old: TranscriptSettings) ->
         and old.llm_api_key
         and (body.llm_base_url, body.llm_provider) != (old.llm_base_url, old.llm_provider)
     ):
-        raise ValueError("更换 AI 解析接口地址或协议时，请重新填写 API Key，或勾选清除已保存密钥")
+        raise ValueError("When changing the AI parsing endpoint address or protocol, re-enter the API Key or check the option to clear the saved key")
     return old.llm_api_key
 
 
@@ -380,25 +380,25 @@ def save_transcript_settings(body: TranscriptSettingsUpdate) -> TranscriptSettin
             try:
                 get_agent_channel_settings(cfg.asr_channel_id)
             except ValueError as exc:
-                raise ValueError("ASR 所选共享渠道不存在，请刷新渠道列表后重选") from exc
+                raise ValueError("Selected ASR shared channel does not exist; refresh the channel list and reselect") from exc
 
         if cfg.llm_source == "channel" and cfg.llm_channel_id:
             try:
                 get_agent_channel_settings(cfg.llm_channel_id)
             except ValueError as exc:
-                raise ValueError("AI 解析所选共享渠道不存在，请刷新渠道列表后重选") from exc
+                raise ValueError("The selected shared channel for AI parsing no longer exists. Refresh the channel list and select again") from exc
 
         if cfg.vision_channel_id:
             try:
                 get_agent_channel_settings(cfg.vision_channel_id)
             except ValueError as exc:
-                raise ValueError("视觉模型所选共享渠道不存在，请刷新渠道列表后重选") from exc
+                raise ValueError("The selected shared channel for the vision model does not exist. Refresh the channel list and select again") from exc
 
         if cfg.sidecar_dir:
             try:
                 Path(cfg.sidecar_dir).expanduser().mkdir(parents=True, exist_ok=True)
             except OSError as exc:
-                raise ValueError(f"Sidecar 归档目录不可用：{exc}") from exc
+                raise ValueError(f"Sidecar archive directory unavailable: {exc}") from exc
 
         with get_session() as session:
             row = session.get(AppSetting, TRANSCRIPT_SETTINGS_KEY) or AppSetting(key=TRANSCRIPT_SETTINGS_KEY)
@@ -434,9 +434,9 @@ _VISION_LIKELY_RE = re.compile(
 )
 
 _NATIVE_ASR_HOSTS: tuple[tuple[str, str, str], ...] = (
-    ("siliconflow.cn", "FunAudioLLM/SenseVoiceSmall", "硅基流动原生支持 SenseVoice 语音转写"),
-    ("api.groq.com", "whisper-large-v3-turbo", "Groq 原生支持 Whisper 高速语音转写"),
-    ("api.openai.com", "gpt-4o-mini-transcribe", "OpenAI 官方原生支持语音转写"),
+    ("siliconflow.cn", "FunAudioLLM/SenseVoiceSmall", "SiliconFlow natively supports SenseVoice speech transcription"),
+    ("api.groq.com", "whisper-large-v3-turbo", "Groq natively supports high-speed Whisper speech transcription"),
+    ("api.openai.com", "gpt-4o-mini-transcribe", "OpenAI officially supports native speech transcription"),
 )
 
 
@@ -444,17 +444,17 @@ def classify_model_id(model_id: str) -> dict[str, Any]:
     """智能识别模型类别：区分语音转写(asr)、可用文本/多模态拆解(llm)与不适用模型(excluded)。"""
     mid = (model_id or "").strip()
     if not mid:
-        return {"id": "", "kind": "excluded", "reason": "空模型 ID", "vision_likely": False}
+        return {"id": "", "kind": "excluded", "reason": "Empty model ID", "vision_likely": False}
     if _ASR_MODEL_RE.search(mid):
-        return {"id": mid, "kind": "asr", "reason": "语音转写模型", "vision_likely": False}
+        return {"id": mid, "kind": "asr", "reason": "Speech-to-text model", "vision_likely": False}
     if _EXCLUDED_IMAGE_RE.search(mid):
-        return {"id": mid, "kind": "excluded", "reason": "图像/视频生成模型", "vision_likely": False}
+        return {"id": mid, "kind": "excluded", "reason": "Image/Video generation model", "vision_likely": False}
     if _EXCLUDED_EMBED_RE.search(mid):
-        return {"id": mid, "kind": "excluded", "reason": "向量/重排/审核模型", "vision_likely": False}
+        return {"id": mid, "kind": "excluded", "reason": "Embedding/Rerank/Moderation model", "vision_likely": False}
     if _EXCLUDED_TTS_RE.search(mid):
-        return {"id": mid, "kind": "excluded", "reason": "语音合成(TTS)模型", "vision_likely": False}
+        return {"id": mid, "kind": "excluded", "reason": "Speech synthesis (TTS) model", "vision_likely": False}
     if _EXCLUDED_SPECIAL_RE.search(mid):
-        return {"id": mid, "kind": "excluded", "reason": "代码审查专用模型", "vision_likely": False}
+        return {"id": mid, "kind": "excluded", "reason": "Dedicated code review model", "vision_likely": False}
     return {
         "id": mid,
         "kind": "llm",
@@ -536,7 +536,7 @@ def _enrich_channels_capabilities(channels_info: dict[str, Any]) -> tuple[dict[s
                     "channel_id": ch["id"],
                     "channel_name": ch["display_name"],
                     "model": asr_models[0]["id"],
-                    "reason": host_asr_hint or "该共享渠道包含可用语音转写模型",
+                    "reason": host_asr_hint or "This shared channel includes an available speech transcription model",
                 },
             ))
 
@@ -558,7 +558,7 @@ def _describe_asr_route(
             "mode": "subtitle_only",
             "auto_reused": False,
             "fallback_vision": True,
-            "label": "免语音接口模式（原生字幕直读 + 画面字幕视觉提取）",
+            "label": "Voice-API-free mode (direct native subtitle reading + visual on-screen subtitle extraction)",
             "model": "",
             "reason": "",
         }
@@ -569,7 +569,7 @@ def _describe_asr_route(
             "mode": "multimodal_audio",
             "auto_reused": False,
             "fallback_vision": False,
-            "label": f"多模态音频直出 · {llm_desc['label']}",
+            "label": f"Multimodal audio direct output · {llm_desc['label']}",
             "model": llm_desc["model"],
             "reason": llm_desc["reason"],
         }
@@ -584,9 +584,9 @@ def _describe_asr_route(
                 "mode": "openai_whisper",
                 "auto_reused": False,
                 "fallback_vision": False,
-                "label": "ASR 所选共享渠道不存在",
+                "label": "Selected ASR shared channel does not exist",
                 "model": cfg.asr_model,
-                "reason": "请重新选择有效的共享模型渠道",
+                "reason": "Please reselect a valid shared model channel",
             }
         eff_model = cfg.asr_model
         if not eff_model and ch.get("asr_models"):
@@ -597,9 +597,9 @@ def _describe_asr_route(
             "mode": "openai_whisper",
             "auto_reused": False,
             "fallback_vision": False,
-            "label": f"{ch['display_name']} · {eff_model or '未填模型'}",
+            "label": f"{ch['display_name']} · {eff_model or 'Model not set'}",
             "model": eff_model,
-            "reason": "" if ready else "共享渠道尚未填写接口地址或未填写 ASR 模型名",
+            "reason": "" if ready else "Shared channel is missing the API endpoint or ASR model name",
         }
 
     # 自定义 ASR 未填写地址时：优先自动复用支持 ASR 的共享渠道，否则走原生字幕+画面硬字幕视觉兜底
@@ -610,7 +610,7 @@ def _describe_asr_route(
                 "mode": "openai_whisper",
                 "auto_reused": True,
                 "fallback_vision": False,
-                "label": f"自动复用「{auto_asr['channel_name']}」· {auto_asr['model']}",
+                "label": f"Auto reuse \"{auto_asr['channel_name']}」· {auto_asr['model']}",
                 "model": auto_asr["model"],
                 "reason": auto_asr["reason"],
             }
@@ -620,9 +620,9 @@ def _describe_asr_route(
             "mode": "smart_fallback",
             "auto_reused": False,
             "fallback_vision": True,
-            "label": "免额外配置（原生字幕 + 画面字幕视觉识别兜底）",
+            "label": "No extra configuration needed (native subtitles + visual recognition of on-screen subtitles as fallback)",
             "model": "",
-            "reason": "" if llm_desc.get("ready") else "可先用现有 AI 渠道提取带字幕/花字作品，或一键填入硅基流动语音 Key",
+            "reason": "" if llm_desc.get("ready") else "You can first use an existing AI channel to extract works with subtitles/stylized text, or fill in a SiliconFlow voice key with one click",
         }
 
     ready = bool(cfg.asr_base_url and cfg.asr_model)
@@ -631,9 +631,9 @@ def _describe_asr_route(
         "mode": "openai_whisper",
         "auto_reused": False,
         "fallback_vision": False,
-        "label": f"{urlsplit(cfg.asr_base_url).hostname or cfg.asr_base_url} · {cfg.asr_model or '未填模型'}",
+        "label": f"{urlsplit(cfg.asr_base_url).hostname or cfg.asr_base_url} · {cfg.asr_model or 'Model not set'}",
         "model": cfg.asr_model,
-        "reason": "" if ready else "请补全语音转写模型名称",
+        "reason": "" if ready else "Please complete the speech transcription model name",
     }
 
 
@@ -643,7 +643,7 @@ def _describe_llm_route(cfg: TranscriptSettings, channels_info: dict[str, Any]) 
             "ready": False,
             "enabled": False,
             "source": cfg.llm_source,
-            "label": "AI 精校拆解已关闭（仅输出原始转写稿）",
+            "label": "AI fine-tuned breakdown is disabled (only raw transcript will be output)",
             "provider": "",
             "model": "",
             "reason": "",
@@ -658,10 +658,10 @@ def _describe_llm_route(cfg: TranscriptSettings, channels_info: dict[str, Any]) 
                 "ready": False,
                 "enabled": True,
                 "source": "channel",
-                "label": "所选共享渠道不存在",
+                "label": "The selected shared channel does not exist",
                 "provider": "",
                 "model": "",
-                "reason": "所选共享渠道不存在，请刷新后重选",
+                "reason": "The selected shared channel does not exist. Please refresh and select again",
             }
         fallback_model = ch.get("recommended_llm_model") or ch.get("model") or ""
         model = (cfg.llm_model_override or fallback_model).strip()
@@ -670,12 +670,12 @@ def _describe_llm_route(cfg: TranscriptSettings, channels_info: dict[str, Any]) 
             "ready": ready,
             "enabled": True,
             "source": "channel",
-            "label": f"{ch['display_name']} · {model or '未选模型'}",
+            "label": f"{ch['display_name']} · {model or 'No model selected'}",
             "provider": ch.get("provider") or "openai_compatible",
             "model": model,
             "channel_id": ch["id"],
             "channel_name": ch["display_name"],
-            "reason": "" if ready else f"共享渠道「{ch['display_name']}」尚未配置接口地址或可用对话模型",
+            "reason": "" if ready else f"Shared channel \"{ch['display_name']}\" API address or available chat model not yet configured",
         }
     model = (cfg.llm_model or "").strip()
     ready = bool(cfg.llm_base_url and model)
@@ -683,12 +683,12 @@ def _describe_llm_route(cfg: TranscriptSettings, channels_info: dict[str, Any]) 
         "ready": ready,
         "enabled": True,
         "source": "custom",
-        "label": f"独立接口 · {model or '未填模型'}",
+        "label": f"Standalone API · {model or 'Model not set'}",
         "provider": cfg.llm_provider,
         "model": model,
         "channel_id": "",
-        "channel_name": "独立自定义接口",
-        "reason": "" if ready else "请填写 AI 解析独立接口地址与模型名称",
+        "channel_name": "Standalone custom API",
+        "reason": "" if ready else "Please enter the dedicated API endpoint and model name for AI parsing",
     }
 
 
@@ -732,7 +732,7 @@ def resolve_runtime_asr(
         base_url = ch_settings.base_url
         api_key = ch_settings.api_key
         path_mode = ch_settings.api_path_mode
-        provider_label = ch_settings.display_name or "共享渠道"
+        provider_label = ch_settings.display_name or "Shared channels"
     elif cfg.asr_mode == "openai_whisper" and not cfg.asr_base_url:
         _, auto_asr = _enrich_channels_capabilities(get_shared_channels_summary())
         if auto_asr:
@@ -741,7 +741,7 @@ def resolve_runtime_asr(
             api_key = ch_settings.api_key
             path_mode = ch_settings.api_path_mode
             asr_model = auto_asr["model"]
-            provider_label = ch_settings.display_name or "共享渠道自动复用"
+            provider_label = ch_settings.display_name or "Shared channel auto-reuse"
             auto_reused = True
         else:
             base_url = ""
@@ -806,7 +806,7 @@ def resolve_runtime_llm(
         smart_default_model = _pick_best_llm_model(ch_settings.model, raw_models)
         model = (model_override or cfg.llm_model_override or smart_default_model or "").strip()
         output_token_parameter = ch_settings.output_token_parameter
-        source_label = ch_settings.display_name or (chosen_channel or "默认渠道")
+        source_label = ch_settings.display_name or (chosen_channel or "Default channel")
     else:
         provider = cfg.llm_provider
         base_url = cfg.llm_base_url
@@ -814,7 +814,7 @@ def resolve_runtime_llm(
         api_path_mode = cfg.llm_api_path_mode
         model = (model_override or cfg.llm_model or "").strip()
         output_token_parameter = cfg.llm_output_token_parameter
-        source_label = "独立接口"
+        source_label = "Standalone API"
 
     if not (base_url and model):
         return None

@@ -119,7 +119,7 @@ class WindowsWinInetBackend:
 
     def read_snapshot(self) -> RegistrySnapshot:
         if not self.supported:
-            raise RuntimeError("当前操作系统不支持 Windows WinINet 系统代理设置")
+            raise RuntimeError("The current OS does not support Windows WinINet system proxy settings")
         import winreg
 
         with self._open_settings_key(winreg, write=False) as key:
@@ -137,7 +137,7 @@ class WindowsWinInetBackend:
         proxy_override: str | None,
     ) -> None:
         if not self.supported:
-            raise RuntimeError("当前操作系统不支持 Windows WinINet 系统代理设置")
+            raise RuntimeError("The current OS does not support Windows WinINet system proxy settings")
         import ctypes
         import winreg
 
@@ -307,7 +307,7 @@ def resolve_upstream_proxy(
             pass
 
     if int(proxy_enable or 0) != 1:
-        return {"enabled": False, "host": "", "port": 0, "server": "", "note": "系统代理未启用，直连"}
+        return {"enabled": False, "host": "", "port": 0, "server": "", "note": "System proxy not enabled, connecting directly"}
 
     parsed = parse_loopback_proxy_server(proxy_server)
     if parsed is None:
@@ -477,7 +477,7 @@ def enable_system_proxy(
         return {
             "ok": False,
             "supported": False,
-            "error": "自动配置系统代理仅支持 Windows；请手动将 HTTPS 代理设为 127.0.0.1:" + str(port),
+            "error": "Auto-configuring the system proxy is only supported on Windows; please manually set the HTTPS proxy to 127.0.0.1:" + str(port),
         }
 
     proxy_host = str(host or "127.0.0.1").strip() or "127.0.0.1"

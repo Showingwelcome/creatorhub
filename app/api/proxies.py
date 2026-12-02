@@ -47,7 +47,7 @@ def _proxy_input_url(raw: str, options: ProxyInputOptions, *, allow_empty: bool 
     except ProxyConfigError as exc:
         raise HTTPException(400, str(exc)) from None
     if plan is None and not allow_empty:
-        raise HTTPException(400, "请填写代理地址")
+        raise HTTPException(400, "Please enter the proxy address")
     return plan.normalized if plan else ""
 
 
@@ -72,7 +72,7 @@ async def set_account_proxy(account_id: int, body: ProxyIn):
     with get_session() as s:
         acc = s.get(DouyinAccount, account_id)
         if not acc:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         warnings = inspect_account_proxy_risk(
             s,
             platform=acc.platform,
@@ -112,7 +112,7 @@ async def assign_account_proxy(account_id: int):
     with get_session() as s:
         acc = s.get(DouyinAccount, account_id)
         if not acc:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         p = assign_proxy_from_pool(s, app_runtime.cfg, platform=acc.platform)
         if not p:
             raise HTTPException(400, explain_empty_auto_proxy(s, app_runtime.cfg, platform=acc.platform))
@@ -186,13 +186,13 @@ async def _probe_proxy(url: str, platform: str | None = None, timeout: float = 1
     """
     import httpx
     if not url:
-        return False, "未配置代理"
+        return False, "No proxy configured"
     try:
         plan = ProxyPlan.parse(url)
     except ProxyConfigError as exc:
         return False, str(exc)
     if plan is None:
-        return False, "未配置代理"
+        return False, "No proxy configured"
     platform_urls = {
         "douyin": "https://www.douyin.com/", "xhs": "https://www.xiaohongshu.com/",
         "rednote": "https://www.rednote.com/zh",
@@ -205,7 +205,7 @@ async def _probe_proxy(url: str, platform: str | None = None, timeout: float = 1
         "youtube": "https://www.youtube.com/",
     }
     if platform is not None and platform not in platform_urls:
-        return False, "未配置该平台的检测地址"
+        return False, "Detection URL not configured for this platform"
     targets = ([platform_urls[platform]] if platform is not None else
                ["https://ipinfo.io/json", "https://api.ipify.org?format=json"])
     failures = []
@@ -229,9 +229,9 @@ async def _probe_proxy(url: str, platform: str | None = None, timeout: float = 1
                                 raise ValueError("missing IP")
                             ip_address(value)
                         except (TypeError, ValueError):
-                            detail += "（未返回有效出口 IP）"
+                            detail += "(no valid exit IP returned)"
                         else:
-                            return True, f"通用连通性正常（{detail}）；不代表所有平台均可访问"
+                            return True, f"General connectivity OK ({detail}); does not mean all platforms are accessible"
                 except Exception as exc:
                     detail = f"{host}: {_proxy_probe_error(exc, url, plan)}"
                     if _proxy_status_from_detail(False, detail) == "auth_error":
@@ -239,7 +239,7 @@ async def _probe_proxy(url: str, platform: str | None = None, timeout: float = 1
                 failures.append(detail)
     except Exception as exc:
         failures.append(_proxy_probe_error(exc, url, plan))
-    scope = "平台访问失败" if platform is not None else "通用连通性检测失败"
+    scope = "Platform access failed" if platform is not None else "General connectivity check failed"
     return False, scope + "：" + "；".join(failures)
 
 
@@ -258,7 +258,7 @@ async def _detect_proxy(raw: str, options: ProxyInputOptions | None = None) -> d
     from dataclasses import replace
     raw = (raw or "").strip()
     if not raw:
-        return {"ok": False, "error": "请先填代理地址"}
+        return {"ok": False, "error": "Please fill in the proxy address first"}
     has_scheme = bool(re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", raw))
     try:
         plan = _parse_proxy_input(raw, options or ProxyInputOptions())
@@ -283,7 +283,7 @@ async def _detect_proxy(raw: str, options: ProxyInputOptions | None = None) -> d
             break
 
     if not found:
-        return {"ok": False, "error": "通用连通性检测未通过，请检查协议、账密及服务商连接限制",
+        return {"ok": False, "error": "General connectivity check failed. Please check the protocol, credentials, and provider connection limits",
                 "tried": tried, "need_auth_hint": not plan.authenticated}
 
     sch, auth_mode, url = found
@@ -294,9 +294,9 @@ async def _detect_proxy(raw: str, options: ProxyInputOptions | None = None) -> d
         "ok": True, "scheme": sch, "auth": auth_mode,
         "recommend": url, "browser_ok": browser_ok, "tried": tried,
         "geo": geo, "geo_text": _geo_text(geo),
-        "note": ("HTTP 代理，浏览器与直连全链路支持（含本地无感认证中继）" if not is_socks
-                 else ("免密 SOCKS5，浏览器与直连全链路支持" if auth_mode != "required"
-                       else "带密 SOCKS5，已由内置本地 SOCKS5 认证中继提供浏览器与直连全链路支持（远端 DNS 防泄露）")),
+        "note": ("HTTP proxy with full browser and direct-connection support (including local seamless auth relay)" if not is_socks
+                 else ("Password-free SOCKS5, full-chain support for browser and direct connection" if auth_mode != "required"
+                       else "Authenticated SOCKS5: built-in local SOCKS5 auth relay provides full-chain support for browser and direct connections (remote DNS to prevent leaks)")),
     }
 
 
@@ -330,7 +330,7 @@ async def assign_proxies_all():
             risk_warns = inspect_account_proxy_risk(
                 s, platform=acc.platform, proxy_url=p, exclude_account_id=aid
             )
-            if any("共用" in w or "复用" in w for w in risk_warns):
+            if any("Shared" in w or "Reuse" in w for w in risk_warns):
                 shared_assigned += 1
             pool_row = resolve_pool_proxy_row(s, p)
             acc.proxy = p
@@ -349,7 +349,7 @@ async def assign_proxies_all():
                 sample_pf = first_acc.platform if first_acc else ""
             raise HTTPException(400, explain_empty_auto_proxy(s, app_runtime.cfg, platform=sample_pf))
     warning = (
-        f"代理池节点少于账号数，其中 {shared_assigned} 个账号复用了已有代理（存在多号共用同一出口 IP 关联风险，建议补充独立节点）"
+        f"The proxy pool has fewer nodes than accounts, of which {shared_assigned} accounts reused existing proxies (risk of multiple accounts sharing the same exit IP; adding dedicated nodes is recommended)"
         if shared_assigned > 0
         else ""
     )
@@ -368,13 +368,13 @@ async def test_account_proxy(account_id: int):
     with get_session() as s:
         acc = s.get(DouyinAccount, account_id)
         if not acc:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         proxy = acc.proxy or ""
         platform = acc.platform
         identity_mode = acc.identity_mode
         identity = app_runtime.browser.identity_for(acc) if app_runtime.browser else None
     if not proxy:
-        return {"ok": False, "detail": "该账号未配置代理(将走宿主真实 IP)"}
+        return {"ok": False, "detail": "This account has no proxy configured (it will use the host's real IP)"}
     browser_exit = None
     if identity_mode == "native" and app_runtime.browser is not None and identity is not None:
         try:
@@ -405,8 +405,8 @@ async def test_account_proxy(account_id: int):
                 if drift:
                     acc.proxy_status = "rotating"
                     detail = (
-                        f"代理可用（轮换出口）: 上次 {acc.exit_ip or '-'} / "
-                        f"{acc.exit_asn or '-'}, 当前 {browser_exit['ip']} / "
+                        f"Proxy available (rotated exit): last {acc.exit_ip or '-'} / "
+                        f"{acc.exit_asn or '-'}, currently {browser_exit['ip']} / "
                         f"{browser_exit['asn'] or '-'}")
                 else:
                     acc.proxy_status = "ok"
@@ -510,7 +510,7 @@ async def list_proxies():
                 used[np] = used.get(np, 0) + 1
                 bound_map.setdefault(np, []).append({
                     "id": a.id,
-                    "nickname": a.nickname or f"账号 #{a.id}",
+                    "nickname": a.nickname or f"Account #{a.id}",
                     "platform": a.platform or "douyin",
                 })
         return [
@@ -528,7 +528,7 @@ async def add_proxy(body: PoolProxyIn):
     url = _proxy_input_url(body.url, body)
     with get_session() as s:
         if s.exec(select(ProxyPool).where(ProxyPool.url == url)).first():
-            raise HTTPException(409, "该代理已在池中")
+            raise HTTPException(409, "This proxy is already in the pool")
         g = body.geo or {}
         has_geo = bool(g.get("ip") or g.get("country"))
         p = ProxyPool(url=url, label=body.label.strip(), note=body.note.strip(),
@@ -560,7 +560,7 @@ async def import_proxies(body: ProxyImportIn):
             if not line or line.startswith("#"):
                 continue
             # Parse the whole line first: commas can belong to a provider export.
-            label, plan, error = "", None, "代理配置无效"
+            label, plan, error = "", None, "Invalid proxy configuration"
             try:
                 plan = _parse_proxy_input(line, body)
             except ProxyConfigError as exc:
@@ -580,7 +580,7 @@ async def import_proxies(body: ProxyImportIn):
             if plan is None:
                 invalid += 1
                 if len(invalid_lines) < 8:
-                    invalid_lines.append(f"第 {line_number} 行：{error}")
+                    invalid_lines.append(f"No. {line_number} Line: {error}")
                 continue
             url = plan.normalized
             if url in seen:
@@ -607,7 +607,7 @@ async def update_proxy(pid: int, body: PoolProxyUpdate):
     with get_session() as s:
         p = s.get(ProxyPool, pid)
         if not p:
-            raise HTTPException(404, "代理不存在")
+            raise HTTPException(404, "Proxy does not exist")
         old_url = p.url
         if body.url is not None:
             p.url = _proxy_input_url(body.url, body)
@@ -667,7 +667,7 @@ async def del_proxy(pid: int):
                 if a.proxy_id == p.id:
                     a.proxy_id = None
                     s.add(a)
-            warning = f"该代理此前被 {bound_count} 个账号（{names}）引用，已解除池关联（建议及时核对这些账号的代理设置）"
+            warning = f"This proxy was previously {bound_count} accounts ({names}) reference; pool association has been removed (it is recommended to check these accounts' proxy settings promptly)"
         s.delete(p); s.commit()
     return {"ok": True, "still_used_by": bound_count, "warning": warning}
 
@@ -677,7 +677,7 @@ async def test_proxy_entry(pid: int):
     with get_session() as s:
         p = s.get(ProxyPool, pid)
         if not p:
-            raise HTTPException(404, "代理不存在")
+            raise HTTPException(404, "Proxy does not exist")
         url = p.url
     ok, detail = await _probe_proxy(url)
     geo = await proxies_service._proxy_geo(url) if ok else None

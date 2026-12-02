@@ -51,7 +51,7 @@ def _upload_origin(address) -> str:
     """Accept only HTTPS XHS origins, never credentials, redirects or URL paths."""
     if address is None or address == "":
         return UPLOAD_URL
-    error = "上传地址须为 HTTPS 小红书站点域名，且不含凭据、路径或查询参数"
+    error = "The upload URL must be an HTTPS Xiaohongshu site domain, without credentials, path, or query parameters"
     if (not isinstance(address, str) or address.startswith("//")
             or any(ord(char) <= 0x20 or ord(char) >= 0x7f or char in "\\?#" for char in address)):
         raise XhsPublishError(error, signal="invalid_upload_destination")
@@ -94,7 +94,7 @@ def _upload_fields(payload, xt) -> tuple[str, str, str, str]:
                 raise ValueError("unexpected permit timestamp")
             times.append(text[:10])
     except (KeyError, TypeError, ValueError, IndexError) as exc:
-        raise XhsPublishError("上传凭证结构异常，未上传媒体",
+        raise XhsPublishError("Upload credential structure is abnormal; media was not uploaded",
                               category="risk", signal="ambiguous_response") from exc
     origin = _upload_origin(permit.get("uploadAddr"))
     return origin, segments[-1], token, ";".join(times)
@@ -126,7 +126,7 @@ class XhsCreatorApi:
         )
         self.cookies = sign.trans_cookies(effective_cookie_str)
         if not self.cookies.get("a1"):
-            raise XhsPublishError("登录态缺少 a1,请重新扫码登录该小红书账号",
+            raise XhsPublishError("Login state missing a1. Please scan the QR code again to log in to this Xiaohongshu account",
                                   category="auth", signal="auth_expired")
         self.a1 = self.cookies["a1"]
         self.b1 = str(b1 or "").strip() or extract_b1_from_state(self.storage_state)
@@ -232,7 +232,7 @@ class XhsCreatorApi:
                     self._check_cancelled()
                     chunk = stream.read(min(max_size, COPY_CHUNK_BYTES, source.size - sent))
                     if not chunk and sent < source.size:
-                        raise ValueError("媒体快照在上传期间变短")
+                        raise ValueError("Media snapshot became shorter during upload")
                     sent += len(chunk)
                     return chunk
                 except Exception as exc:
@@ -256,7 +256,7 @@ class XhsCreatorApi:
                 if read_error is not None:
                     raise read_error
                 if 200 <= response.status_code < 300 and sent != source.size:
-                    raise XhsPublishError("媒体上传未传完，本次未提交发布")
+                    raise XhsPublishError("Media upload incomplete; publish not submitted this time")
                 return response
             finally:
                 self._upload_cli.curl_options = previous
@@ -286,7 +286,7 @@ class XhsCreatorApi:
     def upload_media(self, file_bytes: bytes | bytearray | MediaFile, media_type: str) -> dict:
         try:
             if media_type not in ("image", "video"):
-                raise ValueError("上传媒体类型无效")
+                raise ValueError("Invalid media type for upload")
             file_size = media_size(file_bytes)
             validate_media_size(media_type, file_size, file_size)
         except (OSError, ValueError) as exc:
@@ -318,7 +318,7 @@ class XhsCreatorApi:
         if media_type == "video":
             vid = r.headers.get("X-Ros-Video-Id")
             if not vid:
-                raise XhsPublishError("视频上传响应缺少 X-Ros-Video-Id")
+                raise XhsPublishError("Video upload response is missing X-Ros-Video-Id")
             res["video_id"] = vid
         return res
 
@@ -344,7 +344,7 @@ class XhsCreatorApi:
         j = parse_response(r)
         dtos = ((j.get("data") or {}).get("topic_info_dtos")) or []
         if not isinstance(dtos, list) or any(not isinstance(row, dict) for row in dtos):
-            raise XhsPublishError("话题列表响应结构异常", category="risk",
+            raise XhsPublishError("Unexpected topic list response structure", category="risk",
                                   signal="ambiguous_response")
         return dtos[0] if dtos else None
 
@@ -368,7 +368,7 @@ class XhsCreatorApi:
                 blobs = [video_file]
             else:
                 if not isinstance(image_files, (list, tuple)):
-                    raise ValueError("图片须为媒体内容列表")
+                    raise ValueError("Image must be a list of media content")
                 validate_media_count(media_type, len(image_files))
                 blobs = image_files
             total = 0
@@ -382,7 +382,7 @@ class XhsCreatorApi:
         post_loc: dict = {}
         if media_type == "video":
             if not video_file:
-                raise XhsPublishError("缺少视频文件")
+                raise XhsPublishError("Missing video file")
             auto_cover, metadata = _video_cover_and_meta(video_file)
             use_custom_cover = bool(cover_file)
             cover_blob = cover_file if use_custom_cover else auto_cover
@@ -393,11 +393,11 @@ class XhsCreatorApi:
                 res = self.query_transcode(file_info["video_id"])
                 d = res.get("data") or {}
                 if not d:
-                    raise XhsPublishError("视频转码响应缺少状态，未提交发布",
+                    raise XhsPublishError("Video transcoding response missing status; publish not submitted",
                                           category="risk", signal="ambiguous_response")
                 status = d.get("status")
                 if isinstance(status, str) and status.lower() in {"failed", "failure", "error"}:
-                    raise XhsPublishError("视频转码失败，未提交发布")
+                    raise XhsPublishError("Video transcoding failed; publish not submitted")
                 frame_id = d.get("firstFrameFileId") or d.get("first_frame_file_id")
                 if (d.get("hasFirstFrame") is True or d.get("has_first_frame") is True
                         or (isinstance(frame_id, str) and frame_id.strip())
@@ -407,13 +407,13 @@ class XhsCreatorApi:
                 if attempt + 1 < TRANSCODE_MAX_RETRIES:
                     self._poll_delay()
             if not ready:
-                raise XhsPublishError("视频转码超时")
+                raise XhsPublishError("Video transcoding timed out")
             data = _video_note_data(title, desc, post_time_ms, post_loc,
                                     privacy_type, file_info, cover_info, metadata,
                                     custom_cover=use_custom_cover)
         else:
             if not image_files:
-                raise XhsPublishError("缺少图片文件")
+                raise XhsPublishError("Missing image file")
             infos = [self.upload_media(b, "image") for b in image_files]
             data = _image_note_data(title, desc, post_time_ms, post_loc,
                                     privacy_type, infos)
@@ -450,7 +450,7 @@ class XhsCreatorApi:
         result = j.get("data") or {}
         note_id = result.get("id") or result.get("note_id")
         if not isinstance(note_id, str) or not note_id.strip():
-            raise XhsPublishError("发布响应缺少笔记 ID，结果需到平台核对",
+            raise XhsPublishError("Publish response missing note ID, please verify the result on the platform",
                                   signal="ambiguous_response")
         return True, str(j.get("msg") or ""), j
 
@@ -503,8 +503,8 @@ def _cnum(v) -> int:
         return int(v)
     s = str(v or "").strip().replace("+", "")
     try:
-        if "万" in s:
-            return int(float(s.replace("万", "")) * 10000)
+        if "10K" in s:
+            return int(float(s.replace("10K", "")) * 10000)
         return int(float(s))
     except (ValueError, TypeError):
         return 0
@@ -540,7 +540,7 @@ def _image_info(file_bytes: bytes | bytearray | MediaFile):
         with Image.open(source, formats=("JPEG", "PNG", "WEBP", "GIF", "BMP", "TIFF")) as img:
             w, h = img.size
             if w <= 0 or h <= 0 or w * h > MAX_IMAGE_PIXELS:
-                raise ValueError("图片像素数超过本项目资源上限")
+                raise ValueError("Image pixel count exceeds project resource limit")
             mime_type = Image.MIME[img.format]
             img.verify()
         return w, h, size, mime_type

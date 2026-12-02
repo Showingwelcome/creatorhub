@@ -92,14 +92,14 @@ def _norm_platform(platform: str | None) -> str:
     if not val or val == "all":
         return ""
     if val not in ALL_PLATFORMS:
-        raise HTTPException(422, "平台类型无效")
+        raise HTTPException(422, "Invalid platform type")
     return val
 
 
 def _account_display_name(acc: DouyinAccount | None, fallback_id: int | None = None) -> str:
     if acc is None:
-        return f"账号 #{fallback_id}" if fallback_id else "未指定账号"
-    return (acc.alias or "").strip() or (acc.nickname or "").strip() or f"账号 #{acc.id}"
+        return f"Account #{fallback_id}" if fallback_id else "Account not specified"
+    return (acc.alias or "").strip() or (acc.nickname or "").strip() or f"Account #{acc.id}"
 
 
 def _account_login_flags(acc: DouyinAccount) -> tuple[bool, bool]:
@@ -508,13 +508,13 @@ async def matrix_overview(platform: str = ""):
                 "id": rec.id,
                 "platform": rec.platform,
                 "aweme_id": rec.aweme_id,
-                "desc": rec.desc or "（无作品描述）",
+                "desc": rec.desc or "(no post description)",
                 "cover_url": f"/api/contents/{rec.id}/cover" if has_cover else "",
                 "media_type": rec.media_type or "video",
                 "like_count": int(rec.like_count or 0),
                 "comment_count": int(rec.comment_count or 0),
-                "author_name": mon_name_map.get(rec.target_id, f"监控 #{rec.target_id}"),
-                "source_label": "主页作品监控",
+                "author_name": mon_name_map.get(rec.target_id, f"Monitor #{rec.target_id}"),
+                "source_label": "Profile post monitoring",
                 "download_status": rec.download_status or "pending",
                 "local_ready": bool(rec.download_status == "done" and rec.local_path),
                 "create_time": int(rec.create_time or 0),
@@ -529,13 +529,13 @@ async def matrix_overview(platform: str = ""):
                 "id": rec.id,
                 "platform": rec.platform,
                 "aweme_id": rec.aweme_id,
-                "desc": rec.desc or "（无作品描述）",
+                "desc": rec.desc or "(no post description)",
                 "cover_url": f"/api/collections/{rec.job_id}/contents/{rec.id}/cover" if has_cover else "",
                 "media_type": rec.media_type or "video",
                 "like_count": int(rec.like_count or 0),
                 "comment_count": int(rec.comment_count or 0),
-                "author_name": rec.author_name or (f"#{rec.keyword}" if rec.keyword else "关键词采集"),
-                "source_label": f"采集 · {rec.keyword}" if rec.keyword else "关键词采集",
+                "author_name": rec.author_name or (f"#{rec.keyword}" if rec.keyword else "Keyword collection"),
+                "source_label": f"Collect · {rec.keyword}" if rec.keyword else "Keyword collection",
                 "download_status": rec.download_status or "skipped",
                 "local_ready": bool(rec.download_status == "done" and rec.local_path),
                 "create_time": int(rec.create_time or 0),
@@ -567,7 +567,7 @@ async def matrix_overview(platform: str = ""):
                 "account_id": task.account_id,
                 "account_name": _account_display_name(acc, task.account_id),
                 "group_name": (acc.group_name if acc else "") or "",
-                "title": task.title or (task.desc or "").strip()[:36] or "(未命名发布任务)",
+                "title": task.title or (task.desc or "").strip()[:36] or "(Unnamed Publish Task)",
                 "media_type": task.media_type,
                 "status": task.status,
                 "scheduled_at": (
@@ -829,10 +829,10 @@ class MatrixGroupSaveIn(BaseModel):
 async def save_matrix_group(body: MatrixGroupSaveIn):
     name = str(body.name or "").strip()[:40]
     if not name:
-        raise HTTPException(400, "请输入矩阵分组名称")
+        raise HTTPException(400, "Please enter a matrix group name")
     target_name = str(body.rename_to or name).strip()[:40]
     if not target_name:
-        raise HTTPException(400, "新分组名称不能为空")
+        raise HTTPException(400, "New group name cannot be empty")
     color = body.color if body.color in GROUP_COLORS else "blue"
 
     with get_session() as session:
@@ -840,7 +840,7 @@ async def save_matrix_group(body: MatrixGroupSaveIn):
         if target_name != name:
             conflict = session.exec(select(MatrixGroup).where(MatrixGroup.name == target_name)).first()
             if conflict and (not existing or conflict.id != existing.id):
-                raise HTTPException(409, f"分组「{target_name}」已存在")
+                raise HTTPException(409, f"Group \"{target_name}\" already exists")
             for acc in session.exec(select(DouyinAccount).where(DouyinAccount.group_name == name)).all():
                 acc.group_name = target_name
                 session.add(acc)
@@ -880,7 +880,7 @@ async def save_matrix_group(body: MatrixGroupSaveIn):
 async def delete_matrix_group(group_name: str, unassign_accounts: bool = True):
     clean = str(group_name or "").strip()
     if not clean:
-        raise HTTPException(400, "分组名无效")
+        raise HTTPException(400, "Invalid group name")
     with get_session() as session:
         row = session.exec(select(MatrixGroup).where(MatrixGroup.name == clean)).first()
         if row:
@@ -911,7 +911,7 @@ class AccountBatchActionIn(BaseModel):
 async def batch_operate_accounts(body: AccountBatchActionIn):
     ids = sorted({int(x) for x in (body.account_ids or []) if int(x) > 0})
     if not ids:
-        raise HTTPException(400, "请至少勾选一个账号")
+        raise HTTPException(400, "Please select at least one account")
     act = str(body.action or "").strip().lower()
 
     if act in {"set_group", "set_role", "add_tags", "set_tags", "clear_tags", "set_pinned"}:
@@ -919,7 +919,7 @@ async def batch_operate_accounts(body: AccountBatchActionIn):
         clean_group = str(body.group_name or "").strip()[:40]
         clean_role = str(body.account_role or "hybrid").strip().lower()
         if act == "set_role" and clean_role not in {"publish", "crawler", "hybrid"}:
-            raise HTTPException(400, "账号角色取值无效")
+            raise HTTPException(400, "Invalid account role value")
         incoming_tags = _clean_account_tags(body.tags)
         with get_session() as session:
             rows = session.exec(select(DouyinAccount).where(DouyinAccount.id.in_(ids))).all()
@@ -944,14 +944,14 @@ async def batch_operate_accounts(body: AccountBatchActionIn):
 
     if act == "set_browser_backend":
         if app_runtime.browser is None:
-            raise HTTPException(503, "浏览器组件尚未就绪")
+            raise HTTPException(503, "Browser components not ready yet")
         requested = str(body.browser_backend or "default").strip().lower()
         runtime_id = str(body.browser_runtime_id or "").strip()
         if requested not in ACCOUNT_BROWSER_BACKENDS:
-            raise HTTPException(400, "浏览器后端取值无效")
+            raise HTTPException(400, "Invalid browser backend value")
         status = browser_runtimes_service._browser_backend_status(requested, runtime_id)
         if not status["available"]:
-            raise HTTPException(400, f"所选浏览器内核不可用：{status['detail']}")
+            raise HTTPException(400, f"The selected browser engine is unavailable: {status['detail']}")
 
         updated_ids: list[int] = []
         skipped_xhs = 0
@@ -995,7 +995,7 @@ async def batch_operate_accounts(body: AccountBatchActionIn):
                 risk_warns = inspect_account_proxy_risk(
                     session, platform=acc.platform, proxy_url=picked, exclude_account_id=aid
                 )
-                if any("共用" in w or "复用" in w for w in risk_warns):
+                if any("Shared" in w or "Reuse" in w for w in risk_warns):
                     shared_assigned += 1
                 pool_row = resolve_pool_proxy_row(session, picked)
                 acc.proxy = picked
@@ -1014,7 +1014,7 @@ async def batch_operate_accounts(body: AccountBatchActionIn):
             if app_runtime.browser and aid in touched_ids:
                 await app_runtime.browser.close_context(aid)
         warning = (
-            f"代理池节点少于账号数，其中 {shared_assigned} 个账号复用了已有代理（存在多号同 IP 关联风险，建议补充独立节点）"
+            f"The proxy pool has fewer nodes than accounts, of which {shared_assigned} accounts reused existing proxies (risk of multiple accounts sharing the same IP; adding dedicated nodes is recommended)"
             if shared_assigned > 0
             else ""
         )
@@ -1054,7 +1054,7 @@ async def batch_operate_accounts(body: AccountBatchActionIn):
             if app_runtime.browser:
                 await app_runtime.browser.close_context(aid)
         warning = (
-            f"已清除 {cleared} 个账号的代理配置（后续将走本机直连；多号或海外平台请注意真实 IP 关联与网络风控风险）"
+            f"Cleared {cleared} accounts' proxy configs (will use direct local connection going forward; for multiple accounts or overseas platforms, watch out for real IP linkage and network risk control)"
             if cleared > 0
             else ""
         )
@@ -1067,7 +1067,7 @@ async def batch_operate_accounts(body: AccountBatchActionIn):
                 closed += 1
         return {"ok": True, "closed": closed}
 
-    raise HTTPException(400, f"不支持的批量操作类型：{act}")
+    raise HTTPException(400, f"Unsupported batch operation type: {act}")
 
 
 class MatrixBatchJobIn(BaseModel):
@@ -1087,17 +1087,17 @@ def _sync_matrix_batch_to_hub(job: dict[str, Any], *, immediate: bool = False) -
     if status == "running" and done > 0 and done < total:
         elapsed = max(0.2, time.monotonic() - float(job.get("_started_mono") or time.monotonic()))
         eta = max(1, int((elapsed / done) * (total - done)))
-    detail = f"成功 {ok_count} · 失败/跳过 {fail_count} · 并发 {job.get('concurrency', 1)}"
+    detail = f"Success {ok_count} · Failed/Skipped {fail_count} · Concurrency {job.get('concurrency', 1)}"
     current_label = str(job.get("current_label") or "")
     phase_label = (
-        f"正在处理：{current_label}" if (status == "running" and current_label)
-        else str(job.get("phase_label") or ("处理中" if status == "running" else "已完成"))
+        f"Processing: {current_label}" if (status == "running" and current_label)
+        else str(job.get("phase_label") or ("Processing" if status == "running" else "Completed"))
     )
     progress_hub.upsert(
         f"matrix_batch:{job['id']}",
         immediate=immediate,
         category="matrix_batch",
-        title=str(job.get("label") or "账号批量任务"),
+        title=str(job.get("label") or "Account batch tasks"),
         platform="",
         source_tab="accounts",
         status=status,
@@ -1135,7 +1135,7 @@ async def _run_matrix_batch_job(job_id: str, action: str, ids: list[int], concur
 
     job = app_runtime._matrix_batch_jobs[job_id]
     job["status"] = "running"
-    job["phase_label"] = "开始并发执行"
+    job["phase_label"] = "Starting concurrent execution"
     job["_started_mono"] = time.monotonic()
     _sync_matrix_batch_to_hub(job, immediate=True)
 
@@ -1153,7 +1153,7 @@ async def _run_matrix_batch_job(job_id: str, action: str, ids: list[int], concur
         async with sem:
             if job.get("_cancel_requested"):
                 return
-            label = names.get(aid, f"账号 #{aid}")
+            label = names.get(aid, f"Account #{aid}")
             job["current_label"] = label
             _sync_matrix_batch_to_hub(job)
             ok = False
@@ -1163,12 +1163,12 @@ async def _run_matrix_batch_job(job_id: str, action: str, ids: list[int], concur
                     res = await proxies_api.test_account_proxy(aid)
                     ok = bool(res.get("ok"))
                     if not ok:
-                        err_msg = str(res.get("detail") or "检测未通过")
+                        err_msg = str(res.get("detail") or "Check failed")
                 elif action == "refresh_profile":
                     res = await accounts_api.refresh_account_profile(aid)
                     ok = bool(res.get("ok")) and not bool(res.get("skipped"))
                     if not ok:
-                        err_msg = str(res.get("reason") or res.get("error") or "已跳过")
+                        err_msg = str(res.get("reason") or res.get("error") or "Skipped")
                 elif action == "delete_accounts":
                     await accounts_api.del_account(aid)
                     ok = True
@@ -1201,25 +1201,25 @@ async def _run_matrix_batch_job(job_id: str, action: str, ids: list[int], concur
         job["completed_at"] = datetime.utcnow().isoformat() + "Z"
         if job.get("_cancel_requested"):
             job["status"] = "canceled"
-            job["phase_label"] = f"已停止（完成 {job['done']}/{job['total']}）"
+            job["phase_label"] = f"Stopped (complete {job['done']}/{job['total']}）"
         else:
             job["status"] = "completed"
             job["phase_label"] = (
-                f"已完成：成功 {job['ok_count']} 个"
-                + (f"，未通过/跳过 {job['fail_count']} 个" if job["fail_count"] else "")
+                f"Completed: Success {job['ok_count']} items"
+                + (f", failed/skipped {job['fail_count']} items" if job["fail_count"] else "")
             )
         job["current_label"] = ""
         _sync_matrix_batch_to_hub(job, immediate=True)
     except asyncio.CancelledError:
         job["status"] = "canceled"
-        job["phase_label"] = f"已停止（完成 {job['done']}/{job['total']}）"
+        job["phase_label"] = f"Stopped (complete {job['done']}/{job['total']}）"
         job["current_label"] = ""
         job["completed_at"] = datetime.utcnow().isoformat() + "Z"
         _sync_matrix_batch_to_hub(job, immediate=True)
         raise
     except Exception as exc:
         job["status"] = "failed"
-        job["phase_label"] = "批量任务异常中断"
+        job["phase_label"] = "Batch task interrupted unexpectedly"
         job["error"] = str(exc) or repr(exc)
         job["completed_at"] = datetime.utcnow().isoformat() + "Z"
         _sync_matrix_batch_to_hub(job, immediate=True)
@@ -1230,15 +1230,15 @@ async def start_matrix_batch_job(body: MatrixBatchJobIn):
     """在后台异步并发执行账号矩阵批量操作，并通过 /api/progress/stream 实时推送逐号进展。"""
     action = str(body.action or "").strip().lower()
     labels = {
-        "test_proxy": "批量检测代理与出口",
-        "refresh_profile": "批量刷新资料与登录态",
-        "delete_accounts": "批量删除账号",
+        "test_proxy": "Batch check proxies and exit IPs",
+        "refresh_profile": "Batch refresh profiles and login status",
+        "delete_accounts": "Batch delete accounts",
     }
     if action not in labels:
-        raise HTTPException(400, f"不支持的异步批量操作：{action}")
+        raise HTTPException(400, f"Unsupported async batch operation: {action}")
     ids = list(dict.fromkeys(int(i) for i in body.account_ids if int(i) > 0))
     if not ids:
-        raise HTTPException(400, "请先选择至少一个账号")
+        raise HTTPException(400, "Please select at least one account first")
 
     if body.concurrency > 0:
         concurrency = max(1, min(12, int(body.concurrency)))
@@ -1270,7 +1270,7 @@ async def start_matrix_batch_job(body: MatrixBatchJobIn):
         "action": action,
         "label": labels[action],
         "status": "queued",
-        "phase_label": "排队中",
+        "phase_label": "Queued",
         "current_label": "",
         "total": len(ids),
         "done": 0,
@@ -1307,7 +1307,7 @@ async def start_matrix_batch_job(body: MatrixBatchJobIn):
 async def get_matrix_batch_job(job_id: str):
     job = app_runtime._matrix_batch_jobs.get(job_id)
     if not job:
-        raise HTTPException(404, "批量任务不存在")
+        raise HTTPException(404, "Batch task does not exist")
     return {k: v for k, v in job.items() if not k.startswith("_")}
 
 
@@ -1315,7 +1315,7 @@ async def get_matrix_batch_job(job_id: str):
 async def cancel_matrix_batch_job(job_id: str):
     job = app_runtime._matrix_batch_jobs.get(job_id)
     if not job:
-        raise HTTPException(404, "批量任务不存在")
+        raise HTTPException(404, "Batch task does not exist")
     job["_cancel_requested"] = True
     task = app_runtime._matrix_batch_tasks.get(job_id)
     if task is not None and not task.done():
@@ -1481,7 +1481,7 @@ async def matrix_hub_analytics(
                 "account_avatar": thumb_cache.local_thumb_api_url(acc.avatar, platform=acc.platform) if acc else "",
                 "group_name": (acc.group_name if acc else "") or "",
                 "item_id": w.item_id,
-                "desc": w.desc or "（无标题描述）",
+                "desc": w.desc or "(no title/description)",
                 "media_type": w.media_type or "video",
                 "cover_url": thumb_cache.local_thumb_api_url(w.cover_url, platform=w.platform),
                 "create_time": int(w.create_time or 0),
@@ -1595,7 +1595,7 @@ async def list_media_hub(
                 continue
             if int(r.like_count or 0) < min_likes:
                 continue
-            src_info = mon_map.get(r.target_id, {"label": f"监控 #{r.target_id}", "group_name": ""})
+            src_info = mon_map.get(r.target_id, {"label": f"Monitor #{r.target_id}", "group_name": ""})
             if query_text and query_text not in f"{r.desc} {r.aweme_id} {src_info['label']} {src_info['group_name']}".lower():
                 continue
             unified.append({
@@ -1604,10 +1604,10 @@ async def list_media_hub(
                 "id": r.id,
                 "platform": r.platform,
                 "aweme_id": r.aweme_id,
-                "desc": r.desc or "（无标题描述）",
+                "desc": r.desc or "(no title/description)",
                 "author_name": src_info["label"],
                 "group_name": src_info["group_name"],
-                "source_label": "主页作品监控",
+                "source_label": "Profile post monitoring",
                 "media_type": r.media_type or "video",
                 "cover_url": (
                     f"/api/contents/{r.id}/cover"
@@ -1641,7 +1641,7 @@ async def list_media_hub(
                 continue
             if int(r.like_count or 0) < min_likes:
                 continue
-            kw_label = f"采集 · #{r.keyword}" if r.keyword else f"采集任务 #{r.job_id}"
+            kw_label = f"Collect · #{r.keyword}" if r.keyword else f"Collection task #{r.job_id}"
             if query_text and query_text not in f"{r.desc} {r.aweme_id} {r.author_name} {r.keyword}".lower():
                 continue
             unified.append({
@@ -1650,7 +1650,7 @@ async def list_media_hub(
                 "id": r.id,
                 "platform": r.platform,
                 "aweme_id": r.aweme_id,
-                "desc": r.desc or "（无标题描述）",
+                "desc": r.desc or "(no title/description)",
                 "author_name": r.author_name or kw_label,
                 "group_name": r.keyword or "",
                 "source_label": kw_label,
@@ -1696,10 +1696,10 @@ async def list_media_hub(
                 "id": r.id,
                 "platform": r.platform,
                 "aweme_id": r.item_id,
-                "desc": r.desc or "（无标题描述）",
+                "desc": r.desc or "(no title/description)",
                 "author_name": acc_label,
                 "group_name": (acc.group_name if acc else "") or "",
-                "source_label": "自有账号作品",
+                "source_label": "Own account works",
                 "media_type": r.media_type or "video",
                 "cover_url": thumb_cache.local_thumb_api_url(r.cover_url, platform=r.platform),
                 "duration": 0,
@@ -1743,10 +1743,10 @@ async def list_media_hub(
                 "id": r.id,
                 "platform": norm_share_pf if norm_share_pf in ALL_PLATFORMS else "douyin",
                 "aweme_id": r.item_id or "",
-                "desc": r.title or "（分享链接下载素材）",
-                "author_name": r.author or "分享链接解析",
+                "desc": r.title or "(Download media via share link)",
+                "author_name": r.author or "Share link parsing",
                 "group_name": "",
-                "source_label": "链接下载",
+                "source_label": "Link download",
                 "media_type": norm_mtype,
                 "cover_url": (
                     f"/api/share-download/history/{r.id}/cover"
@@ -1795,10 +1795,10 @@ async def list_media_hub(
                 "id": r.id,
                 "platform": r.platform if r.platform in ALL_PLATFORMS else "douyin",
                 "aweme_id": r.item_key or "",
-                "desc": r.title or "（本地上传媒体）",
-                "author_name": r.author_name or "本地上传",
+                "desc": r.title or "(locally uploaded media)",
+                "author_name": r.author_name or "Local upload",
                 "group_name": "",
-                "source_label": "本地上传提取",
+                "source_label": "Local upload extraction",
                 "media_type": norm_mtype,
                 "cover_url": first_img_cover,
                 "duration": int(round(float(r.duration_seconds or 0))),
@@ -1864,7 +1864,7 @@ async def media_hub_detail(source_kind: str, id: int):
         if kind == "monitor":
             rec = session.get(ContentRecord, id)
             if not rec:
-                raise HTTPException(404, "记录不存在")
+                raise HTTPException(404, "Record not found")
             try:
                 remote_medias = json.loads(rec.media_json or "[]")
             except Exception:
@@ -1887,7 +1887,7 @@ async def media_hub_detail(source_kind: str, id: int):
         elif kind == "collection":
             rec = session.get(KeywordCollectionContent, id)
             if not rec:
-                raise HTTPException(404, "采集记录不存在")
+                raise HTTPException(404, "Collection record does not exist")
             try:
                 remote_medias = json.loads(rec.media_json or "[]")
             except Exception:
@@ -1910,7 +1910,7 @@ async def media_hub_detail(source_kind: str, id: int):
         elif kind == "own":
             rec = session.get(AccountWork, id)
             if not rec:
-                raise HTTPException(404, "自有作品记录不存在")
+                raise HTTPException(404, "Own works record does not exist")
             local_files = []
             platform = rec.platform
             aweme_id = rec.item_id
@@ -1926,7 +1926,7 @@ async def media_hub_detail(source_kind: str, id: int):
         elif kind == "share":
             rec = session.get(ShareDownloadRecord, id)
             if not rec:
-                raise HTTPException(404, "下载记录不存在")
+                raise HTTPException(404, "Download record does not exist")
             local_files = _resolve_record_local_files("share", rec)
             platform = rec.platform
             aweme_id = rec.item_id or ""
@@ -1946,7 +1946,7 @@ async def media_hub_detail(source_kind: str, id: int):
         elif kind == "local":
             rec = session.get(ContentTranscript, id)
             if not rec:
-                raise HTTPException(404, "本地提取记录不存在")
+                raise HTTPException(404, "Local extraction record does not exist")
             local_files = _resolve_record_local_files("local", rec)
             platform = rec.platform if rec.platform in ALL_PLATFORMS else "douyin"
             aweme_id = rec.item_key or ""
@@ -1964,7 +1964,7 @@ async def media_hub_detail(source_kind: str, id: int):
             like_count = 0
             comment_count = 0
         else:
-            raise HTTPException(400, "未知内容来源类型")
+            raise HTTPException(400, "Unknown content source type")
 
         if isinstance(remote_medias, list):
             remote_medias = [
@@ -2009,7 +2009,7 @@ async def media_hub_detail(source_kind: str, id: int):
                     seen_cids.add(cid)
                     comments_out.append({
                         "id": cid,
-                        "user_nickname": c.user_nickname or "匿名用户",
+                        "user_nickname": c.user_nickname or "Anonymous user",
                         "text": c.text or "",
                         "ip_label": c.ip_label or "",
                         "like_count": int(c.like_count or 0),
@@ -2029,7 +2029,7 @@ async def media_hub_detail(source_kind: str, id: int):
                 seen_cids.add(cid)
                 comments_out.append({
                     "id": cid,
-                    "user_nickname": c.user_nickname or "匿名用户",
+                    "user_nickname": c.user_nickname or "Anonymous user",
                     "text": c.text or "",
                     "ip_label": c.ip_label or "",
                     "like_count": int(c.like_count or 0),
@@ -2084,10 +2084,10 @@ async def serve_media_hub_local_file(source_kind: str, id: int, index: int = 0):
             else None
         )
         if not rec:
-            raise HTTPException(404, "记录不存在")
+            raise HTTPException(404, "Record not found")
         files = _resolve_record_local_files(kind, rec)
     if index < 0 or index >= len(files):
-        raise HTTPException(404, "本地媒体文件不存在")
+        raise HTTPException(404, "Local media file does not exist")
     target = files[index]
     return FileResponse(
         target,
@@ -2119,7 +2119,7 @@ async def reveal_media_hub_file(body: MediaRevealIn, request: Request):
             else None
         )
         if not rec:
-            raise HTTPException(404, "记录不存在")
+            raise HTTPException(404, "Record not found")
         files = _resolve_record_local_files(kind, rec)
         fallback_raw = (
             getattr(rec, "local_path", "")
@@ -2135,11 +2135,11 @@ async def reveal_media_hub_file(body: MediaRevealIn, request: Request):
         except (OSError, RuntimeError):
             target = None
     if target is None:
-        raise HTTPException(404, "本地文件或目录不存在")
+        raise HTTPException(404, "Local file or directory does not exist")
     try:
         await asyncio.to_thread(contents_service._reveal_in_file_manager, target)
     except OSError as exc:
-        raise HTTPException(500, f"打开文件夹失败：{exc}") from exc
+        raise HTTPException(500, f"Failed to open folder: {exc}") from exc
     return {"ok": True}
 
 
@@ -2186,9 +2186,9 @@ async def create_matrix_batch_publish(body: MatrixBatchPublishIn):
             seen_ids.add(x)
             ordered_ids.append(x)
     if not ordered_ids:
-        raise HTTPException(400, "请至少勾选一个要发布的账号")
+        raise HTTPException(400, "Please select at least one account to publish to")
     if body.media_type not in {"video", "images"}:
-        raise HTTPException(400, "media_type 须为 video 或 images")
+        raise HTTPException(400, "media_type must be video or images")
 
     stagger = max(0, min(1440, int(body.stagger_minutes or 0)))
     publish_action = _norm_publish_action(body.publish_action)
@@ -2200,14 +2200,14 @@ async def create_matrix_batch_publish(body: MatrixBatchPublishIn):
         for idx, aid in enumerate(ordered_ids):
             acc = session.get(DouyinAccount, aid)
             if not acc or acc.platform not in ALL_PLATFORMS:
-                skipped.append({"account_id": aid, "reason": "账号不存在或平台不支持"})
+                skipped.append({"account_id": aid, "reason": "Account does not exist or the platform is not supported"})
                 continue
             if str(acc.account_role or "hybrid").strip().lower() == "crawler":
                 skipped.append({
                     "account_id": aid,
                     "account_name": _account_display_name(acc, aid),
                     "platform": acc.platform,
-                    "reason": "账号角色为「仅采集号 (crawler)」，已禁止执行作品发布",
+                    "reason": "Account role is \"Crawler only (crawler)\", publishing is disabled",
                 })
                 continue
             has_read, has_creator = _account_login_flags(acc)
@@ -2218,7 +2218,7 @@ async def create_matrix_batch_publish(body: MatrixBatchPublishIn):
                     "account_id": aid,
                     "account_name": _account_display_name(acc, aid),
                     "platform": acc.platform,
-                    "reason": "账号登录态失效或未完成创作者授权",
+                    "reason": "Account login state is invalid or creator authorization is incomplete",
                 })
                 continue
 
@@ -2252,7 +2252,7 @@ async def create_matrix_batch_publish(body: MatrixBatchPublishIn):
                         bili_opts["cover"] = eff_cover
                 if save_as_draft and not candidate_paths:
                     if not (eff_title or eff_desc.strip() or eff_cover):
-                        raise ValueError("暂存本地草稿请至少填写标题/正文或上传媒体/封面")
+                        raise ValueError("To save a local draft, fill in the title/body or upload media/cover")
                     paths = []
                 elif acc.platform in {"xhs", "rednote"}:
                     from app.platforms.xhs.media import validate_publish_files
@@ -2260,7 +2260,7 @@ async def create_matrix_batch_publish(body: MatrixBatchPublishIn):
                 else:
                     paths = _validate_non_xhs_publish_files(acc.platform, body.media_type, candidate_paths)
                     if acc.platform in {"twitter", "facebook"} and not paths and not (eff_title or eff_desc.strip()):
-                        raise ValueError(f"{'Twitter' if acc.platform == 'twitter' else 'Facebook'} 发布需填写文本或上传媒体")
+                        raise ValueError(f"{'Twitter' if acc.platform == 'twitter' else 'Facebook'} Posting requires text or uploaded media")
             except (HTTPException, ValueError) as exc:
                 reason = exc.detail if isinstance(exc, HTTPException) else str(exc)
                 skipped.append({
@@ -2316,8 +2316,8 @@ async def create_matrix_batch_publish(body: MatrixBatchPublishIn):
             session.commit()
 
     if not created_tasks and skipped:
-        first_reason = skipped[0].get("reason") or "所选账号不满足该媒体类型的发布要求"
-        raise HTTPException(422, f"未能创建发布任务：{first_reason}")
+        first_reason = skipped[0].get("reason") or "The selected account does not meet the publishing requirements for this media type"
+        raise HTTPException(422, f"Failed to create publishing task: {first_reason}")
 
     return {
         "ok": True,

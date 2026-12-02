@@ -141,11 +141,11 @@ def classify_platform_error(
     # for example "可能未登录/被风控/无结果".  Those messages are diagnostic
     # guesses, not evidence of an expired session.  Classifying them by a
     # substring such as "未登录" incorrectly invalidates a healthy account.
-    if "未拦截到" in text and any(marker in text for marker in (
-            "可能未登录", "或未登录", "未登录/")):
+    if "Not intercepted" in text and any(marker in text for marker in (
+            "May not be logged in", "or not logged in", "Not logged in/")):
         return RiskCategory.BUSINESS, "ambiguous_browser_result"
     auth_markers = (
-        "登录态已失效", "登录已失效", "未登录", "logged_out", "login expired",
+        "Login state has expired", "Login has expired", "Not logged in", "logged_out", "login expired",
         "session expired", "cookie expired", "login_required",
     )
     if any(marker in text for marker in auth_markers):
@@ -163,9 +163,9 @@ def classify_platform_error(
         return RiskCategory.NETWORK, "network_failure"
 
     risk_markers = (
-        "风控", "频控", "访问频繁", "操作频繁", "环境异常", "验证码", "验证",
-        "限流", "安全验证", "设备异常", "账号异常", "账号已停用", "账号已被停用",
-        "滑块", "人机验证",
+        "Risk control", "Frequency control", "Too many requests", "Too many operations", "Environment anomaly", "Verification code", "Verify",
+        "Rate limited", "Security verification", "Device error", "Account abnormal", "Account disabled", "Account has been disabled",
+        "Slider", "CAPTCHA verification",
         "risk", "captcha", "security verification", "human verification", "verifycenter",
         "website-login/captcha", "rate limit", "rate_limit", "too frequent", "http 429",
         "http 403", "status_code=8", "verification_required", "checkpoint_required",
@@ -273,8 +273,8 @@ class RiskController:
         return any(marker in text for marker in (
             "verification_required", "checkpoint_required", "challenge_required",
             "accounts/suspended", "account_suspended", "user_is_suspended",
-            "__coig_ufac", "账号已被停用", "账号已停用",
-            "captcha", "人机验证", "安全验证", "二次验证", "滑块", "验证码", "设备验证",
+            "__coig_ufac", "Account has been disabled", "Account disabled",
+            "captcha", "CAPTCHA verification", "Security verification", "Two-step verification", "Slider", "Verification code", "Device verification",
             "verifycenter", "security verification", "human verification"))
 
     def update_policy(self, policy) -> None:
@@ -598,12 +598,12 @@ class RiskController:
         with self._decision_lock, get_session() as session:
             account = self._load_account(session, account_or_id)
             if account is None:
-                return RiskDecision(False, "账号不存在", signal="account_missing")
+                return RiskDecision(False, "Account does not exist", signal="account_missing")
             if account.status == "invalid" and kind != OperationKind.LOGIN:
                 if not allow_invalid_probe:
                     return RiskDecision(
                         False,
-                        "账号登录态已失效，等待重新登录",
+                        "Account login state has expired; waiting to log in again",
                         signal="auth_required",
                     )
                 # A manual profile refresh is the recovery probe for accounts
@@ -621,7 +621,7 @@ class RiskController:
                     if next_at > now:
                         return RiskDecision(
                             False,
-                            "登录态校验失败后需等待再探测",
+                            "Must wait before probing again after a failed login state check",
                             next_at,
                             "auth_probe_gap",
                         )
@@ -634,7 +634,7 @@ class RiskController:
                     }:
                         return RiskDecision(
                             False,
-                            "账号当前绑定的代理不可用或已停用（可修复节点、更换代理，或清除代理改用直连）",
+                            "The proxy currently bound to the account is unavailable or disabled (you can repair the node, change the proxy, or clear the proxy and use a direct connection)",
                             now + timedelta(minutes=5),
                             "proxy_unavailable",
                         )
@@ -649,7 +649,7 @@ class RiskController:
                     ):
                         return RiskDecision(
                             False,
-                            "代理池中该节点已停用或检测异常（可启用/修复节点，或为账号清除代理改用直连）",
+                            "This node in the proxy pool is disabled or failing checks (enable/fix the node, or clear the proxy for this account to use a direct connection)",
                             now + timedelta(minutes=5),
                             "proxy_unavailable",
                         )
@@ -657,11 +657,11 @@ class RiskController:
             if self._cooldown_active():
                 if state.manual_review_required and kind != OperationKind.LOGIN:
                     return RiskDecision(
-                        False, "平台要求人工验证；请在账号浏览器中处理后人工解除暂停",
+                        False, "Platform requires manual verification; complete it in the account browser, then manually resume the pause",
                         signal="manual_review_required")
                 if state.retry_not_before and state.retry_not_before > now \
                         and kind != OperationKind.LOGIN:
-                    return RiskDecision(False, "网络异常后等待再尝试",
+                    return RiskDecision(False, "Waiting to retry after network error",
                                         state.retry_not_before, "network_backoff")
                 if state.cooldown_until and state.cooldown_until > now:
                     return RiskDecision(
@@ -675,7 +675,7 @@ class RiskController:
                     next_at = state.probe_only_until or state.cooldown_until or now
                     return RiskDecision(
                         False,
-                        "账号处于渐进恢复阶段，仅允许轻量状态探测",
+                        "Account is in gradual recovery; only lightweight status probes are allowed",
                         next_at,
                         "probe_only",
                     )
@@ -685,7 +685,7 @@ class RiskController:
                     next_probe = state.last_recovery_at + timedelta(
                         seconds=max(1, self.policy.recovery_probe_gap_seconds))
                     if next_probe > now:
-                        return RiskDecision(False, "恢复探测间隔未到", next_probe, "probe_gap")
+                        return RiskDecision(False, "Recovery probe interval not yet reached", next_probe, "probe_gap")
 
             quiet_kinds = set(self._WRITE_KINDS)
             if (
@@ -696,7 +696,7 @@ class RiskController:
                 quiet_kinds.update({OperationKind.READ_LIGHT, OperationKind.READ_HEAVY})
             if kind in quiet_kinds and not self._in_active_window(account, now):
                 next_at = self._next_active_window_start_utc(account, now)
-                return RiskDecision(False, "当前处于夜间休眠时段", next_at, "quiet_hours")
+                return RiskDecision(False, "Currently in the nighttime sleep window", next_at, "quiet_hours")
 
             kind_value = kind.value
             if kind in {OperationKind.READ_LIGHT, OperationKind.READ_HEAVY}:
@@ -706,27 +706,27 @@ class RiskController:
                     if latest and gap > 0:
                         next_at = latest + timedelta(seconds=gap)
                         if next_at > now:
-                            return RiskDecision(False, "尚未达到该操作最小间隔", next_at, "kind_gap")
+                            return RiskDecision(False, "Minimum interval for this action not yet reached", next_at, "kind_gap")
             elif kind in self._WRITE_KINDS and self._write_limits_active():
                 gap, hourly_cap, daily_cap = self._limits(kind)
                 latest = self._latest_success(session, account_id, [kind_value])
                 if latest and gap > 0:
                     next_at = latest + timedelta(seconds=gap)
                     if next_at > now:
-                        return RiskDecision(False, "尚未达到该操作最小间隔", next_at, "kind_gap")
+                        return RiskDecision(False, "Minimum interval for this action not yet reached", next_at, "kind_gap")
 
                 shared_gap = self._shared_write_gap()
                 if state.last_write_at and shared_gap > 0:
                     next_at = state.last_write_at + timedelta(seconds=shared_gap)
                     if next_at > now:
-                        return RiskDecision(False, "尚未达到账号共享写操作间隔", next_at,
+                        return RiskDecision(False, "Account shared write-operation interval not yet reached", next_at,
                                             "shared_write_gap")
 
                 if hourly_cap > 0:
                     count = self._count_successes(
                         session, account_id, [kind_value], now - timedelta(hours=1))
                     if count >= hourly_cap:
-                        return RiskDecision(False, "已达到账号每小时操作上限",
+                        return RiskDecision(False, "Account hourly operation limit reached",
                                             now + timedelta(hours=1), "hourly_cap")
                 if daily_cap > 0:
                     day_start = self._local_day_start_utc(account, now)
@@ -736,7 +736,7 @@ class RiskController:
                         next_local = (local + timedelta(days=1)).replace(
                             hour=0, minute=0, second=0, microsecond=0)
                         next_at = next_local.astimezone(timezone.utc).replace(tzinfo=None)
-                        return RiskDecision(False, "已达到账号每日操作上限", next_at,
+                        return RiskDecision(False, "Account daily operation limit reached", next_at,
                                             "daily_cap")
 
                 if kind in (OperationKind.SOCIAL, OperationKind.DM):
@@ -745,7 +745,7 @@ class RiskController:
                     hour_count = self._count_successes(
                         session, account_id, action_kinds, now - timedelta(hours=1))
                     if combined_hourly_cap > 0 and hour_count >= combined_hourly_cap:
-                        return RiskDecision(False, "已达到账号每小时账号动作总上限",
+                        return RiskDecision(False, "Account hourly total action limit reached",
                                             now + timedelta(hours=1), "combined_hourly_cap")
                     day_count = self._count_successes(
                         session, account_id, action_kinds,
@@ -756,12 +756,12 @@ class RiskController:
                         next_local = (local + timedelta(days=1)).replace(
                             hour=0, minute=0, second=0, microsecond=0)
                         next_at = next_local.astimezone(timezone.utc).replace(tzinfo=None)
-                        return RiskDecision(False, "已达到账号每日账号动作总上限",
+                        return RiskDecision(False, "Account daily total action limit reached",
                                             next_at, "combined_daily_cap")
             if self._pacing_active() and kind not in {OperationKind.LOGIN, OperationKind.DOWNLOAD}:
                 for deadline, message, signal in (
-                    (state.session_rest_until, "账号连续操作后休息中", "session_rest"),
-                    (state.operation_not_before, "账号操作节奏等待中", "operation_pacing"),
+                    (state.session_rest_until, "Account resting after consecutive operations", "session_rest"),
+                    (state.operation_not_before, "Waiting for account operation pacing", "operation_pacing"),
                 ):
                     if interactive_read and signal == "operation_pacing":
                         continue
@@ -873,7 +873,7 @@ class RiskController:
                     state.last_risk_reason = str(error or signal).strip()[:240]
                     if self._needs_manual_review(error, signal):
                         state.manual_review_required = True
-                        state.manual_review_reason = "平台安全验证待处理；请在账号浏览器完成后人工解除暂停"
+                        state.manual_review_reason = "Platform security verification pending; after completing it in the account browser, manually resume the pause"
                     account.write_paused_until = next_at
                     account.write_pause_reason = state.last_risk_reason
             elif category == RiskCategory.NETWORK:
@@ -937,7 +937,7 @@ class RiskController:
             session.commit()
         return FailureDecision(category, signal, next_at)
 
-    def clear_account(self, account_id: int, *, reason: str = "人工检查完成",
+    def clear_account(self, account_id: int, *, reason: str = "Manual check completed",
                       actor: str = "local-ui") -> None:
         with self._decision_lock, get_session() as session:
             state = session.get(AccountRiskState, account_id)

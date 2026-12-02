@@ -109,18 +109,18 @@ def parse_extra_launch_args(value: str) -> tuple[str, ...]:
         return ()
     if len(raw) > 1200 or any(
             ord(char) < 32 and char not in "\t\r\n" for char in raw):
-        raise ValueError("浏览器启动参数格式无效")
+        raise ValueError("Invalid browser launch argument format")
     # The UI documents newline/comma separation while shlex keeps quoted
     # values containing spaces together on every host platform.
     normalized = raw.replace("\r", " ").replace("\n", " ").replace(",", " ")
     try:
         tokens = shlex.split(normalized, posix=True)
     except ValueError as exc:
-        raise ValueError("浏览器启动参数引号不完整") from exc
+        raise ValueError("Incomplete quotes in browser launch arguments") from exc
     result = []
     for token in tokens:
         if not token.startswith("--") or len(token) > 240:
-            raise ValueError("启动参数必须使用 --参数 或 --参数=值 格式")
+            raise ValueError("Launch parameters must use --param or --param=value format")
         name = token.split("=", 1)[0].lower()
         if name in _BLOCKED_EXTRA_ARG_PREFIXES:
             raise ValueError(f"启动参数与账号环境冲突: {name}")
@@ -136,7 +136,7 @@ class FingerprintChromiumBackend:
     """
 
     name = FINGERPRINT_CHROMIUM_BACKEND
-    label = "Fingerprint Chromium · 开源内核"
+    label = "Fingerprint Chromium · Open-source kernel"
 
     def __init__(
         self,
@@ -176,9 +176,9 @@ class FingerprintChromiumBackend:
     @property
     def unavailable_reason(self) -> str:
         if not self._raw_path:
-            return "未配置 engine.fingerprint_chromium_path"
+            return "engine.fingerprint_chromium_path is not configured"
         if not self.available:
-            return "fingerprint_chromium_path 指向的浏览器不存在"
+            return "The browser pointed to by fingerprint_chromium_path does not exist"
         return ""
 
     def launch_plan(

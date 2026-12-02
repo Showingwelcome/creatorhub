@@ -366,7 +366,7 @@ def parse_ig_creator_work(item: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
         "collect_count": 0,
         "share_count": _to_int(item.get("reshare_count") or 0),
         "play_count": play_count,
-        "status": "公开",
+        "status": "Public",
         "duration": aw.duration,
         "source_url": aw.source_url,
     }
@@ -621,7 +621,7 @@ def format_dm_item_text(item: Mapping[str, Any]) -> Tuple[str, str]:
         return "profile", f"Shared profile :{uname}"
     if item_type in {"media", "media_share", "clip"}:
         txt = str(item.get("text") or "").strip()
-        return "media", txt or "[媒体分享]"
+        return "media", txt or "[Media share]"
     return ("text" if item_type == "text" else item_type), str(item.get("text") or "").strip()
 
 

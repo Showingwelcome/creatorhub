@@ -87,7 +87,7 @@ def _normalize_rednote_upload_origin(address: object) -> Tuple[str, bool]:
     """
     if address is None or address == "":
         return DEFAULT_REDNOTE_UPLOAD_URL, False
-    err_msg = "海外小红书上传地址须为受信任 HTTPS 域名（rednote.com / xhscdn.com / myqcloud.com），严禁使用 xiaohongshu.com"
+    err_msg = "Overseas RedNote upload URL must be a trusted HTTPS domain (rednote.com / xhscdn.com / myqcloud.com); xiaohongshu.com is strictly forbidden"
     if (
         not isinstance(address, str)
         or address.startswith("//")
@@ -149,7 +149,7 @@ def _extract_upload_permit(payload: dict, xt: str) -> dict[str, Any]:
             sign_time = ";".join(times)
     except (KeyError, TypeError, ValueError, IndexError) as exc:
         raise RednotePublishError(
-            "海外小红书上传凭证结构异常，本次未上传媒体",
+            "Overseas RedNote upload credential structure is invalid; media was not uploaded this time",
             category="risk",
             signal="ambiguous_response",
         ) from exc
@@ -170,16 +170,16 @@ def _parse_initiate_upload_id(xml_text: str) -> str:
     """Safely extract ``<UploadId>`` from COS ``InitiateMultipartUploadResult`` XML (`24355`)."""
     raw = str(xml_text or "").strip()
     if not raw or "<!DOCTYPE" in raw.upper() or "<!ENTITY" in raw.upper():
-        raise RednotePublishError("COS 分片初始化响应异常", category="risk", signal="ambiguous_response")
+        raise RednotePublishError("Unexpected COS multipart init response", category="risk", signal="ambiguous_response")
     try:
         root = ET.fromstring(raw)
     except ET.ParseError as exc:
-        raise RednotePublishError("COS 分片初始化 XML 解析失败", category="risk", signal="ambiguous_response") from exc
+        raise RednotePublishError("Failed to parse COS multipart init XML", category="risk", signal="ambiguous_response") from exc
     for elem in root.iter():
         tag = elem.tag.rsplit("}", 1)[-1]
         if tag == "UploadId" and elem.text and elem.text.strip():
             return elem.text.strip()
-    raise RednotePublishError("COS 分片初始化未返回 UploadId", category="risk", signal="ambiguous_response")
+    raise RednotePublishError("COS multipart init returned no UploadId", category="risk", signal="ambiguous_response")
 
 
 def _build_complete_multipart_xml(parts: List[Tuple[int, str]]) -> bytes:
@@ -217,7 +217,7 @@ class RednoteCreatorApi:
         self.cookies = parse_cookie_header(self.cookie_str)
         if not self.cookies.get("a1"):
             raise RednotePublishError(
-                "海外小红书登录态缺少 rednote.com 的 a1 Cookie，请先完成扫码或 Cookie 登录",
+                "Overseas RedNote login state is missing the a1 cookie for rednote.com; please complete QR scan or cookie login first",
                 category="auth",
                 signal="auth_expired",
             )
@@ -363,7 +363,7 @@ class RednoteCreatorApi:
                     self._check_cancelled()
                     chunk = stream.read(min(max_size, COPY_CHUNK_BYTES, source.size - sent))
                     if not chunk and sent < source.size:
-                        raise ValueError("媒体快照在上传期间变短")
+                        raise ValueError("Media snapshot became shorter during upload")
                     sent += len(chunk)
                     return chunk
                 except Exception as exc:
@@ -387,7 +387,7 @@ class RednoteCreatorApi:
                 if read_error is not None:
                     raise read_error
                 if 200 <= response.status_code < 300 and sent != source.size:
-                    raise RednotePublishError("海外小红书媒体上传未传完，本次未提交发布")
+                    raise RednotePublishError("Overseas RedNote media upload incomplete; publish was not submitted this time")
                 return response
             finally:
                 upload_cli.curl_options = previous
@@ -500,7 +500,7 @@ class RednoteCreatorApi:
     def upload_media(self, file_source: bytes | bytearray | MediaFile, media_type: str) -> dict[str, Any]:
         try:
             if media_type not in ("image", "video"):
-                raise ValueError("上传媒体类型无效")
+                raise ValueError("Invalid media type for upload")
             file_size = media_size(file_source)
             validate_media_size(media_type, file_size, file_size)
         except (OSError, ValueError) as exc:
@@ -550,7 +550,7 @@ class RednoteCreatorApi:
         if media_type == "video":
             vid = resp.headers.get("X-Ros-Video-Id") or resp.headers.get("x-ros-video-id") or ""
             if not vid and not permit["is_cos_bucket"]:
-                raise RednotePublishError("海外小红书视频上传响应缺少 X-Ros-Video-Id")
+                raise RednotePublishError("Overseas Xiaohongshu video upload response is missing X-Ros-Video-Id")
             res["video_id"] = vid
         return res
 
@@ -632,7 +632,7 @@ class RednoteCreatorApi:
                 blobs: List[bytes | MediaFile] = [video_file]  # type: ignore[list-item]
             else:
                 if not isinstance(image_files, (list, tuple)):
-                    raise ValueError("图片须为媒体内容列表")
+                    raise ValueError("Image must be a list of media content")
                 clipped = list(image_files)[:MAX_IMAGES]
                 validate_media_count("image", len(clipped))
                 blobs = clipped
@@ -647,7 +647,7 @@ class RednoteCreatorApi:
         post_loc: dict = {}
         if media_type == "video":
             if not video_file:
-                raise RednotePublishError("缺少视频文件")
+                raise RednotePublishError("Missing video file")
             auto_cover, metadata = _video_cover_and_meta(video_file)
             use_custom_cover = bool(cover_file)
             cover_blob = cover_file if use_custom_cover else auto_cover
@@ -660,13 +660,13 @@ class RednoteCreatorApi:
                     d = res.get("data") or {}
                     if not d:
                         raise RednotePublishError(
-                            "海外小红书视频转码响应缺少状态，本次未提交发布",
+                            "Overseas Xiaohongshu video transcoding response is missing status; publish not submitted this time",
                             category="risk",
                             signal="ambiguous_response",
                         )
                     status = d.get("status")
                     if isinstance(status, str) and status.lower() in {"failed", "failure", "error"}:
-                        raise RednotePublishError("海外小红书视频转码失败，本次未提交发布")
+                        raise RednotePublishError("Overseas Xiaohongshu video transcoding failed; publish not submitted this time")
                     frame_id = d.get("firstFrameFileId") or d.get("first_frame_file_id")
                     if (
                         d.get("hasFirstFrame") is True
@@ -679,7 +679,7 @@ class RednoteCreatorApi:
                     if attempt + 1 < TRANSCODE_MAX_RETRIES:
                         self._poll_delay()
                 if not ready:
-                    raise RednotePublishError("海外小红书视频转码等待超时，本次未提交发布")
+                    raise RednotePublishError("Overseas Xiaohongshu video transcoding wait timed out; publish not submitted this time")
             data = _video_note_data(
                 norm_title, norm_desc, post_time_ms, post_loc, privacy_type, file_info, cover_info, metadata,
                 custom_cover=use_custom_cover,
@@ -738,7 +738,7 @@ class RednoteCreatorApi:
         note_id = result.get("id") or result.get("note_id")
         if not isinstance(note_id, str) or not note_id.strip():
             raise RednotePublishError(
-                "海外小红书发布响应缺少笔记 ID，结果需到创作者中心核对",
+                "Overseas RedNote publish response is missing the note ID; verify the result in the Creator Center",
                 signal="ambiguous_response",
             )
         return True, str(parsed.get("msg") or ""), parsed

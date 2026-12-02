@@ -84,7 +84,7 @@ async def update_account_meta(account_id: int, body: AccountMetaUpdateIn):
     with get_session() as s:
         acc = s.get(DouyinAccount, account_id)
         if not acc:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         if body.alias is not None:
             acc.alias = str(body.alias).strip()[:60]
         if body.group_name is not None:
@@ -94,7 +94,7 @@ async def update_account_meta(account_id: int, body: AccountMetaUpdateIn):
         if body.account_role is not None:
             role = str(body.account_role).strip().lower()
             if role not in {"publish", "crawler", "hybrid"}:
-                raise HTTPException(400, "账号角色须为 publish、crawler 或 hybrid")
+                raise HTTPException(400, "Account role must be publish, crawler, or hybrid")
             acc.account_role = role
         if body.pinned is not None:
             acc.pinned = bool(body.pinned)
@@ -304,11 +304,11 @@ async def list_accounts(platform: str | None = None):
 async def account_browser_environment(account_id: int):
     """Return redacted browser-backend diagnostics for one account."""
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     with get_session() as session:
         account = session.get(DouyinAccount, account_id)
         if account is None:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         identity = app_runtime.browser.identity_for(account)
     return app_runtime.browser.environment_snapshot(identity, headless=False)
 
@@ -382,7 +382,7 @@ async def account_fingerprint(account_id: int):
     with get_session() as session:
         account = session.get(DouyinAccount, account_id)
         if account is None:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         return _account_fingerprint_payload(account)
 
 
@@ -393,7 +393,7 @@ async def update_account_fingerprint(
     with get_session() as session:
         account = session.get(DouyinAccount, account_id)
         if account is None:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         for name, value in fields.items():
             setattr(account, name, value)
         account.fp_generated_at = datetime.utcnow()
@@ -418,7 +418,7 @@ async def generate_account_fingerprint_from_ip(account_id: int):
     with get_session() as session:
         account = session.get(DouyinAccount, account_id)
         if account is None:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         proxy = account.proxy or ""
         fallback = {
             "ip": account.exit_ip,
@@ -434,7 +434,7 @@ async def generate_account_fingerprint_from_ip(account_id: int):
     if not geo or not geo.get("ip"):
         geo = fallback if fallback.get("ip") else None
     if not geo:
-        raise HTTPException(400, "未取得当前出口 IP，请先确认代理可用后重试")
+        raise HTTPException(400, "Failed to get current outbound IP; please confirm the proxy is available and retry")
 
     try:
         fields = derive_ip_fingerprint(
@@ -454,7 +454,7 @@ async def generate_account_fingerprint_from_ip(account_id: int):
     with get_session() as session:
         account = session.get(DouyinAccount, account_id)
         if account is None:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         account.fp_seed = fields["fp_seed"]
         account.fp_source_ip = fields["source_ip"]
         account.fp_country = fields["country"]
@@ -512,20 +512,20 @@ async def set_account_browser_backend(
         account_id: int, body: AccountBrowserBackendIn):
     """Select an account runtime and close any context using the old one."""
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     requested = str(body.browser_backend or "").strip().lower()
     runtime_id = str(body.browser_runtime_id or "").strip()
     if requested not in ACCOUNT_BROWSER_BACKENDS:
-        raise HTTPException(400, "浏览器后端取值无效")
+        raise HTTPException(400, "Invalid browser backend value")
     status = browser_runtimes_service._browser_backend_status(requested, runtime_id)
     if not status["available"]:
         raise HTTPException(
-            400, f"浏览器后端不可用:{status['detail']}")
+            400, f"Browser backend unavailable: {status['detail']}")
 
     with get_session() as session:
         account = session.get(DouyinAccount, account_id)
         if account is None:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
 
     # A user-held headed context owns the same profile and must be released
     # before switching its runtime executable.
@@ -539,7 +539,7 @@ async def set_account_browser_backend(
     with get_session() as session:
         account = session.get(DouyinAccount, account_id)
         if account is None:  # pragma: no cover - guarded above; handles races
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         account.browser_backend = requested
         account.browser_runtime_id = (
             runtime_id if requested == "fingerprint_chromium" else "")
@@ -568,11 +568,11 @@ async def del_account(account_id: int):
     if any(state.get("account_id") == account_id
            and state.get("status") in login_sessions_service._ACTIVE_LOGIN_STATUSES
            for state in app_runtime.login_tasks.values()):
-        raise HTTPException(409, "该账号正在登录，请先完成或关闭登录窗口")
+        raise HTTPException(409, "This account is currently logging in; please complete or close the login window first")
     lock_for = getattr(app_runtime.browser, "lock_for", None)
     lock = lock_for(f"acc:{account_id}") if callable(lock_for) else asyncio.Lock()
     if lock.locked():
-        raise HTTPException(409, "该账号有操作正在执行，请等待完成后删除")
+        raise HTTPException(409, "An operation is currently running on this account; please wait for it to finish before deleting")
     async with lock:
         with get_session() as s:
             acc = s.get(DouyinAccount, account_id)
@@ -602,7 +602,7 @@ async def del_account(account_id: int):
                 try:
                     await stop_account(account_id)
                 except Exception:
-                    runtime_cleanup_error = "账号已删除；后台监听清理失败，已保留 Profile，请重启服务后清理"
+                    runtime_cleanup_error = "Account deleted; background listener cleanup failed. Profile retained; please restart the service to clean it up"
         await browser_runtimes_service._close_runtime_accounts([account_id])
     # 删号同时清理其持久 profile(释放磁盘);代理回到池里(占用计数自然下降)
     profile_removed = False
@@ -618,7 +618,7 @@ async def del_account(account_id: int):
         if runtime_cleanup_error:
             pass
         elif shared_profile:
-            profile_cleanup_error = "其他账号仍使用此 Profile，已保留目录"
+            profile_cleanup_error = "Other accounts still use this Profile, so the directory was kept"
         elif managed:
             try:
                 if candidate.exists():
@@ -627,7 +627,7 @@ async def del_account(account_id: int):
             except OSError as exc:
                 profile_cleanup_error = str(exc)[:240]
         else:
-            profile_cleanup_error = "Profile 不在受管目录内，已跳过磁盘清理"
+            profile_cleanup_error = "Profile is not in managed directory; disk cleanup skipped"
     return {
         "ok": True,
         "profile_removed": profile_removed,
@@ -641,7 +641,7 @@ async def refresh_account_profile(account_id: int):
     with get_session() as s:
         acc = s.get(DouyinAccount, account_id)
         if not acc:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         state = acc.storage_state or acc.creator_storage_state
         platform = acc.platform
         creator_state = acc.creator_storage_state or ""
@@ -653,11 +653,11 @@ async def refresh_account_profile(account_id: int):
         return {
             "ok": True,
             "skipped": True,
-            "reason": "该账号浏览器窗口仍开着，请先关闭窗口再刷新资料",
+            "reason": "This account's browser window is still open; please close the window before refreshing the profile",
             "blocked_by": "open_browser",
         }
     if not state:
-        raise HTTPException(400, "该账号无浏览器登录态(Cookie 粘贴账号可能不含完整态),无法拉取资料")
+        raise HTTPException(400, "This account has no browser login state (accounts added via pasted Cookie may lack a complete state); unable to fetch profile")
 
     async def _refresh_profile():
         return await account_profiles_service._enrich_account_profile(
@@ -670,17 +670,17 @@ async def refresh_account_profile(account_id: int):
     if isinstance(outcome, dict):
         return outcome
     if res == "invalid":
-        raise HTTPException(400, "登录态已失效,请点「重新登录」")
+        raise HTTPException(400, "Login state has expired. Click \"Re-login\"")
     if res != "ok":
         raw_detail = sanitize_log_text(str(outcome or "")).strip()
         _log.warning(
-            "刷新账号资料失败 account=%s platform=%s res=%s err=%s",
+            "Failed to refresh account profile account=%s platform=%s res=%s err=%s",
             account_id, platform, res, raw_detail or "unknown",
         )
-        short_detail = raw_detail[:240] if raw_detail else "未返回有效账号资料"
+        short_detail = raw_detail[:240] if raw_detail else "No valid account profile returned"
         raise HTTPException(
             400,
-            f"未能获取账号资料：{short_detail}（详细诊断日志见 logs/app.log）",
+            f"Failed to get account profile: {short_detail}(see logs/app.log for detailed diagnostic logs)",
         )
     with get_session() as s:
         acc = s.get(DouyinAccount, account_id)
@@ -721,7 +721,7 @@ class KeepaliveBatchIn(BaseModel):
 async def keepalive_all_accounts(body: KeepaliveBatchIn | None = None, platform: str = "all"):
     """将指定平台或全部有效账号加入后台保活队列，按风控错峰节律依次执行续期/同步。"""
     if app_runtime.engine is None:
-        raise HTTPException(503, "监控引擎未就绪")
+        raise HTTPException(503, "Monitor engine not ready")
     eff_platform = (body.platform if body and body.platform else platform) or "all"
     account_ids = body.account_ids if body else None
     queued = app_runtime.engine.enqueue_keepalive_accounts(
@@ -741,19 +741,19 @@ async def keepalive_all_accounts(body: KeepaliveBatchIn | None = None, platform:
 async def keepalive_single_account(account_id: int):
     """立即对单个账号执行一次完整保活检查、官方续期（如 B 站）与最新 Cookie 落库同步。"""
     if app_runtime.engine is None:
-        raise HTTPException(503, "监控引擎未就绪")
+        raise HTTPException(503, "Monitor engine not ready")
     with get_session() as s:
         acc = s.get(DouyinAccount, account_id)
         if not acc:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         if not (acc.storage_state or acc.creator_storage_state):
-            raise HTTPException(400, "该账号缺少持久化登录态，请先扫码登录")
+            raise HTTPException(400, "This account lacks a persisted login state; please scan the QR code to log in first")
         platform = acc.platform
     if await login_sessions_service.has_active_open_browser(account_id):
         return {
             "ok": True,
             "skipped": True,
-            "reason": "该账号浏览器窗口正在人工使用，关闭后将自动保存登录态",
+            "reason": "This account's browser window is in manual use; the login state will be saved automatically once it's closed",
             "blocked_by": "open_browser",
             "platform": platform,
         }
@@ -762,7 +762,7 @@ async def keepalive_single_account(account_id: int):
         return {
             "ok": True,
             "skipped": True,
-            "reason": str(result.get("reason") or "账号当前繁忙或处于风控冷却期"),
+            "reason": str(result.get("reason") or "Account is currently busy or in risk-control cooldown"),
             "next_allowed_at": (
                 result["next_allowed_at"].isoformat()
                 if hasattr(result.get("next_allowed_at"), "isoformat")
@@ -777,15 +777,15 @@ async def keepalive_single_account(account_id: int):
 async def relogin_start(account_id: int, scope: str = "auto"):
     """重新登录:更新原账号的登录态(账号是创作者号则走创作中心)。"""
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     with get_session() as s:
         acc = s.get(DouyinAccount, account_id)
         if not acc:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         platform = acc.platform
         requested_scope = str(scope or "auto").strip().lower()
         if requested_scope not in {"auto", "read", "creator"}:
-            raise HTTPException(400, "登录范围取值无效")
+            raise HTTPException(400, "Invalid login scope value")
         if platform in ("xhs", "rednote") and requested_scope != "auto":
             is_creator = requested_scope == "creator"
         else:
@@ -800,7 +800,7 @@ async def relogin_start(account_id: int, scope: str = "auto"):
     with get_session() as s:
         acc = s.get(DouyinAccount, account_id)
         if not acc:
-            raise HTTPException(404, "账号不存在")
+            raise HTTPException(404, "Account does not exist")
         # 重登会清空旧认证 Cookie；完成扫码校验前账号不应继续显示“正常”。
         other_scope_available = (
             platform == "xhs" and (
@@ -820,4 +820,4 @@ async def relogin_start(account_id: int, scope: str = "auto"):
                                    platform=platform))
     return {"task_id": task_id, "status": "opening",
             "login_scope": "creator" if is_creator else "read",
-            "hint": "已打开浏览器窗口,请扫码重新登录该账号"}
+            "hint": "Browser window opened. Please scan to log in to this account again"}

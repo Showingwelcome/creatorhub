@@ -31,11 +31,11 @@ class SocialTargetScanMixin:
             acc = s.get(DouyinAccount, target.account_id) if target.account_id else None
             if target.account_id and (not acc or acc.platform != "bilibili" or acc.status != "active"):
                 return self._mark_target_skip(
-                    target_id, "绑定的哔哩哔哩账号不存在或登录态已失效，请重新绑定/登录"
+                    target_id, "The bound Bilibili account doesn’t exist or its login has expired. Please re-bind/re-login"
                 )
             if acc and self._proxy_bad(acc):
                 return self._mark_target_skip(
-                    target_id, "账号代理标记为不可用(proxy bad)，已跳过以免暴露真实 IP"
+                    target_id, "Account proxy marked unavailable (proxy bad), skipped to avoid exposing the real IP"
                 )
             if acc is not None:
                 identity = (
@@ -189,7 +189,7 @@ class SocialTargetScanMixin:
                         "failed" if should_download else "skipped"
                     ),
                     error=(
-                        (play_err or "未获取到视频直链")
+                        (play_err or "Failed to get the video direct link")
                         if (should_download and not aw.medias)
                         else ""
                     ),
@@ -264,16 +264,16 @@ class SocialTargetScanMixin:
             first_scan = target.last_scan_at is None
             if not target.account_id:
                 return self._mark_target_skip(
-                    target_id, "Instagram 主页作品监控必须绑定已登录的 Instagram 账号"
+                    target_id, "Instagram profile post monitoring must be bound to a logged-in Instagram account"
                 )
             acc = s.get(DouyinAccount, target.account_id)
             if not acc or acc.platform != "instagram" or acc.status != "active":
                 return self._mark_target_skip(
-                    target_id, "绑定的 Instagram 账号不存在或登录态已失效，请重新绑定/登录"
+                    target_id, "The bound Instagram account doesn’t exist or its login has expired. Please re-bind/re-login"
                 )
             if self._proxy_bad(acc):
                 return self._mark_target_skip(
-                    target_id, "账号代理标记为不可用(proxy bad)，已跳过以免暴露真实 IP"
+                    target_id, "Account proxy marked unavailable (proxy bad), skipped to avoid exposing the real IP"
                 )
             identity = (
                 self.browser.identity_for(acc)
@@ -445,7 +445,7 @@ class SocialTargetScanMixin:
                         "failed" if should_download else "skipped"
                     ),
                     error=(
-                        (media_err or "未获取到 Instagram 媒体直链")
+                        (media_err or "Failed to get the Instagram media direct link")
                         if (should_download and not aw.medias)
                         else ""
                     ),
@@ -636,16 +636,16 @@ class SocialTargetScanMixin:
             first_scan = target.last_scan_at is None
             if not target.account_id:
                 return self._mark_target_skip(
-                    target_id, "X (Twitter) 主页作品监控必须绑定已登录的 Twitter 账号"
+                    target_id, "X (Twitter) profile post monitoring must be bound to a logged-in Twitter account"
                 )
             acc = s.get(DouyinAccount, target.account_id)
             if not acc or acc.platform != "twitter" or acc.status != "active":
                 return self._mark_target_skip(
-                    target_id, "绑定的 Twitter 账号不存在或登录态已失效，请重新绑定/登录"
+                    target_id, "The bound Twitter account doesn’t exist or its login has expired. Please re-bind/re-login"
                 )
             if self._proxy_bad(acc):
                 return self._mark_target_skip(
-                    target_id, "账号代理标记为不可用(proxy bad)，已跳过以免暴露真实 IP"
+                    target_id, "Account proxy marked unavailable (proxy bad), skipped to avoid exposing the real IP"
                 )
             identity = (
                 self.browser.identity_for(acc)
@@ -672,7 +672,7 @@ class SocialTargetScanMixin:
             strategy = _monitor_strategy(target, default_scrolls=4, default_items=0)
 
         if identity is None:
-            return self._mark_target_skip(target_id, "缺少 Twitter 账号浏览器隔离身份")
+            return self._mark_target_skip(target_id, "Missing Twitter account browser isolation identity")
 
         raw_items: list[dict] = []
         author_name = ""
@@ -1077,11 +1077,11 @@ class SocialTargetScanMixin:
             acc = s.get(DouyinAccount, target.account_id) if target.account_id else None
             if not acc or acc.platform != "facebook" or acc.status != "active":
                 return self._mark_target_skip(
-                    target_id, "绑定的 Facebook 账号不存在或登录态已失效，请重新绑定/登录"
+                    target_id, "The bound Facebook account doesn’t exist or its login has expired. Please re-bind/re-login"
                 )
             if self._proxy_bad(acc):
                 return self._mark_target_skip(
-                    target_id, "账号代理标记为不可用(proxy bad)，已跳过以免暴露真实 IP"
+                    target_id, "Account proxy marked unavailable (proxy bad), skipped to avoid exposing the real IP"
                 )
             identity = (
                 self.browser.identity_for(acc)
@@ -1109,7 +1109,7 @@ class SocialTargetScanMixin:
 
         fb_mode = str(getattr(self.cfg.engine, "facebook_read_mode", "hybrid") or "hybrid").lower()
         if identity is None and (fb_mode == "browser" or not state):
-            return self._mark_target_skip(target_id, "缺少 Facebook 账号浏览器隔离身份")
+            return self._mark_target_skip(target_id, "Missing Facebook account browser isolation identity")
 
         raw_items: list[dict] = []
         author_name = ""
@@ -1440,12 +1440,12 @@ class SocialTargetScanMixin:
         with get_session() as s:
             target = s.get(MonitorTarget, target_id)
             if not target:
-                return {"ok": False, "error": "目标不存在"}
+                return {"ok": False, "error": "Target does not exist"}
             first_scan = target.last_scan_at is None
             acc = s.get(DouyinAccount, target.account_id) if target.account_id else None
             if acc and (acc.platform != "youtube" or acc.status != "active"):
                 return self._mark_target_skip(
-                    target_id, "绑定的 YouTube 账号状态异常或已失效，请重新登录"
+                    target_id, "The bound YouTube account is in an abnormal state or has expired. Please log in again"
                 )
             if acc and self._proxy_bad(acc):
                 return self._mark_target_skip(
@@ -1478,7 +1478,7 @@ class SocialTargetScanMixin:
 
         yt_mode = str(getattr(self.cfg.engine, "youtube_read_mode", "hybrid") or "hybrid").lower()
         if identity is None and yt_mode == "browser":
-            return self._mark_target_skip(target_id, "YouTube 浏览器模式需要绑定有效的 YouTube 账号")
+            return self._mark_target_skip(target_id, "YouTube browser mode requires a valid linked YouTube account")
 
         raw_items: list[dict] = []
         author_name = ""

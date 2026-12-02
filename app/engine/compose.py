@@ -94,19 +94,19 @@ def _safe_substitute(template: str, vals: dict[str, str]) -> str:
 def _language_instruction(platform: str, language_mode: str) -> str:
     mode = (language_mode or "auto").strip().lower()
     if mode == "zh":
-        return "请使用自然口语化的中文。"
+        return "Please use natural, colloquial Chinese."
     if mode == "en":
         return "Write in natural, conversational English."
     if platform in OVERSEAS_PLATFORMS:
-        return "请自动匹配对方原文语种（如英文、日文等；原文无明显语种时默认使用自然英文）。"
-    return "请使用自然口语化的中文（若对方原文为其他语种，可自然顺应）。"
+        return "Automatically match the language of the original text (e.g., English, Japanese, etc.; if the language is not obvious, default to natural English)."
+    return "Please use natural, colloquial Chinese (if the other party’s original text is in another language, naturally adapt to it)."
 
 
 def _build_messages(ctx: dict[str, Any], ai: dict[str, Any]) -> tuple[str, str]:
     platform = str(ctx.get("platform") or "").strip().lower()
-    platform_name = PLATFORM_LABELS.get(platform, platform or "社媒")
+    platform_name = PLATFORM_LABELS.get(platform, platform or "Social media")
     mode = str(ctx.get("mode") or "auto_reply").strip().lower()
-    kind_label = "回复" if mode == "auto_reply" else "评论"
+    kind_label = "Reply" if mode == "auto_reply" else "Comments"
     max_chars = max(15, min(300, int(ai.get("max_chars") or 60)))
     language_mode = str(ai.get("language_mode") or "auto")
     lang_hint = _language_instruction(platform, language_mode)
@@ -153,12 +153,12 @@ def _build_messages(ctx: dict[str, Any], ai: dict[str, Any]) -> tuple[str, str]:
 
     ctx_lines = [
         f"- 平台：{platform_name}",
-        f"- 场景：{'回复自己作品下收到的评论' if mode == 'auto_reply' else '在他人作品下发表互动评论'}",
+        f"- 场景：{'Reply to comments received on your own posts' if mode == 'auto_reply' else 'Post engagement comments on other users’ posts'}",
     ]
     if work_desc and work_desc != source_text:
         ctx_lines.append(f"- 作品简介/标题：{work_desc}")
     if source_text:
-        ctx_lines.append(f"- {'对方评论原文' if mode == 'auto_reply' else '目标作品文案'}：{source_text}")
+        ctx_lines.append(f"- {'Original comment from the other party' if mode == 'auto_reply' else 'Target post caption'}：{source_text}")
     if nick:
         ctx_lines.append(f"- 对方昵称：{nick}")
     if author:
@@ -196,17 +196,17 @@ def _clean_generated_text(raw: str, max_chars: int) -> str:
 def _extract_from_json(provider: str, payload: Any) -> tuple[str, str]:
     """从各协议 JSON 响应提取 (text, finish_or_stop_reason)。"""
     if not isinstance(payload, dict):
-        raise AiGenerateError("模型返回结构无效（非 JSON 对象）", category="protocol", fatal=True)
+        raise AiGenerateError("Model returned an invalid structure (not a JSON object)", category="protocol", fatal=True)
     if payload.get("error") or payload.get("type") == "error":
         err_obj = payload.get("error")
         detail = err_obj.get("message") if isinstance(err_obj, dict) else str(err_obj or "")
-        raise AiGenerateError(f"上游返回错误：{detail[:160] or '请检查模型权限、额度或参数'}",
+        raise AiGenerateError(f"上游返回错误：{detail[:160] or 'Please check the model’s permissions, quota, or parameters'}",
                               category="upstream", fatal=False)
 
     if provider == "anthropic":
         blocks = payload.get("content")
         if not isinstance(blocks, list):
-            raise AiGenerateError("Anthropic 响应缺少 content 数组，请核对渠道协议",
+            raise AiGenerateError("Anthropic response is missing the content array; check the channel protocol",
                                   category="protocol", fatal=True)
         text = "".join(str(b.get("text") or "") for b in blocks if isinstance(b, dict) and b.get("type") == "text")
         return text, str(payload.get("stop_reason") or "")
@@ -214,7 +214,7 @@ def _extract_from_json(provider: str, payload: Any) -> tuple[str, str]:
     if provider == "openai_responses":
         output = payload.get("output")
         if not isinstance(output, list):
-            raise AiGenerateError("OpenAI Responses 响应缺少 output 数组，请核对渠道协议",
+            raise AiGenerateError("OpenAI Responses response is missing output array; please verify channel protocol",
                                   category="protocol", fatal=True)
         parts: list[str] = []
         for item in output:
@@ -229,7 +229,7 @@ def _extract_from_json(provider: str, payload: Any) -> tuple[str, str]:
     # openai_compatible
     choices = payload.get("choices")
     if not isinstance(choices, list) or not choices:
-        raise AiGenerateError("Chat Completions 响应缺少 choices 数组，请核对接口地址与协议",
+        raise AiGenerateError("Chat Completions response is missing the choices array; check the endpoint URL and protocol",
                               category="protocol", fatal=True)
     choice = choices[0] if isinstance(choices[0], dict) else {}
     message = choice.get("message") if isinstance(choice.get("message"), dict) else {}
@@ -240,7 +240,7 @@ def _extract_from_json(provider: str, payload: Any) -> tuple[str, str]:
     reason = str(choice.get("finish_reason") or "")
     if not text.strip() and (message.get("reasoning_content") or message.get("reasoning")):
         raise AiGenerateError(
-            "模型仅输出了思考过程而未返回最终正文；请调大「最大输出 Token」或改用非推理模型",
+            "The model output only its reasoning without returning final text; increase \"Max Output Tokens\" or switch to a non-reasoning model",
             category="empty", fatal=False,
         )
     return text, reason
@@ -248,21 +248,21 @@ def _extract_from_json(provider: str, payload: Any) -> tuple[str, str]:
 
 def _http_status_error(status: int, provider: str) -> AiGenerateError:
     if status == 401:
-        return AiGenerateError("模型鉴权失败（HTTP 401），请检查 API Key 与鉴权协议", category="auth", fatal=True)
+        return AiGenerateError("Model authentication failed (HTTP 401); check the API key and auth protocol", category="auth", fatal=True)
     if status == 402:
-        return AiGenerateError("模型账户余额不足（HTTP 402），请检查上游额度", category="quota", fatal=True)
+        return AiGenerateError("Insufficient model account balance (HTTP 402); check your upstream quota", category="quota", fatal=True)
     if status == 403:
-        return AiGenerateError("模型请求被拒绝（HTTP 403），请检查密钥与模型访问权限", category="auth", fatal=True)
+        return AiGenerateError("Model request rejected (HTTP 403); check your API key and model access permissions", category="auth", fatal=True)
     if status in {404, 405}:
         return AiGenerateError(
             f"模型推理路径不存在（HTTP {status}），请检查 /v1 前缀、路径模式与所选协议（{provider}）",
             category="config", fatal=True,
         )
     if status == 429:
-        return AiGenerateError("模型触发限流或额度耗尽（HTTP 429）", category="quota", fatal=True)
+        return AiGenerateError("Model rate-limited or quota exhausted (HTTP 429)", category="quota", fatal=True)
     if status == 400:
         return AiGenerateError(
-            "上游拒绝请求参数（HTTP 400），请检查模型名、输出长度参数（max_tokens / max_completion_tokens）或温度设置",
+            "Upstream rejected the request parameters (HTTP 400); check the model name, output length parameters (max_tokens / max_completion_tokens), or temperature settings",
             category="config", fatal=False,
         )
     return AiGenerateError(f"模型服务返回 HTTP {status}，请检查上游状态或网络", category="upstream", fatal=False)
@@ -295,7 +295,7 @@ async def generate(ctx: dict[str, Any], ai: dict[str, Any]) -> str:
         api_path_mode = "auto"
 
     if not (base_url and model):
-        raise AiGenerateError("AI 模型配置不完整（需填写接口地址和模型名称）", category="config", fatal=True)
+        raise AiGenerateError("AI model configuration incomplete (API endpoint and model name are required)", category="config", fatal=True)
 
     try:
         conn = ConnectionSettings(
@@ -359,7 +359,7 @@ async def generate(ctx: dict[str, Any], ai: dict[str, Any]) -> str:
         async with httpx.AsyncClient(**_client_kwargs(ai)) as cli:
             r = await cli.post(url, json=body, headers=headers)
     except httpx.TimeoutException as exc:
-        raise AiGenerateError("模型请求超时，请检查网络或代理设置", category="network", fatal=False) from exc
+        raise AiGenerateError("Model request timed out; check your network or proxy settings", category="network", fatal=False) from exc
     except httpx.HTTPError as exc:
         raise AiGenerateError(f"无法连接模型服务：{exc.__class__.__name__}", category="network", fatal=False) from exc
 
@@ -368,7 +368,7 @@ async def generate(ctx: dict[str, Any], ai: dict[str, Any]) -> str:
 
     content_type = (r.headers.get("content-type") or "").lower()
     if "text/html" in content_type:
-        raise AiGenerateError("模型接口返回了 HTML 网页，请检查接口地址与 /v1 路径模式",
+        raise AiGenerateError("Model API returned an HTML page; check the endpoint URL and /v1 path pattern",
                               category="protocol", fatal=True)
 
     if "text/event-stream" in content_type:
@@ -386,14 +386,14 @@ async def generate(ctx: dict[str, Any], ai: dict[str, Any]) -> str:
         try:
             payload = r.json()
         except ValueError as exc:
-            raise AiGenerateError("模型返回内容不是有效 JSON，请检查接口地址与协议",
+            raise AiGenerateError("Model response is not valid JSON; check the endpoint URL and protocol",
                                   category="protocol", fatal=True) from exc
 
     raw_text, stop_reason = _extract_from_json(provider, payload)
     text = _clean_generated_text(raw_text, max_chars)
     if not text:
         if stop_reason in {"length", "max_tokens", "incomplete"}:
-            raise AiGenerateError("模型输出达到长度上限但未产出正文，请调大最大输出 Token",
+            raise AiGenerateError("Model output hit the length limit without producing any content; increase the max output tokens",
                                   category="empty", fatal=False)
-        raise AiGenerateError("AI 返回空文案", category="empty", fatal=False)
+        raise AiGenerateError("AI returned empty copy", category="empty", fatal=False)
     return text

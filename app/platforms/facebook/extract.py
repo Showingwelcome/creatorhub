@@ -677,7 +677,7 @@ def parse_facebook_creator_work(raw: Any) -> Optional[Dict[str, Any]]:
         "collect_count": 0,
         "share_count": shares,
         "play_count": plays,
-        "status": str(node.get("status") or "公开"),
+        "status": str(node.get("status") or "Public"),
     }
 
 

@@ -45,14 +45,14 @@ def detail_response_error(payload, http_status: int = 200) -> str:
     message = str(payload.get("status_msg") or payload.get("message") or "").strip()
     lowered = message.lower()
     if any(word in lowered for word in (
-            "未登录", "请先登录", "登录态已失效", "登录已失效",
+            "Not logged in", "Please log in first", "Login state has expired", "Login has expired",
             "not login", "not logged in", "login expired", "session expired")):
         return "logged_out"
     if any(word in lowered for word in (
-            "验证码", "安全验证", "访问频繁", "captcha", "verify", "verification")):
+            "Verification code", "Security verification", "Too many requests", "captcha", "verify", "verification")):
         return "risk:verification_required"
     if any(word in lowered for word in (
-            "作品不存在", "视频不存在", "作品已删除", "视频已删除", "私密作品", "无权访问")):
+            "Work does not exist", "Video not found", "Work deleted", "Video deleted", "Private posts", "Access denied")):
         return "aweme_unavailable"
     code = payload.get("status_code")
     # Keep the existing risk classifier's status_code=8 contract consistent

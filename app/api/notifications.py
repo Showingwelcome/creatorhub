@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field as PydanticField
 from sqlmodel import select
 
+from app.display_errors import display_error
 from app.db import get_session
 from app.event_center import dispatch_event, dispatch_pending
 from app.models import NotificationChannel, WebhookEvent, WebhookSubscription
@@ -42,11 +43,11 @@ def _validate_webhook_url(value: str) -> str:
     try:
         parsed = urlsplit(value)
     except ValueError as exc:
-        raise HTTPException(422, "Webhook URL 无效") from exc
+        raise HTTPException(422, "Webhook URL is invalid") from exc
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-        raise HTTPException(422, "Webhook URL 必须是完整的 HTTP(S) 地址")
+        raise HTTPException(422, "Webhook URL must be a complete HTTP(S) address")
     if parsed.username or parsed.password or len(value) > 2000:
-        raise HTTPException(422, "Webhook URL 不能包含账号密码且长度须合理")
+        raise HTTPException(422, "Webhook URL must not contain account credentials and must be of reasonable length")
     return value
 
 
@@ -82,7 +83,7 @@ async def update_webhook(webhook_id: int, body: WebhookSubscriptionUpdate):
     with get_session() as session:
         row = session.get(WebhookSubscription, webhook_id)
         if not row:
-            raise HTTPException(404, "Webhook 不存在")
+            raise HTTPException(404, "Webhook does not exist")
         if body.name is not None:
             row.name = body.name.strip()[:120]
         if body.url is not None:
@@ -119,15 +120,15 @@ async def list_webhook_events(status: str = "", limit: int = 200):
              "aggregate_type": row.aggregate_type, "aggregate_id": row.aggregate_id,
              "payload": json.loads(row.payload_json or "{}"), "status": row.status,
              "attempts": row.attempts, "delivered_count": row.delivered_count,
-             "last_error": row.last_error, "created_at": metadata_service._queue_iso(row.created_at),
+             "last_error": display_error(row.last_error), "created_at": metadata_service._queue_iso(row.created_at),
              "delivered_at": metadata_service._queue_iso(row.delivered_at)} for row in rows]
 
 
 @router.post("/api/webhook-events/{event_id}/dispatch")
 async def dispatch_webhook_event(event_id: int):
     result = await dispatch_event(event_id)
-    if not result.get("ok") and result.get("error") == "事件不存在":
-        raise HTTPException(404, result["error"])
+    if not result.get("ok") and result.get("error") == "Event does not exist":
+        raise HTTPException(404, "Event does not exist")
     return result
 
 
@@ -166,7 +167,7 @@ async def list_channels():
 @router.post("/api/notifications")
 async def add_channel(body: ChannelIn):
     if body.type not in CHANNEL_TYPES:
-        raise HTTPException(400, f"渠道类型须为 {CHANNEL_TYPES}")
+        raise HTTPException(400, f"Channel type must be {CHANNEL_TYPES}")
     with get_session() as s:
         c = NotificationChannel(name=body.name or body.type, type=body.type,
                                 config=json.dumps(merge_config({}, body.config)), enabled=body.enabled)
@@ -206,6 +207,6 @@ async def test_channel(cid: int):
         if not c:
             raise HTTPException(404)
         ch_type, cfg = c.type, json.loads(c.config or "{}")
-    ok, detail = await send_one(ch_type, cfg, "CreatorHub · 测试通知",
-                                "这是一条测试消息,收到说明渠道配置正常 ✓")
+    ok, detail = await send_one(ch_type, cfg, "CreatorHub · Test Notification",
+                                "This is a test message. Receiving it means the channel is configured correctly ✓")
     return {"ok": ok, "detail": redact_detail(ch_type, cfg, detail)}

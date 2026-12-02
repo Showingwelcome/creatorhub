@@ -23,7 +23,7 @@ TIMEOUT = 12.0
 async def _send_bark(cfg: dict, title: str, text: str) -> Tuple[bool, str]:
     key = (cfg.get("key") or "").strip()
     if not key:
-        return False, "缺少 bark key"
+        return False, "Missing bark key"
     server = (cfg.get("server") or "https://api.day.app").rstrip("/")
     url = f"{server}/{key}/{urllib.parse.quote(title)}/{urllib.parse.quote(text)}"
     async with httpx.AsyncClient(timeout=TIMEOUT, trust_env=False) as c:
@@ -34,7 +34,7 @@ async def _send_bark(cfg: dict, title: str, text: str) -> Tuple[bool, str]:
 async def _send_dingtalk(cfg: dict, title: str, text: str) -> Tuple[bool, str]:
     webhook = (cfg.get("webhook") or "").strip()
     if not webhook:
-        return False, "缺少 webhook"
+        return False, "Missing webhook"
     secret = (cfg.get("secret") or "").strip()
     keyword = (cfg.get("keyword") or "").strip()
     if secret:
@@ -56,7 +56,7 @@ async def _send_telegram(cfg: dict, title: str, text: str) -> Tuple[bool, str]:
     token = (cfg.get("bot_token") or "").strip()
     chat_id = (cfg.get("chat_id") or "").strip()
     if not token or not chat_id:
-        return False, "缺少 bot_token / chat_id"
+        return False, "Missing bot_token / chat_id"
     api = (cfg.get("api_base") or "https://api.telegram.org").rstrip("/")
     async with httpx.AsyncClient(timeout=TIMEOUT, trust_env=False) as c:
         r = await c.post(f"{api}/bot{token}/sendMessage",
@@ -72,7 +72,7 @@ CHANNEL_TYPES = tuple(_SENDERS.keys())
 async def send_one(ch_type: str, config: dict, title: str, text: str) -> Tuple[bool, str]:
     fn = _SENDERS.get(ch_type)
     if not fn:
-        return False, f"未知渠道类型: {ch_type}"
+        return False, f"Unknown channel type: {ch_type}"
     try:
         return await fn(config, title, text)
     except Exception as e:

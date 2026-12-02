@@ -928,7 +928,7 @@ def persist_refreshed_session(
     if not state_dict["cookies"]:
         return False
     if not has_required_auth_cookies(pf, state_dict, scope=scope):
-        log.debug("账号 %s(%s) 新快照缺少核心登录凭据，已拒绝覆盖落库", account_id, pf)
+        log.debug("New snapshot for account %s(%s) lacks core login credentials; overwrite rejected", account_id, pf)
         return False
 
     state_json = json.dumps(state_dict, ensure_ascii=False)
@@ -940,12 +940,12 @@ def persist_refreshed_session(
 
         if scope == "creator" and pf in {"xhs", "rednote"}:
             if expected_creator_state and account.creator_storage_state != expected_creator_state:
-                log.debug("账号 %s(%s) 创作者登录态已被人工更新，跳过后台覆盖", account_id, pf)
+                log.debug("Creator login state of account %s(%s) was manually updated; skipping backend overwrite", account_id, pf)
                 return False
             account.creator_storage_state = state_json
         else:
             if expected_state and account.storage_state != expected_state:
-                log.debug("账号 %s(%s) 主站登录态已被人工更新，跳过后台覆盖", account_id, pf)
+                log.debug("Login state of account %s(%s) on the main site was manually updated; skipping backend overwrite", account_id, pf)
                 return False
             old_storage = account.storage_state
             account.storage_state = state_json

@@ -116,7 +116,7 @@ class QRLoginSession:
             self.status = "error"
             return {
                 "status": "error",
-                "error": "get_qrcode 未返回 token",
+                "error": "get_qrcode did not return a token",
                 "raw": str(payload)[:300],
                 "verify_fp": self.verify_fp,
             }

@@ -142,9 +142,9 @@ async def put_diagnostic_log_level(body: LogLevelIn):
         "ok": True,
         "level": applied,
         "note": (
-            "已临时开启详细调试日志(DEBUG)，复现问题导出后建议切回精简模式(INFO)；重启后会自动恢复默认级别。"
+            "Detailed debug logging (DEBUG) has been temporarily enabled. After exporting the reproduction, it's recommended to switch back to concise mode (INFO); the default level will be restored automatically after a restart."
             if applied == "debug"
-            else f"已切换为 {applied.upper()} 级别"
+            else f"Switched to {applied.upper()} Level"
         ),
     }
 
@@ -161,7 +161,7 @@ async def post_open_log_dir():
     try:
         _reveal_in_file_manager(log_dir)
     except Exception as exc:
-        raise HTTPException(500, f"无法打开日志目录: {exc}") from None
+        raise HTTPException(500, f"Cannot open log directory: {exc}") from None
     return {"ok": True, "log_dir": str(log_dir)}
 
 

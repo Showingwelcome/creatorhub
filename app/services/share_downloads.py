@@ -22,9 +22,9 @@ from app.settings import get_setting
 
 def _share_input(value: str) -> str:
     if not isinstance(value, str) or not value.strip():
-        raise HTTPException(400, "请粘贴分享链接或完整分享文案")
+        raise HTTPException(400, "Please paste the share link or the full share text")
     if len(value) > 100_000:
-        raise HTTPException(400, "分享内容过长（最多 100000 个字符）")
+        raise HTTPException(400, "Share content too long (max 100000 characters)")
     return value
 
 
@@ -38,7 +38,7 @@ def _write_account_cookie_file(account_id: int | None) -> tuple[str, str, str]:
     with get_session() as s:
         acc = s.get(DouyinAccount, account_id)
         if not acc:
-            raise HTTPException(404, "下载所选账号不存在")
+            raise HTTPException(404, "Selected account for download does not exist")
         state_text = acc.storage_state or acc.creator_storage_state or ""
         raw_cookie = acc.cookie or ""
         platform = acc.platform
@@ -79,7 +79,7 @@ def _write_account_cookie_file(account_id: int | None) -> tuple[str, str, str]:
                     "path": "/", "secure": True, "expires": 0,
                 })
     if not cookies:
-        raise HTTPException(400, "所选账号没有可复用的 Cookie 登录态")
+        raise HTTPException(400, "The selected account has no reusable Cookie login session")
 
     fh = tempfile.NamedTemporaryFile(
         mode="w", encoding="utf-8", newline="\n",
@@ -394,4 +394,4 @@ def _require_local_action(request: Request, action: str = "reveal") -> None:
     local_action = request.headers.get("x-creatorhub-local-action") == action
     if not is_loopback(client_host) or not is_loopback(page_host) or \
             not same_origin or not local_action:
-        raise HTTPException(403, "仅允许从本机 CreatorHub 页面执行文件操作")
+        raise HTTPException(403, "File operations only allowed from the local CreatorHub page")

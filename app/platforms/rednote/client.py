@@ -104,7 +104,7 @@ class RednoteApiClient:
         owner = asyncio.current_task()
         if self._session_owner is not None:
             if self._session_owner is not owner:
-                raise RuntimeError("Rednote API session_scope 已由另一个任务持有")
+                raise RuntimeError("Rednote API session_scope is already held by another task")
             yield self
             return
         self._session_owner = owner
@@ -323,7 +323,7 @@ class RednoteApiClient:
             if exc.code != -510000 or exc.category != "business":
                 raise
             raise RednoteApiError(
-                "海外小红书笔记详情未返回（code=-510000，平台提示：笔记不存在或访问参数失效）。",
+                "Overseas Xiaohongshu note details not returned (code=-510000, platform message: note does not exist or access parameters have expired).",
                 category="business",
                 status_code=exc.status_code,
                 signal="note_unavailable",
@@ -333,19 +333,19 @@ class RednoteApiClient:
         items = res.get("items") or []
         if not isinstance(items, list) or any(not isinstance(item, dict) for item in items):
             raise RednoteApiError(
-                "笔记详情返回了异常的列表结构", category="risk", signal="ambiguous_response"
+                "Note details returned an abnormal list structure", category="risk", signal="ambiguous_response"
             )
         for item in items:
             card = item.get("note_card") or {}
             if not isinstance(card, dict):
                 raise RednoteApiError(
-                    "笔记详情卡片结构异常", category="risk", signal="ambiguous_response"
+                    "Abnormal note detail card structure", category="risk", signal="ambiguous_response"
                 )
             actual_id = str(card.get("note_id") or card.get("id") or item.get("id") or "")
             if actual_id == note_id:
                 return item
         if items:
-            raise RednoteApiError("笔记详情与请求的笔记 ID 不一致", signal="note_id_mismatch")
+            raise RednoteApiError("Note details do not match the requested note ID", signal="note_id_mismatch")
         return {}
 
     async def note_detail(
@@ -411,7 +411,7 @@ class RednoteApiClient:
     ) -> dict:
         if self._comment_api_blocked:
             raise RednoteApiError(
-                "海外小红书评论接口需页面实时环境签名(HTTP 461)，切换浏览器兜底",
+                "Overseas Xiaohongshu comment API requires real-time page environment signing (HTTP 461); falling back to browser mode",
                 category="business",
                 status_code=461,
                 signal="comment_page_requires_browser",
@@ -442,7 +442,7 @@ class RednoteApiClient:
         page_size: int = 10,
     ) -> dict:
         if not note_id or not root_comment_id:
-            raise ValueError("读取回复需要笔记 ID 和根评论 ID")
+            raise ValueError("Reading replies requires note ID and root comment ID")
         try:
             return await self._get(
                 "/api/sns/web/v2/comment/sub/page",
@@ -596,7 +596,7 @@ class RednoteApiClient:
         """Delete own note via creator gateway (`rednote` explicitly supported set)."""
         nid = str(note_id or "").strip()
         if not nid:
-            raise ValueError("缺少笔记 ID")
+            raise ValueError("Missing note ID")
         return await self._post(
             "/web_api/sns/capa/postgw/note/delete",
             {"note_id": nid},
@@ -607,9 +607,9 @@ class RednoteApiClient:
         """Update own note visibility (`0` public, `1` private) via creator gateway."""
         nid = str(note_id or "").strip()
         if not nid:
-            raise ValueError("缺少笔记 ID")
+            raise ValueError("Missing note ID")
         if privacy_type not in (0, 1):
-            raise ValueError("海外小红书可见范围仅支持公开(0)或仅自己可见(1)")
+            raise ValueError("Overseas RedNote visibility only supports public (0) or visible only to self (1)")
         return await self._post(
             "/web_api/sns/v1/note/privacy",
             {"note_id": nid, "privacy_info": {"op_type": 1, "type": int(privacy_type), "user_ids": []}},

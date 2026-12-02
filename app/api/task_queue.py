@@ -11,10 +11,12 @@ from sqlalchemy import case, func, or_, update
 from sqlmodel import select
 
 from app import runtime as app_runtime
+from app.display_errors import display_error
 from app.db import get_session
 from app.models import AccountActionTask, CommentTask, ContentRecord, DouyinAccount, KeywordCollectionContent, KeywordCollectionJob, MonitorTarget, PublishTask, RiskAdminAudit
 from app.operations import record_account_operation
 from app.progress_hub import progress_hub
+from app.progress_labels import progress_label
 from app.services import metadata as metadata_service
 
 router = APIRouter()
@@ -59,7 +61,7 @@ def _queue_keywords(value: str) -> str:
         text = "、".join(str(item).strip() for item in values if str(item).strip())
         if text:
             return text
-    return str(value or "").strip() or "未命名关键词任务"
+    return str(value or "").strip() or "Untitled keyword task"
 
 
 @router.get("/api/task-queue/summary")
@@ -135,9 +137,9 @@ async def list_task_queue(platform: str | None = None, queue_type: str = "",
     queue_type = str(queue_type or "").strip().lower()
     state = str(state or "active").strip().lower()
     if queue_type and queue_type not in _QUEUE_TYPES:
-        raise HTTPException(400, "未知队列类型")
+        raise HTTPException(400, "Unknown queue type")
     if state not in _QUEUE_STATES:
-        raise HTTPException(400, "未知队列状态")
+        raise HTTPException(400, "Unknown queue status")
     q_text = str(q or "").strip()[:200]
     q_folded = q_text.casefold()
     page = max(1, int(page or 1))
@@ -173,7 +175,7 @@ async def list_task_queue(platform: str | None = None, queue_type: str = "",
                 "platform": row_platform,
                 "account_id": account_id,
                 "account_name": account_name(account_id),
-                "title": str(title or "未命名任务")[:500],
+                "title": str(title or "Untitled task")[:500],
                 "detail": str(detail or "")[:1000],
                 "status": str(status or "pending"),
                 "state": queue_state,
@@ -182,9 +184,9 @@ async def list_task_queue(platform: str | None = None, queue_type: str = "",
                 "schedule_needs_confirmation": bool(scheduled_at and not schedule_is_utc),
                 "created_at": metadata_service._queue_iso(created_at),
                 "next_allowed_at": metadata_service._queue_iso(next_allowed_at),
-                "blocked_reason": str(blocked_reason or "")[:1000],
+                "blocked_reason": display_error(str(blocked_reason or ""))[:1000],
                 "blocked_signal": str(blocked_signal or "")[:120],
-                "error": str(error or "")[:1000],
+                "error": display_error(str(error or ""))[:1000],
                 "source_tab": source_tab,
                 "progress": progress,
             })
@@ -236,13 +238,13 @@ async def list_task_queue(platform: str | None = None, queue_type: str = "",
         for row in loaded[KeywordCollectionJob]:
             collection_title = (_queue_keywords(row.keywords)
                                 if row.source_type == "keyword"
-                                else row.source_name or row.source_type or "采集任务")
+                                else row.source_name or row.source_type or "Collection task")
             live_col = progress_hub.get(f"collection:{row.id}")
             if live_col is not None:
                 col_progress = {
                     "percent": live_col.get("percent"),
                     "determinate": bool(live_col.get("determinate")),
-                    "phase_label": live_col.get("phase_label") or row.current_step or "",
+                    "phase_label": live_col.get("phase_label") or progress_label(row.current_step) or "",
                     "speed_bps": live_col.get("speed_bps"),
                     "eta_seconds": live_col.get("eta_seconds"),
                 }
@@ -256,16 +258,16 @@ async def list_task_queue(platform: str | None = None, queue_type: str = "",
                 col_progress = {
                     "percent": pct if (row.status == "done" or it_total > 0 or kw_done > 0) else None,
                     "determinate": bool(row.status == "done" or it_total > 0 or kw_done > 0),
-                    "phase_label": row.current_step or "等待执行",
+                    "phase_label": progress_label(row.current_step) or "Waiting to run",
                     "speed_bps": None,
                     "eta_seconds": None,
                 }
             add(
-                queue="collections", queue_label="关键词采集", row_id=row.id,
+                queue="collections", queue_label="Keyword collection", row_id=row.id,
                 row_platform=row.platform, account_id=row.account_id,
                 title=collection_title,
-                detail=(f"{col_progress['phase_label'] or '等待执行'} · 已采集 {row.content_count} 个作品 / "
-                        f"{row.comment_count} 条评论"),
+                detail=(f"{col_progress['phase_label'] or 'Waiting to run'} · Collected {row.content_count} works / "
+                        f"{row.comment_count} comments"),
                 status=row.status, created_at=row.created_at,
                 scheduled_at=row.started_at, source_tab="collections",
                 blocked_reason=row.blocked_reason, blocked_signal=row.blocked_signal,
@@ -284,26 +286,26 @@ async def list_task_queue(platform: str | None = None, queue_type: str = "",
                 pub_progress = {
                     "percent": live_pub.get("percent"),
                     "determinate": bool(live_pub.get("determinate")),
-                    "phase_label": live_stage or "发布中",
+                    "phase_label": live_stage or "Publishing",
                     "steps": live_pub.get("steps") or [],
                 }
             elif row.status == "publishing" or live_stage:
                 pub_progress = {
                     "percent": None,
                     "determinate": False,
-                    "phase_label": live_stage or "发布中",
+                    "phase_label": live_stage or "Publishing",
                     "steps": [],
                 }
             pub_action = str(getattr(row, "publish_action", "publish") or "publish").strip().lower()
-            action_tag = "平台草稿" if pub_action == "draft" else ""
-            cover_tag = "含自定义封面" if str(getattr(row, "cover_path", "") or "").strip() else ""
+            action_tag = "Platform draft" if pub_action == "draft" else ""
+            cover_tag = "Contains custom cover" if str(getattr(row, "cover_path", "") or "").strip() else ""
             meta_prefix = " · ".join(x for x in (action_tag, cover_tag) if x)
             base_detail = live_stage or (row.desc if row.title else (row.topics or row.media_type))
             full_detail = f"{meta_prefix} · {base_detail}" if (meta_prefix and base_detail) else (meta_prefix or base_detail)
             add(
-                queue="publishes", queue_label="内容草稿" if pub_action == "draft" else "内容发布", row_id=row.id,
+                queue="publishes", queue_label="Content drafts" if pub_action == "draft" else "Content publishing", row_id=row.id,
                 row_platform=row.platform, account_id=row.account_id,
-                title=row.title or row.desc or f"{row.media_type} 发布任务",
+                title=row.title or row.desc or f"{row.media_type} Publish Task",
                 detail=full_detail,
                 status=row.status, created_at=row.created_at,
                 scheduled_at=row.scheduled_at, source_tab="publish",
@@ -313,22 +315,22 @@ async def list_task_queue(platform: str | None = None, queue_type: str = "",
                 progress=pub_progress)
 
         for row in loaded[CommentTask]:
-            target = f"回复 {row.target_nick}" if row.target_nick else f"作品 {row.aweme_id}"
+            target = f"Reply {row.target_nick}" if row.target_nick else f"Posts {row.aweme_id}"
             add(
-                queue="comments", queue_label="自动评论", row_id=row.id,
+                queue="comments", queue_label="Auto-comment", row_id=row.id,
                 row_platform=row.platform, account_id=row.account_id,
-                title=row.content or "待发送评论", detail=target,
+                title=row.content or "Comments pending sending", detail=target,
                 status=row.status, created_at=row.created_at,
                 scheduled_at=row.scheduled_at, source_tab="autocomment",
                 blocked_reason=row.blocked_reason, blocked_signal=row.blocked_signal,
                 next_allowed_at=row.next_allowed_at, error=row.error)
 
-        action_labels = {"follow": "关注", "unfollow": "取关", "send_dm": "发送私信"}
+        action_labels = {"follow": "Follow", "unfollow": "Unfollow", "send_dm": "Send DM"}
         for row in loaded[AccountActionTask]:
-            action_label = action_labels.get(row.action, row.action or "账号动作")
-            target = row.target_nick or row.target_uid or row.target_sec_uid or "目标账号"
+            action_label = action_labels.get(row.action, row.action or "Account action")
+            target = row.target_nick or row.target_uid or row.target_sec_uid or "Target account"
             add(
-                queue="actions", queue_label="账号动作", row_id=row.id,
+                queue="actions", queue_label="Account action", row_id=row.id,
                 row_platform=row.platform, account_id=row.account_id,
                 title=f"{action_label} · {target}", detail=row.content,
                 status=row.status, created_at=row.created_at,
@@ -340,14 +342,14 @@ async def list_task_queue(platform: str | None = None, queue_type: str = "",
             target = targets.get(row.target_id)
             account_id = target.account_id if target else None
             target_name = ((target.alias or target.nickname or target.keyword)
-                           if target else "主页作品监控")
+                           if target else "Profile post monitoring")
             live_dl = progress_hub.get(f"download:content:{row.id}")
             dl_progress = None
             if live_dl is not None:
                 dl_progress = {
                     "percent": live_dl.get("percent"),
                     "determinate": bool(live_dl.get("determinate")),
-                    "phase_label": live_dl.get("phase_label") or "下载中",
+                    "phase_label": live_dl.get("phase_label") or "Downloading",
                     "speed_bps": live_dl.get("speed_bps"),
                     "eta_seconds": live_dl.get("eta_seconds"),
                     "current": live_dl.get("current"),
@@ -355,9 +357,9 @@ async def list_task_queue(platform: str | None = None, queue_type: str = "",
                     "unit": live_dl.get("unit"),
                 }
             add(
-                queue="monitor_downloads", queue_label="监控下载", row_id=row.id,
+                queue="monitor_downloads", queue_label="Monitor downloads", row_id=row.id,
                 row_platform=row.platform, account_id=account_id,
-                title=row.desc or f"作品 {row.aweme_id}", detail=target_name,
+                title=row.desc or f"Posts {row.aweme_id}", detail=target_name,
                 status=row.download_status, created_at=row.created_at,
                 source_tab="monitors", error=row.error,
                 progress=dl_progress)
@@ -370,7 +372,7 @@ async def list_task_queue(platform: str | None = None, queue_type: str = "",
                 cdl_progress = {
                     "percent": live_cdl.get("percent"),
                     "determinate": bool(live_cdl.get("determinate")),
-                    "phase_label": live_cdl.get("phase_label") or "下载中",
+                    "phase_label": live_cdl.get("phase_label") or "Downloading",
                     "speed_bps": live_cdl.get("speed_bps"),
                     "eta_seconds": live_cdl.get("eta_seconds"),
                     "current": live_cdl.get("current"),
@@ -378,11 +380,11 @@ async def list_task_queue(platform: str | None = None, queue_type: str = "",
                     "unit": live_cdl.get("unit"),
                 }
             add(
-                queue="collection_downloads", queue_label="采集下载", row_id=row.id,
+                queue="collection_downloads", queue_label="Collect & Download", row_id=row.id,
                 row_platform=row.platform,
                 account_id=job.account_id if job else None,
-                title=row.desc or f"作品 {row.aweme_id}",
-                detail=f"关键词：{row.keyword}" if row.keyword else "关键词采集媒体",
+                title=row.desc or f"Posts {row.aweme_id}",
+                detail=f"Keywords: {row.keyword}" if row.keyword else "Keyword collection media",
                 status=row.download_status, created_at=row.created_at,
                 source_tab="collections", error=row.error,
                 progress=cdl_progress)
@@ -458,26 +460,26 @@ async def resolve_task_result(queue_type: str, task_id: int,
     model = {"publishes": PublishTask, "comments": CommentTask,
              "actions": AccountActionTask}.get(queue_type)
     if model is None or body.outcome not in {"done", "canceled"}:
-        raise HTTPException(422, "仅支持将写操作核对为已完成或取消，不会自动重试")
+        raise HTTPException(422, "Only supports verifying write operations as completed or canceled; no automatic retry")
     note = body.note.strip()
     if not note:
-        raise HTTPException(422, "请填写平台核对说明")
+        raise HTTPException(422, "Please enter platform verification notes")
     with get_session() as session:
         row = session.get(model, task_id)
         if row is None:
-            raise HTTPException(404, "任务不存在")
+            raise HTTPException(404, "Task not found")
         if row.status != "uncertain":
-            raise HTTPException(409, "只有结果待确认的任务可以人工核对")
+            raise HTTPException(409, "Only tasks pending result confirmation can be manually reviewed")
         account_id, previous_error = row.account_id, row.error
         result = session.exec(update(model).where(
             model.id == task_id, model.status == "uncertain").values(
                 status=body.outcome, scheduled_at=None,
                 done_at=datetime.utcnow() if body.outcome == "done" else None,
-                error="已人工核对：" + note,
+                error="Manually verified:" + note,
                 blocked_reason="", blocked_signal="", blocked_operation="",
                 blocked_at=None, next_allowed_at=None))
         if result.rowcount != 1:
-            raise HTTPException(409, "任务状态已变化，请刷新后再核对")
+            raise HTTPException(409, "Task status has changed; please refresh and verify again")
         session.add(RiskAdminAudit(
             action="task_result_resolved", account_id=account_id, actor=actor,
             detail=json.dumps({"queue_type": queue_type, "task_id": task_id,
@@ -514,7 +516,7 @@ async def batch_stop_tasks(body: BatchStopIn):
                 candidates.append((queue_type, row, task_id))
         else:
             if not body.account_ids and not body.platform:
-                raise HTTPException(422, "请选择任务，或指定账号/平台范围")
+                raise HTTPException(422, "Please select tasks, or specify an account/platform scope")
             for queue_type, model in specs.items():
                 stmt = select(model)
                 if hasattr(model, "archived"):
@@ -528,11 +530,11 @@ async def batch_stop_tasks(body: BatchStopIn):
         for queue_type, row, task_id in candidates:
             if row is None or getattr(row, "archived", False):
                 skipped.append({"queue_type": queue_type, "id": task_id,
-                                "reason": "任务不存在或已清理"})
+                                "reason": "Task not found or already cleaned up"})
                 continue
             if queue_type == "collections" and row.status == "running":
                 row.cancel_requested = True
-                row.current_step = "正在安全停止"
+                row.current_step = "Stopping safely"
                 live_task = getattr(app_runtime.engine, "_collection_tasks", {}).get(row.id) if app_runtime.engine is not None else None
                 if live_task is not None and not live_task.done():
                     live_task.cancel()
@@ -541,14 +543,14 @@ async def batch_stop_tasks(body: BatchStopIn):
                 if hasattr(row, "cancel_requested"):
                     row.cancel_requested = True
                 if hasattr(row, "current_step"):
-                    row.current_step = "已取消"
+                    row.current_step = "Cancelled"
                 if hasattr(row, "scheduled_at"):
                     row.scheduled_at = None
                 if hasattr(row, "finished_at"):
                     row.finished_at = datetime.utcnow()
             else:
                 skipped.append({"queue_type": queue_type, "id": task_id,
-                                "reason": f"状态 {row.status} 不支持安全停止"})
+                                "reason": f"Status {row.status} Safe stop not supported"})
                 continue
             session.add(row)
             stopped.append({"queue_type": queue_type, "id": task_id,

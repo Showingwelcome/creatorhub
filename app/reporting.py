@@ -198,47 +198,47 @@ def _watch_record_label(row: Any, names: dict[Any, str]) -> str:
     wid = _value(row, "watch_id", None)
     if wid in names:
         return names[wid]
-    return f"已删除任务 #{wid}" if wid and int(wid) > 0 else "未关联监控"
+    return f"已删除任务 #{wid}" if wid and int(wid) > 0 else "No linked monitor"
 
 
 def _safe_sheet_title(value: str) -> str:
     # Excel forbids these characters in worksheet titles.
     cleaned = _clean_xml_text(value)
-    return "".join(ch for ch in cleaned if ch not in "[]:*?/\\")[:31] or "数据"
+    return "".join(ch for ch in cleaned if ch not in "[]:*?/\\")[:31] or "Data"
 
 
 def _status_style(cell: Any, header: str, value: Any) -> None:
     """Apply restrained semantic colors without making color the only signal."""
     text = str(value or "").strip().casefold()
     header = str(header or "").strip()
-    if header in {"下载状态", "状态"}:
+    if header in {"Download status", "Status"}:
         styles = {
             "done": (_SUCCESS_FILL, _SUCCESS_FONT),
-            "成功": (_SUCCESS_FILL, _SUCCESS_FONT),
+            "Success": (_SUCCESS_FILL, _SUCCESS_FONT),
             "downloading": (_INFO_FILL, _INFO_FONT),
-            "处理中": (_INFO_FILL, _INFO_FONT),
+            "Processing": (_INFO_FILL, _INFO_FONT),
             "pending": (_WARN_FILL, _WARN_FONT),
-            "等待中": (_WARN_FILL, _WARN_FONT),
+            "Waiting": (_WARN_FILL, _WARN_FONT),
             "failed": (_DANGER_FILL, _DANGER_FONT),
-            "失败": (_DANGER_FILL, _DANGER_FONT),
+            "Failed": (_DANGER_FILL, _DANGER_FONT),
             "skipped": (_MUTED_FILL, _MUTED_FONT),
-            "仅记录": (_MUTED_FILL, _MUTED_FONT),
+            "Record only": (_MUTED_FILL, _MUTED_FONT),
         }
         if text in styles:
             cell.fill, cell.font = styles[text]
-    elif header == "启用":
+    elif header == "Enable":
         cell.fill, cell.font = (
             (_SUCCESS_FILL, _SUCCESS_FONT)
-            if text in {"是", "true", "1"}
+            if text in {"Yes", "true", "1"}
             else (_MUTED_FILL, _MUTED_FONT)
         )
-    elif header == "已屏蔽":
+    elif header == "Blocked":
         cell.fill, cell.font = (
             (_WARN_FILL, _WARN_FONT)
-            if text in {"是", "true", "1"}
+            if text in {"Yes", "true", "1"}
             else (_SUCCESS_FILL, _SUCCESS_FONT)
         )
-    elif header in {"错误", "最近错误"} and text:
+    elif header in {"Error", "Last error"} and text:
         cell.fill, cell.font = _DANGER_FILL, _DANGER_FONT
 
 
@@ -323,7 +323,7 @@ def _write_table(
                 if value.startswith(("http://", "https://", "file://")):
                     cell.hyperlink = value
                     link_ready = True
-                elif headers[col - 1] in {"保存目录", "本地文件", "文件路径"}:
+                elif headers[col - 1] in {"Save directory", "Local file", "File path"}:
                     try:
                         target = str(Path(value).expanduser().resolve())
                         cell.value = _local_hyperlink_formula(target)
@@ -346,7 +346,7 @@ def _write_table(
     last_col = max(1, worksheet.max_column)
     worksheet.auto_filter.ref = f"A1:{get_column_letter(last_col)}{last_row}"
     worksheet.print_area = worksheet.auto_filter.ref
-    worksheet.oddFooter.center.text = "&A  ·  第 &P / &N 页"
+    worksheet.oddFooter.center.text = "&A  ·  Page &P / &N"
     if materialized:
         table_name = "Table_" + "".join(ch for ch in _clean_xml_text(title) if ch.isalnum())
         table_name = (table_name or "Table_Data")[:240]
@@ -375,7 +375,7 @@ def _write_module_summary(
     generated_at: datetime,
 ) -> None:
     worksheet = workbook.active
-    worksheet.title = "概览"
+    worksheet.title = "Overview"
     _configure_sheet(
         worksheet,
         tab_color="0F766E",
@@ -394,15 +394,15 @@ def _write_module_summary(
         worksheet.cell(row=1, column=column).fill = _TITLE_FILL
 
     worksheet.merge_cells("A2:F2")
-    worksheet["A2"] = "数据导出概览 · 明细工作表已启用筛选、冻结表头与交替行"
+    worksheet["A2"] = "Data export overview · Detail worksheet has filtering, frozen headers, and alternating rows enabled"
     worksheet["A2"].font = Font(name="Microsoft YaHei", size=10, color="0F766E")
     worksheet["A2"].fill = _SUBTITLE_FILL
     worksheet["A2"].alignment = _WRAP
 
     metadata = [
-        ("模块", module_name),
-        ("记录数", record_count),
-        ("生成时间", generated_at),
+        ("Modules", module_name),
+        ("Record count", record_count),
+        ("Generation time", generated_at),
     ]
     for row, (key, value) in enumerate(metadata, 3):
         label = worksheet.cell(row=row, column=1, value=_clean_xml_text(key))
@@ -417,15 +417,15 @@ def _write_module_summary(
         )
         cell.font = _BODY_FONT
         cell.alignment = _WRAP
-        cell.fill = _KPI_FILL if key == "记录数" else _META_VALUE_FILL
+        cell.fill = _KPI_FILL if key == "Record count" else _META_VALUE_FILL
         cell.border = _THIN_BORDER
-        if key == "记录数":
+        if key == "Record count":
             cell.font = Font(name="Microsoft YaHei", size=14, bold=True, color="0F766E")
             cell.number_format = "#,##0"
         if isinstance(value, datetime):
             cell.number_format = "yyyy-mm-dd hh:mm:ss"
 
-    worksheet["A7"] = "导出条件"
+    worksheet["A7"] = "Export criteria"
     worksheet["A7"].fill = _SUBTITLE_FILL
     worksheet["A7"].font = Font(name="Microsoft YaHei", bold=True, color="0F766E")
     worksheet["A7"].alignment = Alignment(horizontal="left", vertical="center")
@@ -433,7 +433,7 @@ def _write_module_summary(
     for column in range(1, 7):
         worksheet.cell(row=7, column=column).fill = _SUBTITLE_FILL
     if not filters:
-        filters = (("筛选", "全部数据"),)
+        filters = (("Filter", "All data"),)
     filter_rows = (len(filters) + 1) // 2
     for index, (key, value) in enumerate(filters):
         row = 8 + index // 2
@@ -449,14 +449,14 @@ def _write_module_summary(
             end_row=row,
             end_column=column + 2,
         )
-        value_cell = worksheet.cell(row=row, column=column + 1, value=_text(value) or "全部")
+        value_cell = worksheet.cell(row=row, column=column + 1, value=_text(value) or "All")
         value_cell.font = _BODY_FONT
         value_cell.alignment = _WRAP
         value_cell.fill = _META_VALUE_FILL
         value_cell.border = _THIN_BORDER
 
     detail_row = 8 + max(filter_rows, 1) + 2
-    worksheet.cell(row=detail_row, column=1, value="明细工作表").font = _LABEL_FONT
+    worksheet.cell(row=detail_row, column=1, value="Details worksheet").font = _LABEL_FONT
     worksheet.cell(row=detail_row, column=1).fill = _SUBTITLE_FILL
     worksheet.cell(row=detail_row, column=1).border = _THIN_BORDER
     worksheet.merge_cells(start_row=detail_row, start_column=2, end_row=detail_row, end_column=6)
@@ -469,7 +469,7 @@ def _write_module_summary(
     for column, width in {"A": 18, "B": 26, "C": 16, "D": 18, "E": 26, "F": 16}.items():
         worksheet.column_dimensions[column].width = width
     worksheet.print_area = f"A1:F{detail_row}"
-    worksheet.oddFooter.center.text = "&A  ·  第 &P / &N 页"
+    worksheet.oddFooter.center.text = "&A  ·  Page &P / &N"
 
 
 def build_module_report(
@@ -527,34 +527,34 @@ def build_module_report(
 
 
 _CONTENT_HEADERS = (
-    "ID", "监控目标", "平台", "作品ID", "描述", "媒体类型", "发布时间",
-    "采集时间", "点赞数", "评论数", "时长(秒)", "画质", "下载状态", "本地文件",
-    "封面链接", "错误",
+    "ID", "Monitor target", "Platform", "Work ID", "Description", "Media type", "Publish Time",
+    "Collection time", "Like count", "Comment count", "Duration (seconds)", "Video quality", "Download status", "Local file",
+    "Cover link", "Error",
 )
 _COMMENT_HEADERS = (
-    "ID", "评论监控", "平台", "作品ID", "评论ID", "评论内容", "用户昵称",
-    "用户sec_uid", "地区", "点赞数", "评论时间", "采集时间", "类型", "上级评论ID",
+    "ID", "Comment monitoring", "Platform", "Work ID", "Comment ID", "Comment content", "User nickname",
+    "User sec_uid", "Region", "Like count", "Comment time", "Collection time", "Type", "Parent comment ID",
 )
 _DANMAKU_HEADERS = (
-    "ID", "弹幕监控", "平台", "作品ID", "弹幕ID", "弹幕内容", "用户ID",
-    "用户昵称", "视频内时间(秒)", "发送时间", "采集时间", "点赞数", "来源", "已屏蔽",
+    "ID", "Danmaku Monitoring", "Platform", "Work ID", "Danmaku ID", "Danmaku Content", "User ID",
+    "User nickname", "Time in video (seconds)", "Send time", "Collection time", "Like count", "Source", "Blocked",
 )
 _SHARE_HISTORY_HEADERS = (
-    "ID", "平台", "作品ID", "作品描述", "作者", "媒体类型", "媒体数量",
-    "发布时间", "下载时间", "点赞数", "评论数", "时长(秒)", "画质", "下载状态",
-    "保存目录", "本地文件", "来源链接", "错误",
+    "ID", "Platform", "Work ID", "Work description", "Author", "Media type", "Media count",
+    "Publish Time", "Download time", "Like count", "Comment count", "Duration (seconds)", "Video quality", "Download status",
+    "Save directory", "Local file", "Source link", "Error",
 )
 _TARGET_HEADERS = (
-    "ID", "平台", "类型", "目标名称", "别名", "分组", "标签", "启用",
-    "检查间隔(秒)", "最后扫描", "作品数", "最近错误",
+    "ID", "Platform", "Type", "Target name", "Alias", "Group", "Tag", "Enable",
+    "Check interval (seconds)", "Last scan", "Number of works", "Last error",
 )
 _WATCH_HEADERS = (
-    "ID", "平台", "对象类型", "监控对象", "别名", "分组", "标签", "评论来源",
-    "启用", "评论数", "检查间隔(秒)", "最后扫描", "最近错误",
+    "ID", "Platform", "Object type", "Monitored object", "Alias", "Group", "Tag", "Comment source",
+    "Enable", "Comment count", "Check interval (seconds)", "Last scan", "Last error",
 )
 _DANMAKU_WATCH_HEADERS = (
-    "ID", "平台", "对象类型", "监控对象", "别名", "分组", "标签", "弹幕来源",
-    "启用", "弹幕数", "检查间隔(秒)", "最后扫描", "最近错误",
+    "ID", "Platform", "Object type", "Monitored object", "Alias", "Group", "Tag", "Danmaku Source",
+    "Enable", "Danmaku Count", "Check interval (seconds)", "Last scan", "Last error",
 )
 
 
@@ -593,7 +593,7 @@ def _comment_row(row: Any, watch_names: dict[Any, str]) -> tuple[Any, ...]:
         _value(row, "like_count", 0),
         _timestamp(_value(row, "create_time")),
         _excel_datetime(_value(row, "created_at")),
-        "回复" if _value(row, "reply_to") else "一级评论",
+        "Reply" if _value(row, "reply_to") else "Top-level comment",
         _text(_value(row, "reply_to")),
     )
 
@@ -613,7 +613,7 @@ def _danmaku_row(row: Any, watch_names: dict[Any, str]) -> tuple[Any, ...]:
         _excel_datetime(_value(row, "created_at")),
         _value(row, "like_count", 0),
         _text(_value(row, "source")),
-        "是" if _value(row, "is_blocked", False) else "否",
+        "Yes" if _value(row, "is_blocked", False) else "No",
     )
 
 
@@ -626,7 +626,7 @@ def _target_row(row: Any, content_count: int) -> tuple[Any, ...]:
         _text(_value(row, "alias")),
         _text(_value(row, "group_name")),
         _tags(_value(row, "tags")),
-        "是" if _value(row, "enabled", True) else "否",
+        "Yes" if _value(row, "enabled", True) else "No",
         _value(row, "interval_seconds", 0),
         _excel_datetime(_value(row, "last_scan_at")),
         content_count,
@@ -644,7 +644,7 @@ def _watch_row(row: Any) -> tuple[Any, ...]:
         _text(_value(row, "group_name")),
         _tags(_value(row, "tags")),
         _text(_value(row, "mode")),
-        "是" if _value(row, "enabled", True) else "否",
+        "Yes" if _value(row, "enabled", True) else "No",
         _value(row, "comment_count", 0),
         _value(row, "interval_seconds", 0),
         _excel_datetime(_value(row, "last_scan_at")),
@@ -662,7 +662,7 @@ def _danmaku_watch_row(row: Any) -> tuple[Any, ...]:
         _text(_value(row, "group_name")),
         _tags(_value(row, "tags")),
         _text(_value(row, "mode")),
-        "是" if _value(row, "enabled", True) else "否",
+        "Yes" if _value(row, "enabled", True) else "No",
         _value(row, "danmaku_count", 0),
         _value(row, "interval_seconds", 0),
         _excel_datetime(_value(row, "last_scan_at")),
@@ -720,9 +720,9 @@ def build_contents_report(
 ) -> bytes:
     target_names = _target_map(targets)
     return build_module_report(
-        report_title="CreatorHub 作品数据报告",
-        module_name="作品数据",
-        sheet_title="作品数据",
+        report_title="CreatorHub Content Data Report",
+        module_name="Work data",
+        sheet_title="Work data",
         headers=_CONTENT_HEADERS,
         rows=(_content_row(row, target_names) for row in contents),
         filters=filters,
@@ -747,9 +747,9 @@ def build_comments_report(
 ) -> bytes:
     watch_names = _watch_map(watches)
     return build_module_report(
-        report_title="CreatorHub 评论数据报告",
-        module_name="评论数据",
-        sheet_title="评论数据",
+        report_title="CreatorHub Comment Data Report",
+        module_name="Comment data",
+        sheet_title="Comment data",
         headers=_COMMENT_HEADERS,
         rows=(_comment_row(row, watch_names) for row in comments),
         filters=filters,
@@ -773,9 +773,9 @@ def build_danmaku_report(
 ) -> bytes:
     watch_names = _watch_map(watches)
     return build_module_report(
-        report_title="CreatorHub 弹幕数据报告",
-        module_name="弹幕数据",
-        sheet_title="弹幕数据",
+        report_title="CreatorHub Danmaku Data Report",
+        module_name="Danmaku Data",
+        sheet_title="Danmaku Data",
         headers=_DANMAKU_HEADERS,
         rows=(_danmaku_row(row, watch_names) for row in danmaku),
         filters=filters,
@@ -799,9 +799,9 @@ def build_targets_report(
 ) -> bytes:
     counts = Counter(_value(row, "target_id") for row in contents)
     return build_module_report(
-        report_title="CreatorHub 监控目标报告",
-        module_name="监控目标",
-        sheet_title="监控目标",
+        report_title="CreatorHub Monitoring Target Report",
+        module_name="Monitor target",
+        sheet_title="Monitor target",
         headers=_TARGET_HEADERS,
         rows=(_target_row(row, counts.get(_value(row, "id"), 0)) for row in targets),
         filters=filters,
@@ -823,9 +823,9 @@ def build_watches_report(
     generated_at: datetime | None = None,
 ) -> bytes:
     return build_module_report(
-        report_title="CreatorHub 评论监控配置报告",
-        module_name="评论监控",
-        sheet_title="评论监控",
+        report_title="CreatorHub Comment Monitoring Configuration Report",
+        module_name="Comment monitoring",
+        sheet_title="Comment monitoring",
         headers=_WATCH_HEADERS,
         rows=(_watch_row(row) for row in watches),
         filters=filters,
@@ -847,9 +847,9 @@ def build_danmaku_watches_report(
     generated_at: datetime | None = None,
 ) -> bytes:
     return build_module_report(
-        report_title="CreatorHub 弹幕监控配置报告",
-        module_name="弹幕监控",
-        sheet_title="弹幕监控",
+        report_title="CreatorHub Danmaku Monitoring Configuration Report",
+        module_name="Danmaku Monitoring",
+        sheet_title="Danmaku Monitoring",
         headers=_DANMAKU_WATCH_HEADERS,
         rows=(_danmaku_watch_row(row) for row in watches),
         filters=filters,
@@ -871,9 +871,9 @@ def build_share_history_report(
     generated_at: datetime | None = None,
 ) -> bytes:
     return build_module_report(
-        report_title="CreatorHub 链接下载历史报告",
-        module_name="链接下载历史",
-        sheet_title="链接下载历史",
+        report_title="CreatorHub Link Download History Report",
+        module_name="Link download history",
+        sheet_title="Link download history",
         headers=_SHARE_HISTORY_HEADERS,
         rows=(_share_history_row(row) for row in records),
         filters=filters,
@@ -967,29 +967,29 @@ def build_keyword_collection_report(job: Any, contents: Sequence[Any],
     except (TypeError, ValueError, json.JSONDecodeError):
         keyword_text = _text(keyword_value)
     if source_type == "keyword":
-        report_title = "CreatorHub 关键词采集报告"
-        source_label = "关键词"
+        report_title = "CreatorHub Keyword Collection Report"
+        source_label = "Keyword"
         source_text = keyword_text
     else:
-        report_title = "CreatorHub 内容采集报告"
-        source_label = "采集来源"
+        report_title = "CreatorHub Content Collection Report"
+        source_label = "Collection source"
         source_text = source_name or source_ref or source_type
     workbook.properties.title = _clean_xml_text(report_title)
     lead_comments = comments if lead_comments is None else lead_comments
     _write_module_summary(
         workbook,
         report_title=report_title,
-        module_name="关键词采集" if source_type == "keyword" else "内容采集",
-        detail_sheet="作品",
+        module_name="Keyword collection" if source_type == "keyword" else "Content collection",
+        detail_sheet="Posts",
         record_count=len(contents),
         filters=(
-            ("任务 ID", _value(job, "id")),
-            ("平台", _value(job, "platform")),
+            ("Task ID", _value(job, "id")),
+            ("Platform", _value(job, "platform")),
             (source_label, source_text),
-            ("任务状态", _value(job, "status")),
-            ("作品数", len(contents)),
-            ("评论数", len(comments)),
-            ("用户线索数", len({
+            ("Task status", _value(job, "status")),
+            ("Number of works", len(contents)),
+            ("Comment count", len(comments)),
+            ("User lead count", len({
                 str(_value(row, "user_sec_uid") or "").strip()
                 for row in lead_comments
                 if str(_value(row, "user_sec_uid") or "").strip()
@@ -1040,10 +1040,10 @@ def build_keyword_collection_report(job: Any, contents: Sequence[Any],
             _text(_value(row, "error")), _text(_value(row, "author_id")),
         ))
     _write_table(
-        workbook, "作品",
-        ("ID", "来源", "平台", "作品ID", "描述", "作者", "媒体类型",
-         "发布时间", "点赞数", "平台评论数", "已采评论数", "下载状态",
-         "本地文件", "作品链接", "错误", "作者ID"),
+        workbook, "Posts",
+        ("ID", "Source", "Platform", "Work ID", "Description", "Author", "Media type",
+         "Publish Time", "Like count", "Platform comments", "Comments collected", "Download status",
+         "Local file", "Work link", "Error", "Author ID"),
         content_rows,
         widths=(10, 20, 12, 24, 54, 22, 12, 20, 12, 14, 14, 14, 42, 42, 38, 34),
         date_columns={8}, number_columns={1, 9, 10, 11},
@@ -1061,22 +1061,22 @@ def build_keyword_collection_report(job: Any, contents: Sequence[Any],
             _text(_value(row, "user_sec_uid")), _text(_value(row, "ip_label")),
             _value(row, "like_count", 0),
             _timestamp(_value(row, "create_time")),
-            "回复" if _value(row, "reply_to") else "一级评论",
+            "Reply" if _value(row, "reply_to") else "Top-level comment",
             _text(_value(row, "reply_to")),
         ))
     _write_table(
-        workbook, "评论",
-        ("ID", "来源", "平台", "作品ID", "评论ID", "评论内容", "用户昵称",
-         "用户sec_uid", "地区", "点赞数", "评论时间", "类型", "上级评论ID"),
+        workbook, "Comments",
+        ("ID", "Source", "Platform", "Work ID", "Comment ID", "Comment content", "User nickname",
+         "User sec_uid", "Region", "Like count", "Comment time", "Type", "Parent comment ID"),
         comment_rows,
         widths=(10, 20, 12, 24, 24, 58, 22, 38, 16, 12, 20, 14, 24),
         date_columns={11}, number_columns={1, 10}, tab_color="14B8A6",
         freeze_panes="F2", row_height=36,
     )
     _write_table(
-        workbook, "用户线索",
-        ("用户sec_uid", "用户昵称", "地区", "评论数", "涉及作品数",
-         "总获赞", "最近评论时间", "来源关键词", "示例评论"),
+        workbook, "User leads",
+        ("User sec_uid", "User nickname", "Region", "Comment count", "Number of posts involved",
+         "Total likes", "Last comment time", "Source keyword", "Sample comment"),
         _collection_lead_rows(lead_comments, content_by_id),
         widths=(38, 22, 16, 12, 14, 12, 20, 26, 58),
         date_columns={7}, number_columns={4, 5, 6},
@@ -1100,7 +1100,7 @@ def _write_summary(
     comments: Sequence[Any],
     danmaku: Sequence[Any],
 ) -> None:
-    worksheet = workbook.create_sheet("概览", 0)
+    worksheet = workbook.create_sheet("Overview", 0)
     _configure_sheet(
         worksheet,
         tab_color="0F766E",
@@ -1110,7 +1110,7 @@ def _write_summary(
     worksheet.sheet_format.defaultRowHeight = 22
     worksheet.merge_cells("A1:F1")
     title = worksheet["A1"]
-    title.value = "CreatorHub 监控数据报告"
+    title.value = "CreatorHub Monitoring Data Report"
     title.fill = _TITLE_FILL
     title.font = _TITLE_FONT
     title.alignment = Alignment(horizontal="left", vertical="center")
@@ -1119,18 +1119,18 @@ def _write_summary(
         worksheet.cell(row=1, column=column).fill = _TITLE_FILL
 
     worksheet.merge_cells("A2:F2")
-    worksheet["A2"] = "跨模块采集汇总 · 数据明细保留原始时间、标识与筛选上下文"
+    worksheet["A2"] = "Cross-module collection summary · Details retain original timestamps, identifiers, and filter context"
     worksheet["A2"].font = Font(name="Microsoft YaHei", size=10, color="0F766E")
     worksheet["A2"].fill = _SUBTITLE_FILL
     worksheet["A2"].alignment = _WRAP
 
-    end_label = period_end.isoformat() if period_end else "不限"
-    start_label = period_start.isoformat() if period_start else "不限"
+    end_label = period_end.isoformat() if period_end else "No limit"
+    start_label = period_start.isoformat() if period_start else "No limit"
     metadata = [
-        ("生成时间", generated_at),
-        ("平台", platform or "全部平台"),
-        ("统计周期", f"{start_label} 至 {end_label}"),
-        ("统计口径", "按记录采集时间筛选；作品/评论/弹幕明细保留原始发布时间"),
+        ("Generation time", generated_at),
+        ("Platform", platform or "All platforms"),
+        ("Statistics period", f"{start_label} 至 {end_label}"),
+        ("Statistical criteria", "Filter by record collection time; posts/comments/danmaku details keep their original publish time"),
     ]
     for row, (key, value) in enumerate(metadata, 3):
         label = worksheet.cell(row=row, column=1, value=_clean_xml_text(key))
@@ -1151,16 +1151,16 @@ def _write_summary(
             cell.number_format = "yyyy-mm-dd hh:mm:ss"
 
     metrics = [
-        ("监控目标", len(targets)),
-        ("作品记录", len(contents)),
-        ("评论记录", len(comments)),
-        ("弹幕记录", len(danmaku)),
-        ("已下载作品", sum(_value(row, "download_status") == "done" for row in contents)),
-        ("作品点赞总数", sum(int(_value(row, "like_count", 0) or 0) for row in contents)),
-        ("评论点赞总数", sum(int(_value(row, "like_count", 0) or 0) for row in comments)),
-        ("弹幕点赞总数", sum(int(_value(row, "like_count", 0) or 0) for row in danmaku)),
+        ("Monitor target", len(targets)),
+        ("Work records", len(contents)),
+        ("Comment records", len(comments)),
+        ("Danmaku Records", len(danmaku)),
+        ("Post downloaded", sum(_value(row, "download_status") == "done" for row in contents)),
+        ("Total work likes", sum(int(_value(row, "like_count", 0) or 0) for row in contents)),
+        ("Total comment likes", sum(int(_value(row, "like_count", 0) or 0) for row in comments)),
+        ("Total Danmaku Likes", sum(int(_value(row, "like_count", 0) or 0) for row in danmaku)),
     ]
-    worksheet["A9"] = "核心指标"
+    worksheet["A9"] = "Core metrics"
     worksheet["A9"].fill = _SUBTITLE_FILL
     worksheet["A9"].font = Font(name="Microsoft YaHei", bold=True, color="0F766E")
     worksheet.merge_cells("A9:B9")
@@ -1178,17 +1178,17 @@ def _write_summary(
         value_cell.alignment = _NUMBER
         value_cell.number_format = "#,##0"
 
-    worksheet["D9"] = "数据集"
+    worksheet["D9"] = "Dataset"
     worksheet["D9"].fill = _SUBTITLE_FILL
     worksheet["D9"].font = Font(name="Microsoft YaHei", bold=True, color="0F766E")
     worksheet.merge_cells("D9:F9")
     for column in range(4, 7):
         worksheet.cell(row=9, column=column).fill = _SUBTITLE_FILL
     dataset_rows = [
-        ("监控目标", "监控目标"),
-        ("作品数据", "作品数据"),
-        ("评论数据", "评论数据"),
-        ("弹幕数据", "弹幕数据"),
+        ("Monitor target", "监控目标"),
+        ("Work data", "作品数据"),
+        ("Comment data", "评论数据"),
+        ("Danmaku Data", "弹幕数据"),
     ]
     for row, (key, sheet_name) in enumerate(dataset_rows, 10):
         dataset_label = worksheet.cell(row=row, column=4, value=key)
@@ -1196,10 +1196,10 @@ def _write_summary(
         dataset_label.fill = _META_LABEL_FILL
         dataset_label.border = _THIN_BORDER
         count_cell = worksheet.cell(row=row, column=5, value=len({
-            "监控目标": targets,
-            "作品数据": contents,
-            "评论数据": comments,
-            "弹幕数据": danmaku,
+            "Monitor target": targets,
+            "Work data": contents,
+            "Comment data": comments,
+            "Danmaku Data": danmaku,
         }[sheet_name]))
         count_cell.font = _BODY_FONT
         count_cell.fill = _KPI_FILL
@@ -1218,13 +1218,13 @@ def _write_summary(
             value = _excel_datetime(_value(row, "created_at"))
             if value:
                 daily[value.date().isoformat()] += 1
-    worksheet["A20"] = "按采集日期汇总"
+    worksheet["A20"] = "Aggregate by collection date"
     worksheet["A20"].fill = _SUBTITLE_FILL
     worksheet["A20"].font = Font(name="Microsoft YaHei", bold=True, color="0F766E")
     worksheet.merge_cells("A20:C20")
     for column in range(1, 4):
         worksheet.cell(row=20, column=column).fill = _SUBTITLE_FILL
-    for col, header in enumerate(("日期", "新增记录", "说明"), 1):
+    for col, header in enumerate(("Date", "Add record", "Description"), 1):
         cell = worksheet.cell(row=21, column=col, value=header)
         cell.fill = _HEADER_FILL
         cell.font = _HEADER_FONT
@@ -1240,7 +1240,7 @@ def _write_summary(
         count_cell.alignment = _NUMBER
         count_cell.number_format = "#,##0"
         count_cell.border = _THIN_BORDER
-        detail_cell = worksheet.cell(row=row, column=3, value="作品 + 评论 + 弹幕")
+        detail_cell = worksheet.cell(row=row, column=3, value="Posts + comments + danmaku")
         detail_cell.font = _BODY_FONT
         detail_cell.border = _THIN_BORDER
         if row % 2 == 0:
@@ -1251,7 +1251,7 @@ def _write_summary(
         worksheet.column_dimensions[column].width = width
     last_row = max(21, 21 + min(len(daily), 31))
     worksheet.print_area = f"A1:F{last_row}"
-    worksheet.oddFooter.center.text = "&A  ·  第 &P / &N 页"
+    worksheet.oddFooter.center.text = "&A  ·  Page &P / &N"
 
 
 def build_monitor_report(
@@ -1273,8 +1273,8 @@ def build_monitor_report(
     workbook.remove(workbook.active)
     generated_at = generated_at or datetime.now()
     workbook.properties.creator = "CreatorHub"
-    workbook.properties.title = "CreatorHub 监控数据报告"
-    workbook.properties.subject = "跨模块监控数据 Excel 导出"
+    workbook.properties.title = "CreatorHub Monitoring Data Report"
+    workbook.properties.subject = "Cross-module monitoring data Excel export"
 
     _write_summary(
         workbook,
@@ -1294,8 +1294,8 @@ def build_monitor_report(
 
     _write_table(
         workbook,
-        "监控目标",
-        ("ID", "平台", "类型", "目标名称", "别名", "分组", "标签", "启用", "检查间隔(秒)", "最后扫描", "作品数", "最近错误"),
+        "Monitor target",
+        ("ID", "Platform", "Type", "Target name", "Alias", "Group", "Tag", "Enable", "Check interval (seconds)", "Last scan", "Number of works", "Last error"),
         (
             (
                 _value(row, "id"),
@@ -1305,7 +1305,7 @@ def build_monitor_report(
                 _text(_value(row, "alias")),
                 _text(_value(row, "group_name")),
                 _tags(_value(row, "tags")),
-                "是" if _value(row, "enabled", True) else "否",
+                "Yes" if _value(row, "enabled", True) else "No",
                 _value(row, "interval_seconds", 0),
                 _excel_datetime(_value(row, "last_scan_at")),
                 sum(1 for item in contents if _value(item, "target_id") == _value(row, "id")),
@@ -1324,8 +1324,8 @@ def build_monitor_report(
 
     _write_table(
         workbook,
-        "作品数据",
-        ("ID", "监控目标", "平台", "作品ID", "描述", "媒体类型", "发布时间", "采集时间", "点赞数", "评论数", "时长(秒)", "画质", "下载状态", "本地文件", "封面链接", "错误"),
+        "Work data",
+        ("ID", "Monitor target", "Platform", "Work ID", "Description", "Media type", "Publish Time", "Collection time", "Like count", "Comment count", "Duration (seconds)", "Video quality", "Download status", "Local file", "Cover link", "Error"),
         (
             (
                 _value(row, "id"),
@@ -1359,8 +1359,8 @@ def build_monitor_report(
 
     _write_table(
         workbook,
-        "评论数据",
-        ("ID", "评论监控", "平台", "作品ID", "评论ID", "评论内容", "用户昵称", "用户sec_uid", "地区", "点赞数", "评论时间", "采集时间", "类型", "上级评论ID"),
+        "Comment data",
+        ("ID", "Comment monitoring", "Platform", "Work ID", "Comment ID", "Comment content", "User nickname", "User sec_uid", "Region", "Like count", "Comment time", "Collection time", "Type", "Parent comment ID"),
         (
             (
                 _value(row, "id"),
@@ -1375,7 +1375,7 @@ def build_monitor_report(
                 _value(row, "like_count", 0),
                 _timestamp(_value(row, "create_time")),
                 _excel_datetime(_value(row, "created_at")),
-                "回复" if _value(row, "reply_to") else "一级评论",
+                "Reply" if _value(row, "reply_to") else "Top-level comment",
                 _text(_value(row, "reply_to")),
             )
             for row in comments
@@ -1391,8 +1391,8 @@ def build_monitor_report(
 
     _write_table(
         workbook,
-        "弹幕数据",
-        ("ID", "弹幕监控", "平台", "作品ID", "弹幕ID", "弹幕内容", "用户ID", "用户昵称", "视频内时间(秒)", "发送时间", "采集时间", "点赞数", "来源", "已屏蔽"),
+        "Danmaku Data",
+        ("ID", "Danmaku Monitoring", "Platform", "Work ID", "Danmaku ID", "Danmaku Content", "User ID", "User nickname", "Time in video (seconds)", "Send time", "Collection time", "Like count", "Source", "Blocked"),
         (
             (
                 _value(row, "id"),
@@ -1408,7 +1408,7 @@ def build_monitor_report(
                 _excel_datetime(_value(row, "created_at")),
                 _value(row, "like_count", 0),
                 _text(_value(row, "source")),
-                "是" if _value(row, "is_blocked", False) else "否",
+                "Yes" if _value(row, "is_blocked", False) else "No",
             )
             for row in danmaku
         ),

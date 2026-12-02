@@ -83,7 +83,7 @@ async def do_facebook_like(
     """对 Facebook 帖子 / 视频 / Reels 执行点赞或 7 种表情回应（支持以公共主页身份点赞）。"""
     target_url = normalize_facebook_url(post_url_raw)
     if not target_url.startswith(("http://", "https://")):
-        return False, "无效的 Facebook 帖子链接"
+        return False, "Invalid Facebook post link"
     react_key = str(reaction or "like").strip().lower()
     if react_key not in REACTION_LABELS:
         react_key = "like"
@@ -124,7 +124,7 @@ async def do_facebook_like(
 
         like_btn = await _find_first_visible(page, LIKE_BUTTON_SELECTORS, timeout_ms=10000)
         if like_btn is None:
-            return False, "未找到 Facebook 点赞按钮"
+            return False, "Facebook like button not found"
 
         if react_key == "like":
             await DEFAULT_HUMAN_ENGINE.click_locator(like_btn, page=page, timeout=4000)
@@ -182,7 +182,7 @@ async def post_facebook_comment(
     """在 Facebook 帖子 / 视频 / Reels 下发表评论或按 `comment_id` 回复（支持附带图片与同步点赞）。"""
     target_url = normalize_facebook_url(post_url_raw)
     if not target_url.startswith(("http://", "https://")):
-        return False, "无效的 Facebook 帖子链接"
+        return False, "Invalid Facebook post link"
     comment_text = str(text or "").strip()
     img_p = Path(image_path) if image_path else None
     if img_p is not None and not img_p.is_file():
@@ -192,7 +192,7 @@ async def post_facebook_comment(
         if val_err:
             return False, val_err
     elif img_p is None:
-        return False, "评论文本与图片不能同时为空"
+        return False, "Comment text and image cannot both be empty"
 
     # 若指定回复某条评论且 URL 未含 comment_id，则拼上查询参数直达定位
     if reply_to_comment_id and "comment_id=" not in target_url:
@@ -245,7 +245,7 @@ async def post_facebook_comment(
         if reply_to_comment_id:
             cid_block = page.locator(f'div[data-virtualized]:has(a[href*="{reply_to_comment_id}"])').first
             if await cid_block.count():
-                for rep_lbl in ("Reply", "回复", "回覆", "Responder"):
+                for rep_lbl in ("Reply", "Reply", "Reply", "Responder"):
                     rbtn = cid_block.locator(f'div[role="button"]:has-text("{rep_lbl}")').first
                     if await rbtn.count() and await rbtn.is_visible():
                         await DEFAULT_HUMAN_ENGINE.click_locator(rbtn, page=page, timeout=3000)
@@ -264,7 +264,7 @@ async def post_facebook_comment(
                 await human_wait(page, 1000)
                 textbox = await _find_first_visible(page, COMMENT_TEXTBOX_SELECTORS, timeout_ms=8000)
         if textbox is None:
-            return False, "未找到 Facebook 评论输入框（帖子可能已关闭评论权限）"
+            return False, "Facebook comment box not found (the post may have comments disabled)"
 
         # 若带评论图片，先上传图片
         if img_p is not None:
@@ -321,7 +321,7 @@ async def do_facebook_share(
     """分享 Facebook 帖子到个人主页、公共主页或指定群组。"""
     target_url = normalize_facebook_url(post_url_raw)
     if not target_url.startswith(("http://", "https://")):
-        return False, "", "无效的 Facebook 帖子链接"
+        return False, "", "Invalid Facebook post link"
 
     ctx = await mgr.open_headed(identity) if headed else await mgr.context_for(identity)
     page = await ctx.new_page()
@@ -345,13 +345,13 @@ async def do_facebook_share(
 
         share_btn = await _find_first_visible(page, SHARE_BUTTON_SELECTORS, timeout_ms=10000)
         if share_btn is None:
-            return False, "", "未找到 Facebook 分享按钮（帖子可能不允许分享）"
+            return False, "", "Facebook share button not found (post may not allow sharing)"
         await DEFAULT_HUMAN_ENGINE.click_locator(share_btn, page=page, timeout=4000)
         await human_wait(page, 1600)
 
         # 若指定分享至群组，点开「Share to a group」入口
         if group_url_target:
-            for grp_lbl in ("Group", "群组", "小组", "社團"):
+            for grp_lbl in ("Group", "Group", "Group", "Groups"):
                 gopt = page.locator(f'div[role="dialog"] div[role="button"]:has-text("{grp_lbl}")').first
                 if await gopt.count() and await gopt.is_visible():
                     await DEFAULT_HUMAN_ENGINE.click_locator(gopt, page=page, timeout=3000)
@@ -385,7 +385,7 @@ async def do_facebook_share(
             timeout_ms=8000,
         )
         if confirm is None:
-            return False, "", "未找到 Facebook 确认分享按钮"
+            return False, "", "Facebook confirm share button not found"
         await DEFAULT_HUMAN_ENGINE.click_locator(confirm, page=page, timeout=4000)
         await human_wait(page, 2600)
         health_err = await check_facebook_page_health(page)
@@ -443,7 +443,7 @@ async def do_facebook_follow(
                     return True, ""
                 await DEFAULT_HUMAN_ENGINE.click_locator(fbtn, page=page, timeout=3000)
                 await human_wait(page, 900)
-                for lbl in ("Unfriend", "删除好友", "解除朋友關係", "Eliminar de mis amigos"):
+                for lbl in ("Unfriend", "Delete friend", "Unfriend", "Eliminar de mis amigos"):
                     item = page.locator(f'div[role="menuitem"]:has-text("{lbl}")').first
                     if await item.count() and await item.is_visible():
                         await DEFAULT_HUMAN_ENGINE.click_locator(item, page=page, timeout=3000)
@@ -459,7 +459,7 @@ async def do_facebook_follow(
             if add_btn is None:
                 if await _find_first_visible(page, FRIENDS_MENU_BUTTON_SELECTORS, timeout_ms=1500) is not None:
                     return True, ""
-                return False, "未找到 Facebook 加为好友按钮"
+                return False, "Facebook Add Friend button not found"
             await DEFAULT_HUMAN_ENGINE.click_locator(add_btn, page=page, timeout=4000)
             await human_wait(page, 2000)
             return True, ""
@@ -468,7 +468,7 @@ async def do_facebook_follow(
         if mode == "like_page":
             lbtn = await _find_first_visible(page, LIKE_PAGE_BUTTON_SELECTORS, timeout_ms=8000)
             if lbtn is None:
-                return False, "未找到公共主页点赞按钮"
+                return False, "Page like button not found"
             await DEFAULT_HUMAN_ENGINE.click_locator(lbtn, page=page, timeout=4000)
             await human_wait(page, 2000)
             return True, ""
@@ -480,7 +480,7 @@ async def do_facebook_follow(
                 return True, ""
             await DEFAULT_HUMAN_ENGINE.click_locator(fbtn, page=page, timeout=3000)
             await human_wait(page, 1000)
-            for lbl in ("Unfollow", "取消关注", "取消追蹤", "Dejar de seguir"):
+            for lbl in ("Unfollow", "Unfollow", "Unfollow", "Dejar de seguir"):
                 item = page.locator(f'div[role="menuitem"]:has-text("{lbl}"), div[role="dialog"] div[role="button"]:has-text("{lbl}")').first
                 if await item.count() and await item.is_visible():
                     await DEFAULT_HUMAN_ENGINE.click_locator(item, page=page, timeout=3000)
@@ -502,7 +502,7 @@ async def do_facebook_follow(
             if await more_btn.count() and await more_btn.is_visible():
                 await DEFAULT_HUMAN_ENGINE.click_locator(more_btn, page=page, timeout=3000)
                 await human_wait(page, 900)
-                for lbl in ("Follow", "关注", "追蹤", "Seguir"):
+                for lbl in ("Follow", "Follow", "Follow", "Seguir"):
                     mi = page.locator(f'div[role="menu"] div[role="menuitem"]:has-text("{lbl}")').first
                     if await mi.count() and await mi.is_visible():
                         follow_btn = mi
@@ -510,7 +510,7 @@ async def do_facebook_follow(
         if follow_btn is None:
             follow_btn = await _find_first_visible(page, LIKE_PAGE_BUTTON_SELECTORS, timeout_ms=3000)
         if follow_btn is None:
-            return False, "未找到 Facebook 关注/点赞主页按钮"
+            return False, "Facebook Follow/Like page button not found"
 
         await DEFAULT_HUMAN_ENGINE.click_locator(follow_btn, page=page, timeout=4000)
         await human_wait(page, 2200)
@@ -566,7 +566,7 @@ async def do_facebook_group_membership(
                 return True, ""
             await DEFAULT_HUMAN_ENGINE.click_locator(jbtn, page=page, timeout=3000)
             await human_wait(page, 900)
-            for lbl in ("Leave group", "退出小组", "退出社團", "退出群组", "Salir del grupo"):
+            for lbl in ("Leave group", "Leave group", "Leave community", "Leave group chat", "Salir del grupo"):
                 mi = page.locator(f'div[role="menuitem"]:has-text("{lbl}")').first
                 if await mi.count() and await mi.is_visible():
                     await DEFAULT_HUMAN_ENGINE.click_locator(mi, page=page, timeout=3000)
@@ -583,7 +583,7 @@ async def do_facebook_group_membership(
 
         join_btn = await _find_first_visible(page, JOIN_GROUP_BUTTON_SELECTORS, timeout_ms=8000)
         if join_btn is None:
-            return False, "未找到加入群组按钮（可能已提交申请或群组不可访问）"
+            return False, "Join group button not found (a request may already have been submitted or the group is inaccessible)"
         await DEFAULT_HUMAN_ENGINE.click_locator(join_btn, page=page, timeout=4000)
         await human_wait(page, 2000)
 
@@ -606,7 +606,7 @@ async def do_facebook_group_membership(
                         await human_wait(page, 400)
                 except Exception:
                     continue
-            for sub_lbl in ("Submit", "提交", "送出", "Enviar"):
+            for sub_lbl in ("Submit", "Submit", "Submit", "Enviar"):
                 sbtn = dlg.locator(f'div[role="button"]:has-text("{sub_lbl}"):not([aria-disabled="true"])').first
                 if await sbtn.count() and await sbtn.is_visible():
                     await DEFAULT_HUMAN_ENGINE.click_locator(sbtn, page=page, timeout=3000)
@@ -652,7 +652,7 @@ async def send_facebook_dm(
             if p.is_file():
                 imgs.append(p)
     if not msg_text and not imgs:
-        return False, "私信内容与图片不能同时为空"
+        return False, "DM content and image cannot both be empty"
 
     ctx = await mgr.open_headed(identity) if headed else await mgr.context_for(identity)
     page = await ctx.new_page()
@@ -681,7 +681,7 @@ async def send_facebook_dm(
                     await human_wait(page, 2600)
                     await dismiss_facebook_overlays(page)
                 else:
-                    return False, "未找到用户主页「发消息」按钮（对方可能限制陌生人私信）"
+                    return False, "’Message’ button not found on the user’s profile (they may restrict DMs from strangers)"
             else:
                 await DEFAULT_HUMAN_ENGINE.click_locator(msg_btn, page=page, timeout=4000)
                 await human_wait(page, 2200)
@@ -699,14 +699,14 @@ async def send_facebook_dm(
                     file_in = loc
                     break
             if file_in is None:
-                return False, "未找到 Messenger 图片上传控件"
+                return False, "Messenger image upload control not found"
             await file_in.set_input_files([str(p.resolve()) for p in imgs])
             await human_wait(page, 2500)
 
         # 2) 输入正文并发送
         textbox = await _find_first_visible(page, DM_COMPOSER_INPUT_SELECTORS, timeout_ms=10000)
         if textbox is None:
-            return False, "未找到 Messenger 私信输入框"
+            return False, "Messenger message input box not found"
 
         if msg_text:
             await DEFAULT_HUMAN_ENGINE.type_text(textbox, msg_text, page=page, clear=False, timeout=5000)

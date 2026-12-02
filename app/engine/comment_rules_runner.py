@@ -290,12 +290,12 @@ class CommentRuleRunnerMixin:
         if pause_error:
             return pause_error
         if not self._in_active_window(account_id):
-            return "当前处于非活跃时段，评论任务已保留在队列"
+            return "Currently in an inactive period; comment tasks have been kept in the queue"
         hcap = self.cfg.engine.comment_hourly_cap_per_account
         if hcap > 0 and self._acct_hour_comment_count(account_id) >= hcap:
-            return "已达到账号每小时评论上限"
+            return "Account hourly comment limit reached"
         if not self._acct_gap_ok(account_id):
-            return "尚未达到账号评论最小间隔"
+            return "Minimum interval between account comments not yet reached"
         decision = self.risk.preflight(account_id, OperationKind.COMMENT)
         if not decision.allowed:
             return decision.reason
@@ -316,7 +316,7 @@ class CommentRuleRunnerMixin:
             try:
                 await self.run_comment_rule(rid)
             except Exception as e:
-                log.warning("自动评论规则 %s 生成失败: %s", rid, e)
+                log.warning("Failed to generate auto-comment rule %s: %s", rid, e)
                 self._mark_rule(rid, f"生成失败: {e!r}")
 
     def _resolve_rule_ai(self, rf: dict[str, Any]) -> tuple[dict[str, Any] | None, str]:
@@ -335,9 +335,9 @@ class CommentRuleRunnerMixin:
         except Exception as exc:
             return None, str(exc)
         if ai is None:
-            return None, "全局 AI 文案总开关未开启（可在「设置 → AI 文案」开启）"
+            return None, "Global AI copywriting master switch is off (enable it in \"Settings → AI Copywriting\")"
         if not (ai.get("base_url") and ai.get("model")):
-            return None, "所选 AI 模型渠道未填写接口地址或模型 ID"
+            return None, "The selected AI model channel is missing an API endpoint or model ID"
         return ai, ""
 
     def _mark_rule(self, rule_id, error: str):
@@ -363,7 +363,7 @@ class CommentRuleRunnerMixin:
         with get_session() as s:
             t = s.get(CommentTask, task_id)
             if not t or getattr(t, "archived", False):
-                return {"ok": False, "error": "任务不存在或已清理"}
+                return {"ok": False, "error": "Task not found or already cleaned up"}
             if t.status not in ("draft", "pending", "failed"):
                 return {"ok": False, "error": f"任务状态为 {t.status}，不可重写"}
             rule = s.get(CommentRule, t.rule_id) if t.rule_id else None
@@ -389,7 +389,7 @@ class CommentRuleRunnerMixin:
             }
         ai, reason = self._resolve_rule_ai(rf)
         if not ai:
-            return {"ok": False, "error": reason or "AI 文案尚未启用或配置不完整"}
+            return {"ok": False, "error": reason or "AI copywriting is not enabled or configuration is incomplete"}
         try:
             new_text = await compose.generate(ctx, ai)
         except Exception as exc:
@@ -397,7 +397,7 @@ class CommentRuleRunnerMixin:
         with get_session() as s:
             t = s.get(CommentTask, task_id)
             if not t or getattr(t, "archived", False):
-                return {"ok": False, "error": "任务不存在或已清理"}
+                return {"ok": False, "error": "Task not found or already cleaned up"}
             if t.status not in ("draft", "pending", "failed"):
                 return {"ok": False, "error": f"任务状态已变更为 {t.status}"}
             t.content = new_text[:300]
@@ -418,7 +418,7 @@ class CommentRuleRunnerMixin:
         with get_session() as s:
             r = s.get(CommentRule, rule_id)
             if not r:
-                return {"ok": False, "error": "规则不存在"}
+                return {"ok": False, "error": "Rule does not exist"}
             cm = effective_compose_mode(r)
             include_words = parse_keyword_list(
                 getattr(r, "include_keywords", "[]"),
@@ -468,12 +468,12 @@ class CommentRuleRunnerMixin:
             rf["has_creator"] = bool(acc and acc.creator_storage_state)
             if acc and acc.status == "invalid":
                 if not dry_run:
-                    self._mark_rule(rule_id, "账号登录态已失效")
-                return {"ok": False, "error": "账号登录态已失效"}
+                    self._mark_rule(rule_id, "Account login state has expired")
+                return {"ok": False, "error": "Account login state has expired"}
             if acc and self._proxy_bad(acc):
                 if not dry_run:
-                    self._mark_rule(rule_id, "账号代理标记为不可用(proxy bad),已跳过")
-                return {"ok": False, "error": "账号代理不可用(proxy bad)"}
+                    self._mark_rule(rule_id, "Account proxy marked unavailable (proxy bad), skipped")
+                return {"ok": False, "error": "Account proxy unavailable (proxy bad)"}
             acc_state = acc.storage_state if acc else ""
             acc_proxy = acc.proxy if acc else ""
             acc_sec_uid = acc.sec_uid if acc else ""
@@ -485,12 +485,12 @@ class CommentRuleRunnerMixin:
 
         if not rf["account_id"] or not acc:
             if not dry_run:
-                self._mark_rule(rule_id, "未绑定发评论账号")
-            return {"ok": False, "error": "未绑定发评论账号"}
+                self._mark_rule(rule_id, "No comment-posting account bound")
+            return {"ok": False, "error": "No comment-posting account bound"}
         if rf["compose_mode"] in ("template_only", "ai_with_fallback") and not templates:
             if not dry_run:
-                self._mark_rule(rule_id, "未配置文案模板")
-            return {"ok": False, "error": "当前文案模式需要至少配置一条本地模板"}
+                self._mark_rule(rule_id, "No copywriting template configured")
+            return {"ok": False, "error": "The current copywriting mode requires at least one local template"}
         if not dry_run:
             pause_error = self._write_pause_error(rf["account_id"])
             if pause_error:
@@ -680,7 +680,7 @@ class CommentRuleRunnerMixin:
                             ai_consecutive_fail = 0
                         except compose.AiGenerateError as e:
                             ai_err_msg = str(e)
-                            log.info("AI 文案生成失败(rule=%s, cat=%s): %s", rule_id, e.category, ai_err_msg)
+                            log.info("AI copywriting generation failed (rule=%s, cat=%s): %s", rule_id, e.category, ai_err_msg)
                             if e.fatal:
                                 ai_circuit_error = ai_err_msg
                             else:
@@ -689,12 +689,12 @@ class CommentRuleRunnerMixin:
                                     ai_circuit_error = f"连续失败已熔断：{ai_err_msg}"
                         except Exception as e:
                             ai_err_msg = str(e) or e.__class__.__name__
-                            log.info("AI 文案生成异常(rule=%s): %s", rule_id, ai_err_msg)
+                            log.info("AI copywriting generation error (rule=%s): %s", rule_id, ai_err_msg)
                             ai_consecutive_fail += 1
                             if ai_consecutive_fail >= 2:
                                 ai_circuit_error = f"连续异常已熔断：{ai_err_msg}"
                     else:
-                        ai_err_msg = ai_circuit_error or "AI 文案未就绪"
+                        ai_err_msg = ai_circuit_error or "AI copywriting not ready"
 
                     if not content:
                         if rf["compose_mode"] == "ai_with_fallback":
@@ -795,9 +795,9 @@ class CommentRuleRunnerMixin:
                     if error:
                         r.last_error = error
                     elif not cands:
-                        r.last_error = "本轮未发现可评论目标"
+                        r.last_error = "No commentable targets found this round"
                     elif created == 0:
-                        r.last_error = f"发现{len(cands)}个目标但生成0条:{note or '全部被排除'}"
+                        r.last_error = f"发现{len(cands)}个目标但生成0条:{note or 'All excluded'}"
                     elif ai_circuit_error:
                         r.last_error = f"AI 降级提示：{ai_circuit_error}"[:240]
                     else:
@@ -805,7 +805,7 @@ class CommentRuleRunnerMixin:
                     s.add(r)
                 s.commit()
 
-        log.info("自动评论规则 %s(%s):发现 %s 候选,命中 %s 条 (skip=%s)",
+        log.info("Auto-comment rule %s(%s): found %s candidates, matched %s (skip=%s)",
                  rule_id, "dry_run" if dry_run else "run", len(cands), created, skip)
         result = {
             "ok": True,
@@ -864,7 +864,7 @@ class CommentRuleRunnerMixin:
         if platform == "xhs":
             client = self._xhs_client(identity, state, proxy)
             if client is None:
-                return [], "账号登录态缺少 a1,请重新扫码登录"
+                return [], "Account login state is missing a1. Please scan the QR code to log in again"
             if mode == "auto_comment":
                 if kind == "keyword":
                     raw = await client.search_notes(rf["keyword"])
@@ -929,7 +929,7 @@ class CommentRuleRunnerMixin:
         if platform == "kuaishou":
             if mode == "auto_comment":
                 if kind == "keyword":
-                    return [], "快手暂不支持关键词发现,请用「创作者」模式指定博主"
+                    return [], "Kuaishou does not yet support keyword discovery, please use \"Creator\" mode to specify a blogger"
                 items, author_info, err = await fetch_ks_videos(
                     self.browser, identity, rf["sec_uid"], set(), max_scrolls=4,
                     block_media=self.cfg.engine.block_media_resources)
@@ -1211,7 +1211,7 @@ class CommentRuleRunnerMixin:
         # ── Twitter: 隔离浏览器拦截 SearchTimeline / UserTweets / TweetDetail 发现待评推文与回复 ──
         if platform == "twitter":
             if identity is None:
-                return [], "缺少 Twitter 账号浏览器隔离身份"
+                return [], "Missing Twitter account browser isolation identity"
             if mode == "auto_comment":
                 if kind == "keyword":
                     rows, err = await self._tw_read_search(
@@ -1312,7 +1312,7 @@ class CommentRuleRunnerMixin:
         if platform == "facebook":
             fb_mode = str(getattr(self.cfg.engine, "facebook_read_mode", "hybrid") or "hybrid").lower()
             if identity is None and (fb_mode == "browser" or not state):
-                return [], "缺少 Facebook 账号浏览器隔离身份"
+                return [], "Missing Facebook account browser isolation identity"
             if mode == "auto_comment":
                 if kind == "keyword":
                     rows, err = await self._fb_read_search(
@@ -1434,7 +1434,7 @@ class CommentRuleRunnerMixin:
         if platform == "youtube":
             yt_mode = str(getattr(self.cfg.engine, "youtube_read_mode", "hybrid") or "hybrid").lower()
             if identity is None and yt_mode == "browser":
-                return [], "缺少 YouTube 账号浏览器隔离身份"
+                return [], "Missing YouTube account browser isolation identity"
             if mode == "auto_comment":
                 if kind == "keyword":
                     rows, err = await self._yt_read_search(
@@ -1550,7 +1550,7 @@ class CommentRuleRunnerMixin:
         # ── 抖音:浏览器自动化(发现仍用拦截抓取)──
         if mode == "auto_comment":
             if kind == "keyword":
-                return [], "抖音暂不支持关键词发现,请用「创作者」模式指定博主"
+                return [], "Douyin does not support keyword discovery yet; please specify creators in \"Creator\" mode"
             items, author_info, err = await fetch_videos(
                 self.browser, identity, rf["sec_uid"], set(), max_scrolls=4,
                 block_media=self.cfg.engine.block_media_resources)
@@ -1658,4 +1658,4 @@ class CommentRuleRunnerMixin:
             try:
                 await self.execute_comment_task(tid, scheduled=True)
             except Exception as e:
-                log.warning("评论任务 %s 执行异常: %s", tid, e)
+                log.warning("Error executing comment task %s: %s", tid, e)

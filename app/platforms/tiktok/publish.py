@@ -37,13 +37,13 @@ _CAPTION_SELECTORS = (
     'textarea[placeholder*="caption" i]',
 )
 _DISMISS_DIALOG_ACTIONS = (
-    ("确定取消上传", "上传"),
+    ("Confirm canceling upload", "Upload"),
     ("Discard this upload", "Continue uploading"),
-    ("开启自动内容检查", "取消"),
+    ("Enable auto content check", "Cancel"),
     ("Turn on automatic content checks", "Not now"),
-    ("在手机上预览你的视频", "知道了"),
+    ("Preview your video on your phone", "Got it"),
     ("preview your video on mobile", "Got it"),
-    ("全新编辑功能已上线", "知道了"),
+    ("Brand-new editing features are now live", "Got it"),
     ("new editing features", "Got it"),
 )
 _SUCCESS_TEXT = (
@@ -51,18 +51,18 @@ _SUCCESS_TEXT = (
     "Your post is being processed",
     "Manage your posts",
     "Upload another video",
-    "视频已发布",
-    "发布成功",
-    "管理作品",
+    "Video published",
+    "Published Successfully",
+    "Manage posts",
 )
 _DRAFT_SUCCESS_TEXT = (
     "Saved to drafts",
     "Draft saved",
     "Saved as draft",
-    "已保存到草稿箱",
-    "草稿保存成功",
-    "已存草稿",
-    "保存成功",
+    "Saved to drafts",
+    "Draft saved successfully",
+    "Saved as draft",
+    "Saved successfully",
 )
 _COVER_TRIGGER_SELECTORS = (
     'button:has-text("Edit cover")',
@@ -101,17 +101,17 @@ _VERIFY_TEXT = (
     "Verify to continue",
     "Security verification",
     "Complete verification",
-    "验证码",
-    "安全验证",
-    "拖动滑块",
-    "身份验证",
+    "Verification code",
+    "Security verification",
+    "Drag the slider",
+    "Authentication",
 )
 _REJECT_TEXT = (
     "Couldn't upload",
     "Upload failed",
     "Post failed",
-    "上传失败",
-    "发布失败",
+    "Upload failed",
+    "Publish Failed",
 )
 _DEBUG_DIR = Path("./data/debug")
 
@@ -120,7 +120,7 @@ _pub_log = logging.getLogger("creatorhub.publish.tiktok")
 
 
 def _log(message: str) -> None:
-    if any(k in message for k in ("失败", "超时", "异常", "验证", "拦截", "failed", "Failed")):
+    if any(k in message for k in ("Failed", "Timeout", "Exception", "Verify", "Intercepted", "failed", "Failed")):
         _pub_log.warning("%s", message)
     else:
         _pub_log.info("%s", message)
@@ -149,11 +149,11 @@ def build_caption(title: str, desc: str, topics: str, limit: int = 2200) -> str:
 
 def _video_file(media_type: str, media_paths: Iterable[str]) -> Tuple[str, str]:
     if media_type != "video":
-        return "", "TikTok 网页发布当前仅支持单个视频"
+        return "", "TikTok web publishing currently supports only a single video"
     files = [str(Path(path).resolve()) for path in media_paths
              if path and Path(path).is_file()]
     if not files:
-        return "", "没有可用的本地视频文件(路径不存在)"
+        return "", "No local video files available (path does not exist)"
     return files[0], ""
 
 
@@ -227,7 +227,7 @@ def _page_state(url: str, body_text: str) -> Tuple[str, str]:
     current = (url or "").lower()
     text = (body_text or "").lower()
     if ("/login" in current or "log in to tiktok" in text
-            or "登录 tiktok" in text):
+            or "Log in to TikTok" in text):
         return "logged_out", ""
     for value in _VERIFY_TEXT:
         if value.lower() in text:
@@ -276,7 +276,7 @@ async def _open_upload_page(page, timeout_seconds: int):
         last_state, last_detail = state, detail
         if state in {"logged_out", "verification", "rejected"}:
             break
-        _log("当前发布入口持续加载，切换备用 Studio 入口")
+        _log("The publish entry keeps loading; switching to the backup Studio entry")
     return None, last_state, last_detail
 
 
@@ -337,7 +337,7 @@ async def _dismiss_upload_dialogs(page) -> int:
 
 async def _privacy_button(page):
     for label in ("Who can watch this video", "Who can view this post",
-                  "Who can view", "谁可以看"):
+                  "Who can view", "Who can see"):
         try:
             markers = page.get_by_text(label, exact=True)
             for index in range(await markers.count()):
@@ -370,10 +370,10 @@ async def _set_visibility(page, visibility: str) -> bool:
     if visibility == "public":
         return True
     labels = {
-        "friends": ("Friends", "Mutual followers", "好友", "好友可见",
-                    "互相关注的朋友", "互相关注的好友"),
-        "private": ("Only you", "Private", "仅自己可见", "仅你可见",
-                    "仅限自己", "仅自己", "私密"),
+        "friends": ("Friends", "Mutual followers", "Friends", "Visible to friends",
+                    "Mutual followers", "Mutually followed friends"),
+        "private": ("Only you", "Private", "Visible to me only", "Only you",
+                    "Only me", "Only me", "Private"),
     }.get(visibility, ())
     button = await _privacy_button(page)
     if button is None or not labels:
@@ -432,9 +432,9 @@ async def _set_toggle(page, labels, desired: bool) -> bool:
 async def _apply_interactions(page, allow_comment: bool, allow_duet: bool,
                               allow_stitch: bool) -> str:
     settings = (
-        (("Comment", "Allow comments", "评论", "允许评论"), allow_comment, "评论"),
-        (("Duet", "Allow Duet", "合拍", "允许合拍"), allow_duet, "Duet"),
-        (("Stitch", "Allow Stitch", "拼接", "允许拼接"), allow_stitch, "Stitch"),
+        (("Comment", "Allow comments", "Comments", "Allow comments"), allow_comment, "评论"),
+        (("Duet", "Allow Duet", "Collab", "Allow duets"), allow_duet, "Duet"),
+        (("Stitch", "Allow Stitch", "Concatenated", "Allow stitching"), allow_stitch, "Stitch"),
     )
     missing = []
     for labels, desired, display in settings:
@@ -448,7 +448,7 @@ async def _apply_tiktok_cover(page, cover_path: str, on_stage=None) -> str:
     resolved = str(Path(cover_path).resolve())
     if not Path(resolved).is_file():
         return f"自定义封面文件不存在: {cover_path}"
-    await _notify_stage(on_stage, "正在上传 TikTok 自定义视频封面…")
+    await _notify_stage(on_stage, "Uploading custom TikTok video cover…")
     fc_state = {"handled": 0}
 
     def _on_fc(fc):
@@ -459,7 +459,7 @@ async def _apply_tiktok_cover(page, cover_path: str, on_stage=None) -> str:
     try:
         trigger = await _first_visible(page, _COVER_TRIGGER_SELECTORS, timeout=3000)
         if trigger is None:
-            return "未找到 TikTok Studio「Edit cover / 编辑封面」入口，已停止提交以防使用默认封面"
+            return "TikTok Studio \"Edit cover\" entry not found; submission stopped to avoid using the default cover"
         await DEFAULT_HUMAN_ENGINE.click_locator(trigger, page=page, timeout=3500)
         await human_wait(page, 1200)
 
@@ -489,15 +489,15 @@ async def _apply_tiktok_cover(page, cover_path: str, on_stage=None) -> str:
                     continue
 
         if not uploaded:
-            return "已打开 TikTok Edit cover 弹窗，但未找到封面图片上传控件"
+            return "TikTok Edit cover dialog opened, but no cover image upload control found"
 
         await human_wait(page, 1400)
         confirm = await _first_visible(page, _COVER_CONFIRM_SELECTORS, timeout=4000)
         if confirm is None:
-            return "已选择 TikTok 自定义封面图，但未找到弹窗「Confirm / 保存」按钮"
+            return "TikTok custom cover selected, but the \"Confirm / Save\" button in the dialog was not found"
         await DEFAULT_HUMAN_ENGINE.click_locator(confirm, page=page, timeout=3500)
         await human_wait(page, 1000)
-        _log("已完成 TikTok 自定义视频封面设置")
+        _log("Completed TikTok custom video cover setup")
         return ""
     except Exception as exc:
         return f"设置 TikTok 自定义封面异常: {exc!r}"
@@ -525,9 +525,9 @@ async def _publish_button(page, *, save_as_draft: bool = False):
         )
     )
     want_texts = (
-        {"save draft", "save as draft", "存草稿", "保存草稿", "暂存草稿"}
+        {"save draft", "save as draft", "Save draft", "Save draft", "Save draft"}
         if save_as_draft
-        else {"post", "publish", "post now", "发布", "立即发布"}
+        else {"post", "publish", "post now", "Publish", "Publish now"}
     )
     for selector in selectors:
         try:
@@ -541,7 +541,7 @@ async def _publish_button(page, *, save_as_draft: bool = False):
                 if save_as_draft:
                     if "draft" not in data_e2e and text not in want_texts:
                         continue
-                    if text in {"post", "publish", "发布", "立即发布"}:
+                    if text in {"post", "publish", "Publish", "Publish now"}:
                         continue
                 else:
                     if ("post_video_button" not in data_e2e
@@ -583,12 +583,12 @@ async def publish_tiktok(
     page = await ctx.new_page()
     clicked = False
     try:
-        await _notify_stage(on_stage, "正在打开 TikTok Studio 并加载上传页…")
+        await _notify_stage(on_stage, "Opening TikTok Studio and loading the upload page…")
         upload, page_state, page_detail = await _open_upload_page(
             page, min(UPLOAD_PAGE_TIMEOUT_SECONDS, max(30, int(timeout_seconds))))
         if page_state == "logged_out":
             await _dump(page, "logged-out")
-            return False, "", "logged_out:TikTok 登录态已失效，请先重新登录"
+            return False, "", "logged_out:TikTok login session has expired, please log in again first"
         if page_state == "verification":
             png = await _dump(page, "verification")
             return False, "", ("TikTok 发布页要求安全验证，请在账号浏览器完成验证后重试。"
@@ -601,7 +601,7 @@ async def publish_tiktok(
             return False, "", ("TikTok Studio 持续加载，等待后仍未出现视频上传入口；"
                                 "请检查该账号代理访问 TikTok Studio 是否完整。"
                                 f"诊断截图:{png or 'data/debug'}")
-        await _notify_stage(on_stage, "正在上传视频到 TikTok Studio…")
+        await _notify_stage(on_stage, "Uploading video to TikTok Studio…")
         await upload.set_input_files(video, timeout=15000)
 
         editor = None
@@ -620,13 +620,13 @@ async def publish_tiktok(
             return False, "", ("视频已选择，但上传后未进入编辑状态；请核对格式、时长或转码状态。"
                                 f"诊断截图:{png or 'data/debug'}")
 
-        await _notify_stage(on_stage, "正在填写说明、可见范围与互动设置…")
+        await _notify_stage(on_stage, "Filling in the description, visibility, and interaction settings…")
         dismissed = await _dismiss_upload_dialogs(page)
         if dismissed:
             _log(f"已关闭 {dismissed} 个发布页引导弹窗")
         if not await _set_caption(page, caption):
             await _dump(page, "caption")
-            return False, "", "已上传视频，但未找到 TikTok 说明输入框"
+            return False, "", "Video uploaded, but the TikTok description input box was not found"
         if not await _set_visibility(page, visibility):
             png = await _dump(page, "visibility")
             return False, "", ("未能设置 TikTok 可见范围，已停止提交以保留你的权限选择。"
@@ -642,7 +642,7 @@ async def publish_tiktok(
                 await _dump(page, "cover-failed")
                 return False, "", cover_err
 
-        action_label = "Save draft / 存草稿" if save_as_draft else "发布"
+        action_label = "Save draft" if save_as_draft else "Publish"
         await _notify_stage(on_stage, f"正在等待视频处理与「{action_label}」按钮就绪…")
         button = None
         deadline = asyncio.get_running_loop().time() + 150

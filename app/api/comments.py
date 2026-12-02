@@ -9,6 +9,7 @@ from sqlalchemy import func, or_
 from sqlmodel import select
 
 from app import runtime as app_runtime
+from app.display_errors import display_error
 from app.db import get_session
 from app.engine.cadence import row_deadline
 from app.models import CommentRecord, CommentWatch, DouyinAccount
@@ -73,7 +74,7 @@ def _watch_dict(w: CommentWatch) -> dict:
         "enabled": w.enabled, "comment_count": w.comment_count,
         "last_scan_at": w.last_scan_at.isoformat() if w.last_scan_at else None,
         "next_auto_run_at": utc_iso(row_deadline(w, app_runtime.cfg, kind="comment_watch")),
-        "last_error": w.last_error,
+        "last_error": display_error(w.last_error),
     }
 
 
@@ -98,13 +99,13 @@ async def add_watch(body: WatchIn):
     target_input = metadata_service._clean_platform_target_input(body.url_or_id, platform)
 
     if not 1 <= body.interval_seconds <= 86400:
-        raise HTTPException(400, "监控间隔须为 1~86400 秒")
+        raise HTTPException(400, "Monitor interval must be 1~86400 seconds")
     if not 0 <= body.recent_works <= 50:
-        raise HTTPException(400, "近期作品数须为 0~50，0 表示跟随全局设置")
+        raise HTTPException(400, "Recent works count must be 0–50; 0 means follow global settings")
     if not 0 <= body.recent_days <= 365:
-        raise HTTPException(400, "近期天数须为 0~365，0 表示跟随全局设置")
+        raise HTTPException(400, "Recent days must be 0–365; 0 means follow global settings")
     if not 0 <= body.max_scrolls <= 50:
-        raise HTTPException(400, "抓取深度须为 0~50，0 表示跟随全局设置")
+        raise HTTPException(400, "Fetch depth must be 0~50; 0 means follow the global setting")
     eff_proxy = metadata_service._resolve_ephemeral_proxy(platform, body.account_id)
     if platform == "xhs":
         kind = body.kind
@@ -125,15 +126,15 @@ async def add_watch(body: WatchIn):
                     xhs_resolve_note, target_input, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
                 )
                 if not ref:
-                    raise HTTPException(400, "无法解析小红书笔记,请粘贴完整分享文案、explore 笔记链接 / xhslink 短链 / 24 位 note_id")
+                    raise HTTPException(400, "Could not parse Xiaohongshu note. Paste the full share text, an explore note link / xhslink short link / 24-character note_id")
                 aweme_id, xsec_token = ref.note_id, ref.xsec_token
-            title = "笔记 " + aweme_id
+            title = "Note" + aweme_id
         else:
             ref = await metadata_service._call_resolver(
                 xhs_resolve_user, target_input, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
             )
             if not ref:
-                raise HTTPException(400, "无法解析小红书创作者,请粘贴完整分享文案、主页链接 / xhslink 短链 / 24 位 user_id")
+                raise HTTPException(400, "Could not parse Xiaohongshu creator. Paste the full share text, a profile link / xhslink short link / 24-character user_id")
             sec_uid, xsec_token = ref.user_id, ref.xsec_token
         mode = "public"
     elif platform == "rednote":
@@ -155,15 +156,15 @@ async def add_watch(body: WatchIn):
                     resolve_rednote_note, target_input, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
                 )
                 if not ref:
-                    raise HTTPException(400, "无法解析海外小红书笔记,请粘贴 www.rednote.com/zh/discovery/item/... 笔记链接或 24 位 note_id")
+                    raise HTTPException(400, "Could not parse overseas Xiaohongshu note. Paste a www.rednote.com/zh/discovery/item/... note link or a 24-character note_id")
                 aweme_id, xsec_token = ref.note_id, ref.xsec_token
-            title = "笔记 " + aweme_id
+            title = "Note" + aweme_id
         else:
             ref = await metadata_service._call_resolver(
                 resolve_rednote_user, target_input, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
             )
             if not ref:
-                raise HTTPException(400, "无法解析海外小红书创作者,请粘贴 www.rednote.com/zh/user/profile/... 主页链接或 24 位 user_id")
+                raise HTTPException(400, "Could not parse overseas Xiaohongshu creator. Paste a www.rednote.com/zh/user/profile/... profile link or a 24-character user_id")
             sec_uid, xsec_token = ref.user_id, ref.xsec_token
         mode = "public"
     elif platform == "kuaishou":
@@ -180,14 +181,14 @@ async def add_watch(body: WatchIn):
                     resolve_ks_photo_id, target_input, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
                 )
             if not aweme_id:
-                raise HTTPException(400, "无法解析快手作品 id,请粘贴完整分享文案、作品链接 / v.kuaishou.com 短链 / photo_id")
-            title = "作品 " + aweme_id
+                raise HTTPException(400, "Could not parse Kuaishou work id. Paste the full share text, a work link / v.kuaishou.com short link / photo_id")
+            title = "Posts" + aweme_id
         else:
             sec_uid = await metadata_service._call_resolver(
                 resolve_ks_user_id, target_input, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
             )
             if not sec_uid:
-                raise HTTPException(400, "无法解析快手 user_id,请粘贴完整分享文案、主页链接 / 短链 / user_id")
+                raise HTTPException(400, "Could not parse Kuaishou user_id. Paste the full share text, a profile link / short link / user_id")
         mode = "public"
     elif platform == "shipinhao":
         kind = body.kind if body.kind in {"auto", "video", "user"} else "auto"
@@ -214,10 +215,10 @@ async def add_watch(body: WatchIn):
             if not aweme_id:
                 raise HTTPException(
                     400,
-                    "无法解析视频号作品，请粘贴 weixin.qq.com/sph/... 分享链、"
-                    "channels.weixin.qq.com/web/pages/feed 链接或十进制 objectId",
+                    "Could not parse WeChat Channels post. Paste a weixin.qq.com/sph/... "
+                    "share link, a channels.weixin.qq.com/web/pages/feed link, or a decimal objectId",
                 )
-            title = "视频号作品 " + aweme_id
+            title = "Channels posts" + aweme_id
         else:
             channels_res = await collections_service._resolve_channels_creator_target(target_input)
             sec_uid = channels_res.username
@@ -233,14 +234,14 @@ async def add_watch(body: WatchIn):
             kind = "video" if video_ref else "user"
         if kind == "video":
             if not video_ref:
-                raise HTTPException(400, "无法解析 TikTok 作品，请粘贴包含作者 @username 的完整作品链接或短链")
+                raise HTTPException(400, "Cannot parse TikTok post. Paste a full post link containing the author's @username, or a short link")
             aweme_id = video_ref.aweme_id
             sec_uid = video_ref.author_unique_id
             title = f"@{sec_uid} 视频 {aweme_id}"
         else:
             sec_uid = profile_id or (video_ref.author_unique_id if video_ref else "")
             if not sec_uid:
-                raise HTTPException(400, "无法解析 TikTok @username，请粘贴完整主页/作品链接、短链或 @username")
+                raise HTTPException(400, "Cannot parse TikTok @username. Paste a full profile/post link, short link, or @username")
         mode = "public"
     elif platform == "bilibili":
         kind = body.kind if body.kind in {"auto", "video", "user"} else "auto"
@@ -267,16 +268,16 @@ async def add_watch(body: WatchIn):
                     resolve_bili_work, target_input, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
                 ) or ""
             if not aweme_id:
-                raise HTTPException(400, "无法解析哔哩哔哩稿件，请粘贴 BV/av 号、视频/动态链接或 b23.tv 短链")
-            title = "B站稿件 " + aweme_id
+                raise HTTPException(400, "Could not parse Bilibili post. Paste a BV/av ID, a video/dynamic link, or a b23.tv short link")
+            title = "Bilibili uploads" + aweme_id
         else:
             if not sec_uid:
                 sec_uid = await metadata_service._call_resolver(
                     resolve_bili_mid, target_input, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
                 ) or ""
             if not sec_uid:
-                raise HTTPException(400, "无法解析哔哩哔哩 UP 主 UID，请粘贴空间链接、b23.tv 短链或纯数字 UID")
-            title = "UP主 " + sec_uid
+                raise HTTPException(400, "Could not parse Bilibili uploader UID. Paste a space link, a b23.tv short link, or a numeric UID")
+            title = "Uploader" + sec_uid
         mode = "public"
     elif platform == "instagram":
         kind = body.kind if body.kind in {"auto", "video", "user"} else "auto"
@@ -287,15 +288,15 @@ async def add_watch(body: WatchIn):
             if work_ref is None:
                 work_ref = resolve_ig_work_ref(target_input)
             if work_ref is None or not work_ref.shortcode:
-                raise HTTPException(400, "无法解析 Instagram 帖子/Reels，请粘贴包含 /p/<code>/ 或 /reel/<code>/ 的链接或数字 media_id")
+                raise HTTPException(400, "Cannot parse Instagram post/Reels. Paste a link containing /p/<code>/ or /reel/<code>/, or a numeric media_id")
             aweme_id = work_ref.shortcode
             title = f"IG {work_ref.kind} {aweme_id}"
         else:
             if looks_like_ig_work(target_input):
-                raise HTTPException(400, "检测到 Instagram 帖子/Reels 链接；创作者评论监控请粘贴 @username 或主页链接")
+                raise HTTPException(400, "Detected an Instagram post/Reels link; for creator comment monitoring, paste an @username or profile link")
             sec_uid = resolve_ig_user_target(target_input)
             if not sec_uid:
-                raise HTTPException(400, "无法解析 Instagram 创作者 @username，请粘贴主页链接、@username 或数字 UID")
+                raise HTTPException(400, "Cannot parse Instagram creator @username. Paste a profile link, @username, or numeric UID")
             title = f"@{sec_uid}" if not sec_uid.isdigit() else f"IG 用户 {sec_uid}"
         mode = "public"
     elif platform == "twitter":
@@ -310,16 +311,16 @@ async def add_watch(body: WatchIn):
             kind = "video" if tw_ref else "user"
         if kind == "video":
             if tw_ref is None or not tw_ref.tweet_id:
-                raise HTTPException(400, "无法解析 X (Twitter) 推文，请粘贴 x.com/<user>/status/<id> 链接、t.co 短链或推文数字 ID")
+                raise HTTPException(400, "Cannot parse X (Twitter) tweet. Paste an x.com/<user>/status/<id> link, t.co short link, or numeric tweet ID")
             aweme_id = tw_ref.tweet_id
             sec_uid = tw_ref.screen_name
             title = f"@{sec_uid} 推文 {aweme_id}" if sec_uid else f"推文 {aweme_id}"
         else:
             if looks_like_twitter_tweet(expanded_tw):
-                raise HTTPException(400, "检测到 X (Twitter) 推文链接；创作者评论监控请粘贴 @username 或 x.com/<username> 主页链接")
+                raise HTTPException(400, "Detected an X (Twitter) tweet link; for creator comment monitoring, paste an @username or x.com/<username> profile link")
             sec_uid = tw_user or resolve_twitter_user_target(expanded_tw)
             if not sec_uid:
-                raise HTTPException(400, "无法解析 X (Twitter) 创作者 @username，请粘贴 x.com/<username> 主页链接、@username 或数字 UID")
+                raise HTTPException(400, "Cannot parse X (Twitter) creator @username. Paste an x.com/<username> profile link, @username, or numeric UID")
             title = f"@{sec_uid}" if not sec_uid.isdigit() else f"X 用户 {sec_uid}"
         mode = "public"
     elif platform == "facebook":
@@ -334,16 +335,16 @@ async def add_watch(body: WatchIn):
             kind = "video" if fb_ref else "user"
         if kind == "video":
             if fb_ref is None or not (fb_ref.post_id or fb_ref.canonical_url):
-                raise HTTPException(400, "无法解析 Facebook 帖子，请粘贴帖子/Reel/Watch 链接、fb.watch 短链或帖子 ID")
+                raise HTTPException(400, "Cannot parse Facebook post; paste a post/Reel/Watch link, fb.watch short link, or post ID")
             aweme_id = fb_ref.post_id or fb_ref.canonical_url
             sec_uid = fb_ref.canonical_url or fb_ref.owner or ""
-            title = f"FB {fb_ref.kind} {fb_ref.post_id}" if fb_ref.post_id else f"FB 帖子"
+            title = f"FB {fb_ref.kind} {fb_ref.post_id}" if fb_ref.post_id else f"FB post"
         else:
             if looks_like_facebook_post(expanded_fb):
-                raise HTTPException(400, "检测到 Facebook 帖子链接；创作者/主页评论监控请粘贴个人主页、公共主页或群组链接")
+                raise HTTPException(400, "Detected a Facebook post link; for creator/profile comment monitoring, paste a personal profile, Page, or group link")
             sec_uid = fb_user or resolve_facebook_user_target(expanded_fb)
             if not sec_uid:
-                raise HTTPException(400, "无法解析 Facebook 主页/公共主页/群组目标，请粘贴完整链接、用户名或数字 ID")
+                raise HTTPException(400, "Cannot parse Facebook profile/Page/group target; paste a full link, username, or numeric ID")
             title = f"FB {sec_uid}" if not sec_uid.startswith("http") else sec_uid
         mode = "public"
     elif platform == "youtube":
@@ -358,16 +359,16 @@ async def add_watch(body: WatchIn):
             if yt_ref is None:
                 yt_ref = resolve_youtube_video_ref(target_input, allow_bare_id=True)
             if yt_ref is None or not yt_ref.video_id:
-                raise HTTPException(400, "无法解析 YouTube 视频，请粘贴 youtube.com/watch?v=...、youtu.be/...、/shorts/... 链接或 11 位视频 ID")
+                raise HTTPException(400, "Cannot parse YouTube video. Paste a youtube.com/watch?v=..., youtu.be/..., or /shorts/... link, or an 11-character video ID")
             aweme_id = yt_ref.video_id
             sec_uid = yt_ref.canonical_url
             title = f"YT {yt_ref.kind} {yt_ref.video_id}"
         else:
             if looks_like_youtube_video(target_input):
-                raise HTTPException(400, "检测到 YouTube 视频链接；频道评论监控请粘贴频道主页链接（/@handle 或 /channel/UC...）")
+                raise HTTPException(400, "Detected a YouTube video link; for channel comment monitoring, paste the channel page link (/@handle or /channel/UC...)")
             sec_uid = yt_chan
             if not sec_uid:
-                raise HTTPException(400, "无法解析 YouTube 频道目标，请粘贴 youtube.com/@handle、/channel/UC... 链接或 @handle")
+                raise HTTPException(400, "Cannot parse YouTube channel target. Paste a youtube.com/@handle or /channel/UC... link, or @handle")
             title = f"YT {sec_uid}" if not sec_uid.startswith("http") else sec_uid
         mode = "public"
     else:
@@ -383,23 +384,23 @@ async def add_watch(body: WatchIn):
                     resolve_aweme_id, target_input, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
                 )
             if not aweme_id:
-                raise HTTPException(400, "无法解析视频 id,请粘贴完整分享文案、作品链接 / 短链 / 数字 id")
-            title = "视频 " + aweme_id
+                raise HTTPException(400, "Could not parse video id. Paste the full share text, a work link / short link / numeric id")
+            title = "Video" + aweme_id
         else:
             sec_uid = await metadata_service._call_resolver(
                 resolve_sec_uid, target_input, app_runtime.cfg.engine.user_agent, proxy=eff_proxy
             )
             if not sec_uid:
-                raise HTTPException(400, "无法解析 sec_uid,请粘贴完整分享文案、主页链接 / 短链 / sec_uid")
+                raise HTTPException(400, "Cannot parse sec_uid. Paste the full share text, profile link, short link, or sec_uid")
         mode = body.mode if body.mode in ("public", "creator") else "public"
         if mode == "creator":
             if kind != "user":
-                raise HTTPException(400, "创作中心模式只能用于「账号」类型")
+                raise HTTPException(400, "Creator Center mode can only be used for the \"Account\" type")
             with get_session() as s:
                 acc = s.get(DouyinAccount, body.account_id) if body.account_id else None
                 has_creator = bool(acc and acc.creator_storage_state)
             if not has_creator:
-                raise HTTPException(400, "创作中心模式需要选择一个已“创作者登录”的账号")
+                raise HTTPException(400, "Creator Center mode requires an account with 'Creator Login'")
 
     with get_session() as s:
         if body.account_id:
@@ -411,19 +412,19 @@ async def add_watch(body: WatchIn):
             ):
                 raise HTTPException(
                     400,
-                    "该账号角色设为「发布主号 (publish)」，禁止绑定公开作品评论轮询采集；请使用「创作中心模式」或改选「仅采集号 (crawler)」/「混合号 (hybrid)」",
+                    "This account's role is set to \"Publish main account (publish)\"; it cannot be bound to public-work comment polling collection; please use \"Creator Center mode\" or switch to \"Crawler only (crawler)\"/\"Hybrid (hybrid)\"",
                 )
         if platform in {"xhs", "rednote", "tiktok", "instagram", "twitter", "facebook", "youtube"}:
             pname = {
-                "xhs": "小红书", "rednote": "海外小红书",
+                "xhs": "Xiaohongshu", "rednote": "Overseas Xiaohongshu",
                 "instagram": "Instagram", "twitter": "Twitter",
                 "facebook": "Facebook", "youtube": "YouTube",
             }.get(platform, "TikTok")
             account = s.get(DouyinAccount, body.account_id) if body.account_id else None
             if not account or account.platform != platform or account.status != "active":
-                raise HTTPException(400, f"{pname} 评论监控必须选择一个登录有效的 {pname} 账号")
+                raise HTTPException(400, f"{pname} Comment monitoring requires selecting one with a valid login {pname} Account")
             if not (account.storage_state or account.creator_storage_state or account.cookie):
-                raise HTTPException(400, f"所选 {pname} 账号缺少登录会话，请重新登录")
+                raise HTTPException(400, f"Selected {pname} Account is missing a login session, please log in again")
         if kind == "video":
             dup = s.exec(select(CommentWatch).where(CommentWatch.platform == platform)
                          .where(CommentWatch.aweme_id == aweme_id)).first()
@@ -432,7 +433,7 @@ async def add_watch(body: WatchIn):
                          .where(CommentWatch.sec_uid == sec_uid)
                          .where(CommentWatch.mode == mode)).first()
         if dup:
-            raise HTTPException(409, "已存在相同的评论监控")
+            raise HTTPException(409, "An identical comment monitor already exists")
         w = CommentWatch(platform=platform, kind=kind, aweme_id=aweme_id, sec_uid=sec_uid,
                           xsec_token=xsec_token, mode=mode, account_id=body.account_id,
                           interval_seconds=body.interval_seconds, title=title,
@@ -453,54 +454,54 @@ async def update_watch(wid: int, body: WatchUpdate):
         if not w:
             raise HTTPException(404)
         if body.interval_seconds is not None and not 1 <= body.interval_seconds <= 86400:
-            raise HTTPException(400, "监控间隔须为 1~86400 秒")
+            raise HTTPException(400, "Monitor interval must be 1~86400 seconds")
         if body.enabled is not None:
             w.enabled = body.enabled
         if body.interval_seconds is not None:
             w.interval_seconds = body.interval_seconds
         if body.recent_works is not None:
             if not 0 <= body.recent_works <= 50:
-                raise HTTPException(400, "近期作品数须为 0~50")
+                raise HTTPException(400, "Recent works count must be 0–50")
             w.recent_works = body.recent_works
         if body.recent_days is not None:
             if not 0 <= body.recent_days <= 365:
-                raise HTTPException(400, "近期天数须为 0~365")
+                raise HTTPException(400, "Recent days must be 0–365")
             w.recent_days = body.recent_days
         if body.max_scrolls is not None:
             if not 0 <= body.max_scrolls <= 50:
-                raise HTTPException(400, "抓取深度须为 0~50")
+                raise HTTPException(400, "Fetch depth must be 0~50")
             w.max_scrolls = body.max_scrolls
         if body.mode is not None and body.mode not in ("public", "creator"):
-            raise HTTPException(400, "评论来源须为 public 或 creator")
+            raise HTTPException(400, "Comment source must be public or creator")
         new_mode = body.mode if body.mode is not None else w.mode
         new_account_id = body.account_id if body.account_id is not None else w.account_id
         if body.account_id is not None:
             acc = s.get(DouyinAccount, body.account_id)
             if not acc or acc.platform != w.platform or acc.status != "active":
-                raise HTTPException(400, "账号不存在、登录态失效或与评论监控平台不匹配")
+                raise HTTPException(400, "Account does not exist, login status has expired, or it does not match the comment monitoring platform")
             if (w.platform in {"xhs", "rednote", "tiktok", "instagram", "twitter", "facebook", "youtube"}
                     and not (acc.storage_state or acc.creator_storage_state or acc.cookie)):
                 pname_w = {
-                    "xhs": "小红书", "rednote": "海外小红书",
+                    "xhs": "Xiaohongshu", "rednote": "Overseas Xiaohongshu",
                     "instagram": "Instagram", "twitter": "Twitter",
                     "facebook": "Facebook", "youtube": "YouTube",
                 }.get(w.platform, "TikTok")
-                raise HTTPException(400, f"所选 {pname_w} 账号缺少登录会话，请重新登录")
+                raise HTTPException(400, f"Selected {pname_w} Account is missing a login session, please log in again")
             if (
                 new_mode == "public"
                 and str(acc.account_role or "hybrid").strip().lower() == "publish"
             ):
                 raise HTTPException(
                     400,
-                    "该账号角色设为「发布主号 (publish)」，禁止绑定公开作品评论轮询采集；请使用「创作中心模式」或改选「仅采集号 (crawler)」/「混合号 (hybrid)」",
+                    "This account's role is set to \"Publish main account (publish)\"; it cannot be bound to public-work comment polling collection; please use \"Creator Center mode\" or switch to \"Crawler only (crawler)\"/\"Hybrid (hybrid)\"",
                 )
             w.account_id = body.account_id
         if new_mode == "creator":
             if w.platform != "douyin" or w.kind != "user":
-                raise HTTPException(400, "创作中心模式仅支持抖音账号类型评论监控")
+                raise HTTPException(400, "Creator Center mode only supports comment monitoring for Douyin account type")
             acc = s.get(DouyinAccount, new_account_id) if new_account_id else None
             if not acc or not acc.creator_storage_state:
-                raise HTTPException(400, "创作中心模式需要绑定已完成创作者登录的抖音账号")
+                raise HTTPException(400, "Creator Center mode requires a Douyin account with completed creator login")
         if body.mode is not None:
             w.mode = new_mode
         if body.alias is not None:
@@ -553,7 +554,7 @@ async def batch_del_watches(body: WatchBatchDeleteIn):
 @router.post("/api/comment-watches/{wid}/scan-now")
 async def scan_watch_now(wid: int):
     if not app_runtime.engine:
-        raise HTTPException(503, "引擎未就绪")
+        raise HTTPException(503, "Engine not ready")
     return await app_runtime.engine.scan_comment_watch(wid)
 
 

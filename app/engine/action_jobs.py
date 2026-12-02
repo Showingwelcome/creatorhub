@@ -64,11 +64,11 @@ class ActionJobMixin:
         if pause_error:
             return pause_error
         if not self._in_active_window(account_id):
-            return "当前处于非活跃时段，写操作已保留在队列"
+            return "Currently in an inactive period; write operations have been kept in the queue"
         if not self._action_cap_ok(account_id):
-            return "已达到账号写操作额度"
+            return "Account write-operation quota reached"
         if not self._action_gap_ok(account_id, gap):
-            return "尚未达到账号写操作最小间隔"
+            return "Minimum interval between account write operations not yet reached"
         kind = OperationKind.DM if action == "send_dm" else OperationKind.SOCIAL
         decision = self.risk.preflight(account_id, kind)
         if not decision.allowed:
@@ -95,10 +95,10 @@ class ActionJobMixin:
             try:
                 await self.execute_action_task(tid, scheduled=True)
             except Exception as e:
-                log.warning("写操作任务 %s 执行异常: %s", tid, e)
+                log.warning("Write operation task %s execution error: %s", tid, e)
 
     def _mark_action_open_browser_blocked(self, task_id: int, kind: OperationKind) -> None:
-        reason = "该账号手动浏览器窗口仍开着，关闭窗口后将自动执行"
+        reason = "This account’s manual browser window is still open; it will run automatically once the window is closed"
         with get_session() as s:
             t = s.get(AccountActionTask, task_id)
             if t and t.status == "pending":
@@ -113,7 +113,7 @@ class ActionJobMixin:
 
     async def execute_action_task(self, task_id: int, *, scheduled: bool = False) -> dict:
         if task_id in self._actioning:
-            return {"ok": False, "error": "正在执行中"}
+            return {"ok": False, "error": "Running"}
         self._actioning.add(task_id)
         try:
             with get_session() as s:
@@ -127,7 +127,7 @@ class ActionJobMixin:
                     "ok": False,
                     "deferred": True,
                     "blocked_by": "open_browser",
-                    "error": "该账号手动浏览器窗口仍开着，请先关闭窗口后再执行操作",
+                    "error": "This account’s manual browser window is still open; please close the window before performing the action",
                 }
             async with self._operation_guard(
                     account_id, kind, fallback_key=f"act:{task_id}",
@@ -138,7 +138,7 @@ class ActionJobMixin:
                 "ok": False,
                 "deferred": True,
                 "blocked_by": "account_busy",
-                "error": "该账号当前正在执行其他浏览器操作，稍后将自动重试",
+                "error": "This account is currently running another browser operation; it will retry automatically later",
             }
         except AccountUnavailableError:
             return self._fail_missing_account_task(AccountActionTask, task_id)
@@ -149,18 +149,18 @@ class ActionJobMixin:
         with get_session() as s:
             t = s.get(AccountActionTask, task_id)
             if not t or t.status != "pending":
-                return {"ok": False, "error": "任务不可执行"}
+                return {"ok": False, "error": "Task not executable"}
             deferred = self._task_deferral(t)
             if deferred:
                 return deferred
             account_id = t.account_id
             acc = s.get(DouyinAccount, t.account_id) if t.account_id else None
             if not acc:
-                t.status = "failed"; t.error = "绑定账号不存在(可能已删除/重登成新号)"
+                t.status = "failed"; t.error = "Bound account doesn’t exist (may have been deleted or re-logged-in as a new account)"
                 s.add(t); s.commit()
                 return {"ok": False, "error": "account_missing"}
             if self._proxy_bad(acc):
-                self._defer_row(t, "账号代理当前不可用", fallback_seconds=300)
+                self._defer_row(t, "Account proxy is currently unavailable", fallback_seconds=300)
                 s.add(t); s.commit()
                 return {"ok": False, "error": "proxy unavailable"}
             platform = t.platform
@@ -189,7 +189,7 @@ class ActionJobMixin:
                 s.add(t); s.commit()
                 return {"ok": False, "error": environment_error}
             if acc.status == "invalid":
-                self._defer_row(t, "账号登录态已失效，等待重新登录", fallback_seconds=900)
+                self._defer_row(t, "Account login state has expired; waiting to log in again", fallback_seconds=900)
                 s.add(t); s.commit()
                 return {"ok": False, "error": "account_invalid"}
             gate_error = self._action_gate_error(
@@ -306,7 +306,7 @@ class ActionJobMixin:
                         on_submit=lambda: self._mark_write_submit(
                             AccountActionTask, task_id))
                 elif platform == "youtube":
-                    ok, err = False, "unavailable:YouTube 平台暂不提供站内私信功能"
+                    ok, err = False, "unavailable:YouTube does not currently offer on-platform direct messaging"
                 elif platform == "xhs":
                     ok, err = await send_dm(
                         self.browser, identity, platform,
@@ -408,7 +408,7 @@ class ActionJobMixin:
                     peer_sec_uid=target_sec_uid)
                 if conversation is None:
                     return False, (client.last_error
-                                   or "已有会话缺 short_id/ticket，同步后仍未找到")
+                                   or "Existing conversation missing short_id/ticket, still not found after sync")
                 dm_conv_id = str(conversation.get("conv_id") or "")
                 dm_short_id = str(conversation.get("conv_short_id") or "")
                 dm_ticket = str(conversation.get("ticket") or "")
@@ -438,7 +438,7 @@ class ActionJobMixin:
                 dm_target_nick = str((profile or {}).get("nickname")
                                      or dm_target_nick)
             if not target_uid.isdigit():
-                return False, "缺少目标数字 uid，且无法由 sec_uid 解析"
+                return False, "Missing target numeric uid, and it cannot be parsed from sec_uid"
 
             if not dm_self_uid.isdigit():
                 profile = (await client.fetch_profile(dm_self_sec_uid)
@@ -448,7 +448,7 @@ class ActionJobMixin:
                 dm_self_sec_uid = str((profile or {}).get("sec_uid")
                                       or dm_self_sec_uid)
             if not dm_self_uid.isdigit():
-                return False, "缺少当前账号数字 uid，且无法从账号资料解析"
+                return False, "Missing current account numeric uid, and unable to resolve from account profile"
 
             conversation, create_error = await client.create_dm_conversation(
                 target_uid, dm_self_uid, target_sec_uid=target_sec_uid)

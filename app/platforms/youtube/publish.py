@@ -98,9 +98,9 @@ def validate_youtube_publish_files(
         thumb = tp
 
     if not video_paths:
-        return [], None, "YouTube 发布必须上传 1 个本地视频文件（支持 MP4 / MOV / MKV / WEBM）"
+        return [], None, "YouTube publishing requires uploading 1 local video file (MP4 / MOV / MKV / WEBM supported)"
     if len(video_paths) > 1:
-        return [], None, "YouTube 单次发布仅支持 1 个视频文件"
+        return [], None, "YouTube supports only 1 video file per publish"
     return video_paths, thumb, ""
 
 
@@ -191,7 +191,7 @@ async def _switch_channel_on_page(page, channel_name: str) -> Tuple[bool, str]:
 
     cur_url = str(page.url or "").lower()
     if any(tok in cur_url for tok in AUTH_BLOCKED_URL_TOKENS):
-        return False, "logged_out:YouTube 登录态失效或触发 Google 安全验证"
+        return False, "logged_out:YouTube login session expired or Google security verification triggered"
 
     # 等待频道项出现
     for _ in range(15):
@@ -385,7 +385,7 @@ async def publish_youtube(
     )
     has_profile = bool(getattr(identity, "profile_dir", "") and Path(identity.profile_dir).is_dir())
     if not has_state and not has_profile:
-        return False, "", "logged_out:YouTube 账号缺少登录态，请先登录"
+        return False, "", "logged_out:YouTube account has no login session, please log in first"
 
     final_title, final_desc, merged_tags = build_youtube_metadata(
         title,
@@ -410,7 +410,7 @@ async def publish_youtube(
 
     from ...browser.youtube_fetcher import open_youtube_page
     async with open_youtube_page(mgr, identity, headed=headed) as page:
-        await _notify_stage(on_stage, "正在进入 YouTube Studio 上传界面...")
+        await _notify_stage(on_stage, "Entering YouTube Studio upload page...")
 
         # 1) 如指定多频道上下文，先切频道
         if opts["channel_name"]:
@@ -432,9 +432,9 @@ async def publish_youtube(
         await human_wait(page, 2200)
         cur_url = str(page.url or "").lower()
         if "accounts.google.com" in cur_url:
-            return False, "", "logged_out:YouTube Studio 跳转登录页，登录态已失效"
+            return False, "", "logged_out:YouTube Studio redirected to login page, login session has expired"
         if "youtube.com/oops" in cur_url or "/disabled/" in cur_url:
-            return False, "", "verification_required:YouTube 账号受限或被停用"
+            return False, "", "verification_required:YouTube account is restricted or disabled"
 
         await _dismiss_onboarding_dialogs(page)
 
@@ -451,7 +451,7 @@ async def publish_youtube(
             except Exception:
                 continue
         if file_input is None and picker_ready is None:
-            return False, "", "未找到 YouTube Studio 视频上传入口，请检查是否已创建频道或登录失效"
+            return False, "", "YouTube Studio video upload entry not found; please check whether a channel has been created or the login has expired"
         if file_input is None:
             file_input = page.locator('input[type="file"]').first
 
@@ -461,9 +461,9 @@ async def publish_youtube(
         # 3) 等待元数据编辑器出现
         details_editor = await _find_first_visible(page, STUDIO_DETAILS_EDITOR_SELECTORS, timeout_ms=35000)
         if details_editor is None:
-            return False, "", "上传文件后未进入 YouTube Studio 详情编辑页"
+            return False, "", "Did not enter the YouTube Studio details edit page after uploading the file"
 
-        await _notify_stage(on_stage, "正在填写标题、简介、观众与高级属性...")
+        await _notify_stage(on_stage, "Filling in the title, description, audience, and advanced attributes...")
         # 标题
         if final_title:
             title_box = await _find_first_visible(page, STUDIO_TITLE_INPUT_SELECTORS, timeout_ms=10000)
@@ -478,7 +478,7 @@ async def publish_youtube(
 
         # 自定义缩略图（如提供）
         if thumb_path is not None:
-            await _notify_stage(on_stage, "正在上传 YouTube 自定义封面缩略图...")
+            await _notify_stage(on_stage, "Uploading YouTube custom cover thumbnail...")
             thumb_uploaded = False
             try:
                 thumb_input = page.locator(STUDIO_THUMBNAIL_FILE_INPUT).first
@@ -489,7 +489,7 @@ async def publish_youtube(
             except Exception as exc:
                 return False, "", f"YouTube 自定义封面上传失败({exc!r})，已停止提交（注：频道需完成手机验证才可使用自定义缩略图）"
             if not thumb_uploaded:
-                return False, "", "未找到 YouTube Studio 自定义缩略图上传控件（请确认该频道已开通自定义缩略图权限）"
+                return False, "", "YouTube Studio custom thumbnail upload control not found (please confirm the channel has custom thumbnails enabled)"
 
         # 播放列表
         if opts["playlists"]:
@@ -557,7 +557,7 @@ async def publish_youtube(
                     pass
 
         # 4) 切到检查页并等待视频链接与上传进度
-        await _notify_stage(on_stage, "正在等待视频上传与版权检查...")
+        await _notify_stage(on_stage, "Waiting for video upload and copyright check...")
         video_link = await _read_studio_video_url(page)
 
         checks_tab = page.locator(STUDIO_STEP_CHECKS).first
@@ -580,19 +580,19 @@ async def publish_youtube(
                 }"""
             )
             pl = str(progress_text or "").lower()
-            if checks_done > 0 or any(k in pl for k in ("checks complete", "finished processing", "处理完毕", "检查完毕", "未发现问题")):
+            if checks_done > 0 or any(k in pl for k in ("checks complete", "finished processing", "Processing finished", "Check complete", "No issues found")):
                 break
             # 若已生成视频链接且不再显示 Uploading 百分比，可进入 Visibility 步骤
-            if video_link and "uploading" not in pl and "正在上传" not in pl and "%" not in pl:
+            if video_link and "uploading" not in pl and "Uploading" not in pl and "%" not in pl:
                 break
             await human_wait(page, 1800)
 
         # 4.5) 草稿模式：YouTube Studio 上传完毕后点击关闭弹窗即可自动保存为 Studio 草稿(Draft)，不点最终发布
         if save_as_draft:
-            await _notify_stage(on_stage, "上传与属性填写已完成，正在关闭弹窗保存为 YouTube Studio 草稿...")
+            await _notify_stage(on_stage, "Upload and property fill completed. Closing the dialog to save as a YouTube Studio draft...")
             close_btn = await _find_first_visible(page, STUDIO_DIALOG_CLOSE_SELECTORS, timeout_ms=8000)
             if close_btn is None:
-                return False, "", "未找到 YouTube Studio 上传窗口关闭按钮，无法确认草稿保存"
+                return False, "", "YouTube Studio upload window close button not found; unable to confirm the draft was saved"
             await _fire_on_submit()
             await DEFAULT_HUMAN_ENGINE.click_locator(close_btn, page=page, timeout=5000)
             await human_wait(page, 2500)
@@ -631,9 +631,9 @@ async def publish_youtube(
         # 6) 点击最终发布按钮 `#done-button`
         done_btn = page.locator(STUDIO_DONE_BUTTON).first
         if not await done_btn.count():
-            return False, "", "未找到 YouTube Studio 发布提交按钮 (#done-button)"
+            return False, "", "YouTube Studio publish submit button (#done-button) not found"
 
-        await _notify_stage(on_stage, "正在提交发布到 YouTube...")
+        await _notify_stage(on_stage, "Submitting publish to YouTube...")
         await _fire_on_submit()
         await DEFAULT_HUMAN_ENGINE.click_locator(done_btn, page=page, timeout=6000)
 
@@ -659,12 +659,12 @@ async def publish_youtube(
                 break
 
         if not confirmed and not video_link:
-            return False, "", "write_uncertain:已点击发布按钮但未捕获到完成确认弹窗，请在 YouTube Studio 核实避免重复发布"
+            return False, "", "write_uncertain:Clicked the publish button but no completion confirmation dialog was captured; please verify in YouTube Studio to avoid duplicate publishing"
 
         # 7) 如配置了首评，发布后前往视频页追加首评
         if opts["first_comment"] and video_link:
             try:
-                await _notify_stage(on_stage, "视频发布成功，正在发送首评...")
+                await _notify_stage(on_stage, "Video published successfully, sending first comment...")
                 from ...browser.youtube_actions import post_youtube_comment_on_page
 
                 await post_youtube_comment_on_page(page, video_link, opts["first_comment"])

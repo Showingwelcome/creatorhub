@@ -14,7 +14,7 @@ _URL = re.compile(r"https?://[^\s<>\"']+")
 
 def redact(value, secrets: tuple[str, ...] = ()):
     if isinstance(value, dict):
-        return {str(key): "[已脱敏]" if _SECRET_KEY.search(str(key)) else redact(item, secrets)
+        return {str(key): "[Redacted]" if _SECRET_KEY.search(str(key)) else redact(item, secrets)
                 for key, item in value.items()}
     if isinstance(value, (list, tuple)):
         return [redact(item, secrets) for item in value]
@@ -22,9 +22,9 @@ def redact(value, secrets: tuple[str, ...] = ()):
         return value
     for secret in secrets:
         if secret:
-            value = value.replace(secret, "[已脱敏]")
-    value = _HEADER.sub(lambda m: m.group(1) + "=[已脱敏]", value)
-    value = _ASSIGNMENT.sub(lambda m: m.group(1) + "=[已脱敏]", value)
+            value = value.replace(secret, "[Redacted]")
+    value = _HEADER.sub(lambda m: m.group(1) + "=[Redacted]", value)
+    value = _ASSIGNMENT.sub(lambda m: m.group(1) + "=[Redacted]", value)
 
     def clean_url(match):
         try:
@@ -36,7 +36,7 @@ def redact(value, secrets: tuple[str, ...] = ()):
                 host += ":" + str(url.port)
             return urlunsplit((url.scheme, host, url.path, "", ""))
         except ValueError:
-            return "[地址已脱敏]"
+            return "[Address redacted]"
     return _URL.sub(clean_url, value)
 
 

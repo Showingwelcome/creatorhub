@@ -29,7 +29,7 @@ class WorkSyncMixin:
         快手走浏览器拦截。返回 {ok, fetched, added, error}。"""
         key = f"wc:{account_id}:{item_id}"
         if key in self._inflight:
-            return {"ok": True, "fetched": 0, "added": 0, "skipped": "正在抓取中"}
+            return {"ok": True, "fetched": 0, "added": 0, "skipped": "Fetching"}
         self._inflight.add(key)
         try:
             result = await self._guarded_read_dict(
@@ -60,11 +60,11 @@ class WorkSyncMixin:
         with get_session() as s:
             acc = s.get(DouyinAccount, account_id)
             if not acc:
-                return {"ok": False, "error": "账号不存在"}
+                return {"ok": False, "error": "Account does not exist"}
             if acc.status == "invalid":
-                return {"ok": False, "error": "账号登录态已失效"}
+                return {"ok": False, "error": "Account login state has expired"}
             if self._proxy_bad(acc):
-                return {"ok": False, "error": "账号代理不可用"}
+                return {"ok": False, "error": "Account proxy unavailable"}
             state = acc.storage_state or acc.creator_storage_state or ""
             ua = self._direct_request_ua(acc)
             proxy = acc.proxy or ""
@@ -138,7 +138,7 @@ class WorkSyncMixin:
                 client = self._xhs_client(identity, state, proxy)
                 if client is None:
                     return {"ok": False, "fetched": 0, "added": 0,
-                            "error": "小红书账号缺 a1 Cookie,无法抓评论",
+                            "error": "Xiaohongshu account is missing the a1 cookie; cannot fetch comments",
                             "source": source, "configured_mode": configured_mode}
                 fresh = await self._xhs_fetch_comments(client, item_id, xsec_token, known)
             elif platform == "kuaishou":
@@ -184,7 +184,7 @@ class WorkSyncMixin:
                 elif configured_mode == "protocol":
                     used_protocol = True
                     source = "protocol"
-                    error = "尚未连接本机微信视频号通道，请在「设置 → 视频号微信通道」开启一键本地代理并在微信内打开一次视频号页面"
+                    error = "Local WeChat Channels connection not established. Enable the one-click local proxy in \"Settings → WeChat Channels Connection\" and open a Channels page once in WeChat"
                     fresh = []
                 if not used_protocol:
                     source = "browser_fallback" if proto_client is not None else "browser"
@@ -309,7 +309,7 @@ class WorkSyncMixin:
                 if configured_mode == "api" and rcli is None:
                     return {
                         "ok": False, "fetched": 0, "added": 0,
-                        "error": "海外小红书账号缺 a1 Cookie,无法直连抓评论",
+                        "error": "Overseas Xiaohongshu account is missing the a1 Cookie; cannot fetch comments via direct connection",
                         "source": "api", "configured_mode": configured_mode,
                     }
                 if rcli is not None and configured_mode in {"api", "hybrid"}:
@@ -392,7 +392,7 @@ class WorkSyncMixin:
                     getattr(self.cfg.engine, "twitter_read_mode", "hybrid") or "hybrid"
                 ).lower()
                 if identity is None:
-                    error = "缺少 Twitter 账号浏览器身份"
+                    error = "Missing Twitter account browser identity"
                 else:
                     tw_rows, tw_err, source = await self._tw_read_comments(
                         identity,
@@ -413,7 +413,7 @@ class WorkSyncMixin:
                     getattr(self.cfg.engine, "facebook_read_mode", "hybrid") or "hybrid"
                 ).lower()
                 if identity is None and (configured_mode == "browser" or not state):
-                    error = "缺少 Facebook 账号浏览器身份"
+                    error = "Missing Facebook account browser identity"
                 else:
                     target_u = item_id if str(item_id).startswith("http") else fb_post_url(item_id)
                     fb_rows, fb_err, source = await self._fb_read_comments(
@@ -439,7 +439,7 @@ class WorkSyncMixin:
                     getattr(self.cfg.engine, "youtube_read_mode", "hybrid") or "hybrid"
                 ).lower()
                 if identity is None and (configured_mode == "browser" or not state):
-                    error = "缺少 YouTube 账号浏览器身份"
+                    error = "Missing YouTube account browser identity"
                 else:
                     target_u = item_id if str(item_id).startswith("http") else yt_video_url(item_id)
                     yt_rows, yt_err, source = await self._yt_read_comments(
@@ -466,7 +466,7 @@ class WorkSyncMixin:
         except (XhsApiError, RednoteApiError) as e:
             error = e
         except Exception as e:
-            log.warning("本账号作品评论抓取失败 %s/%s: %s", platform, item_id, e)
+            log.warning("Failed to fetch comments on this account’s works %s/%s: %s", platform, item_id, e)
             category, _signal = classify_platform_error(e)
             error = (e if category in {
                 RiskCategory.RISK, RiskCategory.AUTH, RiskCategory.NETWORK
@@ -510,11 +510,11 @@ class WorkSyncMixin:
         with get_session() as s:
             acc = s.get(DouyinAccount, account_id)
             if not acc:
-                return [], "账号不存在"
+                return [], "Account does not exist"
             if acc.status == "invalid":
-                return [], "账号登录态已失效"
+                return [], "Account login state has expired"
             if self._proxy_bad(acc):
-                return [], "账号代理不可用"
+                return [], "Account proxy unavailable"
             state = acc.storage_state or acc.creator_storage_state or ""
             ua = self._direct_request_ua(acc)
             proxy = acc.proxy or ""
@@ -549,7 +549,7 @@ class WorkSyncMixin:
             return [], repr(e)
         meta = getattr(client, "last_follow_meta", {})
         log.debug(
-            "抖音关系直连同步 dir=%s pages=%s norm=%d complete=%s",
+            "Douyin relationship direct sync dir=%s pages=%s norm=%d complete=%s",
             direction, meta.get("pages", 0), len(out), meta.get("complete", False),
         )
         # HTTP 200 + 空 body、非法 JSON 等是传输/风控失败，不是“有效空列表”。

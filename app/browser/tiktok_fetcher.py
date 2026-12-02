@@ -374,13 +374,13 @@ async def _page_signer_capabilities(page) -> dict:
 async def _page_failure(page) -> str:
     current = str(getattr(page, "url", "") or "").lower()
     if "/login" in current or "login?" in current:
-        return "logged_out:登录态失效,请重新登录"
+        return "logged_out:Session expired, please log in again"
     try:
         body = (await page.locator("body").inner_text(timeout=1500)).lower()
     except Exception:
         body = ""
     if any(token in body for token in ("captcha", "verify to continue", "security verification")):
-        return "captcha: TikTok 要求安全验证"
+        return "captcha: TikTok requires security verification"
     return ""
 
 
@@ -462,15 +462,15 @@ async def fetch_tiktok_search(
         if collected:
             error = ""
         elif seen_responses:
-            error = "TikTok 搜索已响应，但本次结果为空"
+            error = "TikTok search responded, but results are empty this time"
         else:
             paths = "、".join(sorted(seen_search_paths)[:4])
-            error = ("TikTok 搜索页未返回作品；已尝试接口、页面内嵌数据和可见作品卡"
+            error = ("TikTok search page returned no posts; tried API, embedded page data, and visible post cards"
                      + (f"（观察到：{paths}）" if paths else ""))
         return list(collected.values())[:max_results], error
     except Exception as exc:
         _log.warning(
-            "TikTok 搜索页面异常 account=%s keyword=%s headless=%s block_media=%s err=%s",
+            "TikTok search page error account=%s keyword=%s headless=%s block_media=%s err=%s",
             identity.account_id, keyword, _context_is_headless(mgr, identity),
             block_media, exc,
         )
@@ -517,7 +517,7 @@ async def fetch_tiktok_profile_works(
     and automatic minimized headed retry when headless navigation hits TikTok WAF."""
     unique_id = str(unique_id or "").strip().lstrip("@")
     if not unique_id:
-        return [], "missing_uid:TikTok 账号缺 unique_id，请先刷新账号资料"
+        return [], "missing_uid:TikTok account is missing unique_id, please refresh the account profile first"
     known = set(known_ids or ())
     target_url = profile_url(unique_id)
 
@@ -595,7 +595,7 @@ async def fetch_tiktok_profile_works(
             http_status, final_url = await _goto_tiktok(page, target_url, timeout=30000)
             if _is_recoverable_nav_error(http_status=http_status):
                 _log.warning(
-                    "TikTok 主页作品导航返回异常状态 account=%s uid=%s status=%d final_url=%s headed=%s block_media=%s",
+                    "TikTok profile posts navigation returned unexpected status account=%s uid=%s status=%d final_url=%s headed=%s block_media=%s",
                     identity.account_id, unique_id, http_status, final_url, is_headed, block_media,
                 )
                 return [], f"TikTok 本账号作品读取失败: HTTP {http_status}", True
@@ -603,7 +603,7 @@ async def fetch_tiktok_profile_works(
             failure = await _page_failure(page)
             if failure:
                 _log.warning(
-                    "TikTok 主页作品页受限 account=%s uid=%s status=%d final_url=%s err=%s",
+                    "TikTok profile posts page restricted account=%s uid=%s status=%d final_url=%s err=%s",
                     identity.account_id, unique_id, http_status, final_url, failure,
                 )
                 return [], failure, False
@@ -658,16 +658,16 @@ async def fetch_tiktok_profile_works(
                 return (out[:max_results] if max_results else out), "", False
             if seen_post_response:
                 await _capture_author_stats()
-                return [], "TikTok 本账号主页已响应，但没有已发布作品", False
+                return [], "TikTok account profile responded but has no published posts", False
             _log.warning(
-                "TikTok 主页未读取到作品 account=%s uid=%s status=%d final_url=%s headed=%s block_media=%s",
+                "TikTok no posts read from profile account=%s uid=%s status=%d final_url=%s headed=%s block_media=%s",
                 identity.account_id, unique_id, http_status, final_url, is_headed, block_media,
             )
-            return [], "TikTok 本账号主页未读取到作品卡片或作品接口", (not is_headed)
+            return [], "TikTok account profile: no post cards or post API found", (not is_headed)
         except Exception as exc:
             recoverable = _is_recoverable_nav_error(exc, http_status=http_status)
             _log.warning(
-                "TikTok 主页作品读取异常 account=%s uid=%s status=%d final_url=%s headed=%s block_media=%s recoverable=%s err=%s",
+                "TikTok profile posts read error account=%s uid=%s status=%d final_url=%s headed=%s block_media=%s recoverable=%s err=%s",
                 identity.account_id, unique_id, http_status, final_url,
                 is_headed, block_media, recoverable, exc,
             )
@@ -685,7 +685,7 @@ async def fetch_tiktok_profile_works(
         temp_headed = getattr(mgr, "temporary_headed_context", None)
         if callable(temp_headed):
             _log.info(
-                "TikTok 主页作品无头受阻，切换后台有头浏览器重试 account=%s uid=%s",
+                "TikTok profile posts blocked in headless mode; switching to background headed browser for retry account=%s uid=%s",
                 identity.account_id, unique_id,
             )
             with suppress(Exception):
@@ -705,7 +705,7 @@ async def fetch_tiktok_profile_works(
                             await headed_page.close()
             except Exception as exc:
                 _log.warning(
-                    "TikTok 主页作品有头回退异常 account=%s uid=%s err=%s",
+                    "TikTok profile posts headed fallback error account=%s uid=%s err=%s",
                     identity.account_id, unique_id, exc,
                 )
                 err = f"TikTok 本账号作品读取失败: {exc}"
@@ -751,7 +751,7 @@ async def fetch_tiktok_users(
         return list(collected.values())[:max_results], ""
     except Exception as exc:
         _log.warning(
-            "TikTok 用户搜索异常 account=%s keyword=%s err=%s",
+            "TikTok user search error account=%s keyword=%s err=%s",
             identity.account_id, keyword, exc,
         )
         return list(collected.values())[:max_results], f"TikTok 用户搜索失败: {exc}"
@@ -782,7 +782,7 @@ async def fetch_tiktok_self_profile(
             http_status, final_url = await _goto_tiktok(page, home_url, timeout=30000)
             if _is_recoverable_nav_error(http_status=http_status):
                 _log.warning(
-                    "TikTok 本人资料首页返回异常状态 account=%s status=%d final_url=%s headed=%s block_media=%s",
+                    "TikTok own profile page returned abnormal status account=%s status=%d final_url=%s headed=%s block_media=%s",
                     identity.account_id, http_status, final_url, is_headed, block_media,
                 )
                 return None, f"TikTok 本人资料读取失败: HTTP {http_status}", True
@@ -790,7 +790,7 @@ async def fetch_tiktok_self_profile(
             failure = await _page_failure(page)
             if failure:
                 _log.warning(
-                    "TikTok 本人资料页受限 account=%s status=%d final_url=%s headed=%s err=%s",
+                    "TikTok own profile page restricted account=%s status=%d final_url=%s headed=%s err=%s",
                     identity.account_id, http_status, final_url, is_headed, failure,
                 )
                 return None, failure, False
@@ -820,22 +820,22 @@ async def fetch_tiktok_self_profile(
                                 profile = _merge_profile_detail(profile, detail)
                     except Exception as exc:
                         _log.debug(
-                            "TikTok 个人页粉丝数据补齐失败 account=%s uid=%s err=%s",
+                            "Failed to backfill TikTok profile follower data account=%s uid=%s err=%s",
                             identity.account_id, profile.get("unique_id"), exc,
                         )
                 await _capture_state(getattr(page, "context", None))
                 return profile, "", False
             _log.warning(
-                "TikTok 首页未读取到登录账号资料 account=%s status=%d final_url=%s headed=%s block_media=%s has_rehydration=%s has_ctx=%s",
+                "No logged-in account profile was read from TikTok homepage account=%s status=%d final_url=%s headed=%s block_media=%s has_rehydration=%s has_ctx=%s",
                 identity.account_id, http_status, final_url, is_headed, block_media,
                 bool(isinstance(diag, dict) and diag.get("has_el")),
                 bool(context),
             )
-            return None, "TikTok 首页未读取到登录账号资料", (not is_headed)
+            return None, "No logged-in account profile was read from TikTok homepage", (not is_headed)
         except Exception as exc:
             recoverable = _is_recoverable_nav_error(exc, http_status=http_status)
             _log.warning(
-                "TikTok 本人资料读取异常 account=%s status=%d final_url=%s headed=%s block_media=%s recoverable=%s err=%s",
+                "TikTok own profile read error account=%s status=%d final_url=%s headed=%s block_media=%s recoverable=%s err=%s",
                 identity.account_id, http_status, final_url, is_headed, block_media, recoverable, exc,
             )
             return None, f"TikTok 本人资料读取失败: {exc}", recoverable
@@ -851,7 +851,7 @@ async def fetch_tiktok_self_profile(
         temp_headed = getattr(mgr, "temporary_headed_context", None)
         if callable(temp_headed):
             _log.info(
-                "TikTok 本人资料无头受阻，切换后台有头浏览器重试 account=%s",
+                "TikTok own profile blocked in headless mode, retrying with background headed browser account=%s",
                 identity.account_id,
             )
             with suppress(Exception):
@@ -871,7 +871,7 @@ async def fetch_tiktok_self_profile(
                             await headed_page.close()
             except Exception as exc:
                 _log.warning(
-                    "TikTok 本人资料有头回退异常 account=%s err=%s",
+                    "TikTok own profile headed fallback error account=%s err=%s",
                     identity.account_id, exc,
                 )
                 err = f"TikTok 本人资料读取失败: {exc}"
@@ -963,7 +963,7 @@ async def fetch_tiktok_comments(
         return list(collected.values())[:max_comments], ""
     except Exception as exc:
         _log.warning(
-            "TikTok 评论抓取异常 account=%s aweme_id=%s err=%s",
+            "TikTok comment scraping error account=%s aweme_id=%s err=%s",
             identity.account_id, aweme_id, exc,
         )
         return list(collected.values())[:max_comments], f"TikTok 评论抓取失败: {exc}"

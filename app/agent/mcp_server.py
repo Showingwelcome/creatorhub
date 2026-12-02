@@ -35,7 +35,7 @@ def validate_base(value: str) -> str:
         local = host == "localhost"
     if (not local or parsed.scheme not in {"http", "https"} or parsed.username or parsed.password
             or parsed.query or parsed.fragment or parsed.path not in {"", "/"}):
-        raise ValueError("CREATORHUB_URL 须为本机回环地址，不含路径或凭据")
+        raise ValueError("CREATORHUB_URL must be a local loopback address without path or credentials")
     parsed.port  # Validate malformed ports before creating a client.
     return value
 
@@ -49,7 +49,7 @@ async def local_request(base: str, method: str, path: str, arguments=None):
             raise ValueError(f"CreatorHub 返回 HTTP {response.status_code}；检查本地服务、MCP 开关和工具参数")
         return response.json()
     except httpx.HTTPError as exc:
-        raise ValueError("连接本地 CreatorHub 失败，请先启动工作台服务") from exc
+        raise ValueError("Failed to connect to local CreatorHub. Please start the workbench service first") from exc
 
 
 def build_server(base: str):
@@ -71,7 +71,7 @@ def build_server(base: str):
     @server.call_tool()
     async def call_tool(name: str, arguments: dict):
         if name not in ALLOWED_TOOLS:
-            raise ValueError("MCP 仅开放业务查询工具")
+            raise ValueError("MCP exposes only business query tools")
         result = await local_request(base, "POST", "/api/agent/tools/" + name, arguments)
         return [types.TextContent(type="text", text=json.dumps(result, ensure_ascii=False))]
 

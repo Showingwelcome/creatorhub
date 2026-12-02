@@ -38,7 +38,7 @@ class DanmakuWatchMixin:
         """抓取本账号某条作品的弹幕，watch_id=0 表示账号管理入口。"""
         key = f"wd:{account_id}:{item_id}"
         if key in self._inflight:
-            return {"ok": True, "fetched": 0, "added": 0, "skipped": "正在抓取中"}
+            return {"ok": True, "fetched": 0, "added": 0, "skipped": "Fetching"}
         self._inflight.add(key)
         try:
             decision = self.risk.preflight(account_id, OperationKind.READ_HEAVY)
@@ -58,7 +58,7 @@ class DanmakuWatchMixin:
                 with get_session() as s:
                     acc = s.get(DouyinAccount, account_id)
                     if not acc:
-                        return {"ok": False, "error": "账号不存在"}
+                        return {"ok": False, "error": "Account does not exist"}
                     if platform == "bilibili":
                         bstate = acc.storage_state or acc.cookie or ""
                         bua = self._direct_request_ua(acc)
@@ -67,7 +67,7 @@ class DanmakuWatchMixin:
                             DanmakuRecord.watch_id == 0,
                             DanmakuRecord.aweme_id == item_id)).all())
                     elif platform != "douyin":
-                        return {"ok": False, "error": "当前仅支持抖音与哔哩哔哩弹幕"}
+                        return {"ok": False, "error": "Currently only supports Douyin and Bilibili danmaku"}
                     else:
                         transport = resolve_transport(
                             self.cfg, "douyin", "creator_danmaku", acc)
@@ -76,7 +76,7 @@ class DanmakuWatchMixin:
                                     "configured_mode": transport["configured_mode"]}
                         mode = transport["effective_mode"]
                         if mode == "browser" and not acc.creator_storage_state:
-                            return {"ok": False, "error": "需要先完成抖音创作者登录"}
+                            return {"ok": False, "error": "Complete Douyin Creator login first"}
                         state = acc.storage_state or acc.creator_storage_state or ""
                         identity = (None if mode == "api"
                                     else self.browser.identity_for(acc))
@@ -143,7 +143,7 @@ class DanmakuWatchMixin:
                 if mode == "browser" or (mode == "hybrid" and err):
                     if not acc.creator_storage_state:
                         return {"ok": False,
-                                "error": "API 读取失败且未完成抖音创作者登录，无法回退浏览器",
+                                "error": "API read failed and Douyin Creator login not completed; cannot fall back to browser",
                                 "source": "api", "configured_mode": mode}
                     raw, browser_error = await fetch_creator_danmaku(
                         self.browser, identity, known,
@@ -183,7 +183,7 @@ class DanmakuWatchMixin:
                         account_id, OperationKind.READ_HEAVY, err)
                 return result
         except Exception as e:
-            log.warning("本账号作品弹幕抓取失败 %s/%s: %s", platform, item_id, e)
+            log.warning("Failed to fetch danmaku for this account’s works %s/%s: %s", platform, item_id, e)
             self.risk.record_failure(account_id, OperationKind.READ_HEAVY, e)
             return {"ok": False, "fetched": 0, "added": 0, "error": repr(e)}
         finally:
@@ -192,7 +192,7 @@ class DanmakuWatchMixin:
     async def scan_danmaku_watch(self, watch_id: int) -> dict:
         key = f"dw:{watch_id}"
         if key in self._inflight:
-            return {"ok": True, "new_danmaku": 0, "skipped": "正在抓取中"}
+            return {"ok": True, "new_danmaku": 0, "skipped": "Fetching"}
         self._inflight.add(key)
         try:
             with get_session() as s:
@@ -226,7 +226,7 @@ class DanmakuWatchMixin:
                 acc = s.get(DouyinAccount, watch.account_id)
                 if acc:
                     if self._proxy_bad(acc):
-                        msg = "账号代理标记为不可用(proxy bad),已跳过"
+                        msg = "Account proxy marked unavailable (proxy bad), skipped"
                         watch.last_scan_at = datetime.utcnow()
                         watch.last_error = msg
                         s.add(watch)
@@ -254,7 +254,7 @@ class DanmakuWatchMixin:
             creator_transport = resolve_transport(
                 self.cfg, "douyin", "creator_danmaku", acc)
             if creator_transport["effective_mode"] == "unavailable":
-                msg = creator_transport["reason"] or "当前创作中心弹幕通道不可用"
+                msg = creator_transport["reason"] or "The Creator Center danmaku channel is currently unavailable"
                 with get_session() as s:
                     watch = s.get(DanmakuWatch, watch_id)
                     if watch:
@@ -268,7 +268,7 @@ class DanmakuWatchMixin:
         if (mode == "creator" and creator_transport
                 and creator_transport["effective_mode"] == "browser"
                 and not has_creator):
-            msg = "创作中心弹幕监控需要绑定已完成创作者登录的抖音账号"
+            msg = "Creator Center danmaku monitoring requires a Douyin account with completed creator login"
             with get_session() as s:
                 watch = s.get(DanmakuWatch, watch_id)
                 if watch:
@@ -347,7 +347,7 @@ class DanmakuWatchMixin:
                             error or api_client is None)):
                         if not has_creator:
                             error = (error + "; " if error else "") \
-                                + "未完成创作者登录，无法回退浏览器"
+                                + "Creator login not completed, cannot roll back browser"
                         else:
                             raw, browser_error = await fetch_creator_danmaku(
                                 self.browser, identity, known,
@@ -373,7 +373,7 @@ class DanmakuWatchMixin:
                         elif self.cfg.engine.douyin_read_mode == "api":
                             error = f"douyin_api_danmaku:{api_client.last_error or 'empty_response'}"
                         else:
-                            log.debug("抖音弹幕监控(视频=%s) API 空响应(%s)，回退浏览器", aweme_id, api_client.last_error)
+                            log.debug("Douyin danmaku monitoring (video=%s) API empty response (%s); falling back to browser", aweme_id, api_client.last_error)
                             raw, error = await fetch_danmaku(
                                 self.browser, identity, aweme_id, known,
                                 max_rounds=max(1, min(settings["max_scrolls"], 2)),
@@ -387,7 +387,7 @@ class DanmakuWatchMixin:
                         if self.cfg.engine.douyin_read_mode == "api":
                             raw, error = [], f"douyin_api_danmaku:{type(exc).__name__}"
                         else:
-                            log.debug("抖音弹幕监控(视频=%s) API 异常(%s)，回退浏览器", aweme_id, type(exc).__name__)
+                            log.debug("Douyin danmaku monitoring (video=%s) API error (%s); falling back to browser", aweme_id, type(exc).__name__)
                             raw, error = await fetch_danmaku(
                                 self.browser, identity, aweme_id, known,
                                 max_rounds=max(1, min(settings["max_scrolls"], 2)),
@@ -441,7 +441,7 @@ class DanmakuWatchMixin:
                         error or api_client is None)):
                     if not has_creator:
                         error = (error + "; " if error else "") \
-                            + "未完成创作者登录，无法回退浏览器"
+                            + "Creator login not completed, cannot roll back browser"
                     else:
                         raw, browser_error = await fetch_creator_danmaku(
                             self.browser, identity, known,
@@ -532,7 +532,7 @@ class DanmakuWatchMixin:
                         max_records_total=settings["max_records_total"])
         except Exception as e:
             error = repr(e)
-            log.warning("弹幕监控 %s 失败: %s", watch_id, e)
+            log.warning("Danmaku monitoring %s failed: %s", watch_id, e)
 
         with get_session() as s:
             watch = s.get(DanmakuWatch, watch_id)
@@ -562,7 +562,7 @@ class DanmakuWatchMixin:
                 acc = s.get(DouyinAccount, watch.account_id)
                 if acc:
                     if self._proxy_bad(acc):
-                        msg = "账号代理标记为不可用(proxy bad),已跳过"
+                        msg = "Account proxy marked unavailable (proxy bad), skipped"
                         watch.last_scan_at = datetime.utcnow()
                         watch.last_error = msg
                         s.add(watch)

@@ -303,7 +303,7 @@ class CollectionSocialMixin:
             if identity is None:
                 if items:
                     return items, ""
-                return [], err or "缺少 Facebook 账号浏览器隔离身份"
+                return [], err or "Missing Facebook account browser isolation identity"
             b_items, b_err = await fetch_facebook_search(
                 self.browser,
                 identity,

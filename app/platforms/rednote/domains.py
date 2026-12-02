@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from urllib.parse import urlsplit
 
 PLATFORM_KEY = "rednote"
-PLATFORM_TITLE = "海外小红书"
+PLATFORM_TITLE = "Overseas Xiaohongshu"
 PLATFORM_SUBTITLE = "Rednote"
 
 CREATOR_DOMAIN = "creator.rednote.com"

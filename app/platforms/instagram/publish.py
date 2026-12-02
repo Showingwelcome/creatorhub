@@ -134,9 +134,9 @@ def _validate_files(media_type: str, files: Iterable[str]) -> Tuple[List[Path], 
         if p.is_file():
             resolved.append(p.resolve())
     if not resolved:
-        return [], "没有可用的本地媒体文件（路径不存在）"
+        return [], "No local media files available (path does not exist)"
     if len(resolved) > 10:
-        return [], "Instagram 单次发布最多支持 10 个媒体文件"
+        return [], "Instagram supports up to 10 media files per publish"
     for p in resolved:
         ext = p.suffix.lower()
         if ext not in VIDEO_EXTS and ext not in IMAGE_EXTS:
@@ -166,7 +166,7 @@ async def publish_instagram_api(
     if v_err:
         return False, "", v_err
     if not client.session.is_logged_in:
-        return False, "", "logged_out:账号缺少有效的 Instagram sessionid，请重新登录"
+        return False, "", "logged_out:Account missing a valid Instagram sessionid, please log in again"
 
     custom_cover_tuple: Optional[Tuple[bytes, int, int]] = None
     if cover_path:
@@ -231,7 +231,7 @@ async def publish_instagram_api(
                         "width": w,
                         "height": h,
                     })
-            await _notify_stage(on_stage, "正在提交 Instagram 轮播 configure_sidecar…")
+            await _notify_stage(on_stage, "Submitting Instagram carousel configure_sidecar…")
             return await client.configure_sidecar(
                 children,
                 caption=caption,
@@ -243,14 +243,14 @@ async def publish_instagram_api(
         is_story = post_kind == "story"
         if single.suffix.lower() in VIDEO_EXTS:
             is_reel = (post_kind in {"auto", "reel", "reels"}) and not is_story
-            await _notify_stage(on_stage, "正在准备视频与封面…")
+            await _notify_stage(on_stage, "Preparing video and cover…")
             v_bytes, c_bytes, dur, w, h = _prepare_video_and_cover(single)
             cov_w, cov_h = w, h
             if custom_cover_tuple is not None:
                 c_bytes, cov_w, cov_h = custom_cover_tuple
             shared_uid = str(int(time.time() * 1000))
             shared_wf = f"{shared_uid}_{uuid.uuid4()}_{'Mixed' if is_reel else 'Video'}_0"
-            await _notify_stage(on_stage, "正在上传 Instagram 视频流 (rupload_igvideo)…")
+            await _notify_stage(on_stage, "Uploading Instagram video stream (rupload_igvideo)…")
             up_id, err = await client.rupload_video_bytes(
                 v_bytes,
                 upload_id=shared_uid,
@@ -262,8 +262,8 @@ async def publish_instagram_api(
                 waterfall_id=shared_wf,
             )
             if not up_id:
-                return False, "", err or "视频字节上传失败"
-            await _notify_stage(on_stage, "正在上传同 ID 视频封面 (rupload_igphoto)…")
+                return False, "", err or "Video byte upload failed"
+            await _notify_stage(on_stage, "Uploading video cover with same ID (rupload_igphoto)…")
             _, c_err = await client.rupload_photo_bytes(
                 c_bytes,
                 upload_id=up_id,
@@ -291,7 +291,7 @@ async def publish_instagram_api(
             wait_s = min(float(thumbnail_wait_cap_seconds), ig_thumbnail_wait_ms(len(v_bytes)) / 1000.0)
             if wait_s > 0:
                 await asyncio.sleep(wait_s)
-            await _notify_stage(on_stage, "正在提交 Instagram 视频 configure…")
+            await _notify_stage(on_stage, "Submitting Instagram video configure…")
             return await client.configure_video(
                 up_id,
                 duration_sec=dur,
@@ -306,12 +306,12 @@ async def publish_instagram_api(
             )
 
         # 单图发布 (rupload_igphoto -> configure / configure_to_story)
-        await _notify_stage(on_stage, "正在上传 Instagram 图片 (rupload_igphoto)…")
+        await _notify_stage(on_stage, "Uploading Instagram photo (rupload_igphoto)…")
         img_bytes, w, h = _prepare_image_jpeg(single)
         up_id, err = await client.rupload_photo_bytes(img_bytes, width=w, height=h, media_type="1")
         if not up_id:
-            return False, "", err or "图片上传失败"
-        await _notify_stage(on_stage, "正在提交 Instagram 图片 configure…")
+            return False, "", err or "Image upload failed"
+        await _notify_stage(on_stage, "Submitting Instagram photo configure…")
         return await client.configure_photo(
             up_id,
             width=w,
@@ -343,15 +343,15 @@ async def publish_instagram_browser(
 ) -> Tuple[bool, str, str]:
     """在账号隔离浏览器上下文内通过 Instagram Web Create 弹窗完成图文/轮播/Reels 发布。"""
     if identity is None:
-        return False, "", "缺少账号浏览器隔离身份配置"
+        return False, "", "Missing account browser isolation profile configuration"
     paths, v_err = _validate_files(media_type, files)
     if v_err:
         return False, "", v_err
     if not has_ig_login_cookies(storage_state):
-        return False, "", "logged_out:Instagram 登录态缺失或已过期，请先登录"
+        return False, "", "logged_out:Instagram login session is missing or expired, please log in first"
 
     caption = build_ig_caption(title, desc, topics)
-    await _notify_stage(on_stage, "正在打开 Instagram 创作页面…")
+    await _notify_stage(on_stage, "Opening Instagram create page…")
 
     ctx_mgr = mgr.temporary_headed_context(identity) if headed else None
     page = None
@@ -422,7 +422,7 @@ async def publish_instagram_browser(
             except Exception:
                 continue
 
-        exact_texts = {"Create", "创建", "新帖子", "建立", "新貼文"}
+        exact_texts = {"Create", "Create", "New post", "Create", "New post"}
         try:
             links = active_page.locator('a, [role="link"], [role="button"], button')
             for idx in range(min(await links.count(), 30)):
@@ -440,7 +440,7 @@ async def publish_instagram_browser(
         return False
 
     async def _click_post_submenu_if_present(active_page) -> bool:
-        exact_post = {"post", "帖子", "貼文", "发布"}
+        exact_post = {"post", "Posts", "Posts", "Publish"}
         try:
             nodes = active_page.locator('a, [role="link"], [role="menuitem"], [role="button"]')
             for idx in range(min(await nodes.count(), 30)):
@@ -471,7 +471,7 @@ async def publish_instagram_browser(
                 if page_err:
                     return False, "", page_err
 
-                for dismiss_txt in ("Not Now", "Not now", "以后再说", "稍后", "暂不", "Decline optional cookies"):
+                for dismiss_txt in ("Not Now", "Not now", "Maybe later", "Later", "Not now", "Decline optional cookies"):
                     btn = active_page.locator(
                         f'button:has-text("{dismiss_txt}"), div[role="button"]:has-text("{dismiss_txt}")'
                     ).first
@@ -490,7 +490,7 @@ async def publish_instagram_browser(
                 await human_wait(active_page, 800)
 
             if not clicked_create:
-                return False, "", "未找到 Instagram 网页端「创建(Create)」入口按钮"
+                return False, "", "Instagram web \"Create\" button not found"
 
             await human_wait(active_page, 1200)
             # 仅当创作弹窗尚未打开（即点击 Create 弹出的是 Post/Live 二级菜单）时，才点击精确匹配的 Post/帖子 菜单项
@@ -501,7 +501,7 @@ async def publish_instagram_browser(
                 if await _click_post_submenu_if_present(active_page):
                     await human_wait(active_page, 1200)
 
-            await _notify_stage(on_stage, "正在注入本地媒体文件…")
+            await _notify_stage(on_stage, "Injecting local media files…")
             dialog_file = active_page.locator('div[role="dialog"] input[type="file"]').first
             any_file = active_page.locator('input[type="file"]').first
             if await dialog_file.count():
@@ -542,7 +542,7 @@ async def publish_instagram_browser(
             resolved_cover = str(Path(cover_path).resolve()) if (cover_path and Path(cover_path).is_file()) else ""
             has_video_media = any(p.suffix.lower() in VIDEO_EXTS for p in paths)
             for _step in range(4):
-                for ok_txt in ("OK", "好", "确定", "知道了", "Got it"):
+                for ok_txt in ("OK", "OK", "OK", "Got it", "Got it"):
                     ok_btn = active_page.locator(f'div[role="dialog"] button:text-is("{ok_txt}")').first
                     try:
                         if await ok_btn.count() and await ok_btn.is_visible():
@@ -565,12 +565,12 @@ async def publish_instagram_browser(
                             'div[role="dialog"] input[type="file"][accept*="image"]'
                         ).first
                         if await cov_input.count():
-                            await _notify_stage(on_stage, "正在上传 Instagram 自定义视频封面…")
+                            await _notify_stage(on_stage, "Uploading custom Instagram video cover…")
                             await cov_input.set_input_files(resolved_cover)
                             await human_wait(active_page, 1400)
                             custom_cover_applied = True
                         elif await cov_btn.count() and await cov_btn.is_visible():
-                            await _notify_stage(on_stage, "正在上传 Instagram 自定义视频封面…")
+                            await _notify_stage(on_stage, "Uploading custom Instagram video cover…")
                             async with active_page.expect_file_chooser(timeout=8000) as fc_info:
                                 await DEFAULT_HUMAN_ENGINE.click_locator(
                                     cov_btn, page=active_page, timeout=3000
@@ -584,7 +584,7 @@ async def publish_instagram_browser(
                 share_check = active_page.locator(share_sel).first
                 if await share_check.count() and await share_check.is_visible():
                     break
-                await _notify_stage(on_stage, "正在推进裁切与滤镜步骤…")
+                await _notify_stage(on_stage, "Proceeding with crop and filter steps…")
                 next_btn = active_page.locator(next_sel).first
                 await next_btn.wait_for(state="visible", timeout=20000)
                 await DEFAULT_HUMAN_ENGINE.click_locator(
@@ -593,7 +593,7 @@ async def publish_instagram_browser(
                 await human_wait(active_page, 1500)
 
             if caption:
-                await _notify_stage(on_stage, "正在填写帖子文案与话题…")
+                await _notify_stage(on_stage, "Filling in the post copy and hashtags…")
                 cap_box = active_page.locator(
                     'div[role="dialog"] div[aria-label*="Write a caption" i], '
                     'div[role="dialog"] div[aria-label*="输入说明文字"], '
@@ -627,7 +627,7 @@ async def publish_instagram_browser(
                     pass
 
             if save_as_draft:
-                await _notify_stage(on_stage, "正在尝试保存到 Instagram 网页草稿箱…")
+                await _notify_stage(on_stage, "Trying to save to Instagram web drafts…")
                 close_btn = active_page.locator(
                     'svg[aria-label="Close" i], svg[aria-label="关闭"], svg[aria-label="關閉"], '
                     'button[aria-label="Close" i], div[role="button"][aria-label="Close" i]'
@@ -660,13 +660,13 @@ async def publish_instagram_browser(
                 return (
                     False,
                     "",
-                    "当前 Instagram 网页端未开放「Save draft / 保存草稿」按钮，已安全中止（未公开发布）；请使用 CreatorHub「存为本地草稿」",
+                    "The current Instagram web version does not expose a ’Save draft’ button; safely aborted (not published). Please use CreatorHub’s ’Save as local draft’.",
                 )
 
             share_btn = active_page.locator(share_sel).first
             await share_btn.wait_for(state="visible", timeout=12000)
 
-            await _notify_stage(on_stage, "正在点击 Share 提交发布…")
+            await _notify_stage(on_stage, "Clicking Share to submit post…")
             await _notify_submit(on_submit)
             submitted = True
             await DEFAULT_HUMAN_ENGINE.click_locator(
@@ -679,17 +679,17 @@ async def publish_instagram_browser(
                 "Your reel has been shared",
                 "Post shared",
                 "Reel shared",
-                "已分享你的帖子",
-                "已分享你的快拍",
-                "已分享你的 Reel",
-                "已分享你的视频",
-                "你的帖子已分享",
-                "你的快拍已分享",
-                "你的 Reel 已分享",
-                "帖子已分享",
-                "Reel 已分享",
-                "已發佈你的貼文",
-                "已分享你的連續短片",
+                "Shared your post",
+                "Shared your story",
+                "Shared your Reel",
+                "Shared your video",
+                "Your post has been shared",
+                "Your story has been shared",
+                "Your Reel has been shared",
+                "Post shared",
+                "Reel shared",
+                "Your post has been published",
+                "Shared your Reels",
             )
             while asyncio.get_running_loop().time() < deadline:
                 if captured_url:
@@ -703,7 +703,7 @@ async def publish_instagram_browser(
                     return True, captured_url or INSTAGRAM_HOME_URL, ""
                 await human_wait(active_page, 1500)
 
-            return False, "", "write_uncertain:已点击 Share 提交，但等待 Instagram 发布完成确认超时，请前往主页核对"
+            return False, "", "write_uncertain:Clicked Share to submit, but timed out waiting for Instagram’s publish completion confirmation; please verify on the profile page"
         finally:
             try:
                 active_page.remove_listener("response", _on_response)

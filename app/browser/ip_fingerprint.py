@@ -10,9 +10,9 @@ from .identity import DEFAULT_LOCALE, DEFAULT_TZ, VIEWPORTS
 
 
 _COUNTRY_ALIASES = {
-    "中国": "CN", "china": "CN", "中国香港": "HK", "香港": "HK",
-    "hong kong": "HK", "中国澳门": "MO", "澳门": "MO", "澳門": "MO",
-    "macau": "MO", "中国台湾": "TW", "台湾": "TW", "台灣": "TW",
+    "China": "CN", "china": "CN", "Hong Kong, China": "HK", "Hong Kong": "HK",
+    "hong kong": "HK", "Macau, China": "MO", "Macau": "MO", "Macau": "MO",
+    "macau": "MO", "Taiwan, China": "TW", "Taiwan": "TW", "Taiwan": "TW",
     "taiwan": "TW", "united states": "US", "united kingdom": "GB",
     "japan": "JP", "south korea": "KR", "korea": "KR",
     "singapore": "SG", "germany": "DE", "france": "FR",
@@ -93,7 +93,7 @@ def _canonical_ip(value: str) -> str:
     try:
         return ipaddress.ip_address(str(value or "").strip()).compressed
     except ValueError as exc:
-        raise ValueError("出口 IP 无效") from exc
+        raise ValueError("Exit IP invalid") from exc
 
 
 def derive_ip_fingerprint(

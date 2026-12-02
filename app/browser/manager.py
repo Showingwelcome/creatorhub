@@ -312,7 +312,7 @@ class BrowserManager:
                 configured_id, fingerprint_chromium_path,
                 allow_headless=fingerprint_chromium_allow_headless,
                 platform=fingerprint_chromium_platform,
-                label="Fingerprint Chromium · 开源内核",
+                label="Fingerprint Chromium · Open-source kernel",
                 enabled=True,
             )
             if not self.default_fingerprint_runtime_id:
@@ -368,7 +368,7 @@ class BrowserManager:
             version: str = "", label: str = "", enabled: bool = True) -> None:
         runtime_id = str(runtime_id or "").strip()
         if not runtime_id:
-            raise ValueError("runtime_id 不能为空")
+            raise ValueError("runtime_id cannot be empty")
         self._fingerprint_backends[runtime_id] = FingerprintChromiumBackend(
             executable_path,
             allow_headless=allow_headless,
@@ -395,9 +395,9 @@ class BrowserManager:
     def set_default_fingerprint_runtime(self, runtime_id: str) -> None:
         runtime_id = str(runtime_id or "").strip()
         if runtime_id not in self._fingerprint_backends:
-            raise ValueError("内核运行时不存在")
+            raise ValueError("Kernel runtime not found")
         if not self._fingerprint_runtime_enabled.get(runtime_id, False):
-            raise ValueError("内核运行时已停用")
+            raise ValueError("Kernel runtime has been disabled")
         self.default_fingerprint_runtime_id = runtime_id
         self._fingerprint_backend = self._default_fingerprint_backend()
 
@@ -451,7 +451,7 @@ class BrowserManager:
         backend = self._fingerprint_backends.get(runtime_id)
         if backend is None:
             raise BrowserBackendUnavailableError(
-                f"账号选择的内核运行时不存在: {runtime_id or '未配置'}")
+                f"账号选择的内核运行时不存在: {runtime_id or 'Not configured'}")
         if not self._fingerprint_runtime_enabled.get(runtime_id, False):
             raise BrowserBackendUnavailableError(
                 f"账号选择的内核运行时已停用: {runtime_id}")
@@ -666,9 +666,9 @@ class BrowserManager:
             fallback_reason, flags=re.IGNORECASE)
         fallback = bool(fallback_reason)
         backend_label = (
-            "系统 Chrome · CDP" if is_cdp
+            "System Chrome · CDP" if is_cdp
             else runtime_label if is_fingerprint
-            else "Patchright Chromium · 回退" if fallback
+            else "Patchright Chromium · fallback" if fallback
             else "Patchright Chromium"
         )
         snapshot = {
@@ -838,7 +838,7 @@ class BrowserManager:
             return {
                 "name": value,
                 "available": False,
-                "detail": "不支持的浏览器后端",
+                "detail": "Unsupported browser backend",
             }
         if value == DEFAULT_BACKEND:
             name = (
@@ -858,14 +858,14 @@ class BrowserManager:
                 return {
                     "name": name, "runtime_id": selected_id,
                     "available": False,
-                    "detail": "未注册可用的 Fingerprint Chromium 内核",
+                    "detail": "No usable Fingerprint Chromium kernel registered",
                 }
             enabled = self._fingerprint_runtime_enabled.get(selected_id, False)
             return {
                 "name": name,
                 "runtime_id": selected_id,
                 "available": bool(enabled and backend.available),
-                "detail": ("内核运行时已停用" if not enabled
+                "detail": ("Kernel runtime has been disabled" if not enabled
                            else backend.unavailable_reason),
             }
         return {"name": LOCAL_BACKEND, "available": True, "detail": ""}
@@ -883,7 +883,7 @@ class BrowserManager:
                 "enabled": enabled,
                 "is_default": runtime_id == self.default_fingerprint_runtime_id,
                 "available": bool(enabled and backend.available),
-                "detail": ("内核运行时已停用" if not enabled
+                "detail": ("Kernel runtime has been disabled" if not enabled
                            else backend.unavailable_reason),
             })
         return rows
@@ -894,7 +894,7 @@ class BrowserManager:
             "backends": [
                 {
                     "name": LOCAL_BACKEND,
-                    "label": "本地 Patchright / 系统 Chrome",
+                    "label": "Local Patchright / system Chrome",
                     "available": True,
                     "detail": "",
                 },
@@ -1124,9 +1124,9 @@ class BrowserManager:
                 or getattr(account, "identity_mode", "legacy") != "native":
             return ""
         if self._pw is None:
-            return "write_env_blocked:浏览器管理器未启动"
+            return "write_env_blocked:Browser manager not started"
         if browser_mode and not headed:
-            return "write_env_blocked:native 账号写操作必须使用有头浏览器"
+            return "write_env_blocked:Native account write operations must use a headed browser"
         # Gate tests and queued task projections may pass a lightweight account
         # view, so resolving the backend must not require full profile fields.
         effective_backend = self.effective_browser_backend(account)
@@ -1136,32 +1136,32 @@ class BrowserManager:
         if effective_backend == FINGERPRINT_CHROMIUM_BACKEND \
                 and not fingerprint_status["available"]:
             return (
-                "write_env_blocked:开源指纹浏览器不可用:"
+                "write_env_blocked:Open-source fingerprint browser unavailable:"
                 + str(fingerprint_status["detail"])
             )
         if self.native_write_require_system_chrome \
                 and self._browser_channel != "chrome" \
                 and effective_backend != FINGERPRINT_CHROMIUM_BACKEND:
-            return "write_env_blocked:未检测到系统稳定版 Chrome 或可用指纹 Chromium"
+            return "write_env_blocked:No stable system Chrome or usable fingerprint Chromium detected"
         proxy = str(getattr(account, "proxy", "") or "").strip()
         if not proxy or not self.native_write_require_verified_proxy:
             return ""
         if getattr(account, "proxy_status", "unknown") not in {
                 "ok", "rotating", "drifted"}:
-            return "write_env_blocked:账号代理尚未通过浏览器出口验证"
+            return "write_env_blocked:Account proxy has not yet passed browser exit verification"
         signature = self.proxy_signature(proxy)
         if not getattr(account, "exit_ip", "") \
                 or getattr(account, "exit_proxy_signature", "") != signature:
-            return "write_env_blocked:账号代理缺少当前线路的浏览器出口基线"
+            return "write_env_blocked:Account proxy is missing the browser egress baseline for the current route"
         checked = getattr(account, "exit_checked_at", None)
         if not checked:
-            return "write_env_blocked:账号代理出口基线未记录检查时间"
+            return "write_env_blocked:Account proxy exit baseline has no recorded check time"
         if self.native_write_proxy_max_age_seconds > 0:
             from datetime import datetime
             sampled = now or datetime.utcnow()
             if (sampled - checked).total_seconds() \
                     > self.native_write_proxy_max_age_seconds:
-                return "write_env_blocked:账号代理的浏览器出口验证已过期"
+                return "write_env_blocked:Account proxy’s browser exit verification has expired"
         return ""
 
     # ── 持久化 context ──
@@ -1613,7 +1613,7 @@ class BrowserManager:
                 if self._uses_xhs_cdp(identity):
                     if self._cdp_backend is None:
                         if self._pw is None:
-                            raise CdpLaunchError("浏览器管理器尚未启动")
+                            raise CdpLaunchError("Browser manager not started yet")
                         self._cdp_backend = XhsCdpBackend(
                             self._pw, self.profiles_root)
                     try:
@@ -1669,7 +1669,7 @@ class BrowserManager:
                                  timeout_ms: int = 15000) -> Dict[str, str]:
         """用账号真实 BrowserContext 探测出口，不经独立 HTTP 客户端。"""
         if not self.browser_exit_probe_url:
-            raise RuntimeError("未配置 browser_exit_probe_url")
+            raise RuntimeError("browser_exit_probe_url is not configured")
         page = await self.new_page(identity, block_media=True)
         try:
             response = await page.goto(
@@ -1682,7 +1682,7 @@ class BrowserManager:
             data = json.loads(raw or "{}")
             ip = str(data.get("ip") or "").strip()
             if not ip:
-                raise RuntimeError("出口探测未返回 IP")
+                raise RuntimeError("Exit probe returned no IP")
             org = str(data.get("org") or "").strip()
             asn = org.split(" ", 1)[0] if org.upper().startswith("AS") else org
             return {
@@ -1700,7 +1700,7 @@ class BrowserManager:
             self, runtime_id: str, profile_root: str | Path) -> Dict[str, Any]:
         """Launch one registered runtime with an isolated disposable profile."""
         if self._pw is None:
-            raise RuntimeError("浏览器管理器尚未启动")
+            raise RuntimeError("Browser manager not started yet")
         runtime_id = str(runtime_id or "").strip()
         status = self.backend_status(FINGERPRINT_CHROMIUM_BACKEND, runtime_id)
         if not status["available"]:
@@ -2020,7 +2020,7 @@ class BrowserManager:
                     title = ""
                     with suppress(Exception):
                         title = await page.title()
-                    default_title = "Rednote" if identity.platform == "rednote" else "小红书"
+                    default_title = "Rednote" if identity.platform == "rednote" else "Xiaohongshu"
                     await asyncio.to_thread(
                         bring_window_to_front, snapshot,
                         CHROMIUM_WINDOW_CLASSES, title or default_title, 1.5)

@@ -46,7 +46,7 @@ class CommentWatchPlatformsMixin:
                     RiskCategory.RISK, RiskCategory.AUTH,
                     RiskCategory.NETWORK}:
                 raise
-            log.info("评论监控(小红书)%s: %s", note_id, e)
+            log.info("Comment monitoring (Xiaohongshu) %s: %s", note_id, e)
             return []
         fresh = [c for c in (parse_xhs_comment(rc) for rc in flatten_xhs_comments(raw)) if c]
         return [c for c in fresh if c["comment_id"] not in known]
@@ -65,7 +65,7 @@ class CommentWatchPlatformsMixin:
                 max_scrolls=self._comment_watch_settings(watch_id)["max_scrolls"],
                 block_media=self.cfg.engine.block_media_resources)
             if error:
-                log.info("评论监控(小红书)%s: %s", note_id, error)
+                log.info("Comment monitoring (Xiaohongshu) %s: %s", note_id, error)
                 self._raise_severe_xhs_read_error(error)
             fresh = [c for c in
                      (parse_xhs_comment(rc)
@@ -94,7 +94,7 @@ class CommentWatchPlatformsMixin:
                 max_scrolls=4,
                 block_media=self.cfg.engine.block_media_resources)
             if error:
-                log.info("评论监控(小红书创作者)%s: %s", user_id, error)
+                log.info("Comment monitoring (Xiaohongshu Creator) %s: %s", user_id, error)
                 self._raise_severe_xhs_read_error(error)
         else:
             client = self._xhs_client(identity, state, proxy)
@@ -112,7 +112,7 @@ class CommentWatchPlatformsMixin:
                         RiskCategory.RISK, RiskCategory.AUTH,
                         RiskCategory.NETWORK}:
                     raise
-                log.info("评论监控(小红书创作者)%s: %s", user_id, e)
+                log.info("Comment monitoring (Xiaohongshu Creator) %s: %s", user_id, e)
                 briefs_raw, author = [], None
         briefs = [b for b in (parse_note_brief(r) for r in briefs_raw) if b]
         cutoff = int(time.time()) - settings["recent_days"] * 86400
@@ -136,7 +136,7 @@ class CommentWatchPlatformsMixin:
                     max_scrolls=settings["max_scrolls"],
                     block_media=self.cfg.engine.block_media_resources)
                 if read_error:
-                    log.info("评论监控(小红书)%s: %s", nid, read_error)
+                    log.info("Comment monitoring (Xiaohongshu) %s: %s", nid, read_error)
                     self._raise_severe_xhs_read_error(read_error)
                 fresh = [c for c in
                          (parse_xhs_comment(rc)
@@ -178,7 +178,7 @@ class CommentWatchPlatformsMixin:
             category, _signal = classify_platform_error(e)
             if category in {RiskCategory.RISK, RiskCategory.AUTH, RiskCategory.NETWORK}:
                 raise
-            log.info("评论监控(海外小红书)%s: %s", note_id, e)
+            log.info("Comment monitoring (Overseas Xiaohongshu) %s: %s", note_id, e)
             return []
         fresh = [c for c in (parse_rednote_comment(rc) for rc in flatten_rednote_comments(raw)) if c]
         return [c for c in fresh if c["comment_id"] not in known]
@@ -240,7 +240,7 @@ class CommentWatchPlatformsMixin:
                 max_scrolls=self._comment_watch_settings(watch_id)["max_scrolls"],
                 block_media=self.cfg.engine.block_media_resources)
             if error:
-                log.info("评论监控(海外小红书)%s: %s", note_id, error)
+                log.info("Comment monitoring (Overseas Xiaohongshu) %s: %s", note_id, error)
                 self._raise_severe_xhs_read_error(error)
             fresh = [
                 c for c in (parse_rednote_comment(rc) for rc in flatten_rednote_comments(raw))
@@ -282,7 +282,7 @@ class CommentWatchPlatformsMixin:
                 max_scrolls=4,
                 block_media=self.cfg.engine.block_media_resources)
             if error:
-                log.info("评论监控(海外小红书创作者)%s: %s", user_id, error)
+                log.info("Comment monitoring (Overseas Xiaohongshu Creator) %s: %s", user_id, error)
                 self._raise_severe_xhs_read_error(error)
         briefs = [b for b in (parse_rednote_brief(r) for r in briefs_raw) if b]
         cutoff = int(time.time()) - settings["recent_days"] * 86400
@@ -316,7 +316,7 @@ class CommentWatchPlatformsMixin:
                     max_scrolls=settings["max_scrolls"],
                     block_media=self.cfg.engine.block_media_resources)
                 if read_error:
-                    log.info("评论监控(海外小红书)%s: %s", nid, read_error)
+                    log.info("Comment monitoring (Overseas Xiaohongshu) %s: %s", nid, read_error)
                     self._raise_severe_xhs_read_error(read_error)
                 fresh = [
                     c for c in (parse_rednote_comment(rc) for rc in flatten_rednote_comments(raw))
@@ -625,7 +625,7 @@ class CommentWatchPlatformsMixin:
                     "avatar_thumb": {"url_list": [str(aw_info.avatar or aw_info.cover or "")]},
                 }
         if identity is None:
-            raise RuntimeError("缺少 Twitter 账号浏览器隔离身份")
+            raise RuntimeError("Missing Twitter account browser isolation identity")
         rows, err, _ = await self._tw_read_comments(
             identity,
             work_id,
@@ -649,7 +649,7 @@ class CommentWatchPlatformsMixin:
     ):
         _ = (state, ua, proxy)
         if identity is None:
-            raise RuntimeError("缺少 Twitter 账号浏览器隔离身份")
+            raise RuntimeError("Missing Twitter account browser isolation identity")
         settings = self._comment_watch_settings(watch_id)
         raw_feed, b_author, err = await self._tw_read_user_tweets(
             identity,
@@ -752,7 +752,7 @@ class CommentWatchPlatformsMixin:
                     "avatar_thumb": {"url_list": [str(aw_info.avatar or aw_info.cover or "")]},
                 }
         if identity is None and (str(getattr(self.cfg.engine, "facebook_read_mode", "hybrid") or "hybrid").lower() == "browser" or not state):
-            raise RuntimeError("缺少 Facebook 账号浏览器隔离身份")
+            raise RuntimeError("Missing Facebook account browser isolation identity")
         max_c = max(30, int(settings["max_scrolls"] or 5) * 20)
         rows, err, _ = await self._fb_read_comments(
             identity,
@@ -778,7 +778,7 @@ class CommentWatchPlatformsMixin:
     ):
         fb_mode = str(getattr(self.cfg.engine, "facebook_read_mode", "hybrid") or "hybrid").lower()
         if identity is None and (fb_mode == "browser" or not state):
-            raise RuntimeError("缺少 Facebook 账号浏览器隔离身份")
+            raise RuntimeError("Missing Facebook account browser isolation identity")
         settings = self._comment_watch_settings(watch_id)
         raw_feed, b_author, err = await self._fb_read_user_posts(
             identity,

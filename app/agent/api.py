@@ -51,7 +51,7 @@ async def run_events(run_id, request):
 
 
 def create_router(executors: dict) -> APIRouter:
-    router = APIRouter(prefix="/api/agent", tags=["AI 助手"])
+    router = APIRouter(prefix="/api/agent", tags=["AI Assistant"])
 
     @router.get("/settings")
     def settings(response: Response):
@@ -106,12 +106,12 @@ def create_router(executors: dict) -> APIRouter:
 
     async def check_model(cfg):
         if not cfg.base_url or not cfg.model:
-            raise HTTPException(409, "请先保存模型地址与模型名称")
+            raise HTTPException(409, "Please save the model address and model name first")
         try:
             result = await ModelSession(cfg, "Reply with OK only.", "Connection test.").complete([])
             return {"ok": bool(result.text.strip()), "detail": (
-                "已收到模型文本响应；不代表工具能力已通过验证" if result.text.strip()
-                else "模型没有返回文本；请检查协议和模型配置")}
+                "Received model text response; this does not mean tool capability has been verified" if result.text.strip()
+                else "The model did not return any text; please check the protocol and model configuration")}
         except ModelError as exc:
             return {"ok": False, "detail": str(exc)}
 
@@ -185,19 +185,19 @@ def create_router(executors: dict) -> APIRouter:
     @router.post("/workflows/{plan_id}/apply")
     async def apply(plan_id: str, body: Approval):
         if not get_settings().enabled:
-            raise HTTPException(409, "AI 助手已停用；请先启用后再确认草稿")
+            raise HTTPException(409, "AI Assistant is disabled; please enable it before confirming the draft")
         return await apply_plan(plan_id, body.plan_hash, executors)
 
     @router.get("/tools")
     def tools():
         if not get_settings().mcp_enabled:
-            raise HTTPException(403, "MCP 查询服务尚未启用")
+            raise HTTPException(403, "MCP query service is not enabled yet")
         return tool_definitions()
 
     @router.post("/tools/{name}")
     def call_tool(name: str, arguments: dict = Body(...)):
         if not get_settings().mcp_enabled:
-            raise HTTPException(403, "MCP 查询服务尚未启用")
+            raise HTTPException(403, "MCP query service is not enabled yet")
         try:
             return read_tool(name, arguments)
         except ValidationError as exc:

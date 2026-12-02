@@ -23,16 +23,16 @@ def validate_payload(payload, *, status_code: int = 200) -> dict:
             signal="ambiguous_response", payload=payload)
 
     if not isinstance(payload, dict):
-        raise ambiguous("接口响应应为 JSON 对象")
+        raise ambiguous("API response should be a JSON object")
     raw_code = payload.get("code", payload.get("result"))
     code = None
     if raw_code is not None:
         if isinstance(raw_code, bool) or not isinstance(raw_code, (int, str)):
-            raise ambiguous("接口返回了异常的业务状态码")
+            raise ambiguous("The API returned an abnormal business status code")
         try:
             code = int(raw_code)
         except ValueError as exc:
-            raise ambiguous("接口返回了异常的业务状态码") from exc
+            raise ambiguous("The API returned an abnormal business status code") from exc
     success = payload.get("success")
     if success is False or (code is not None and code != 0):
         message = str(payload.get("msg") or payload.get("message") or "")
@@ -46,10 +46,10 @@ def validate_payload(payload, *, status_code: int = 200) -> dict:
         elif code is not None and 500 <= code < 600:
             category, signal = "network", "network_failure"
         elif any(marker in text for marker in (
-                "风控", "频控", "频繁", "验证码", "验证", "限流", "risk", "captcha")):
+                "Risk control", "Frequency control", "Too frequent", "Verification code", "Verify", "Rate limited", "risk", "captcha")):
             category, signal = "risk", f"api_code_{code}"
         elif any(marker in text for marker in (
-                "登录", "login expired", "session expired", "cookie expired", "logged_out")):
+                "Log in", "login expired", "session expired", "cookie expired", "logged_out")):
             category, signal = "auth", "auth_expired"
         elif any(marker in text for marker in (
                 "timeout", "network", "connection", "proxy", "dns", "tls")):
@@ -61,10 +61,10 @@ def validate_payload(payload, *, status_code: int = 200) -> dict:
             status_code=status_code, signal=signal, payload=payload, code=code)
     if (("success" in payload and not isinstance(success, bool))
             or (success is not True and code != 0)):
-        raise ambiguous("接口响应缺少明确的成功状态")
+        raise ambiguous("API response lacks a clear success status")
     data = payload.get("data")
     if data is not None and not isinstance(data, dict):
-        raise ambiguous("接口 data 应为 JSON 对象")
+        raise ambiguous("API data should be a JSON object")
     return payload
 
 
@@ -76,10 +76,10 @@ def check_http_status(status: int) -> None:
             category="risk", status_code=status, signal=f"http_{status}")
     if status == 401:
         raise XhsApiError(
-            "登录状态已失效", category="auth", status_code=401, signal="http_401")
+            "Login session has expired", category="auth", status_code=401, signal="http_401")
     if status == 407:
         raise XhsApiError(
-            "代理认证失败", category="network", status_code=407, signal="proxy_auth")
+            "Proxy authentication failed", category="network", status_code=407, signal="proxy_auth")
     if status >= 500:
         raise XhsApiError(
             f"平台服务异常(HTTP {status})", category="network",

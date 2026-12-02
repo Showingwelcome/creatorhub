@@ -101,7 +101,7 @@ async def put_engine_settings(body: Any = Body(...)):
             detail["loc"] = ["body", *detail["loc"]]
         raise HTTPException(422, details) from exc
     except Exception:
-        raise HTTPException(503, "设置尚未保存，请稍后重试；原有配置保持不变") from None
+        raise HTTPException(503, "Settings not saved. Please try again later; the original configuration remains unchanged.") from None
     # Downloader snapshots its timeout at construction. Change the shared
     # instance for future downloads; already-created HTTP clients keep theirs.
     downloader = getattr(app_runtime.engine, "downloader", None)
@@ -142,12 +142,12 @@ async def put_settings(body: SettingsIn):
             try:
                 Path(path).expanduser().mkdir(parents=True, exist_ok=True)
             except Exception as e:
-                raise HTTPException(400, f"目录不可用: {e}")
+                raise HTTPException(400, f"Directory unavailable: {e}")
         set_setting("download_dir", path)
     if body.video_quality is not None:
         q = body.video_quality.strip() or "highest"
         if q not in metadata_service.QUALITY_CHOICES:
-            raise HTTPException(400, f"画质取值无效: {q}")
+            raise HTTPException(400, f"Invalid video quality value: {q}")
         set_setting("video_quality", q)
 
     if body.ai_config is not None:
@@ -187,7 +187,7 @@ async def put_settings(body: SettingsIn):
                 try:
                     raw["temperature"] = float(t)
                 except ValueError as exc:
-                    raise HTTPException(400, "生成温度需为 0~2 之间的数字") from exc
+                    raise HTTPException(400, "Generation temperature must be a number between 0 and 2") from exc
         try:
             save_copywriting_config(CopywritingConfigUpdate.model_validate(raw))
         except ValidationError as exc:
@@ -205,9 +205,9 @@ class AiTestIn(BaseModel):
     rule_prompt: str | None = None
     sample_platform: str = "douyin"
     sample_mode: str = "auto_reply"
-    sample_work_desc: str = "周末露营实测：轻量化天幕搭建全过程，新手 5 分钟搞定"
-    sample_source_text: str = "这条视频拍得太治愈了，请问天幕是什么牌子的呀？期待更新！"
-    sample_nick: str = "山风旅人"
+    sample_work_desc: str = "Weekend camping field test: full lightweight tarp setup process — beginners can get it done in 5 minutes"
+    sample_source_text: str = "This video is so soothing! What brand is the awning? Looking forward to more!"
+    sample_nick: str = "Mountain Wind Traveler"
     sample_kw: str = ""
     # 兼容旧版扁平参数
     base_url: str | None = None
@@ -261,13 +261,13 @@ async def ai_test(body: AiTestIn):
         raise HTTPException(400, str(exc)) from exc
 
     if not ai or not (ai.get("base_url") and ai.get("model")):
-        raise HTTPException(400, "请先选择有效的模型渠道，或填写接口地址与模型名称")
+        raise HTTPException(400, "Please select a valid model channel first, or enter the API endpoint and model name")
 
     mode = body.sample_mode if body.sample_mode in ("auto_reply", "auto_comment") else "auto_reply"
     ctx = {
-        "source_text": (body.sample_source_text or "").strip() or "这条视频拍得太治愈了,期待更新!",
+        "source_text": (body.sample_source_text or "").strip() or "This video is so soothing, looking forward to more!",
         "work_desc": (body.sample_work_desc or "").strip(),
-        "nick": (body.sample_nick or "").strip() or "测试用户",
+        "nick": (body.sample_nick or "").strip() or "Test user",
         "kw": (body.sample_kw or "").strip(),
         "platform": (body.sample_platform or "douyin").strip().lower(),
         "mode": mode,
@@ -291,7 +291,7 @@ async def ai_test(body: AiTestIn):
 
 
 class AiMigrateIn(BaseModel):
-    display_name: str = "AI 文案渠道"
+    display_name: str = "AI copywriting channel"
 
 
 @router.post("/api/settings/ai-migrate-to-channel")

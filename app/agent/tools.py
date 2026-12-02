@@ -83,7 +83,7 @@ def list_accounts(args: ListArgs) -> dict:
         rows = s.exec(query.order_by(DouyinAccount.id).limit(args.limit + 1)).all()
         return {"accounts": [fields(row, "id platform nickname status proxy_status follower_count aweme_count")
                              for row in rows[:args.limit]], "truncated": len(rows) > args.limit,
-                "note": "仅当前本地记录；未刷新平台，也不包含登录凭据"}
+                "note": "Local records only; platform not refreshed, and login credentials not included"}
 
 
 def task_record(row, kind) -> dict:
@@ -105,7 +105,7 @@ def list_tasks(args: ListArgs) -> dict:
             rows.extend(task_record(row, kind) for row in items)
     rows.sort(key=lambda row: row["created_at"] or "", reverse=True)
     return {"tasks": rows[:args.limit], "truncated": len(rows) > args.limit,
-            "note": "各任务的当前状态，并非历史状态变化次数"}
+            "note": "Current status of each task, not the number of historical status changes"}
 
 
 def get_risk_events(args: ListArgs) -> dict:
@@ -115,7 +115,7 @@ def get_risk_events(args: ListArgs) -> dict:
         rows = s.exec(query.order_by(RiskEvent.occurred_at.desc(), RiskEvent.id.desc()).limit(args.limit + 1)).all()
         return {"events": [dict(fields(row, "id account_id operation_kind outcome signal detail occurred_at"),
                                 evidence_id=f"risk:{row.id}") for row in rows[:args.limit]],
-                "truncated": len(rows) > args.limit, "note": "账号级事件；时间接近不代表已证明因果关系"}
+                "truncated": len(rows) > args.limit, "note": "Account-level event; close timing does not prove causality"}
 
 
 def get_task(args: TaskArgs) -> dict:
@@ -123,7 +123,7 @@ def get_task(args: TaskArgs) -> dict:
     with get_session() as s:
         row = s.exec(scoped(select(model).where(model.id == args.task_id), model, args)).first()
         if row is None:
-            raise ValueError("所选范围内没有此任务")
+            raise ValueError("No such task found in the selected range")
         result = {"task": task_record(row, args.task_type)}
         account = s.get(DouyinAccount, row.account_id) if row.account_id else None
         result["account"] = fields(account, "id platform nickname status proxy_status") if account else None
@@ -140,17 +140,17 @@ def get_task(args: TaskArgs) -> dict:
         error = getattr(row, "error", "") or getattr(row, "last_error", "") or getattr(row, "blocked_reason", "")
         category, signal = classify_platform_error(error)
         checks = {
-            "auth": ["检查账号登录状态，必要时重新登录", "登录恢复后先做只读检查"],
-            "network": ["检查本机网络、代理连通性和超时", "对比同时间其他任务是否出现相同错误"],
-            "risk": ["查看现有风险事件和允许恢复时间", "保持冷却与写操作保护，按平台提示处理"],
-            "business": ["检查任务参数、素材要求和执行阶段", "补充对应步骤日志；当前证据尚不足以确认根因"],
+            "auth": ["Check account login status; log in again if needed", "Run a read-only check first after login is restored"],
+            "network": ["Check local network, proxy connectivity, and timeouts", "Check whether other tasks at the same time had the same error"],
+            "risk": ["View existing risk events and allowed recovery time", "Keep cooling and write-operation protection, handle as prompted by the platform"],
+            "business": ["Check task parameters, asset requirements, and execution stages", "Add logs for the corresponding steps; current evidence is not yet sufficient to confirm the root cause"],
         }
         result["triage"] = {"classification": category.value if error else "no_error_recorded",
-                            "signal": signal if error else "", "basis": "现有错误文本的规则分类，不等同于根因确认",
-                            "checks": checks[category.value] if error else ["当前没有错误记录，核对任务是否尚在等待执行"]}
+                            "signal": signal if error else "", "basis": "Rule-based classification of existing error text does not confirm the root cause",
+                            "checks": checks[category.value] if error else ["No error records currently; check whether the task is still waiting to run"]}
         if getattr(row, "status", "") == "uncertain":
-            result["triage"]["checks"].insert(0, "平台写入结果不确定：先核对是否已发布或发送，避免重复执行")
-        result["gaps"] = [] if logs else ["该任务缺少统一操作流水；仅能使用当前任务字段分析"]
+            result["triage"]["checks"].insert(0, "Platform write result uncertain: verify whether it was already posted or sent before retrying to avoid duplicates")
+        result["gaps"] = [] if logs else ["This task lacks a unified operation log; analysis can only use the current task’s fields"]
     if row.account_id:
         result["account_risk_events"] = get_risk_events(ListArgs(
             platform=row.platform, account_id=row.account_id, limit=10))
@@ -179,14 +179,14 @@ def get_metrics(args: MetricsArgs) -> dict:
         return {"window": {"start": iso(since), "end": iso(now), "timezone": "UTC"},
                 "accounts": accounts, "task_status_counts": counts,
                 "duration": {"samples": samples, "mean_ms": round(mean, 1) if mean is not None else None,
-                             "coverage": "仅已记录且耗时大于零的操作，不代表所有请求"},
+                             "coverage": "Only recorded operations with duration greater than zero; does not represent all requests"},
                 "top_works": [fields(row, "id account_id platform desc like_count comment_count play_count fetched_at") for row in works],
                 "account_snapshots": [fields(row, "id account_id date follower_count aweme_count total_like total_comment total_play") for row in snapshots],
-                "limitations": ["任务计数按创建时间筛选，再统计当前状态，不是历史成功率",
-                                "作品为当前已同步记录，按点赞排序；不是时间窗口内新增互动",
-                                "部分平台缺失播放数据时旧记录为 0；不据此推断零播放或限流",
-                                "账号每日快照按账号时区记日，最多返回最近 100 条，可能不连续",
-                                "未主动访问平台；数据新鲜度以各记录同步时间为准"]}
+                "limitations": ["Task counts are filtered by creation time and then tallied by current status, not historical success rate",
+                                "Works are currently synced records sorted by likes; not new interactions within the time window",
+                                "When some platforms lack play data, old records show 0; do not infer zero plays or throttling from this",
+                                "Account daily snapshots are grouped by day in the account time zone, returning at most the latest 100 records, which may be non-contiguous",
+                                "The platform was not actively visited; data freshness is based on each record’s sync time"]}
 
 
 def list_media_transcripts(args: ListTranscriptsArgs) -> dict:
@@ -227,7 +227,7 @@ def list_media_transcripts(args: ListTranscriptsArgs) -> dict:
         return {
             "transcripts": out,
             "truncated": len(rows) > args.limit,
-            "note": "仅返回本地已提取的文案记录，不触发付费语音转写或访问外部平台",
+            "note": "Only returns locally extracted copy records; does not trigger paid speech transcription or access external platforms",
         }
 
 
@@ -235,7 +235,7 @@ def get_media_transcript(args: GetTranscriptArgs) -> dict:
     import json as _json
 
     if args.transcript_id is None and not (args.source_kind and args.source_id):
-        raise ValueError("请提供 transcript_id，或同时提供 source_kind 与 source_id")
+        raise ValueError("Please provide transcript_id, or both source_kind and source_id")
     with get_session() as s:
         query = select(ContentTranscript)
         if args.platform:
@@ -249,7 +249,7 @@ def get_media_transcript(args: GetTranscriptArgs) -> dict:
             ).order_by(ContentTranscript.id.desc())
         row = s.exec(query).first()
         if row is None:
-            raise ValueError("所选范围内没有找到对应的媒体文案提取记录")
+            raise ValueError("No matching media copy extraction records found in the selected range")
         try:
             segs = _json.loads(row.segments_json or "[]")
             if not isinstance(segs, list):
@@ -279,13 +279,13 @@ def get_media_transcript(args: GetTranscriptArgs) -> dict:
 
 
 READ_TOOLS = {
-    "list_accounts": (ListArgs, list_accounts, "查询本地账号状态，不读取凭据或刷新平台。"),
-    "list_tasks": (ListArgs, list_tasks, "查询最近的任务和监控状态；用于选择待诊断任务。"),
-    "get_task": (TaskArgs, get_task, "读取指定任务证据、操作流水、账号风险事件和规则初步分类。"),
-    "get_metrics": (MetricsArgs, get_metrics, "计算本地任务统计、已同步作品和账号快照，包含统计口径与数据缺口。"),
-    "get_risk_events": (ListArgs, get_risk_events, "读取范围内账号的风险事件；不解除风险状态。"),
-    "list_media_transcripts": (ListTranscriptsArgs, list_media_transcripts, "按平台、来源或关键词查询本地已提取的视频/图文文案与 AI 拆解摘要。"),
-    "get_media_transcript": (GetTranscriptArgs, get_media_transcript, "获取指定记录的完整逐字稿、时间戳分段、精校文案、AI 拆解结果及本地媒体/Sidecar 路径。"),
+    "list_accounts": (ListArgs, list_accounts, "Query local account status without reading credentials or refreshing the platform."),
+    "list_tasks": (ListArgs, list_tasks, "Query recent tasks and monitoring status; used to select tasks for diagnosis."),
+    "get_task": (TaskArgs, get_task, "Read evidence, operation logs, account risk events, and preliminary rule classification for the specified task."),
+    "get_metrics": (MetricsArgs, get_metrics, "Calculates local task statistics, synced posts, and account snapshots, including metric definitions and data gaps."),
+    "get_risk_events": (ListArgs, get_risk_events, "Read risk events for accounts in scope; risk status is not lifted."),
+    "list_media_transcripts": (ListTranscriptsArgs, list_media_transcripts, "Search locally extracted video/image-text copy and AI breakdown summaries by platform, source, or keyword."),
+    "get_media_transcript": (GetTranscriptArgs, get_media_transcript, "Get the full transcript, timestamp segments, polished copy, AI breakdown results, and local media/Sidecar paths for the specified record."),
 }
 
 
@@ -296,16 +296,16 @@ def tool_definitions() -> list[dict]:
 
 def read_tool(name: str, arguments: dict, *, platform: str = "", account_id: int | None = None) -> dict:
     if name not in READ_TOOLS:
-        raise ValueError("未开放此工具")
+        raise ValueError("This tool is not available yet")
     schema, handler, _ = READ_TOOLS[name]
     args = schema.model_validate(arguments)
     if platform:
         if args.platform and args.platform != platform:
-            raise ValueError("工具平台超出本次选择范围")
+            raise ValueError("Tool platform is outside the current selection")
         args.platform = platform
     if account_id is not None:
         if args.account_id is not None and args.account_id != account_id:
-            raise ValueError("工具账号超出本次选择范围")
+            raise ValueError("Tool account is outside the current selection")
         args.account_id = account_id
     return {"scope": {"platform": args.platform, "account_id": args.account_id},
             "observed_at": iso(datetime.utcnow()), **handler(args)}

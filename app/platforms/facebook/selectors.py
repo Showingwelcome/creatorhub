@@ -159,9 +159,9 @@ COMPOSER_UPLOAD_THUMB_SELECTORS = (
 )
 
 PRIVACY_LABELS = {
-    "public": ("Public", "公开", "公開", "Público"),
-    "friends": ("Friends", "好友", "朋友", "Amigos"),
-    "private": ("Only me", "仅自己", "只限本人", "Solo yo"),
+    "public": ("Public", "Public", "Public", "Público"),
+    "friends": ("Friends", "Friends", "Friends", "Amigos"),
+    "private": ("Only me", "Only me", "Only me", "Solo yo"),
 }
 
 # ── 帖子卡片、点赞/表情回应、评论与回复 ──
@@ -194,13 +194,13 @@ UNLIKE_BUTTON_SELECTORS = (
 
 # 7 种 Facebook 互动回应多语言标签映射
 REACTION_LABELS = {
-    "like": ("Like", "赞", "讚", "Me gusta"),
-    "love": ("Love", "大爱", "大心", "Me encanta"),
-    "care": ("Care", "加油", "抱抱", "Me importa"),
-    "haha": ("Haha", "哈哈", "Me divierte"),
-    "wow": ("Wow", "哇", "Me asombra"),
-    "sad": ("Sad", "心碎", "呜", "嗚", "Me entristece"),
-    "angry": ("Angry", "怒", "Me enoja"),
+    "like": ("Like", "Like", "Like", "Me gusta"),
+    "love": ("Love", "Big Love", "Big Heart", "Me encanta"),
+    "care": ("Care", "Keep it up", "Hug", "Me importa"),
+    "haha": ("Haha", "Haha", "Me divierte"),
+    "wow": ("Wow", "Wow", "Me asombra"),
+    "sad": ("Sad", "Heartbroken", "Sob", "Sob", "Me entristece"),
+    "angry": ("Angry", "Angry", "Me enoja"),
 }
 
 COMMENT_OPEN_SELECTORS = (

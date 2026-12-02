@@ -154,7 +154,7 @@ def _ctx(filename: str):
         runtime = execjs
         node = find_node()
         if not node and getattr(sys, "frozen", False):
-            raise RuntimeError("随包 Node 运行环境缺失")
+            raise RuntimeError("Bundled Node runtime missing")
         if node:
             from execjs._external_runtime import ExternalRuntime
             from execjs._runner_sources import Node

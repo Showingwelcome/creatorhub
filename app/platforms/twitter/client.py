@@ -95,7 +95,7 @@ def classify_twitter_payload_error(status_code: int, payload: Any, fallback_text
     if status_code == 429 or 88 in codes or "rate limit" in low or "too many requests" in low:
         return f"rate_limit:X 接口触发频率限制({msg or status_code})"
     if status_code == 404 or any(c in {34, 50, 63, 144} for c in codes) or "not found" in low:
-        return f"not_found:{msg or '目标推文或用户不存在'}"
+        return f"not_found:{msg or 'Target tweet or user does not exist'}"
     if status_code == 403:
         return f"api_forbidden:{msg or 'http_403'}"
     return msg or f"http_{status_code}"
@@ -439,7 +439,7 @@ class TwitterClient:
         referer: str = "https://x.com/",
     ) -> Tuple[int, Any, str]:
         if not self.has_auth:
-            return 401, None, "logged_out:缺少 X auth_token 登录态"
+            return 401, None, "logged_out:Missing X auth_token login session"
         specs = await self._ensure_graphql_specs()
         spec = specs.get(operation_name) or _FALLBACK_GQL_SPECS.get(operation_name)
         if not spec:
@@ -483,7 +483,7 @@ class TwitterClient:
         )
         ref = resolve_twitter_tweet_ref(expanded, allow_numeric=True)
         if ref is None or not ref.tweet_id:
-            return None, {}, "not_found:无法从输入解析推文 ID"
+            return None, {}, "not_found:Could not parse tweet ID from input"
 
         if self.has_auth:
             raw_node, g_err = await self.fetch_tweet_detail(ref.tweet_id)
@@ -513,7 +513,7 @@ class TwitterClient:
 
         typename = str(payload.get("__typename") or "")
         if typename in {"TweetTombstone", "TweetUnavailable"}:
-            return None, dict(payload), "not_found:推文不可见或已被删除"
+            return None, dict(payload), "not_found:Tweet is not visible or has been deleted"
 
         aw = parse_twitter_aweme(payload)
         if aw is not None and ref.screen_name and not aw.author_unique_id:
@@ -618,9 +618,9 @@ class TwitterClient:
         """
         kw = str(keyword or "").strip()
         if not kw:
-            return [], "搜索关键词不能为空"
+            return [], "Search keyword cannot be empty"
         if not self.has_auth:
-            return [], "logged_out:缺少 X auth_token 登录态"
+            return [], "logged_out:Missing X auth_token login session"
 
         ctype = str(content_type or "all").strip().lower()
         query_expr = kw
@@ -741,7 +741,7 @@ class TwitterClient:
             if target and target.isdigit():
                 uid = target
             else:
-                return [], user_info, (u_err or "not_found:未找到目标 X 用户 UID")
+                return [], user_info, (u_err or "not_found:Target X user UID not found")
 
         known = set(known_ids or ())
         collected: Dict[str, Dict[str, Any]] = {}
@@ -806,7 +806,7 @@ class TwitterClient:
     async def fetch_self_profile(self, *, hint_screen_name: str = "") -> Tuple[Dict[str, Any], str]:
         """探测当前会话登录态并获取本账号资料（支持仅 `auth_token` 自动换取 `ct0`/`twid`，优先 GraphQL `UserByRestId`）。"""
         if not self.has_auth:
-            return {}, "logged_out:缺少 X auth_token 登录态"
+            return {}, "logged_out:Missing X auth_token login session"
 
         await self.ensure_session_cookies()
 
@@ -862,7 +862,7 @@ class TwitterClient:
         """按 `@screen_name` 或数字 `user_id` 查询用户公开资料（优先 GraphQL `UserByScreenName` / `UserByRestId`）。"""
         target = resolve_twitter_user_target(user_target)
         if not target:
-            return {}, "not_found:无效的 X 用户标识"
+            return {}, "not_found:Invalid X user identifier"
 
         if self.has_auth:
             if target.isdigit():
@@ -897,7 +897,7 @@ class TwitterClient:
     async def fetch_dm_inbox(self) -> Tuple[List[Dict[str, Any]], str]:
         """直连读取 `/i/api/1.1/dm/inbox_initial_state.json` 收件箱会话列表。"""
         if not self.has_auth:
-            return [], "logged_out:缺少 X auth_token 登录态"
+            return [], "logged_out:Missing X auth_token login session"
         params = {
             "nsfw_filtering_enabled": "false",
             "filter_low_quality": "false",
@@ -927,7 +927,7 @@ class TwitterClient:
         if not cid:
             return [], "missing_conv_id"
         if not self.has_auth:
-            return [], "logged_out:缺少 X auth_token 登录态"
+            return [], "logged_out:Missing X auth_token login session"
         url = REST_DM_CONVERSATION_TMPL.format(conv_id=cid)
         params = {
             "context": "FETCH_DM_CONVERSATION",

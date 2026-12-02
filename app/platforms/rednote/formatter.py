@@ -148,18 +148,18 @@ def validate_rednote_form(
     """Validate form constraints for Rednote publishing."""
     title = str(form.get("title") or "").strip()
     if weighted_length(title) > MAX_TITLE_WEIGHT + 1e-9:
-        raise ValueError("海外小红书标题超出长度上限（最多 20 个汉字或 40 个英文字符）")
+        raise ValueError("Overseas RedNote title exceeds the length limit (max 20 Chinese characters or 40 English characters)")
 
     desc = str(form.get("CAT_desc", form.get("desc", "")) or "")
     normalized_media = str(media_type or "images").strip().lower()
     if normalized_media in {"image", "images"} and utf16_code_units(desc) > MAX_IMAGE_DESC_UTF16:
         raise ValueError(f"海外小红书图文正文最多 {MAX_IMAGE_DESC_UTF16} 字符")
     if weighted_length(desc) > MAX_DESC_WEIGHT + 1e-9:
-        raise ValueError("海外小红书正文超出长度上限")
+        raise ValueError("Overseas RedNote body exceeds the length limit")
 
     tags = form.get("CAT_tags") or []
     if not isinstance(tags, Sequence) or isinstance(tags, (str, bytes)):
-        raise ValueError("话题列表格式无效")
+        raise ValueError("Invalid topic list format")
     if len(tags) > MAX_TOPICS:
         raise ValueError(f"最多添加 {MAX_TOPICS} 个话题")
     for item in tags:
@@ -173,7 +173,7 @@ def validate_rednote_form(
 
     privacy = form.get("privacy_type", 0)
     if privacy not in (0, 1):
-        raise ValueError("海外小红书可见范围仅支持公开(0)或仅自己可见(1)")
+        raise ValueError("Overseas RedNote visibility only supports public (0) or visible only to self (1)")
 
     if not allow_unverified_extensions:
         unsupported = [key for key in UNVERIFIED_REDNOTE_FIELDS if form.get(key)]
@@ -192,7 +192,7 @@ def _to_epoch_ms(value: Any) -> int:
         return int(dt.timestamp() * 1000)
     text = str(value or "").strip()
     if not text:
-        raise ValueError("定时发布时间不能为空")
+        raise ValueError("Scheduled publish time cannot be empty")
     if text.isdigit():
         num = int(text)
         return num if num > 10**11 else num * 1000

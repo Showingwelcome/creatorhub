@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import mimetypes
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.staticfiles import StaticFiles
 
 from . import runtime
+from .display_errors import display_error
 from .api import register_routes
 from .local_access import LocalAccessMiddleware
 from .logging_setup import RequestLoggingMiddleware
@@ -49,12 +51,21 @@ def _ensure_standard_mime_types() -> None:
         mimetypes.add_type(media_type, ext, strict=True)
 
 
+async def _display_http_exception(request: Request, exc: HTTPException):
+    if isinstance(exc.detail, str):
+        detail = display_error(exc.detail)
+        if detail != exc.detail:
+            exc = HTTPException(exc.status_code, detail, headers=exc.headers)
+    return await http_exception_handler(request, exc)
+
+
 def create_app() -> FastAPI:
     """装配本地 FastAPI 应用实例（导入阶段不启动浏览器或后台协程）。"""
     _ensure_standard_mime_types()
     application = FastAPI(title="CreatorHub", lifespan=lifespan)
     application.add_middleware(LocalAccessMiddleware)
     application.add_middleware(RequestLoggingMiddleware, cfg_getter=lambda: runtime.cfg)
+    application.add_exception_handler(HTTPException, _display_http_exception)
     register_routes(application)
     application.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
     return application

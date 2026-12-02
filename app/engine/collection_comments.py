@@ -63,14 +63,14 @@ class CollectionCommentsMixin:
             elif (wants_download and not aweme.medias
                   and job.platform == "shipinhao"):
                 row.download_status = "skipped"
-                row.error = detail_error or "视频号未提供可直接下载媒体，仅保存作品元数据"
+                row.error = detail_error or "Channels did not provide directly downloadable media; only post metadata was saved"
             elif (wants_download and not aweme.medias
                   and job.platform in {"twitter", "facebook"} and not detail_error):
                 row.download_status = "skipped"
                 row.error = ""
             elif wants_download and not aweme.medias:
                 row.download_status = "failed"
-                row.error = detail_error or "未取得媒体地址"
+                row.error = detail_error or "Failed to get media URL"
             elif not wants_download and row.download_status != "done":
                 row.download_status = "skipped"
             session.add(row)
@@ -105,8 +105,8 @@ class CollectionCommentsMixin:
             source_tab="collections",
             status="running",
             phase="downloading",
-            phase_label="准备下载媒体",
-            detail=f"采集任务 #{job.id} · {content.keyword}",
+            phase_label="Preparing to download media",
+            detail=f"Collection task #{job.id} · {content.keyword}",
             determinate=False,
             percent=None,
             unit="bytes",
@@ -166,8 +166,8 @@ class CollectionCommentsMixin:
                 source_tab="collections",
                 status="running",
                 phase=str(info.get("phase") or "downloading"),
-                phase_label=str(info.get("phase_label") or "正在下载媒体"),
-                detail=f"采集任务 #{job.id} · {content.keyword}",
+                phase_label=str(info.get("phase_label") or "Downloading media"),
+                detail=f"Collection task #{job.id} · {content.keyword}",
                 determinate=bool(pct is not None),
                 percent=float(pct) if pct is not None else None,
                 current=downloaded,
@@ -204,7 +204,7 @@ class CollectionCommentsMixin:
                 source_tab="collections",
                 status="canceled",
                 phase="canceled",
-                phase_label="已取消",
+                phase_label="Cancelled",
                 determinate=False,
                 percent=None,
                 cancelable=False,
@@ -228,9 +228,9 @@ class CollectionCommentsMixin:
             source_tab="collections",
             status="completed" if ok else "failed",
             phase="done" if ok else "failed",
-            phase_label="下载完成" if ok else "下载失败",
-            detail=f"采集任务 #{job.id} · {content.keyword}",
-            error="" if ok else str(error or "下载器未返回成功状态")[:300],
+            phase_label="Download complete" if ok else "Download failed",
+            detail=f"Collection task #{job.id} · {content.keyword}",
+            error="" if ok else str(error or "Downloader did not return a success status")[:300],
             determinate=ok,
             percent=100.0 if ok else None,
             cancelable=False,
@@ -243,7 +243,7 @@ class CollectionCommentsMixin:
                 self._record_error(
                     job.id,
                     f"{content.keyword}/{content.aweme_id}: 媒体下载失败: "
-                    f"{error or '下载器未返回成功状态'}",
+                    f"{error or 'Downloader did not return a success status'}",
                 )
         return ok, str(error or "")
 
@@ -258,7 +258,7 @@ class CollectionCommentsMixin:
             job = session.get(KeywordCollectionJob, job_id)
             row = session.get(KeywordCollectionContent, content_id)
             if not job or not row or row.job_id != job_id:
-                return {"ok": False, "error": "采集作品不存在"}
+                return {"ok": False, "error": "Collected work does not exist"}
             account = session.get(DouyinAccount, job.account_id) if job.account_id else None
             proxy = (account.proxy or "") if account is not None else pick_ephemeral_proxy(
                 session, self.cfg, platform=job.platform
@@ -329,7 +329,7 @@ class CollectionCommentsMixin:
                         session.commit()
 
         if not aweme.medias:
-            msg = "该作品无可用媒体直链快照（可能为纯文本帖或需重新采集）"
+            msg = "No available media direct-link snapshot for this post (it may be a text-only post or needs to be re-collected)"
             with get_session() as session:
                 cur = session.get(KeywordCollectionContent, content_id)
                 if cur:
@@ -365,7 +365,7 @@ class CollectionCommentsMixin:
         with get_session() as session:
             job = session.get(KeywordCollectionJob, job_id)
             if job is None:
-                return {"ok": False, "error": "采集任务不存在", "queued": 0, "queued_ids": []}
+                return {"ok": False, "error": "Collection task does not exist", "queued": 0, "queued_ids": []}
             for cid in content_ids:
                 row = session.get(KeywordCollectionContent, cid)
                 if row is None or row.job_id != job_id:
@@ -399,7 +399,7 @@ class CollectionCommentsMixin:
                         session.commit()
                 raise
             except Exception as exc:
-                log.warning("采集结果批量补下载异常(job=%s content=%s): %s", job_id, cid, exc)
+                log.warning("Batch re-download error for collection results (job=%s content=%s): %s", job_id, cid, exc)
             finally:
                 inflight.discard(cid)
 
@@ -447,7 +447,7 @@ class CollectionCommentsMixin:
             # API-only 必须保持通道纯净：空 body、验证码、网络和解析失败都直接
             # 返回给任务，绝不偷偷打开页面。作品明确有评论时才把空结果记为异常。
             if not parsed and aweme.comment_count > 0 and not error:
-                error = ("评论接口失败: "
+                error = ("Comment API failed:"
                          f"{getattr(client, 'last_error', '') or 'empty_response'}")
             return self._dedupe_comments(parsed, limit), error
 
@@ -586,7 +586,7 @@ class CollectionCommentsMixin:
 
         return (
             [],
-            "视频号关键词作品评论采集需要连接本机已登录微信（请在「设置 → 视频号微信通道」开启一键本地代理并在微信内打开一次视频号页面）",
+            "Collecting comments on Channels keyword posts requires a logged-in WeChat on this machine (enable one-click local proxy in \"Settings → Channels WeChat Connection\" and open a Channels page once in WeChat)",
         )
 
     async def _tiktok_comments(self, identity, aweme_id: str, limit: int,
@@ -596,7 +596,7 @@ class CollectionCommentsMixin:
             return [], ""
         mode = str(getattr(self.cfg.engine, "tiktok_read_mode", "native") or "native")
         if mode == "native" and account is None:
-            return [], "TikTok 离线评论读取缺少账号会话"
+            return [], "TikTok offline comment read missing account session"
         if mode in {"auto", "native"} and account is not None:
             direct_ua = (
                 self.browser.direct_request_user_agent(identity)
@@ -628,7 +628,7 @@ class CollectionCommentsMixin:
                     parsed = [item for item in parsed if not item.get("reply_to")]
                 return self._dedupe_comments(parsed, limit), native.error
             log.info(
-                "TikTok 评论离线接口兼容失败，回退页面: %s (HTTP=%s, bytes=%s)",
+                "TikTok comment offline API compatibility failed, falling back to page: %s (HTTP=%s, bytes=%s)",
                 native.category, native.http_status, native.body_length,
             )
         raw, error = await fetch_tiktok_comments(

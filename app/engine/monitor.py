@@ -146,7 +146,7 @@ class MonitorEngine(
         if self._task is None:
             self._running = True
             self._task = asyncio.create_task(self._loop())
-            log.info("监控引擎已启动")
+            log.info("Monitor engine started")
 
     def recover_interrupted_tasks(self, *, now: datetime | None = None,
                                   delay_seconds: int = 300) -> int:
@@ -179,11 +179,11 @@ class MonitorEngine(
                     .where(KeywordCollectionJob.status == "running")).all():
                 if job.cancel_requested:
                     job.status = "canceled"
-                    job.current_step = "已取消"
+                    job.current_step = "Cancelled"
                     job.finished_at = now or datetime.utcnow()
                 else:
                     job.status = "pending"
-                    job.current_step = "服务重启后等待继续"
+                    job.current_step = "Waiting to resume after service restart"
                     job.started_at = None
                     job.finished_at = None
                 s.add(job)
@@ -196,11 +196,11 @@ class MonitorEngine(
     def _mark_write_submit(model, task_id: int, *, channel: str = "browser") -> None:
         """Durably mark the no-retry boundary before one click or API POST."""
         if channel not in {"browser", "api"}:
-            raise ValueError("未知的提交通道")
+            raise ValueError("Unknown submission channel")
         with get_session() as s:
             row = s.get(model, task_id)
             if row is None:
-                raise RuntimeError("待提交任务已不存在")
+                raise RuntimeError("The task pending submission no longer exists")
             row.error = _WRITE_SUBMIT_PREFIX + channel
             s.add(row)
             s.commit()
@@ -263,7 +263,7 @@ class MonitorEngine(
                     raise _AccountCheckBusy()
                 async with lock:
                     if account_id and self._load_account(account_id) is None:
-                        raise AccountUnavailableError("绑定账号已删除，操作已停止")
+                        raise AccountUnavailableError("The bound account has been deleted; the operation has been stopped")
                     yield account
 
     def _fail_missing_account_task(self, model, task_id: int) -> dict:
@@ -273,7 +273,7 @@ class MonitorEngine(
                 row.status = "failed"
                 row.scheduled_at = None
                 self._clear_row_block(row)
-                row.error = "绑定账号已删除，请重新选择账号"
+                row.error = "The bound account has been deleted; please select an account again"
                 session.add(row)
                 session.commit()
         return {"ok": False, "error": "account_missing"}
@@ -439,19 +439,19 @@ class MonitorEngine(
     @staticmethod
     def _blocked_signal(reason: str) -> str:
         text = str(reason or "")
-        if "登录态" in text or "重新登录" in text:
+        if "Login state" in text or "Re-login" in text:
             return "auth_required"
-        if "代理" in text or "出口" in text:
+        if "Proxy" in text or "Exit" in text:
             return "proxy_unavailable"
-        if "非活跃时段" in text:
+        if "Inactive period" in text:
             return "quiet_hours"
-        if "额度" in text or "上限" in text:
+        if "Quota" in text or "Limit" in text:
             return "quota"
-        if "最小间隔" in text or "尚未达到" in text:
+        if "Min interval" in text or "Not yet reached" in text:
             return "operation_gap"
-        if "渐进恢复" in text or "轻量状态探测" in text:
+        if "Gradual recovery" in text or "Lightweight status probe" in text:
             return "probe_only"
-        if "冷却" in text or "风控" in text or "验证" in text:
+        if "Cooldown" in text or "Risk control" in text or "Verify" in text:
             return "cooldown"
         return "deferred"
 
@@ -476,7 +476,7 @@ class MonitorEngine(
         # User scheduling and policy deferral are independent deadlines.
         # Never replace an appointment with a retry/cooldown timestamp.
         row.status = "pending"
-        row.error = str(reason or "平台操作已延后").strip()[:500]
+        row.error = str(reason or "Platform operation deferred").strip()[:500]
         if hasattr(row, "blocked_reason"):
             row.blocked_reason = row.error
             row.blocked_signal = signal or cls._blocked_signal(row.error)
@@ -493,7 +493,7 @@ class MonitorEngine(
     def _task_deferral(row) -> dict | None:
         if row.next_allowed_at and row.next_allowed_at > datetime.utcnow():
             return {"ok": False, "deferred": True,
-                    "error": row.blocked_reason or row.error or "任务仍在等待执行间隔",
+                    "error": row.blocked_reason or row.error or "Task is still waiting for the execution interval",
                     "next_allowed_at": row.next_allowed_at.isoformat() + "Z"}
         return None
 
@@ -553,7 +553,7 @@ class MonitorEngine(
                 return ""
             until = acc.write_paused_until
             if until and until > now:
-                reason = (acc.write_pause_reason or "平台拒绝写操作").strip()
+                reason = (acc.write_pause_reason or "Platform rejected the write operation").strip()
                 return f"账号写操作已暂停至 {until.isoformat(timespec='seconds')}: {reason[:120]}"
             if until:
                 acc.write_paused_until = None
@@ -644,7 +644,7 @@ class MonitorEngine(
         with get_session() as session:
             account = session.get(DouyinAccount, account_id)
             if not account or account.platform != "xhs":
-                return {"ok": False, "error": "小红书账号不存在"}
+                return {"ok": False, "error": "Xiaohongshu account does not exist"}
 
         lock = self._dm_poll_locks.setdefault(account_id, asyncio.Lock())
         async with lock:
@@ -785,7 +785,7 @@ class MonitorEngine(
         if manual_review and job.account_id:
             action_req = {
                 "kind": "open_browser",
-                "label": "打开验证页",
+                "label": "Open verification page",
                 "account_id": int(job.account_id),
             }
         eff_next = next_allowed_at or job.next_allowed_at
@@ -802,7 +802,7 @@ class MonitorEngine(
             source_tab="collections",
             status=hub_status,
             phase=hub_status,
-            phase_label=str(step or job.current_step or "等待执行"),
+            phase_label=str(step or job.current_step or "Waiting to run"),
             detail=detail,
             error=str(error or (job.error.splitlines()[-1] if job.error else "") or "")[:400],
             determinate=determinate,
@@ -872,18 +872,18 @@ class MonitorEngine(
             if job and job.status in {"pending", "running"}:
                 job.cancel_requested = True
                 job.status = "canceled"
-                job.current_step = "已取消"
+                job.current_step = "Cancelled"
                 job.finished_at = job.finished_at or datetime.utcnow()
                 s.add(job)
                 s.commit()
-                self._log_collection_operation(job, "canceled", "canceled", "用户取消任务")
+                self._log_collection_operation(job, "canceled", "canceled", "Task canceled by user")
                 canceled_now = True
                 canceled_job = job
             elif job and job.status == "canceled":
                 canceled_now = True
                 canceled_job = job
         if canceled_job is not None:
-            self._sync_collection_hub(canceled_job, status="canceled", step="已取消", immediate=True)
+            self._sync_collection_hub(canceled_job, status="canceled", step="Cancelled", immediate=True)
         if self._running and len(self._collection_tasks) < self._collection_concurrency():
             try:
                 asyncio.create_task(self._process_collection_jobs())
@@ -905,11 +905,11 @@ class MonitorEngine(
                 for orphan in orphans:
                     if orphan.cancel_requested:
                         orphan.status = "canceled"
-                        orphan.current_step = "已取消"
+                        orphan.current_step = "Cancelled"
                         orphan.finished_at = orphan.finished_at or now_utc
                     else:
                         orphan.status = "pending"
-                        orphan.current_step = "等待继续"
+                        orphan.current_step = "Waiting to continue"
                         orphan.finished_at = None
                     s.add(orphan)
                 s.commit()
@@ -961,10 +961,10 @@ class MonitorEngine(
         with get_session() as s:
             job = s.get(KeywordCollectionJob, job_id)
             if not job:
-                return {"ok": False, "error": "任务不存在"}
+                return {"ok": False, "error": "Task not found"}
             if job.cancel_requested or job.status == "canceled":
                 job.status = "canceled"
-                job.current_step = "已取消"
+                job.current_step = "Cancelled"
                 job.finished_at = datetime.utcnow()
                 s.add(job); s.commit()
                 self._log_collection_operation(job, "canceled", "canceled")
@@ -973,7 +973,7 @@ class MonitorEngine(
                 return {"ok": False, "error": f"任务状态为 {job.status}，请先通过重试入口重新排队"}
             if job.next_allowed_at and job.next_allowed_at > datetime.utcnow():
                 return {"ok": True, "deferred": True,
-                        "reason": job.blocked_reason or "等待执行间隔",
+                        "reason": job.blocked_reason or "Interval between runs",
                         "next_allowed_at": job.next_allowed_at.isoformat() + "Z"}
             requires_account = not (
                 job.platform == "shipinhao"
@@ -986,8 +986,8 @@ class MonitorEngine(
                 and str(account.account_role or "hybrid").strip().lower() == "publish"
             ):
                 job.status = "failed"
-                job.current_step = "执行失败"
-                job.error = "账号角色设为「发布主号 (publish)」，已拦截外部关键词/竞品采集"
+                job.current_step = "Execution failed"
+                job.error = "Account role set to \"Publisher (publish)\", external keyword/competitor collection is blocked"
                 job.error_count += 1
                 job.finished_at = datetime.utcnow()
                 s.add(job); s.commit()
@@ -998,8 +998,8 @@ class MonitorEngine(
                 or account.status != "active" or not account.storage_state
             ):
                 job.status = "failed"
-                job.current_step = "执行失败"
-                job.error = "所选账号不存在、登录态失效或平台不匹配"
+                job.current_step = "Execution failed"
+                job.error = "The selected account does not exist, its login session has expired, or the platform does not match"
                 job.error_count += 1
                 job.finished_at = datetime.utcnow()
                 s.add(job); s.commit()
@@ -1018,9 +1018,9 @@ class MonitorEngine(
                 job = s.get(KeywordCollectionJob, job_id)
                 if job and job.status == "pending":
                     job.current_step = (
-                        "等待人工验证（请前往风控中心解除）"
+                        "Awaiting manual verification (please go to the Risk Control Center to resolve)"
                         if decision.signal == "manual_review_required"
-                        else "等待账号读取冷却"
+                        else "Waiting for account read cooldown"
                     )
                     job.blocked_reason = decision.reason
                     job.blocked_signal = decision.signal or self._blocked_signal(
@@ -1049,9 +1049,9 @@ class MonitorEngine(
                         job = s.get(KeywordCollectionJob, job_id)
                         if job and job.status == "pending":
                             job.current_step = (
-                                "等待人工验证（请前往风控中心解除）"
+                                "Awaiting manual verification (please go to the Risk Control Center to resolve)"
                                 if decision.signal == "manual_review_required"
-                                else "等待账号读取冷却"
+                                else "Waiting for account read cooldown"
                             )
                             job.blocked_reason = decision.reason
                             job.blocked_signal = decision.signal or self._blocked_signal(
@@ -1074,14 +1074,14 @@ class MonitorEngine(
                 with get_session() as s:
                     job = s.get(KeywordCollectionJob, job_id)
                     if not job:
-                        return {"ok": False, "error": "任务不存在"}
+                        return {"ok": False, "error": "Task not found"}
                     if job.status != "pending" or job.cancel_requested:
-                        return {"ok": False, "error": "任务状态已变化，停止执行"}
+                        return {"ok": False, "error": "Task status has changed; stopping execution"}
                     if job.next_allowed_at and job.next_allowed_at > datetime.utcnow():
                         return {"ok": True, "deferred": True,
-                                "reason": job.blocked_reason or "等待执行间隔"}
+                                "reason": job.blocked_reason or "Interval between runs"}
                     job.status = "running"
-                    job.current_step = "准备搜索"
+                    job.current_step = "Preparing to search"
                     self._clear_row_block(job)
                     job.error = ""
                     job.error_count = 0
@@ -1090,25 +1090,25 @@ class MonitorEngine(
                     s.add(job); s.commit()
                     account = s.get(DouyinAccount, account_id) if account_id else None
                     self._log_collection_operation(job, "started", "running")
-                    self._sync_collection_hub(job, status="running", step="准备搜索", immediate=True)
+                    self._sync_collection_hub(job, status="running", step="Preparing to search", immediate=True)
                 result = await self.keyword_collector.run(job_id, account)
 
             with get_session() as s:
                 job = s.get(KeywordCollectionJob, job_id)
                 if not job:
-                    return {"ok": False, "error": "任务不存在"}
+                    return {"ok": False, "error": "Task not found"}
                 if result.get("canceled") or job.cancel_requested:
                     job.status = "canceled"
-                    job.current_step = "已取消"
+                    job.current_step = "Cancelled"
                 elif job.error_count and job.content_count:
                     job.status = "partial"
-                    job.current_step = "完成，部分内容有错误"
+                    job.current_step = "Completed, but some content has errors"
                 elif job.error_count and not job.content_count:
                     job.status = "failed"
-                    job.current_step = "执行失败"
+                    job.current_step = "Execution failed"
                 else:
                     job.status = "done"
-                    job.current_step = "已完成"
+                    job.current_step = "Completed"
                 job.finished_at = datetime.utcnow()
                 s.add(job); s.commit()
                 status = job.status
@@ -1131,8 +1131,8 @@ class MonitorEngine(
                         if deferred_job and deferred_job.status not in {"canceled", "done"}:
                             deferred_job.status = "pending"
                             deferred_job.current_step = (
-                                "等待人工验证（请点「打开验证页」处理，或在风控中心解除）"
-                                if manual_hold else "API 风控冷却，等待重试"
+                                "Awaiting manual verification (click ’Open Verification Page’ to handle it, or resolve it in the Risk Control Center)"
+                                if manual_hold else "API risk-control cooldown, waiting to retry"
                             )
                             deferred_job.blocked_reason = job_error
                             deferred_job.blocked_signal = (
@@ -1167,7 +1167,7 @@ class MonitorEngine(
                 self._stamp_active(account_id)
             else:
                 self.risk.record_failure(account_id, OperationKind.READ_HEAVY,
-                                         "关键词采集未取得结果")
+                                         "Keyword collection returned no results")
             self._log_collection_operation(
                 log_job, "completed" if status in {"done", "partial"} else "failed",
                 status, job_error,
@@ -1181,11 +1181,11 @@ class MonitorEngine(
                 if job and job.status == "running":
                     if job.cancel_requested:
                         job.status = "canceled"
-                        job.current_step = "已取消"
+                        job.current_step = "Cancelled"
                         job.finished_at = datetime.utcnow()
                     else:
                         job.status = "pending"
-                        job.current_step = "服务停止，等待恢复"
+                        job.current_step = "Service stopped, waiting to resume"
                     s.add(job); s.commit()
                     self._log_collection_operation(
                         job, "canceled" if job.status == "canceled" else "deferred",
@@ -1202,13 +1202,13 @@ class MonitorEngine(
                     job.error_count += 1
                     job.error = (job.error + "\n" if job.error else "") + str(exc)[:500]
                     job.status = "partial" if job.content_count else "failed"
-                    job.current_step = "异常中止"
+                    job.current_step = "Aborted"
                     job.finished_at = datetime.utcnow()
                     s.add(job); s.commit()
                     self._log_collection_operation(
                         job, "failed", job.status, str(exc),
                         duration_ms=int((time.monotonic() - started_clock) * 1000))
-                    self._sync_collection_hub(job, status=job.status, step="异常中止", error=str(exc), immediate=True)
+                    self._sync_collection_hub(job, status=job.status, step="Aborted", error=str(exc), immediate=True)
             progress_hub.unregister_cancel(f"collection:{job_id}")
             return {"ok": False, "error": str(exc)}
 

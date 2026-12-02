@@ -84,9 +84,9 @@ async def _find_first_visible(page, selectors: Sequence[str], timeout_ms: int = 
 async def _ensure_logged_in(page) -> str:
     cur_url = str(page.url or "").lower()
     if "youtube.com/oops" in cur_url or "/disabled/" in cur_url:
-        return "verification_required:YouTube 账号已被限制或停用"
+        return "verification_required:YouTube account has been restricted or disabled"
     if "accounts.google.com" in cur_url:
-        return "logged_out:YouTube 登录态已失效，请重新登录"
+        return "logged_out:YouTube login session has expired, please log in again"
     for _ in range(12):
         for sel in LOGGED_IN_SIGNALS:
             try:
@@ -95,7 +95,7 @@ async def _ensure_logged_in(page) -> str:
             except Exception:
                 continue
         await human_wait(page, 500)
-    return "logged_out:未检测到 YouTube 登录态(#avatar-btn)"
+    return "logged_out:YouTube login state (#avatar-btn) not detected"
 
 
 async def _type_into_editable(page, locator, text: str) -> None:
@@ -131,7 +131,7 @@ async def post_youtube_comment_on_page(
     if not nav_url:
         ref = resolve_youtube_video_ref(raw_video_url, allow_bare_id=True)
         if ref is None:
-            return False, "", "invalid_video_ref:请输入有效的 YouTube 视频链接或 ID"
+            return False, "", "invalid_video_ref:Please enter a valid YouTube video link or ID"
         lc = target_comment_id.strip() or ref.comment_id
         nav_url = video_url(ref.video_id, is_short=False, comment_id=lc)
     else:
@@ -163,7 +163,7 @@ async def post_youtube_comment_on_page(
         await human_scroll(page, distance=500)
         await human_wait(page, 800)
     if not await comments_el.count():
-        return False, "", "未找到 YouTube 评论区（该视频可能已关闭评论）"
+        return False, "", "YouTube comment section not found (comments may be disabled for this video)"
 
     await comments_el.scroll_into_view_if_needed(timeout=4000)
     await human_wait(page, 1200)
@@ -175,13 +175,13 @@ async def post_youtube_comment_on_page(
                 break
             await human_wait(page, 800)
         if not await linked.count():
-            return False, "", "未找到目标高亮评论(#comment[linked])，评论可能已被删除或链接缺少 lc 参数"
+            return False, "", "Target highlighted comment not found (#comment[linked]); the comment may have been deleted or the link is missing the lc parameter"
 
         # 检查是否需要点“创建频道”提示
         reply_link = page.locator("#comment[linked] #reply-button-end a").first
         reply_btn = page.locator(LINKED_COMMENT_REPLY_BTN).first
         if not await reply_btn.count() and await reply_link.count():
-            return False, "", "当前 Google 账号尚未创建 YouTube 频道，无法发送评论/回复"
+            return False, "", "The current Google account has no YouTube channel yet; cannot send comments/replies"
 
         await reply_btn.scroll_into_view_if_needed(timeout=4000)
         await DEFAULT_HUMAN_ENGINE.click_locator(reply_btn, page=page, timeout=5000)
@@ -189,12 +189,12 @@ async def post_youtube_comment_on_page(
 
         box = page.locator(LINKED_COMMENT_REPLY_INPUT).first
         if not await box.count():
-            return False, "", "点击回复后未出现评论输入框"
+            return False, "", "Comment input box did not appear after clicking Reply"
         await _type_into_editable(page, box, text)
 
         submit_btn = page.locator(LINKED_COMMENT_REPLY_SUBMIT).first
         if not await submit_btn.count():
-            return False, "", "回复提交按钮不可点击"
+            return False, "", "Reply submit button is not clickable"
         await _fire_hook(on_submit)
         await DEFAULT_HUMAN_ENGINE.click_locator(submit_btn, page=page, timeout=5000)
         await human_wait(page, 3000)
@@ -208,7 +208,7 @@ async def post_youtube_comment_on_page(
         await human_scroll(page, distance=400)
         await human_wait(page, 700)
     if not await placeholder.count():
-        return False, "", "未找到评论输入框占位区(#simplebox-placeholder)，可能未创建频道或评论已关闭"
+        return False, "", "Comment input placeholder (#simplebox-placeholder) not found; the channel may not have been created or comments may be closed"
 
     await placeholder.scroll_into_view_if_needed(timeout=4000)
     await DEFAULT_HUMAN_ENGINE.click_locator(placeholder, page=page, timeout=5000)
@@ -216,7 +216,7 @@ async def post_youtube_comment_on_page(
 
     editable = page.locator(COMMENT_EDITABLE_BOX).first
     if not await editable.count():
-        return False, "", "激活评论框后未找到可编辑区域(#contenteditable-root)"
+        return False, "", "Editable area (#contenteditable-root) not found after activating the comment box"
     await _type_into_editable(page, editable, text)
 
     submit_btn = page.locator(COMMENT_SUBMIT_BUTTON).first
@@ -225,7 +225,7 @@ async def post_youtube_comment_on_page(
             break
         await human_wait(page, 500)
     if not await submit_btn.count():
-        return False, "", "评论提交按钮未启用"
+        return False, "", "Comment submit button is not enabled"
 
     await _fire_hook(on_submit)
     await DEFAULT_HUMAN_ENGINE.click_locator(submit_btn, page=page, timeout=5000)
@@ -294,7 +294,7 @@ async def _toggle_like_on_page(page, *, is_short: bool, action: str) -> Tuple[bo
 
     btn, _ = await _find_first_visible(page, target_sels, timeout_ms=10000)
     if btn is None:
-        return False, "未找到 YouTube 视频点赞/点踩按钮"
+        return False, "YouTube video like/dislike button not found"
 
     for _ in range(3):
         await DEFAULT_HUMAN_ENGINE.click_locator(btn, page=page, timeout=4000)
@@ -302,7 +302,7 @@ async def _toggle_like_on_page(page, *, is_short: bool, action: str) -> Tuple[bo
         check_loc, _ = await _find_first_visible(page, already_sels, timeout_ms=2500)
         if check_loc is not None:
             return True, ""
-    return False, "点击后点赞状态未翻转，可能触发限流或登录态受限"
+    return False, "Like state did not toggle after clicking; rate limiting may have been triggered or the login state is restricted"
 
 
 async def do_youtube_like_video(
@@ -317,7 +317,7 @@ async def do_youtube_like_video(
     """对指定 YouTube 视频 / Shorts 执行点赞、取消赞或点踩。"""
     ref = resolve_youtube_video_ref(raw_video_url, allow_bare_id=True)
     if ref is None:
-        return False, "invalid_video_ref:请输入有效的 YouTube 视频链接或 ID"
+        return False, "invalid_video_ref:Please enter a valid YouTube video link or ID"
 
     async with open_youtube_page(mgr, identity, headed=headed) as page:
         if channel_name:
@@ -349,7 +349,7 @@ async def do_youtube_like_comment(
     """
     ref = resolve_youtube_video_ref(target_url, allow_bare_id=True)
     if ref is None:
-        return False, 0, "invalid_video_ref:请输入有效的 YouTube 视频或评论链接"
+        return False, 0, "invalid_video_ref:Please enter a valid YouTube video or comment link"
 
     is_single_linked = bool(ref.comment_id or "lc=" in target_url)
     nav_url = target_url if is_single_linked else ref.watch_url
@@ -380,7 +380,7 @@ async def do_youtube_like_comment(
                     break
                 await human_wait(page, 700)
             if not await linked.count():
-                return False, 0, "未找到目标高亮评论(#comment[linked])"
+                return False, 0, "Target highlighted comment not found (#comment[linked])"
 
             on_sel = "#comment[linked] #like-button button[aria-pressed='true'], ytd-comment-view-model[is-linked-comment] #like-button button[aria-pressed='true']"
             off_sel = "#comment[linked] #like-button button[aria-pressed='false'], ytd-comment-view-model[is-linked-comment] #like-button button[aria-pressed='false']"
@@ -391,7 +391,7 @@ async def do_youtube_like_comment(
                 return True, 1, ""
             btn = page.locator(want_sel).first
             if not await btn.count():
-                return False, 0, "未找到目标评论的点赞按钮"
+                return False, 0, "Like button of the target comment not found"
             await btn.scroll_into_view_if_needed(timeout=4000)
             await DEFAULT_HUMAN_ENGINE.click_locator(btn, page=page, timeout=4000)
             await human_wait(page, 1200)
@@ -422,7 +422,7 @@ async def do_youtube_like_comment(
                 continue
 
         if liked == 0:
-            return False, 0, "未找到可点赞的评论按钮"
+            return False, 0, "No likeable comment button found"
         return True, liked, ""
 
 
@@ -436,7 +436,7 @@ async def _subscribe_on_page(page, *, unsubscribe: bool = False) -> Tuple[bool, 
         if sub_btn is None:
             sub_btn, _ = await _find_first_visible(page, SUBSCRIBE_ACTION_SELECTORS, timeout_ms=10000)
         if sub_btn is None:
-            return False, "未找到 YouTube 订阅按钮"
+            return False, "YouTube subscribe button not found"
         await DEFAULT_HUMAN_ENGINE.click_locator(sub_btn, page=page, timeout=5000)
         await human_wait(page, 1500)
         verify, _ = await _find_first_visible(page, SUBSCRIBED_STATE_SELECTORS, timeout_ms=5000)
@@ -448,7 +448,7 @@ async def _subscribe_on_page(page, *, unsubscribe: bool = False) -> Tuple[bool, 
     if subd_btn is None:
         subd_btn, _ = await _find_first_visible(page, SUBSCRIBED_STATE_SELECTORS, timeout_ms=8000)
     if subd_btn is None:
-        return False, "未找到已订阅状态按钮，可能尚未订阅该频道"
+        return False, "Subscribed status button not found; you may not have subscribed to this channel yet"
 
     await DEFAULT_HUMAN_ENGINE.click_locator(subd_btn, page=page, timeout=5000)
     await human_wait(page, 1000)
@@ -516,7 +516,7 @@ async def do_youtube_watch_video(
     """
     ref = resolve_youtube_video_ref(raw_video_url, allow_bare_id=True)
     if ref is None:
-        return False, {}, "invalid_video_ref:请输入有效的 YouTube 视频链接或 ID"
+        return False, {}, "invalid_video_ref:Please enter a valid YouTube video link or ID"
 
     is_short = ref.kind == "shorts"
     async with open_youtube_page(mgr, identity, headed=headed) as page:
@@ -648,7 +648,7 @@ async def do_youtube_warmup(
     """YouTube 账号活跃养号流程：搜索关键词 -> 拟人浏览 -> 随机进入视频观看与点赞。"""
     kw = str(keyword or "").strip()
     if not kw:
-        return False, {}, "请输入养号搜索关键词"
+        return False, {}, "Enter account-warming search keywords"
 
     watched_videos: list[Dict[str, Any]] = []
     async with open_youtube_page(mgr, identity, headed=headed) as page:
@@ -679,7 +679,7 @@ async def do_youtube_warmup(
         )
         candidates = list(video_urls or [])
         if not candidates:
-            return False, {}, "搜索结果中未找到可观看的 YouTube 视频"
+            return False, {}, "No playable YouTube videos found in search results"
 
         random.shuffle(candidates)
         pick_n = max(1, min(5, int(max_videos or 2)))
@@ -717,14 +717,14 @@ async def do_youtube_change_profile_name(
     """在 YouTube Studio 资料页修改频道展示名称。"""
     clean_name = str(new_name or "").strip()
     if not clean_name:
-        return False, "请输入新的频道名称"
+        return False, "Enter the new channel name"
 
     async with open_youtube_page(mgr, identity, headed=headed) as page:
         await page.goto(STUDIO_CHANNEL_URL, wait_until="domcontentloaded", timeout=45000)
         await human_wait(page, 2500)
         cur_url = str(page.url or "")
         if "accounts.google.com" in cur_url.lower():
-            return False, "logged_out:YouTube Studio 未登录"
+            return False, "logged_out:YouTube Studio not logged in"
 
         edit_url = cur_url.rstrip("/") + "/editing/profile"
         await page.goto(edit_url, wait_until="domcontentloaded", timeout=45000)
@@ -732,14 +732,14 @@ async def do_youtube_change_profile_name(
 
         inp = page.locator("ytcp-form-input-container#brand-name-container input").first
         if not await inp.count():
-            return False, "未找到 YouTube Studio 频道名称输入框"
+            return False, "YouTube Studio channel name input box not found"
         await inp.fill("")
         await inp.fill(clean_name)
         await human_wait(page, 800)
 
         pub_btn = page.locator("ytcp-button#publish-button button:not([disabled])").first
         if not await pub_btn.count():
-            return False, "发布保存按钮未启用（名称可能未变更或受冷却限制）"
+            return False, "Publish save button not enabled (name may not have changed or cooldown applies)"
         await DEFAULT_HUMAN_ENGINE.click_locator(pub_btn, page=page, timeout=5000)
         await human_wait(page, 2500)
 

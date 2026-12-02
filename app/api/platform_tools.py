@@ -75,14 +75,14 @@ class TikTokCommentTaskIn(BaseModel):
 async def search_tiktok_users(body: TikTokUserSearchIn):
     keyword = body.keyword.strip()
     if not keyword:
-        raise HTTPException(422, "请输入用户关键词")
+        raise HTTPException(422, "Enter user keywords")
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     with get_session() as session:
         account = session.get(DouyinAccount, body.account_id)
         if (not account or account.platform != "tiktok"
                 or account.status != "active" or not account.storage_state):
-            raise HTTPException(400, "请选择有效的 TikTok 登录账号")
+            raise HTTPException(400, "Please select a valid logged-in TikTok account")
         identity = app_runtime.browser.identity_for(account)
     if app_runtime.engine is not None:
         async with app_runtime.engine.operation_guard(
@@ -104,16 +104,16 @@ async def search_tiktok_users(body: TikTokUserSearchIn):
 @router.post("/api/tiktok/protocol/probe")
 async def tiktok_protocol_probe(body: TikTokProtocolProbeIn):
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     keyword = body.keyword.strip() or "claude"
     mode = str(body.mode or "auto").strip().lower()
     if mode not in {"auto", "native", "browser"}:
-        raise HTTPException(422, "mode 仅支持 auto/native/browser")
+        raise HTTPException(422, "mode only supports auto/native/browser")
     with get_session() as session:
         account = session.get(DouyinAccount, body.account_id)
         if (not account or account.platform != "tiktok"
                 or account.status != "active" or not account.storage_state):
-            raise HTTPException(400, "请选择有效的 TikTok 登录账号")
+            raise HTTPException(400, "Please select a valid logged-in TikTok account")
         identity = app_runtime.browser.identity_for(account)
         storage_state = account.storage_state
         tk_region = getattr(account, "exit_country", "") or getattr(account, "fp_country", "") or "US"
@@ -177,17 +177,17 @@ async def create_tiktok_comment_task(body: TikTokCommentTaskIn):
     ref = parse_video_reference(body.aweme_id, body.author_unique_id)
     content = body.content.strip()
     if not ref:
-        raise HTTPException(422, "请输入完整 TikTok 作品链接，或同时填写作品 ID 与作者 @username")
+        raise HTTPException(422, "Enter the full TikTok post link, or fill in both the post ID and the author's @username")
     aweme_id = ref.aweme_id
     if not content:
-        raise HTTPException(422, "评论内容为必填")
+        raise HTTPException(422, "Comment content is required")
     if body.target_comment_id and not body.target_text.strip():
-        raise HTTPException(422, "回复任务需提供目标评论原文以定位回复区")
+        raise HTTPException(422, "Reply tasks require the original text of the target comment to locate the reply section")
     with get_session() as session:
         account = session.get(DouyinAccount, body.account_id)
         if (not account or account.platform != "tiktok"
                 or account.status != "active" or not account.storage_state):
-            raise HTTPException(400, "请选择有效的 TikTok 登录账号")
+            raise HTTPException(400, "Please select a valid logged-in TikTok account")
         task = CommentTask(
             platform="tiktok", account_id=body.account_id,
             aweme_id=aweme_id, target_url=ref.url, content=content,
@@ -204,7 +204,7 @@ async def create_tiktok_comment_task(body: TikTokCommentTaskIn):
         status="pending", target=aweme_id, channel="queue")
     if body.run_now:
         if app_runtime.engine is None:
-            raise HTTPException(503, "引擎未就绪")
+            raise HTTPException(503, "Engine not ready")
         result = await app_runtime.engine.execute_comment_task(task.id)
         with get_session() as session:
             current = session.get(CommentTask, task.id)
@@ -231,9 +231,9 @@ class TwitterInteractIn(BaseModel):
 async def search_twitter_users(body: TwitterUserSearchIn):
     keyword = body.keyword.strip()
     if not keyword:
-        raise HTTPException(422, "请输入用户关键词")
+        raise HTTPException(422, "Enter user keywords")
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     with get_session() as session:
         account = session.get(DouyinAccount, body.account_id)
         if (
@@ -242,7 +242,7 @@ async def search_twitter_users(body: TwitterUserSearchIn):
             or account.status != "active"
             or not (account.storage_state or account.cookie)
         ):
-            raise HTTPException(400, "请选择有效的 Twitter 登录账号")
+            raise HTTPException(400, "Please select a valid logged-in Twitter account")
         identity = app_runtime.browser.identity_for(account)
     if app_runtime.engine is not None:
         async with app_runtime.engine.operation_guard(
@@ -273,12 +273,12 @@ async def search_twitter_users(body: TwitterUserSearchIn):
 async def twitter_interact(body: TwitterInteractIn):
     """受风控与节流门禁保护的 X (Twitter) 推文点赞、转推与引用接口。"""
     if app_runtime.browser is None or app_runtime.engine is None:
-        raise HTTPException(503, "浏览器或调度引擎未就绪")
+        raise HTTPException(503, "Browser or scheduler engine not ready")
     ref = resolve_twitter_tweet_ref(body.tweet_url)
     if ref is None:
-        raise HTTPException(422, "请输入有效的 X (Twitter) 推文链接或数字 status ID")
+        raise HTTPException(422, "Enter a valid X (Twitter) tweet link or numeric status ID")
     if body.action == "quote" and not body.quote_text.strip():
-        raise HTTPException(422, "引用推文(Quote)需填写附加评论内容")
+        raise HTTPException(422, "Quoting a tweet (Quote) requires additional comment content")
     with get_session() as session:
         account = session.get(DouyinAccount, body.account_id)
         if (
@@ -287,7 +287,7 @@ async def twitter_interact(body: TwitterInteractIn):
             or account.status != "active"
             or not (account.storage_state or account.cookie)
         ):
-            raise HTTPException(400, "请选择有效的 Twitter 登录账号")
+            raise HTTPException(400, "Please select a valid logged-in Twitter account")
         gate_err = app_runtime.engine._action_gate_error(body.account_id, 30, body.action)
         if gate_err:
             raise HTTPException(429, gate_err)
@@ -333,7 +333,7 @@ async def twitter_interact(body: TwitterInteractIn):
         detail="" if ok else str(err or "")[:200],
     )
     if not ok:
-        raise HTTPException(400, err or f"Twitter {body.action} 执行失败")
+        raise HTTPException(400, err or f"Twitter {body.action} Execution failed")
     return {"ok": True, "action": body.action, "tweet_id": ref.tweet_id, "result": res_id}
 
 
@@ -375,7 +375,7 @@ def _require_facebook_account(session, account_id: int) -> DouyinAccount:
         or account.status != "active"
         or not (account.storage_state or account.creator_storage_state or account.cookie)
     ):
-        raise HTTPException(400, "请选择有效的 Facebook 登录账号")
+        raise HTTPException(400, "Please select a valid logged-in Facebook account")
     return account
 
 
@@ -399,7 +399,7 @@ async def sync_facebook_pages(body: FacebookSyncIn):
             return {"items": pages, "source": "api", "error": "" if api_err == "empty" else api_err}
 
     if app_runtime.browser is None or identity is None:
-        return {"items": [], "source": "api", "error": api_err or "浏览器未就绪"}
+        return {"items": [], "source": "api", "error": api_err or "Browser not ready"}
 
     if app_runtime.engine is not None:
         async with app_runtime.engine.operation_guard(
@@ -418,7 +418,7 @@ async def sync_facebook_pages(body: FacebookSyncIn):
 async def sync_facebook_groups(body: FacebookSyncIn):
     """同步账号已加入的 Facebook 群组列表。"""
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     with get_session() as session:
         account = _require_facebook_account(session, body.account_id)
         identity = app_runtime.browser.identity_for(account)
@@ -445,9 +445,9 @@ async def search_facebook_entities(body: FacebookEntitySearchIn):
     """按关键词搜索 Facebook 群组（支持公开群组筛选）、公共主页或用户。"""
     keyword = body.keyword.strip()
     if not keyword:
-        raise HTTPException(422, "请输入搜索关键词")
+        raise HTTPException(422, "Enter search keywords")
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     with get_session() as session:
         account = _require_facebook_account(session, body.account_id)
         identity = app_runtime.browser.identity_for(account)
@@ -485,10 +485,10 @@ async def search_facebook_entities(body: FacebookEntitySearchIn):
 async def facebook_interact(body: FacebookInteractIn):
     """受风控与节流门禁保护的 Facebook 互动接口（7 种表情赞、分享、关注/主页赞/加好友、加群/退群，支持 Page 身份切换）。"""
     if app_runtime.browser is None or app_runtime.engine is None:
-        raise HTTPException(503, "浏览器或调度引擎未就绪")
+        raise HTTPException(503, "Browser or scheduler engine not ready")
     target_raw = body.target_url.strip()
     if not target_raw:
-        raise HTTPException(422, "请填写目标 Facebook 链接、用户名或群组地址")
+        raise HTTPException(422, "Please enter the target Facebook link, username, or group URL")
     target_url = normalize_facebook_url(target_raw) if "://" in target_raw else target_raw
     post_ref = resolve_facebook_post_ref(target_raw) if body.action in {"like", "unlike", "share"} else None
 
@@ -571,7 +571,7 @@ async def facebook_interact(body: FacebookInteractIn):
         detail="" if ok else str(err or "")[:200],
     )
     if not ok:
-        raise HTTPException(400, err or f"Facebook {body.action} 执行失败")
+        raise HTTPException(400, err or f"Facebook {body.action} Execution failed")
     return {"ok": True, "action": body.action, "target": target_url, "result": res_info}
 
 
@@ -641,7 +641,7 @@ def _require_youtube_account(session, account_id: int) -> DouyinAccount:
         or account.status != "active"
         or not (account.storage_state or account.creator_storage_state or account.cookie)
     ):
-        raise HTTPException(400, "请选择有效的 YouTube 登录账号")
+        raise HTTPException(400, "Please select a valid logged-in YouTube account")
     return account
 
 
@@ -665,7 +665,7 @@ async def sync_youtube_channels(body: YouTubeChannelsSyncIn):
             return {"items": channels, "source": "api", "error": "" if api_err == "empty" else api_err}
 
     if app_runtime.browser is None or identity is None:
-        return {"items": [], "source": "api", "error": api_err or "浏览器未就绪"}
+        return {"items": [], "source": "api", "error": api_err or "Browser not ready"}
 
     if app_runtime.engine is not None:
         async with app_runtime.engine.operation_guard(
@@ -685,7 +685,7 @@ async def search_youtube_entities(body: YouTubeSearchIn):
     """按关键词搜索 YouTube 视频（支持上传时间/时长/排序筛选）或频道列表。"""
     keyword = body.keyword.strip()
     if not keyword:
-        raise HTTPException(422, "请输入搜索关键词")
+        raise HTTPException(422, "Enter search keywords")
     with get_session() as session:
         account = _require_youtube_account(session, body.account_id)
         state = account.storage_state or account.creator_storage_state or account.cookie or ""
@@ -716,7 +716,7 @@ async def search_youtube_entities(body: YouTubeSearchIn):
             return {"items": items, "scope": body.scope, "source": "api", "error": "" if api_err == "empty" else api_err}
 
     if app_runtime.browser is None or identity is None:
-        return {"items": [], "scope": body.scope, "source": "api", "error": api_err or "浏览器未就绪"}
+        return {"items": [], "scope": body.scope, "source": "api", "error": api_err or "Browser not ready"}
 
     async def _run_browser():
         if body.scope == "channels":
@@ -748,14 +748,14 @@ async def search_youtube_entities(body: YouTubeSearchIn):
 async def youtube_interact(body: YouTubeInteractIn):
     """受风控与节流门禁保护的 YouTube 互动接口（视频点赞/点踩、订阅/取关、评论/回复、评论点赞、批量赞视频评论、修改频道名称，支持多频道切换）。"""
     if app_runtime.browser is None or app_runtime.engine is None:
-        raise HTTPException(503, "浏览器或调度引擎未就绪")
+        raise HTTPException(503, "Browser or scheduler engine not ready")
     target_raw = body.target_url.strip()
     if body.action != "change_profile_name" and not target_raw:
-        raise HTTPException(422, "请填写目标 YouTube 视频、频道或评论链接")
+        raise HTTPException(422, "Please enter the target YouTube video, channel, or comment link")
     if body.action in {"comment", "reply_comment"} and not body.comment_text.strip():
-        raise HTTPException(422, "请填写评论/回复内容")
+        raise HTTPException(422, "Please enter the comment/reply content")
     if body.action == "change_profile_name" and not body.new_name.strip():
-        raise HTTPException(422, "请填写新的频道名称")
+        raise HTTPException(422, "Please enter a new channel name")
 
     target_url = normalize_youtube_url(target_raw) if "://" in target_raw else target_raw
     vref = resolve_youtube_video_ref(target_raw) if target_raw else None
@@ -845,7 +845,7 @@ async def youtube_interact(body: YouTubeInteractIn):
         detail="" if ok else str(err or "")[:200],
     )
     if not ok:
-        raise HTTPException(400, err or f"YouTube {body.action} 执行失败")
+        raise HTTPException(400, err or f"YouTube {body.action} Execution failed")
     return {"ok": True, "action": body.action, "target": target_url, "result": res_info}
 
 
@@ -853,10 +853,10 @@ async def youtube_interact(body: YouTubeInteractIn):
 async def youtube_watch_video(body: YouTubeWatchIn):
     """YouTube 视频真实观看（支持按时长或观看百分比控制、自动跳过广告、看完后联动点赞/订阅/评论）。"""
     if app_runtime.browser is None or app_runtime.engine is None:
-        raise HTTPException(503, "浏览器或调度引擎未就绪")
+        raise HTTPException(503, "Browser or scheduler engine not ready")
     vref = resolve_youtube_video_ref(body.video_url)
     if vref is None:
-        raise HTTPException(422, "请填写有效的 YouTube 视频/Shorts 链接或 11 位视频 ID")
+        raise HTTPException(422, "Please enter a valid YouTube video/Shorts link or 11-character video ID")
     with get_session() as session:
         account = _require_youtube_account(session, body.account_id)
         gate_err = app_runtime.engine._action_gate_error(body.account_id, 20, "watch")
@@ -905,7 +905,7 @@ async def youtube_watch_video(body: YouTubeWatchIn):
         ),
     )
     if not ok:
-        raise HTTPException(400, err or "YouTube 观看执行失败")
+        raise HTTPException(400, err or "YouTube watch task failed")
     return {"ok": True, "video_id": vref.video_id, "stats": stats}
 
 
@@ -913,10 +913,10 @@ async def youtube_watch_video(body: YouTubeWatchIn):
 async def youtube_warmup(body: YouTubeWarmupIn):
     """YouTube 账号关键词搜索、浏览视频、模拟观看与概率点赞养号流程。"""
     if app_runtime.browser is None or app_runtime.engine is None:
-        raise HTTPException(503, "浏览器或调度引擎未就绪")
+        raise HTTPException(503, "Browser or scheduler engine not ready")
     kw = body.keyword.strip()
     if not kw:
-        raise HTTPException(422, "请填写养号搜索关键词")
+        raise HTTPException(422, "Please enter search keywords for account nurturing")
     with get_session() as session:
         account = _require_youtube_account(session, body.account_id)
         gate_err = app_runtime.engine._action_gate_error(body.account_id, 60, "warmup")
@@ -959,7 +959,7 @@ async def youtube_warmup(body: YouTubeWarmupIn):
         ),
     )
     if not ok:
-        raise HTTPException(400, err or "YouTube 养号执行失败")
+        raise HTTPException(400, err or "YouTube account warming failed")
     return {"ok": True, "keyword": kw, "summary": summary}
 
 
@@ -969,7 +969,7 @@ async def list_bili_partitions(account_id: int):
     with get_session() as session:
         account = session.get(DouyinAccount, account_id)
         if not account or account.platform != "bilibili":
-            raise HTTPException(404, "哔哩哔哩账号不存在")
+            raise HTTPException(404, "Bilibili account does not exist")
         state = account.storage_state or account.creator_storage_state or ""
         ua = account_profiles_service._direct_request_ua(account)
         proxy = account.proxy or ""
@@ -1018,14 +1018,14 @@ async def list_bili_topics(
 ):
     """检索或推荐哔哩哔哩创作中心投稿话题。"""
     if app_runtime.engine is None:
-        raise HTTPException(503, "采集引擎未就绪")
+        raise HTTPException(503, "Collection engine not ready")
     with get_session() as session:
         account = session.get(DouyinAccount, account_id)
         if not account or account.platform != "bilibili" or account.status != "active":
-            raise HTTPException(400, "请选择有效的哔哩哔哩登录账号")
+            raise HTTPException(400, "Please select a valid logged-in Bilibili account")
         state = account.storage_state or account.creator_storage_state or ""
         if not state:
-            raise HTTPException(400, "缺少哔哩哔哩登录态")
+            raise HTTPException(400, "Missing Bilibili login state")
         ua = account_profiles_service._direct_request_ua(account)
         proxy = account.proxy or ""
 
@@ -1058,17 +1058,17 @@ async def list_bili_topics(
 async def get_bili_archive_stats(account_id: int, bvid: str):
     """获取单条哔哩哔哩稿件创作中心诊断统计与 5 维流量来源占比。"""
     if app_runtime.engine is None:
-        raise HTTPException(503, "采集引擎未就绪")
+        raise HTTPException(503, "Collection engine not ready")
     bv = str(bvid or "").strip()
     if not bv:
-        raise HTTPException(400, "请提供稿件 BV 号")
+        raise HTTPException(400, "Please provide the video's BV ID")
     with get_session() as session:
         account = session.get(DouyinAccount, account_id)
         if not account or account.platform != "bilibili" or account.status != "active":
-            raise HTTPException(400, "请选择有效的哔哩哔哩登录账号")
+            raise HTTPException(400, "Please select a valid logged-in Bilibili account")
         state = account.storage_state or account.creator_storage_state or ""
         if not state:
-            raise HTTPException(400, "缺少哔哩哔哩登录态")
+            raise HTTPException(400, "Missing Bilibili login state")
         ua = account_profiles_service._direct_request_ua(account)
         proxy = account.proxy or ""
 

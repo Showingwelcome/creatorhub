@@ -83,17 +83,17 @@ def classify_youtube_payload_error(status_code: int, final_url: str = "", body: 
     if "accounts.google.com/signin/challenge" in url_low or "accounts.google.com/v3/signin/challenge" in url_low:
         return f"verification_required:Google 账号触发安全验证或二次校验({final_url})"
     if "accounts.google.com/cookiemismatch" in url_low:
-        return "logged_out:YouTube Cookie 状态不匹配或已过期，请重新登录"
+        return "logged_out:YouTube cookie state mismatched or expired, please log in again"
     if "accounts.google.com" in url_low and ("servicelogin" in url_low or "/signin" in url_low):
-        return "logged_out:YouTube / Google 登录态已失效，请重新登录"
+        return "logged_out:YouTube / Google login session has expired, please log in again"
     if "consent.youtube.com" in url_low or "consent.google.com" in url_low:
-        return "verification_required:当前代理地区触发 YouTube Consent 页面，请使用浏览器完成一次确认"
+        return "verification_required:The current proxy region triggers the YouTube Consent page; please complete the confirmation once in a browser"
     if status_code == 401:
-        return "logged_out:YouTube 会话未认证(http_401)"
+        return "logged_out:YouTube session unauthenticated (http_401)"
     if status_code == 429 or "too many requests" in body_low or "unusual traffic from your computer network" in body_low:
         return f"rate_limit:YouTube 请求触发限流或异常流量检测(http_{status_code or 429})"
     if status_code == 404:
-        return "not_found:目标 YouTube 频道或视频不存在"
+        return "not_found:Target YouTube channel or video does not exist"
     if status_code >= 400:
         return f"http_{status_code}"
     return ""
@@ -278,7 +278,7 @@ class YouTubeClient:
             headers["Authorization"] = auth
             headers["X-Goog-AuthUser"] = "0"
         elif require_auth:
-            return {}, "logged_out:缺少 SAPISID 凭证，无法执行已登录 Innertube 校验"
+            return {}, "logged_out:Missing SAPISID credentials, cannot perform logged-in Innertube validation"
 
         own = self._session is None
         sess = self._session or self._build_session()
@@ -318,7 +318,7 @@ class YouTubeClient:
             try:
                 data = json.loads(text)
             except Exception:
-                return {}, "invalid_json:YouTube Innertube 返回非 JSON 数据"
+                return {}, "invalid_json:YouTube Innertube returned non-JSON data"
             if isinstance(data, dict) and isinstance(data.get("error"), Mapping):
                 msg = str(data["error"].get("message") or data["error"].get("status") or "innertube_error")
                 code = int(data["error"].get("code") or 0)
@@ -346,7 +346,7 @@ class YouTubeClient:
     async def fetch_self_profile(self) -> Tuple[Optional[Dict[str, Any]], str]:
         """校验 YouTube 登录态并读取当前账号/频道资料、订阅数与可选频道列表。"""
         if not has_youtube_login_cookies(self.cookies):
-            return None, "logged_out:缺少 YouTube / Google 登录态 Cookie"
+            return None, "logged_out:Missing YouTube / Google login session cookies"
 
         # 1) 访问首页或 account 页刷新 ytcfg 与校验是否被踢回登录页
         html_text, final_url, err = await self._get_html(ACCOUNT_URL, referer=HOME_URL)
@@ -356,7 +356,7 @@ class YouTubeClient:
         cfg = extract_ytcfg(html_text)
         logged_in_flag = cfg.get("LOGGED_IN")
         if logged_in_flag is False:
-            return None, "logged_out:YouTube 页面返回未登录态(LOGGED_IN=false)"
+            return None, "logged_out:YouTube page returned logged-out state (LOGGED_IN=false)"
 
         profile: Dict[str, Any] = {}
         # 2) 调用 account_menu 获取最准确的当前账号昵称、@handle、头像与 UC 频道 ID
@@ -399,8 +399,8 @@ class YouTubeClient:
         # 5) 若尚未拿到任何身份字段且 logged_in_flag 未明确为 True，判定会话失效
         if not (profile.get("nickname") or profile.get("unique_id") or profile.get("uid")):
             if logged_in_flag is True:
-                return None, "profile_incomplete:已登录但暂未解析到频道资料"
-            return None, menu_err or "logged_out:无法读取 YouTube 登录账号信息，会话可能已失效"
+                return None, "profile_incomplete:Logged in but channel profile not yet parsed"
+            return None, menu_err or "logged_out:Unable to read YouTube login account info, the session may have expired"
 
         return parse_youtube_user(profile), ""
 
@@ -640,7 +640,7 @@ class YouTubeClient:
         """抓取单条 YouTube 视频 / Shorts 完整元数据，返回 `(Aweme, raw_dict, error)`。"""
         ref = resolve_youtube_video_ref(video_ref, allow_bare_id=True)
         if ref is None:
-            return None, None, "invalid_video_ref:请输入有效的 YouTube 视频链接或 11 位视频 ID"
+            return None, None, "invalid_video_ref:Please enter a valid YouTube video link or an 11-character video ID"
 
         html_text, _, err = await self._get_html(ref.watch_url, referer=HOME_URL, allow_anonymous_fallback=True)
         if err:
@@ -656,7 +656,7 @@ class YouTubeClient:
             if st == "LOGIN_REQUIRED":
                 return None, None, f"logged_out:该视频需要登录查看({reason})"
             if st in {"ERROR", "UNPLAYABLE"} and not (player.get("videoDetails") or {}).get("videoId"):
-                return None, None, f"not_found:{reason or '视频不可播放或已删除'}"
+                return None, None, f"not_found:{reason or 'Video is unplayable or has been deleted'}"
 
         detail, comments_token = extract_video_detail(initial, player, source_url=ref.canonical_url)
         if detail is None:
@@ -675,7 +675,7 @@ class YouTubeClient:
         """抓取单条 YouTube 视频评论（先从 watch 页拿 comments continuation，再调用 `/youtubei/v1/next` 分页）。"""
         ref = resolve_youtube_video_ref(video_ref, allow_bare_id=True)
         if ref is None:
-            return [], "invalid_video_ref:请输入有效的 YouTube 视频链接或 11 位视频 ID"
+            return [], "invalid_video_ref:Please enter a valid YouTube video link or an 11-character video ID"
 
         _, detail, err = await self.fetch_video_detail(ref.watch_url)
         if err and not detail:
@@ -716,7 +716,7 @@ class YouTubeClient:
     async def fetch_subscriptions(self, *, max_items: int = 200, max_pages: int = 5) -> Tuple[List[Dict[str, Any]], str]:
         """拉取当前登录账号的已订阅频道列表 (`/feed/channels`)。"""
         if not has_youtube_login_cookies(self.cookies):
-            return [], "logged_out:缺少 YouTube 登录态，无法读取订阅列表"
+            return [], "logged_out:Missing YouTube login session, cannot read subscription list"
         html_text, _, err = await self._get_html(SUBSCRIPTIONS_URL, referer=HOME_URL)
         if err:
             return [], err

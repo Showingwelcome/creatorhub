@@ -67,42 +67,42 @@ def _douyin_share_read_error(error, aweme_id: str, *, allow_fallback: bool,
     code = str(error or "no_detail_response")
     if code.startswith("api_signature:"):
         reasons = {
-            "missing_uifid": "账号会话中缺少 API 请求所需的 UIFID，请在账号浏览器打开作品以同步会话",
-            "uifid_not_found": "API 请求的设备标识未被接受",
-            "signature_not_found": "API 请求缺少网页签名",
-            "sign_invalid": "API 请求签名校验失败",
-            "sign_expired": "API 请求签名已过期",
+            "missing_uifid": "The account session is missing the UIFID required for API requests; please open a post in the account browser to sync the session",
+            "uifid_not_found": "Device identifier in the API request was not accepted",
+            "signature_not_found": "API request is missing the web signature",
+            "sign_invalid": "API request signature verification failed",
+            "sign_expired": "API request signature has expired",
         }
-        fail(reasons.get(code.split(":", 1)[1], "API 请求签名参数不完整") + "；这不代表账号登录失效")
+        fail(reasons.get(code.split(":", 1)[1], "API request signature parameters are incomplete") + "；this does not mean the account login has expired")
     if code.startswith("risk:request_denied:"):
-        fail("抖音拒绝了本次 API 请求；响应尚未明确是会话、签名还是请求限制，请查看诊断信息")
+        fail("Douyin rejected this API request; the response doesn’t yet clarify whether it’s a session, signature, or rate-limit issue — check the diagnostics")
     if code.startswith("risk:rate_limited:"):
-        fail("抖音暂时限制请求频率，请等待冷却结束后重试")
+        fail("Douyin is temporarily rate-limiting requests; please wait for cooldown to end and retry")
     if category == RiskCategory.AUTH:
-        fail("抖音页面或接口明确要求登录，请对所选账号重新登录后再下载")
+        fail("The Douyin page or API explicitly requires login; re-login the selected account before downloading")
     if category == RiskCategory.RISK or code.startswith("verification_required"):
-        fail("抖音要求安全验证或限制当前请求；请在该账号浏览器中完成验证后重试")
+        fail("Douyin requires security verification or has limited the current request; complete verification in this account’s browser, then retry")
     if code.startswith("aweme_unavailable"):
-        fail("抖音作品不存在、已删除或当前账号没有访问权限")
+        fail("Douyin post does not exist, has been deleted, or the current account has no access")
     if code == "browser_closed":
-        fail("作品读取期间浏览器被关闭，请重试并保持窗口打开")
+        fail("Browser was closed while reading works; please retry and keep the window open")
     reasons = {
-        "empty_body": "接口返回空响应（empty_body）",
-        "empty_response": "接口未返回数据（empty_response）",
-        "missing_aweme_detail": "接口未返回目标作品详情",
-        "no_detail_response": "页面未返回目标作品详情",
-        "invalid_json": "接口未返回有效 JSON",
-        "detail_body_unavailable": "页面跳转时详情响应读取失败",
-        "browser_unavailable": "账号浏览器未就绪",
-        "missing_media": "详情中没有可下载的视频或图片",
-        "no_cookie": "账号没有保存可复用的会话 Cookie",
+        "empty_body": "The API returned an empty response (empty_body)",
+        "empty_response": "API returned no data (empty_response)",
+        "missing_aweme_detail": "The API did not return details for the target work",
+        "no_detail_response": "Page did not return target post details",
+        "invalid_json": "API did not return valid JSON",
+        "detail_body_unavailable": "Failed to read detail response during page navigation",
+        "browser_unavailable": "Account browser is not ready",
+        "missing_media": "No downloadable videos or images in the details",
+        "no_cookie": "No reusable session cookie is saved for the account",
     }
     if code.startswith("network:"):
-        reason = "网络请求失败或超时"
+        reason = "Network request failed or timed out"
     elif re.fullmatch(r"http_\d{3}|api_rejected:status_code=\d+", code):
         reason = code
     else:
-        reason = reasons.get(code, "作品详情读取未成功")
+        reason = reasons.get(code, "Failed to read work details")
     error_type = ShareDownloadFallback if allow_fallback else ShareDownloadError
     fail(f"已识别抖音作品 {aweme_id}，但{reason}", error_type)
 
@@ -130,16 +130,16 @@ async def _douyin_native_share(
         if not account or account.platform != "douyin":
             return None
         if account.status == "invalid":
-            raise ShareDownloadError("所选抖音账号登录态已失效，请重新登录后再下载")
+            raise ShareDownloadError("The login session of the selected Douyin account has expired. Please log in again before downloading")
         state = account.storage_state or account.creator_storage_state or ""
         raw_cookie = account.cookie or ""
         transport = resolve_transport(app_runtime.cfg, "douyin", "share_download", account)
         mode = transport["effective_mode"]
     from app.services.login_sessions import has_active_open_browser
     if await has_active_open_browser(account_id):
-        raise ShareDownloadError("请先关闭该账号手动打开的浏览器窗口，再执行链接下载")
+        raise ShareDownloadError("Please close the browser window manually opened for this account first, then perform link download")
     if app_runtime.engine is None:
-        raise ShareDownloadError("账号读取引擎未就绪，请稍后重试")
+        raise ShareDownloadError("Account reader engine not ready, please try again later")
 
     cookie = douyin_cookie_from_state(state) or raw_cookie
     from app.platforms.douyin.web_session import context_key, validated_detail_context
@@ -210,12 +210,12 @@ async def _douyin_native_share(
         account_id, OperationKind.READ_LIGHT, f"share-douyin:{account_id}",
         _read_detail, empty_result={}, interactive_read=True)
     if isinstance(outcome, dict):
-        raise ShareDownloadError(f"抖音账号读取已延后：{outcome.get('reason') or '稍后重试'}")
+        raise ShareDownloadError(f"抖音账号读取已延后：{outcome.get('reason') or 'Try again later'}")
     if outcome == "browser_proxy_mismatch":
-        raise ShareDownloadError("浏览器读取需使用账号已绑定的代理，请清除下载页的临时代理设置后重试")
+        raise ShareDownloadError("Browser reading requires the proxy bound to the account. Clear the temporary proxy settings on the download page and try again")
     if not aweme_id and outcome == "unresolved_aweme_id":
         if mode == "browser":
-            raise ShareDownloadError("未从该链接识别到抖音作品 ID，请复制具体作品的分享链接")
+            raise ShareDownloadError("No Douyin post ID found in this link; please copy the share link of the specific post")
         return None
     if outcome:
         _douyin_share_read_error(outcome, aweme_id, allow_fallback=mode == "hybrid",
@@ -236,7 +236,7 @@ async def _douyin_native_share(
     metadata["read_transport"] = "browser" if used_browser else "api"
     if not used_browser and api_diagnostics:
         metadata["api_diagnostics"] = api_diagnostics
-    warnings = (["已使用所选账号的浏览器读取作品详情"]
+    warnings = (["Read post details using the selected account’s browser"]
                 if used_browser and mode == "hybrid" else [])
     if not should_download:
         return {
@@ -255,7 +255,7 @@ async def _douyin_native_share(
         aweme, base_dir=str(output_root), proxy=proxy
     )
     if not ok:
-        raise ShareDownloadError(error or "抖音媒体下载失败")
+        raise ShareDownloadError(error or "Douyin media download failed")
 
     target_dir = output_root / safe_title(aweme.author_name or "unknown")
     title = safe_title(aweme.desc) or aweme.aweme_id
@@ -307,7 +307,7 @@ async def _douyin_native_share(
             "role": share_downloads_service._share_file_role(path),
         })
     if not any(item["role"] == "media" for item in files):
-        raise ShareDownloadError("抖音作品解析成功，但本地没有生成媒体文件")
+        raise ShareDownloadError("Douyin post parsed successfully, but no media files were generated locally")
     return {
         "ok": True,
         "job_id": f"douyin_{aweme.aweme_id}",

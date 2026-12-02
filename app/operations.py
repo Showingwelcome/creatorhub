@@ -29,7 +29,7 @@ def record_account_operation(*, platform: str, account_id: int,
         row_id = int(row.id)
     if status in {"failed", "error", "blocked", "uncertain"}:
         _op_log.warning(
-            "操作异常 [%s/%s] 账号#%s 任务=%s 通道=%s 状态=%s%s%s",
+            "Operation exception [%s/%s] Account #%s Task=%s Channel=%s Status=%s%s%s",
             platform,
             task_type,
             account_id,

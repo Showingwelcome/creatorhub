@@ -96,21 +96,21 @@ _DISMISS_GUIDE_SELECTORS = (
     "button:has-text('跳过')",
     ".guide-close",
 )
-_SUCCESS_KEYWORDS = ("稿件投递成功", "投稿成功", "已提交审核", "修改稿件")
-_DRAFT_SUCCESS_KEYWORDS = ("草稿保存成功", "已存入草稿箱", "已保存至草稿箱", "保存草稿成功", "保存成功")
-_VERIFY_KEYWORDS = ("安全验证", "请完成验证", "拖动滑块", "极验", "验证码", "身份验证")
-_UPLOAD_ERROR_KEYWORDS = ("上传失败", "转码失败", "文件损坏", "格式不支持", "超出大小限制")
+_SUCCESS_KEYWORDS = ("Post submitted successfully", "Post submitted successfully", "Submitted for review", "Edit draft")
+_DRAFT_SUCCESS_KEYWORDS = ("Draft saved successfully", "Saved to drafts", "Saved to drafts", "Draft saved successfully", "Saved successfully")
+_VERIFY_KEYWORDS = ("Security verification", "Please complete verification", "Drag the slider", "Geetest", "Verification code", "Authentication")
+_UPLOAD_ERROR_KEYWORDS = ("Upload failed", "Transcode failed", "File corrupted", "Unsupported format", "Exceeds size limit")
 _FORM_ERROR_KEYWORDS = (
-    "请先上传封面",
-    "请上传封面",
-    "请选择创作声明",
-    "请选择符合您视频内容的创作声明",
-    "请选择分区",
-    "请添加标签",
-    "请填写标签",
-    "请输入标题",
-    "标题不能为空",
-    "请填写转载来源",
+    "Please upload a cover first",
+    "Please upload a cover",
+    "Please select a content declaration",
+    "Please select a content declaration that matches your video",
+    "Please select a category",
+    "Please add tags",
+    "Please enter tags",
+    "Enter a title",
+    "Title cannot be empty",
+    "Please enter the repost source",
 )
 _DEBUG_DIR = Path("./data/debug")
 
@@ -119,7 +119,7 @@ _pub_log = logging.getLogger("creatorhub.publish.bilibili")
 
 
 def _log(msg: str) -> None:
-    if any(k in msg for k in ("失败", "超时", "异常", "验证", "拦截")):
+    if any(k in msg for k in ("Failed", "Timeout", "Exception", "Verify", "Intercepted")):
         _pub_log.warning("%s", msg)
     else:
         _pub_log.info("%s", msg)
@@ -451,7 +451,7 @@ async def _apply_custom_cover(page, cover_file: str, cover_state: Dict[str, str]
                 )
                 if not state["syncVis"] and not state["editorVis"] and await _page_has_cover(page, cover_state):
                     return True
-                if "确认同步" in state["visTexts"]:
+                if "Confirm sync" in state["visTexts"]:
                     sync_btn = page.get_by_text("确认同步", exact=True)
                     for idx in range(await sync_btn.count()):
                         if await sync_btn.nth(idx).is_visible():
@@ -459,7 +459,7 @@ async def _apply_custom_cover(page, cover_file: str, cover_state: Dict[str, str]
                                 sync_btn.nth(idx), page=page, timeout=2500
                             )
                             break
-                elif "完成" in state["visTexts"]:
+                elif "Done" in state["visTexts"]:
                     done_loc = page.locator(
                         ".cover-editor-button .submit, div.submit:has-text('完成'), button:has-text('完成')"
                     )
@@ -504,7 +504,7 @@ async def _ensure_bili_cover(
 ) -> bool:
     """确保视频稿件具备有效封面（支持自定义封面、内置 FFmpeg 自动抽帧封面及页面推荐封面兜底）。"""
     if cover_candidate and Path(cover_candidate).exists():
-        await _notify_stage(on_stage, "正在上传自定义视频封面…")
+        await _notify_stage(on_stage, "Uploading custom video cover…")
         applied = await _apply_custom_cover(page, cover_candidate, cover_state)
         if applied:
             cover_state["custom"] = "1"
@@ -516,7 +516,7 @@ async def _ensure_bili_cover(
             return True
         await human_wait(page, 500)
 
-    await _notify_stage(on_stage, "正在从视频自动提取封面并上传…")
+    await _notify_stage(on_stage, "Auto-extracting cover from video and uploading…")
     jpeg_bytes = b""
     try:
         jpeg_bytes, _meta = await asyncio.to_thread(video_cover_and_meta, video_file)
@@ -578,7 +578,7 @@ async def _apply_creation_statement(page, statement_id: int) -> None:
         sid = -1
     label = next(
         (str(it.get("label") or "") for it in CREATION_STATEMENT_OPTIONS if it.get("value") == sid),
-        "内容无需标注",
+        "Content needs no labeling",
     )
     try:
         wrap = page.locator(".creation-statement-container .bcc-select-input-wrap").first
@@ -719,10 +719,10 @@ async def _wait_bili_video_uploaded(
             if status_text != last_status:
                 last_status = status_text
                 await _notify_stage(on_stage, f"正在上传 B 站视频（{status_text}）…")
-            if any(done_kw in status_text for done_kw in ("上传完成", "Complete")):
-                if "上传中" not in status_text and "暂停" not in status_text:
+            if any(done_kw in status_text for done_kw in ("Upload complete", "Complete")):
+                if "Uploading" not in status_text and "Pause" not in status_text:
                     return ""
-            if "失败" in status_text or "错误" in status_text:
+            if "Failed" in status_text or "Error" in status_text:
                 return f"B 站视频上传异常: {status_text}"
         elif saw_progress:
             # 上传状态条收起且标题编辑框已就绪
@@ -734,7 +734,7 @@ async def _wait_bili_video_uploaded(
                     continue
 
         await human_wait(page, 1200)
-    return "B 站视频上传超时，请检查网络或视频大小后重试"
+    return "Bilibili video upload timed out; check your network or video size and try again"
 
 
 async def _find_submit_button(page, *, save_as_draft: bool = False):
@@ -747,9 +747,9 @@ async def _find_submit_button(page, *, save_as_draft: bool = False):
                 if not await cand.is_visible():
                     continue
                 txt = ((await cand.inner_text()) or "").strip()
-                if save_as_draft and ("投稿" in txt or "发布" in txt):
+                if save_as_draft and ("Submit post" in txt or "Publish" in txt):
                     continue
-                if not save_as_draft and "草稿" in txt:
+                if not save_as_draft and "Draft" in txt:
                     continue
                 cls = str(await cand.get_attribute("class") or "").lower()
                 aria_dis = await cand.get_attribute("aria-disabled")
@@ -777,7 +777,7 @@ async def _publish_bilibili_dynamic_images(
     tags = [t.strip().lstrip("#").rstrip("#") for t in (topics or "").split(",") if t.strip()]
     tag_line = " ".join(f"#{t}#" for t in tags[:8])
     body_parts = [p.strip() for p in (title, desc, tag_line) if p and p.strip()]
-    body_text = "\n".join(body_parts)[:1000] or "分享图片"
+    body_text = "\n".join(body_parts)[:1000] or "Share image"
 
     ctx = await mgr.open_headed(identity)
     page = await ctx.new_page()
@@ -810,7 +810,7 @@ async def _publish_bilibili_dynamic_images(
 
     page.on("response", on_response)
     try:
-        await _notify_stage(on_stage, "正在打开 B 站动态页…")
+        await _notify_stage(on_stage, "Opening Bilibili feed page…")
         await page.goto(DYNAMIC_PUBLISH_URL, wait_until="domcontentloaded", timeout=40000)
         await human_wait(page, 3000)
         body_dom = ""
@@ -818,11 +818,11 @@ async def _publish_bilibili_dynamic_images(
             body_dom = await page.locator("body").inner_text()
         except Exception:
             pass
-        if "passport.bilibili.com" in page.url or "/login" in page.url or "立即登录" in body_dom[:400]:
+        if "passport.bilibili.com" in page.url or "/login" in page.url or "Log in now" in body_dom[:400]:
             await _dump(page, "dyn-loggedout")
-            return False, "", "logged_out:哔哩哔哩账号未登录，请先在账号页扫码或网页登录"
+            return False, "", "logged_out:Bilibili account not logged in, please scan the QR code or log in via web on the Accounts page first"
 
-        await _notify_stage(on_stage, "正在填写动态正文并上传图片…")
+        await _notify_stage(on_stage, "Filling in the post body and uploading images…")
         filled = await _fill_first_visible(
             page,
             (
@@ -834,7 +834,7 @@ async def _publish_bilibili_dynamic_images(
         )
         if not filled:
             await _dump(page, "dyn-no-editor")
-            return False, "", "未找到 B 站动态正文输入框"
+            return False, "", "Bilibili post text input not found"
 
         uploaded = False
         for img_sel in (
@@ -864,7 +864,7 @@ async def _publish_bilibili_dynamic_images(
                 pass
         if not uploaded:
             await _dump(page, "dyn-no-upload")
-            return False, "", "未找到 B 站动态图片上传入口"
+            return False, "", "Bilibili post image upload entry not found"
 
         await human_wait(page, 3500)
         pub_btn = None
@@ -886,12 +886,12 @@ async def _publish_bilibili_dynamic_images(
 
         if pub_btn is None:
             await _dump(page, "dyn-no-btn")
-            return False, "", "未找到可用的 B 站动态「发布」按钮"
+            return False, "", "No usable \"Publish\" button found for Bilibili moments"
 
         await _notify_submit(on_submit)
         submitted["clicked"] = True
         await DEFAULT_HUMAN_ENGINE.click_locator(pub_btn, page=page, timeout=5000)
-        await _notify_stage(on_stage, "已点击动态「发布」，等待 B 站确认…")
+        await _notify_stage(on_stage, "Clicked \"Publish\" on the post, waiting for Bilibili to confirm…")
 
         for _ in range(max(10, int(timeout_seconds))):
             if dyn_resp["seen"]:
@@ -954,14 +954,14 @@ async def publish_bilibili(
     _ = storage_state_json, headed
     files = [str(Path(p).resolve()) for p in (media_paths or []) if p and Path(p).exists()]
     if not files:
-        return False, "", "没有可用的本地媒体文件(路径不存在)"
+        return False, "", "No local media files available (path does not exist)"
 
     if media_type == "images":
         if save_as_draft:
             return (
                 False,
                 "",
-                "哔哩哔哩图文动态页（t.bilibili.com）原生不支持草稿箱；请改用视频投稿，或先存为 CreatorHub 本地草稿",
+                "The Bilibili image-and-text post page (t.bilibili.com) does not natively support a draft box; please use video submission instead, or save it as a CreatorHub local draft first",
             )
         return await _publish_bilibili_dynamic_images(
             mgr,
@@ -1112,7 +1112,7 @@ async def publish_bilibili(
 
     try:
         _log(f"打开创作中心视频投稿页 video={files[0]}")
-        await _notify_stage(on_stage, "正在打开 B 站创作中心投稿页…")
+        await _notify_stage(on_stage, "Opening Bilibili Creator Center upload page…")
         await page.goto(VIDEO_UPLOAD_URL, wait_until="domcontentloaded", timeout=45000)
         await human_wait(page, 3500)
         body_text = ""
@@ -1123,11 +1123,11 @@ async def publish_bilibili(
         if (
             "passport.bilibili.com" in page.url
             or "/login" in page.url
-            or "账密登录" in body_text
-            or "扫码登录" in body_text
+            or "Login with username & password" in body_text
+            or "QR code login" in body_text
         ):
             await _dump(page, "loggedout")
-            return False, "", "logged_out:哔哩哔哩创作中心未登录，请先在账号页登录"
+            return False, "", "logged_out:Bilibili Creator Center not logged in, please log in on the Accounts page first"
 
         await _dismiss_guides(page)
 
@@ -1143,9 +1143,9 @@ async def publish_bilibili(
                 continue
         if not uploaded:
             await _dump(page, "no-video-input")
-            return False, "", "未找到 B 站创作中心视频上传输入框(.bcc-upload input)"
+            return False, "", "Bilibili Creator Center video upload input not found (.bcc-upload input)"
 
-        await _notify_stage(on_stage, "正在上传视频分片并等待编辑表单…")
+        await _notify_stage(on_stage, "Uploading video chunks and waiting for the edit form…")
         up_err = await _wait_bili_video_uploaded(
             page,
             timeout_ms=max(120_000, int(timeout_seconds) * 1000),
@@ -1166,8 +1166,8 @@ async def publish_bilibili(
         )
         if cover_candidate and not cover_ok:
             await _dump(page, "custom-cover-failed")
-            return False, "", "B 站自定义封面上传失败，已停止提交以防误用默认封面"
-        await _notify_stage(on_stage, "正在填写 B 站稿件标题、标签与声明…")
+            return False, "", "Bilibili custom cover upload failed; submission stopped to avoid accidentally using the default cover"
+        await _notify_stage(on_stage, "Filling in the Bilibili video title, tags, and declarations…")
 
         await _fill_first_visible(page, _TITLE_SELECTORS, form_data["title"])
         if form_data.get("desc"):
@@ -1201,7 +1201,7 @@ async def publish_bilibili(
         await _ensure_dom_tags(page, form_data.get("tag", ""))
 
         await _dismiss_guides(page)
-        action_label = "存草稿" if save_as_draft else "立即投稿"
+        action_label = "Save draft" if save_as_draft else "Submit now"
         await _notify_stage(on_stage, f"正在准备点击「{action_label}」…")
         submit_btn = None
         for _ in range(45):
@@ -1245,9 +1245,9 @@ async def publish_bilibili(
             if not submitted["sent"]:
                 form_err_kw = await _visible_text(page, _FORM_ERROR_KEYWORDS)
                 if form_err_kw:
-                    if "封面" in form_err_kw and not retried_cover:
+                    if "Cover" in form_err_kw and not retried_cover:
                         retried_cover = True
-                        _log("检测到「请先上传封面」提示，立即自动补传视频封面并重试点击")
+                        _log("Detected the \"Please upload a cover first\" prompt; automatically re-uploading the video cover and retrying the click")
                         await _ensure_bili_cover(
                             page,
                             video_file=files[0],

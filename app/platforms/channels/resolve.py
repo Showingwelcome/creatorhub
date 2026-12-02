@@ -298,7 +298,7 @@ async def fetch_finder_preview_info(
     eid = (export_id or "").strip()
     token = (general_token or "").strip()
     if not sid and not eid:
-        raise ChannelsPreviewError("必须提供 share_id 或 export_id")
+        raise ChannelsPreviewError("share_id or export_id must be provided")
 
     from ...browser.manager import normalize_proxy
 
@@ -343,7 +343,7 @@ async def fetch_finder_preview_info(
     ) as client:
         resp = await client.post(api_url, json=payload, headers=headers)
     if resp.status_code == 401:
-        raise ChannelsPreviewError("视频号公开预览接口返回 HTTP 401(需微信原生会话或有效分享凭证)")
+        raise ChannelsPreviewError("Channels public preview API returned HTTP 401 (requires a native WeChat session or a valid share credential)")
     if resp.status_code not in (200, 201):
         raise ChannelsPreviewError(f"视频号预览接口状态异常: HTTP {resp.status_code}")
     try:
@@ -356,7 +356,7 @@ async def fetch_finder_preview_info(
     err_code = raw.get("errCode", 0) if isinstance(raw, dict) else -1
     if err_code not in (0, "0", None):
         msg = _plain_text_from_html(str(raw.get("errMsg") or ""))
-        raise ChannelsPreviewError(f"视频号预览接口返回错误({err_code}): {msg or '未知错误'}")
+        raise ChannelsPreviewError(f"视频号预览接口返回错误({err_code}): {msg or 'Unknown error'}")
 
     err_obj = data.get("errMsg") if isinstance(data.get("errMsg"), dict) else {}
     if err_obj and (
@@ -373,7 +373,7 @@ async def fetch_finder_preview_info(
     author = data.get("authorInfo") if isinstance(data.get("authorInfo"), dict) else {}
     scene = data.get("sceneInfo") if isinstance(data.get("sceneInfo"), dict) else {}
     if not feed and not author:
-        raise ChannelsPreviewError("视频号预览接口未返回有效作品信息")
+        raise ChannelsPreviewError("The Channels preview API did not return valid post information")
 
     desc = str(feed.get("description") or "")
     created = feed.get("createtime")
@@ -544,7 +544,7 @@ async def resolve_channels_creator(
                         source_kind=ref.kind,
                     )
                 if not proto_err:
-                    proto_err = "作品详情未包含创作者 username"
+                    proto_err = "Work details do not include creator username"
         except Exception as exc:
             proto_err = (
                 sanitize_bridge_error(exc) if sanitize_bridge_error is not None else str(exc)

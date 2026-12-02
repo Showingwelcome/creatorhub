@@ -25,13 +25,13 @@ COPYWRITING_SETTINGS_KEY = "ai.copywriting.v1"
 _config_lock = threading.RLock()
 
 PLATFORM_LABELS: dict[str, str] = {
-    "douyin": "抖音",
-    "xhs": "小红书",
-    "rednote": "海外小红书",
-    "kuaishou": "快手",
-    "shipinhao": "微信视频号",
+    "douyin": "Douyin",
+    "xhs": "Xiaohongshu",
+    "rednote": "Overseas Xiaohongshu",
+    "kuaishou": "Kuaishou",
+    "shipinhao": "WeChat Channels",
     "tiktok": "TikTok",
-    "bilibili": "哔哩哔哩",
+    "bilibili": "Bilibili",
     "instagram": "Instagram",
     "twitter": "X (Twitter)",
     "facebook": "Facebook",
@@ -60,8 +60,8 @@ class PromptPreset(BaseModel):
 BUILTIN_PRESETS: tuple[PromptPreset, ...] = (
     PromptPreset(
         id="natural_cn",
-        name="自然口语互动",
-        description="简短真诚、像真实网友或创作者日常互动，无营销腔和 AI 味。",
+        name="Natural conversational interaction",
+        description="Short and sincere, like everyday interaction from a real user or creator—no marketing tone or AI flavor.",
         style_prompt=(
             "语气自然真诚、像真人日常随手打字，不要书面语、不要官腔、不要推销感。"
             "紧扣对方提到的细节回应，避免空泛敷衍的万能句。"
@@ -73,8 +73,8 @@ BUILTIN_PRESETS: tuple[PromptPreset, ...] = (
     ),
     PromptPreset(
         id="friendly_cs",
-        name="亲切客服答疑",
-        description="适合回复自己作品下的提问、咨询、求攻略类评论，礼貌高效。",
+        name="Friendly customer support",
+        description="Suitable for replying to questions, inquiries, and guide requests under your own posts—polite and efficient.",
         style_prompt=(
             "以作品作者身份亲切回复粉丝，先回应对方具体问题或夸奖，表达感谢；"
             "若涉及详细教程/同款/合作，可自然引导关注或看主页置顶，不要硬广。"
@@ -86,8 +86,8 @@ BUILTIN_PRESETS: tuple[PromptPreset, ...] = (
     ),
     PromptPreset(
         id="xhs_seeding",
-        name="小红书种草共鸣",
-        description="轻松有网感、强调情绪共鸣与体验分享，适配小红书社区氛围。",
+        name="Xiaohongshu product-seeding resonance",
+        description="Casual and internet-savvy, emphasizing emotional resonance and experience sharing, suited to Xiaohongshu's community vibe.",
         style_prompt=(
             "贴合小红书社区的轻松真实分享风格，多从个人感受或共鸣点切入，"
             "可点缀不超过 1 个自然 emoji，禁止堆砌标签或夸张推销词。"
@@ -99,8 +99,8 @@ BUILTIN_PRESETS: tuple[PromptPreset, ...] = (
     ),
     PromptPreset(
         id="bili_humor",
-        name="B站轻松玩梗",
-        description="适合 B 站评论区互动，接地气、简洁带一点轻松幽默。",
+        name="Bilibili Easy Meme Play",
+        description="Suitable for Bilibili comment interactions—down-to-earth, concise, with a touch of light humor.",
         style_prompt=(
             "贴近 B 站评论区接地气、轻松友好的互动感，结合作品或评论内容简短接话，"
             "自然俏皮但不冒犯、不强行说教。"
@@ -112,8 +112,8 @@ BUILTIN_PRESETS: tuple[PromptPreset, ...] = (
     ),
     PromptPreset(
         id="global_social",
-        name="海外社媒自然互动",
-        description="适合 Instagram / X / Facebook / YouTube，自动跟随原文语种写出地道简短互动。",
+        name="Overseas social media organic engagement",
+        description="Suitable for Instagram / X / Facebook / YouTube; automatically writes authentic, brief interactions in the original language.",
         style_prompt=(
             "Write a concise, genuine, conversational social-media comment or reply. "
             "Match the language of the original post/comment (default to natural English if unclear). "
@@ -129,7 +129,7 @@ BUILTIN_PRESETS: tuple[PromptPreset, ...] = (
 BUILTIN_PRESET_IDS = {p.id for p in BUILTIN_PRESETS}
 
 
-def _validate_http_url(value: str, *, allow_socks: bool = False, label: str = "地址") -> str:
+def _validate_http_url(value: str, *, allow_socks: bool = False, label: str = "Address") -> str:
     value = (value or "").strip().rstrip("/")
     if not value:
         return ""
@@ -137,12 +137,12 @@ def _validate_http_url(value: str, *, allow_socks: bool = False, label: str = "�
         parsed = urlsplit(value)
         _ = parsed.port
     except ValueError as exc:
-        raise ValueError(f"{label}格式无效") from exc
+        raise ValueError(f"{label} Invalid format") from exc
     schemes = {"http", "https", "socks5", "socks5h"} if allow_socks else {"http", "https"}
     if parsed.scheme not in schemes or not parsed.hostname or any(c.isspace() for c in value):
-        raise ValueError(f"{label}格式无效，请填写合法的协议与主机地址")
+        raise ValueError(f"{label} Invalid format. Please enter a valid protocol and host address")
     if not allow_socks and (parsed.username or parsed.password or parsed.query or parsed.fragment):
-        raise ValueError(f"{label}不应包含账号凭据、查询参数或片段")
+        raise ValueError(f"{label} Should not contain credentials, query parameters, or fragments")
     return value
 
 
@@ -179,7 +179,7 @@ class CopywritingConfig(BaseModel):
     def clean_ident(cls, value: str) -> str:
         value = (value or "").strip()
         if any(ord(c) < 32 or ord(c) == 127 for c in value):
-            raise ValueError("配置标识包含非法控制字符")
+            raise ValueError("Config identifier contains illegal control characters")
         return value
 
     @field_validator("api_key")
@@ -187,18 +187,18 @@ class CopywritingConfig(BaseModel):
     def clean_key(cls, value: str) -> str:
         value = (value or "").strip()
         if any(ord(c) < 32 or ord(c) == 127 for c in value):
-            raise ValueError("API Key 包含非法控制字符，请重新粘贴")
+            raise ValueError("API Key contains invalid control characters. Please paste it again")
         return value
 
     @field_validator("base_url")
     @classmethod
     def clean_base_url(cls, value: str) -> str:
-        return _validate_http_url(value, allow_socks=False, label="模型接口地址")
+        return _validate_http_url(value, allow_socks=False, label="Model API endpoint")
 
     @field_validator("proxy_url")
     @classmethod
     def clean_proxy_url(cls, value: str) -> str:
-        return _validate_http_url(value, allow_socks=True, label="代理地址")
+        return _validate_http_url(value, allow_socks=True, label="Proxy address")
 
     @field_validator("custom_presets")
     @classmethod
@@ -207,9 +207,9 @@ class CopywritingConfig(BaseModel):
         cleaned: list[PromptPreset] = []
         for item in items:
             if item.id in BUILTIN_PRESET_IDS:
-                raise ValueError(f"自定义人设 ID 不能与内置预设冲突: {item.id}")
+                raise ValueError(f"Custom persona ID must not conflict with built-in presets: {item.id}")
             if item.id in seen:
-                raise ValueError(f"自定义人设 ID 重复: {item.id}")
+                raise ValueError(f"Duplicate custom persona ID: {item.id}")
             seen.add(item.id)
             cleaned.append(item.model_copy(update={"builtin": False}))
         return cleaned
@@ -217,7 +217,7 @@ class CopywritingConfig(BaseModel):
     @model_validator(mode="after")
     def validate_proxy_and_preset(self):
         if self.proxy_mode == "custom" and not self.proxy_url:
-            raise ValueError("选择自定义代理时，请填写代理地址（如 http://127.0.0.1:7890）")
+            raise ValueError("When using a custom proxy, please enter the proxy address (e.g., http://127.0.0.1:7890)")
         valid_ids = BUILTIN_PRESET_IDS | {p.id for p in self.custom_presets}
         if self.default_preset_id not in valid_ids:
             self.default_preset_id = "natural_cn"
@@ -253,7 +253,7 @@ def _load_legacy_config() -> CopywritingConfig:
     if has_legacy_custom:
         safe_base = ""
         try:
-            safe_base = _validate_http_url(legacy_base, allow_socks=False, label="模型接口地址")
+            safe_base = _validate_http_url(legacy_base, allow_socks=False, label="Model API endpoint")
         except ValueError:
             safe_base = ""
         return CopywritingConfig(
@@ -306,7 +306,7 @@ def _resolve_custom_key(body: CopywritingConfigUpdate, old: CopywritingConfig) -
     if body.api_key:
         return body.api_key
     if body.source == "custom" and old.api_key and (body.base_url, body.provider) != (old.base_url, old.provider):
-        raise ValueError("更换自定义接口地址或协议时，请重新填写 API Key，或勾选清除已保存密钥")
+        raise ValueError("When changing the custom endpoint address or protocol, re-enter the API Key or check the option to clear the saved key")
     return old.api_key
 
 
@@ -321,20 +321,20 @@ def save_copywriting_config(body: CopywritingConfigUpdate) -> CopywritingConfig:
             try:
                 get_agent_channel_settings(cfg.channel_id)
             except ValueError as exc:
-                raise ValueError("所选共享模型渠道不存在，请刷新渠道列表后重选") from exc
+                raise ValueError("The selected shared model channel does not exist. Please refresh the channel list and select again") from exc
 
         if cfg.enabled:
             if cfg.source == "custom":
                 if not (cfg.base_url and cfg.model):
-                    raise ValueError("启用独立接口前，请填写接口地址和模型名称")
+                    raise ValueError("Before enabling the standalone API, please fill in the API endpoint and model name")
             else:
                 try:
                     ch = get_agent_channel_settings(cfg.channel_id or None)
                 except ValueError as exc:
-                    raise ValueError("所选共享模型渠道不可用，请先在 AI 助手中配置模型渠道") from exc
+                    raise ValueError("The selected shared model channel is unavailable. Please configure a model channel in the AI Assistant first") from exc
                 eff_model = cfg.model_override or ch.model
                 if not (ch.base_url and eff_model):
-                    raise ValueError("所选共享模型渠道尚未配置接口地址或模型，请先在 AI 助手的「模型设置」中补全并保存")
+                    raise ValueError("The selected shared model channel has no API endpoint or model configured yet. Please complete and save it in the AI Assistant's \"Model Settings\" first")
 
         with get_session() as session:
             row = session.get(AppSetting, COPYWRITING_SETTINGS_KEY) or AppSetting(key=COPYWRITING_SETTINGS_KEY)
@@ -355,13 +355,13 @@ def save_copywriting_config(body: CopywritingConfigUpdate) -> CopywritingConfig:
         return cfg
 
 
-def migrate_custom_to_shared_channel(display_name: str = "AI 文案渠道") -> dict[str, Any]:
+def migrate_custom_to_shared_channel(display_name: str = "AI copywriting channel") -> dict[str, Any]:
     """把独立自定义 AI 文案配置一键沉淀为 AI 助手共享模型渠道，并切换为渠道复用模式。"""
     with _config_lock:
         cfg = get_copywriting_config()
         if cfg.source != "custom" or not (cfg.base_url and cfg.model):
-            raise ValueError("当前没有可迁移的独立接口配置（需已保存接口地址与模型名称）")
-        clean_name = re.sub(r"[\x00-\x1f\x7f]+", "", (display_name or "").strip())[:80] or "AI 文案渠道"
+            raise ValueError("No standalone API configuration available to migrate (a saved API address and model name are required)")
+        clean_name = re.sub(r"[\x00-\x1f\x7f]+", "", (display_name or "").strip())[:80] or "AI copywriting channel"
         payload = AgentSettingsUpdate(
             display_name=clean_name,
             provider=cfg.provider,
@@ -378,7 +378,7 @@ def migrate_custom_to_shared_channel(display_name: str = "AI 文案渠道") -> d
         created = save_agent_channel(payload, create=True)
         new_id = str((created.get("channel") or {}).get("id") or "")
         if not new_id:
-            raise ValueError("创建共享渠道失败")
+            raise ValueError("Failed to create shared channel")
         updated = CopywritingConfigUpdate(
             **{
                 **cfg.model_dump(exclude={"api_key"}),
@@ -398,7 +398,7 @@ def _channel_summary(raw_channels: dict[str, Any]) -> dict[str, Any]:
     items = []
     for ch in raw_channels.get("channels") or []:
         cid = str(ch.get("id") or "")
-        name = (ch.get("display_name") or "").strip() or ("默认渠道" if cid == "default" else "未命名渠道")
+        name = (ch.get("display_name") or "").strip() or ("Default channel" if cid == "default" else "Untitled channel")
         models = ch.get("models") or []
         cur_model = (ch.get("model") or "").strip()
         model_list = [{"id": str(m.get("id") or ""), "name": str(m.get("name") or m.get("id") or "")}
@@ -456,25 +456,25 @@ def describe_effective_route(
             return {
                 "ready": False,
                 "source": "channel",
-                "label": "所选共享渠道不存在",
+                "label": "The selected shared channel does not exist",
                 "provider": "",
                 "model": "",
                 "channel_id": chosen_id,
                 "channel_name": "",
-                "reason": "所选共享渠道不存在，请重新选择",
+                "reason": "The selected sharing channel does not exist. Please select again",
             }
         model = (rule_model or cfg.model_override or ch.get("model") or "").strip()
         ready = bool(ch.get("base_url") and model)
         return {
             "ready": ready,
             "source": "channel",
-            "label": f'{ch["display_name"]} · {model or "未选模型"}',
+            "label": f'{ch["display_name"]} · {model or "No model selected"}',
             "provider": ch.get("provider") or "openai_compatible",
             "model": model,
             "channel_id": ch["id"],
             "channel_name": ch["display_name"],
             "following_active": not (rule_channel_id or cfg.channel_id),
-            "reason": "" if ready else f'共享渠道「{ch["display_name"]}」尚未填写模型地址或模型 ID',
+            "reason": "" if ready else f'Shared channel "{ch["display_name"]}" model address or model ID not yet filled in',
         }
 
     model = (rule_model or cfg.model or "").strip()
@@ -482,13 +482,13 @@ def describe_effective_route(
     return {
         "ready": ready,
         "source": "custom",
-        "label": f'独立接口 · {model or "未填模型"}',
+        "label": f'Standalone API · {model or "Model not set"}',
         "provider": cfg.provider,
         "model": model,
         "channel_id": "",
-        "channel_name": "独立自定义接口",
+        "channel_name": "Standalone custom API",
         "following_active": False,
-        "reason": "" if ready else "独立接口尚未填写接口地址或模型名称",
+        "reason": "" if ready else "Standalone API endpoint URL or model name not yet provided",
     }
 
 
@@ -532,7 +532,7 @@ def resolve_runtime_ai(
         api_path_mode = ch_settings.api_path_mode
         model = rule_model or cfg.model_override or ch_settings.model
         output_token_parameter = ch_settings.output_token_parameter
-        source_label = ch_settings.display_name or (chosen_channel_id or "默认渠道")
+        source_label = ch_settings.display_name or (chosen_channel_id or "Default channel")
     else:
         provider = cfg.provider
         base_url = cfg.base_url
@@ -540,7 +540,7 @@ def resolve_runtime_ai(
         api_path_mode = cfg.api_path_mode
         model = rule_model or cfg.model
         output_token_parameter = cfg.output_token_parameter
-        source_label = "独立接口"
+        source_label = "Standalone API"
 
     max_chars = rule_max_chars if rule_max_chars > 0 else (cfg.max_chars or preset.max_chars)
     max_chars = max(15, min(300, int(max_chars)))

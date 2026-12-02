@@ -51,14 +51,14 @@ def classify_ig_page_url(url: str) -> str:
         or path in {"/suspended", "/suspended/"}
         or "__coig_ufac" in query
     ):
-        return "verification_required:Instagram 账号已被停用或需要申诉验证(accounts/suspended)"
+        return "verification_required:Instagram account has been disabled or requires appeal verification (accounts/suspended)"
     if (
         any(marker in path for marker in ("/challenge/", "/checkpoint/", "/two_factor"))
         or path in {"/challenge", "/checkpoint"}
     ):
-        return "verification_required:Instagram 账号需要完成安全验证"
+        return "verification_required:Instagram account needs to complete security verification"
     if "/accounts/login" in path:
-        return "logged_out:Instagram 登录态失效，请重新登录"
+        return "logged_out:Instagram login session has expired, please log in again"
     return ""
 
 

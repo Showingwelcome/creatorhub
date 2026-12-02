@@ -122,7 +122,7 @@ class EngineSettingsPatch(BaseModel):
     def reject_explicit_null(cls, value):
         # Missing fields mean "leave unchanged"; explicit null is not a reset.
         if value is None:
-            raise ValueError("请填写有效值或使用推荐值")
+            raise ValueError("Please enter a valid value or use the recommended value")
         return value
 
 

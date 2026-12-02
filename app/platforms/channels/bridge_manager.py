@@ -89,25 +89,25 @@ class ChannelsBridgeManager:
     ) -> dict[str, Any]:
         async with self._lock:
             if self._bridge is not None and self._bridge.servers:
-                raise ValueError("本地 WMPF 桥接已在运行中，如需修改端口或 PID 请先停止后再启动")
+                raise ValueError("Local WMPF bridge is already running; to change the port or PID, stop it first and then start again")
 
-            d_port = _validate_port(debug_port, "WMPF 调试监听端口")
-            c_port = _validate_port(cdp_port, "CDP 转发端口")
+            d_port = _validate_port(debug_port, "WMPF debug listening port")
+            c_port = _validate_port(cdp_port, "CDP forwarded port")
             if d_port and c_port and d_port == c_port:
-                raise ValueError("WMPF 调试监听端口与 CDP 转发端口不能相同")
+                raise ValueError("WMPF debug listening port and CDP forwarding port cannot be the same")
 
             pids: set[int] = set()
             if allowed_pids:
                 for raw_pid in allowed_pids:
                     if isinstance(raw_pid, bool) or not isinstance(raw_pid, int) or raw_pid <= 0:
-                        raise ValueError("进程 PID 必须是正整数")
+                        raise ValueError("Process PID must be a positive integer")
                     pids.add(raw_pid)
             else:
                 pids = {item["pid"] for item in discover_wechat_processes()}
 
             if not pids:
                 raise ValueError(
-                    "未检测到运行中的桌面微信或 WMPF 进程，请先打开桌面微信，或手动填写允许的进程 PID"
+                    "No running desktop WeChat or WMPF process detected. Open desktop WeChat first, or manually enter an allowed process PID."
                 )
 
             ep_file = self.endpoint_file
@@ -171,7 +171,7 @@ async def _probe_http_cdp_port(client: httpx.AsyncClient, base_url: str) -> dict
         parsed = urlsplit(str(target.get("url") or ""))
         finder_targets.append({
             "id": str(target.get("id") or target.get("targetId") or ""),
-            "title": str(target.get("title") or "微信视频号")[:80],
+            "title": str(target.get("title") or "WeChat Channels")[:80],
             "path": parsed.path or "/",
         })
     return {

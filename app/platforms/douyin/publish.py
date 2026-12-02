@@ -66,8 +66,8 @@ _PUBLISH_BTN = [_PUBLISH_CONTAINER_BTN, 'button:has-text("发布")', 'button:has
 _DEBUG_DIR = Path("./data/debug")
 
 # 仅匹配明确提交完成文案(剔除"已发布/审核中/发布完成"等易与静态提示「等待上传发布完成」冲突的词)
-_SUCCESS_KW = ("发布成功", "作品发布成功", "投稿成功")
-_DRAFT_SUCCESS_KW = ("草稿保存成功", "已保存至草稿箱", "已暂存至草稿箱", "暂存成功", "保存草稿成功", "已存入草稿箱")
+_SUCCESS_KW = ("Published Successfully", "Work published successfully", "Post submitted successfully")
+_DRAFT_SUCCESS_KW = ("Draft saved successfully", "Saved to drafts", "Saved to drafts", "Draft saved successfully", "Draft saved successfully", "Saved to drafts")
 _COVER_TRIGGER_SEL = (
     'div[class*="cover"] :text-is("选择封面")',
     'div[class*="cover"] :text-is("设置封面")',
@@ -112,16 +112,16 @@ _COVER_CONFIRM_SEL = (
     '[role="dialog"] button:has-text("保存")',
 )
 # 仅阻塞真正未完成上传/转码的状态，不等待封面推荐生成与发布助手检测
-_UPLOAD_BUSY_KW = ("正在上传", "转码中", "视频处理中")
-_UPLOAD_ERR_KW = ("上传失败", "转码失败", "视频过大", "文件过大", "超过限制", "格式不支持", "不支持该格式")
-_BLOCKED_KW = ("请选择封面", "请上传封面", "请添加封面", "请等待视频上传", "视频上传中", "标题不能为空", "发布失败")
+_UPLOAD_BUSY_KW = ("Uploading", "Transcoding", "Processing video")
+_UPLOAD_ERR_KW = ("Upload failed", "Transcode failed", "Video too large", "File too large", "Exceeds limit", "Unsupported format", "Format not supported")
+_BLOCKED_KW = ("Please select a cover", "Please upload a cover", "Please add a cover", "Please wait for the video to upload", "Uploading video", "Title cannot be empty", "Publish Failed")
 # 抖音风控人工验证(短信验证码 / 扫码 / 滑块):需用户在弹出窗口里手动完成,不能自动化
-_VERIFY_KW = ("接收短信验证码", "短信验证码", "为确保是本人操作", "输入验证码",
-              "安全验证", "完成验证", "拖动滑块", "使用原设备扫码", "身份验证")
+_VERIFY_KW = ("Receive SMS verification code", "SMS verification code", "To verify it’s really you", "Enter verification code",
+              "Security verification", "Verification completed", "Drag the slider", "Scan the QR code with the original device", "Authentication")
 _VERIFY_WAY_LABELS = {
-    "mobile_sms_verify": "短信验证",
-    "qr_code_verify": "扫码验证",
-    "face_verify": "人脸验证",
+    "mobile_sms_verify": "SMS verification",
+    "qr_code_verify": "QR code verification",
+    "face_verify": "Face verification",
 }
 
 
@@ -129,7 +129,7 @@ _pub_log = logging.getLogger("creatorhub.publish.douyin")
 
 
 def _log(msg: str) -> None:
-    if any(k in msg for k in ("失败", "超时", "异常", "验证", "拦截")):
+    if any(k in msg for k in ("Failed", "Timeout", "Exception", "Verify", "Intercepted")):
         _pub_log.warning("%s", msg)
     else:
         _pub_log.info("%s", msg)
@@ -235,12 +235,12 @@ async def _wait_upload_complete(page, timeout_ms: int, on_stage=None) -> str:
         if not prog_busy and not busy_kw:
             return ""
         await human_wait(page, 1500)
-    return "抖音视频上传或转码超时，请检查文件后重试"
+    return "Douyin video upload or transcoding timed out; check the file and retry"
 
 
 async def _dismiss_guides(page) -> None:
     """关闭遮挡表单按钮的轻量新手气泡(如「我知道了」)，不碰验证弹窗。"""
-    for label in ("我知道了",):
+    for label in ("Got it",):
         for finder in (
             lambda lbl: page.get_by_role("button", name=lbl, exact=True),
             lambda lbl: page.get_by_text(lbl, exact=True),
@@ -260,9 +260,9 @@ async def _dismiss_guides(page) -> None:
 async def _primary_publish_button(page, *, save_as_draft: bool = False):
     """挑最终「发布」或「暂存离开/存草稿」按钮(优先表单底栏容器按钮):仅取可见且非禁用态。"""
     want_labels = (
-        ("暂存离开", "存草稿", "保存草稿", "存为草稿")
+        ("Save draft and leave", "Save draft", "Save draft", "Save as draft")
         if save_as_draft
-        else ("发布", "发布作品", "发布视频", "发布图文")
+        else ("Publish", "Publish Post", "Publish Video", "Publish Image/Text")
     )
     for sel in (_PUBLISH_CONTAINER_BTN, 'button'):
         try:
@@ -300,13 +300,13 @@ async def _apply_douyin_cover(page, cover_path: str, fc_state: dict, on_stage=No
     resolved = str(Path(cover_path).resolve())
     if not Path(resolved).is_file():
         return f"自定义封面文件不存在: {cover_path}"
-    await _notify_stage(on_stage, "正在上传抖音自定义视频封面…")
+    await _notify_stage(on_stage, "Uploading Douyin custom video cover…")
     fc_state["cover_file"] = resolved
     fc_state["handled"] = 0
     try:
         opened = await _click_first(page, _COVER_TRIGGER_SEL, timeout=3500)
         if not opened:
-            return "未找到抖音「选择封面 / 设置封面」入口，已停止提交以防使用默认封面"
+            return "Douyin ’Select cover / Set cover’ entry not found; submission stopped to avoid using the default cover"
         await human_wait(page, 1200)
 
         uploaded = fc_state["handled"] > 0
@@ -353,7 +353,7 @@ async def _apply_douyin_cover(page, cover_path: str, fc_state: dict, on_stage=No
                 await human_wait(page, 200)
 
         if not uploaded:
-            return "已打开抖音封面编辑弹窗，但未找到封面图片上传控件"
+            return "Douyin cover editing dialog opened, but no cover image upload control found"
 
         await human_wait(page, 1500)
         confirmed = False
@@ -376,8 +376,8 @@ async def _apply_douyin_cover(page, cover_path: str, fc_state: dict, on_stage=No
                     break
                 await human_wait(page, 600)
         if not confirmed:
-            return "已选择抖音自定义封面图，但未找到弹窗「完成/确定」按钮"
-        _log("已完成抖音自定义视频封面设置")
+            return "Douyin custom cover selected, but the \"Done/OK\" button in the dialog was not found"
+        _log("Completed Douyin custom video cover setup")
         return ""
     except Exception as exc:
         return f"设置抖音自定义封面异常: {exc!r}"
@@ -499,7 +499,7 @@ def _parse_passport_decision(headers: dict) -> str:
             decision = parsed_top
             break
     if not isinstance(decision, dict):
-        return "需要安全验证"
+        return "Security verification required"
     hint = ""
     common = decision.get("common_params")
     if isinstance(common, dict) and common.get("copywriting"):
@@ -525,7 +525,7 @@ def _parse_passport_decision(headers: dict) -> str:
         if labels:
             way_txt = "、".join(labels)
             hint = f"{hint}（可通过 {way_txt} 完成验证）" if hint else f"可通过 {way_txt} 完成验证"
-    return hint or "需要安全验证"
+    return hint or "Security verification required"
 
 
 def _parse_create_payload(payload: object) -> tuple[bool, str, str]:
@@ -534,7 +534,7 @@ def _parse_create_payload(payload: object) -> tuple[bool, str, str]:
         return False, "", ""
     status_code = payload.get("status_code")
     status_msg = str(payload.get("status_msg") or "").strip()
-    if status_code == 0 or status_code == "0" or status_msg == "视频已发布":
+    if status_code == 0 or status_code == "0" or status_msg == "Video published":
         post_id = str(payload.get("item_id") or "").strip()
         if not post_id and isinstance(payload.get("aweme"), dict):
             post_id = str(payload["aweme"].get("aweme_id") or "").strip()
@@ -564,11 +564,11 @@ async def _set_upload_files(page, media_type: str, want: List[str]) -> None:
 
 async def _apply_publish_settings(page, visibility: str, allow_save: bool) -> str:
     """设置「谁可以看」「保存权限」。公开 / 允许为抖音默认值；非默认失败时阻止提交。"""
-    vis_label = {"friends": "好友可见", "private": "仅自己可见"}.get(visibility, "")
+    vis_label = {"friends": "Visible to friends", "private": "Visible to me only"}.get(visibility, "")
     if vis_label and not await _choose_radio(page, vis_label):
         return f"未能设置抖音可见范围「{vis_label}」，已停止提交以保留你的权限设置"
-    if not allow_save and not await _choose_radio(page, "不允许"):
-        return "未能设置抖音「不允许保存」，已停止提交以保留你的权限设置"
+    if not allow_save and not await _choose_radio(page, "Not allowed"):
+        return "Failed to set Douyin \"Disallow saving\"; submission stopped to preserve your permission settings"
     return ""
 
 
@@ -586,7 +586,7 @@ async def publish_douyin(mgr: BrowserManager, identity: Identity,
     visibility: public 公开 | friends 好友可见 | private 仅自己可见;allow_save: 是否允许他人保存。"""
     files = [str(Path(p)) for p in media_paths if p and Path(p).exists()]
     if not files:
-        return False, "", "没有可用的本地媒体文件(路径不存在)"
+        return False, "", "No local media files available (path does not exist)"
     tags = [t.strip().lstrip("#") for t in (topics or "").split(",") if t.strip()]
     # 抖音正文 = 简介 + 话题(话题写进正文,发布时自动识别 #)
     body = ((desc or "") + ("\n" + " ".join(f"#{t}" for t in tags) if tags else "")).strip()[:2000]
@@ -691,27 +691,27 @@ async def publish_douyin(mgr: BrowserManager, identity: Identity,
         await human_wait(page, 3000)
         if "passport" in page.url or "/login" in page.url:
             await _dump(page, "loggedout")
-            return False, "", "logged_out:抖音创作平台未登录,请先在账号页点「创作者登录」"
-        await _notify_stage(on_stage, "正在打开发布页并上传媒体…")
+            return False, "", "logged_out:Douyin creator platform not logged in, please click \"Creator Login\" on the Accounts page first"
+        await _notify_stage(on_stage, "Opening publish page and uploading media…")
         if media_type == "images":
             await _click_first(page, _TAB_IMAGE, timeout=2000)
             await human_wait(page, 1200)
         try:
             await _set_upload_files(page, media_type, files if media_type == "images" else files[:1])
-            _log("已提交文件,等待上传/转码…")
+            _log("File submitted, waiting for upload/transcoding…")
         except Exception as e:
             await _dump(page, "nofileinput")
             return False, "", f"上传文件失败(未找到文件输入框?): {e!r}"
 
         # 等表单编辑器挂载后先关闭引导气泡并填表，再确认上传进度条完成
-        await _notify_stage(on_stage, "正在等待编辑表单加载…")
+        await _notify_stage(on_stage, "Waiting for edit form to load…")
         edit_timeout = 120000 if media_type == "video" else 45000
         if not await _wait_editor(page, edit_timeout):
             await _dump(page, "noeditor")
             return False, "", ("上传后未进入编辑页(视频可能仍在转码或上传失败)。"
                                "请在弹出的窗口里查看,或到抖音创作平台重试。")
         _log(f"已进入编辑页 url={page.url}")
-        await _notify_stage(on_stage, "正在填写作品标题、简介与发布设置…")
+        await _notify_stage(on_stage, "Filling in the work title, description, and publishing settings…")
         await human_wait(page, 800)
         await _dismiss_guides(page)
 
@@ -721,7 +721,7 @@ async def publish_douyin(mgr: BrowserManager, identity: Identity,
         if body:
             if not await _fill_first(page, _DESC_SEL, body):
                 await _dump(page, "nodesc")
-                return False, "", "已进入发布页，但未能填入作品简介(选择器可能改版)"
+                return False, "", "Entered publish page but failed to fill in the post description (selector may have changed)"
         await human_wait(page, 800)
 
         # 发布设置:谁可以看 / 保存权限(非默认设置失败时阻止提交，防止隐私外泄)
@@ -744,7 +744,7 @@ async def publish_douyin(mgr: BrowserManager, identity: Identity,
             await human_wait(page, 600)
 
         await _dismiss_guides(page)
-        action_label = "暂存离开" if save_as_draft else "发布"
+        action_label = "Save draft and leave" if save_as_draft else "Publish"
         await _notify_stage(on_stage, f"正在准备自动点击「{action_label}」…")
         # 轮询等目标按钮真正可用(排除 Semi 禁用态),最多 ~90s
         btn = None
@@ -817,7 +817,7 @@ async def publish_douyin(mgr: BrowserManager, identity: Identity,
                 png = await _dump(page, "blocked")
                 error = (f"write_uncertain:抖音{action_label}受阻（页面提示：{blocked}），"
                          f"请到抖音创作中心确认（系统不会自动重发）。"
-                         f"{'诊断截图: ' + png if png else ''}")
+                         f"{'Diagnostic screenshot:' + png if png else ''}")
                 break
             hit = await _visible_any(page, success_kw)
             if hit and not create_state["rejected"]:
@@ -834,7 +834,7 @@ async def publish_douyin(mgr: BrowserManager, identity: Identity,
                         _log(f"已在作品管理页核实标题「{title[:12]}」")
                     else:
                         png = await _dump(page, "unconfirmed")
-                        error = ("write_uncertain:页面出现提示「" + hit
+                        error = ("write_uncertain: Page showed prompt \"" + hit
                                  + "」但未收到 postId 且作品管理未检出本次标题，"
                                  "请到抖音「作品管理」手动核对（系统不会自动重发）。"
                                  + (f"诊断截图: {png}" if png else ""))
@@ -849,7 +849,7 @@ async def publish_douyin(mgr: BrowserManager, identity: Identity,
                 result_url = MANAGE_URL
             _log(f"{action_label}成功 url={result_url}")
         elif not error and (verify_notified or create_state["verify_hint"]):
-            hint = create_state["verify_hint"] or "短信验证码/扫码"
+            hint = create_state["verify_hint"] or "SMS code / QR scan"
             error = (f"write_uncertain:发布被抖音风控拦下,需人工验证({hint}),"
                      "但在等待时间内未完成。请先到抖音创作平台核对是否已发布，系统不会自动重发。")
         elif not error:

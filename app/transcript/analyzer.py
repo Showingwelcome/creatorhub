@@ -59,7 +59,7 @@ def _format_segments_for_prompt(segments: list[dict[str, Any]], max_chars: int =
         ed = float(seg.get("end") or st)
         line = f"[{_fmt_mmss(st)}-{_fmt_mmss(ed)}] {txt}"
         if used + len(line) > max_chars:
-            lines.append("…（后续分段因长度预算已截断）")
+            lines.append("… (subsequent segments truncated due to length budget)")
             break
         lines.append(line)
         used += len(line) + 1
@@ -81,13 +81,13 @@ def _build_analysis_prompts(
     custom_prompt: str = "",
     extra_instruction: str = "",
 ) -> tuple[str, str]:
-    pf_name = PLATFORM_LABELS.get(platform, platform or "社媒平台")
+    pf_name = PLATFORM_LABELS.get(platform, platform or "Social media platform")
     media_label = {
-        "video": "视频",
-        "images": "图文/图集",
-        "audio": "音频",
-        "text": "纯文本动态",
-    }.get(media_type, "媒体作品")
+        "video": "Video",
+        "images": "Image-text/Image gallery",
+        "audio": "Audio",
+        "text": "Text-only post",
+    }.get(media_type, "Media posts")
 
     schema_guide = (
         "请严格输出一个合法的 JSON 对象（不要包含 JSON 之外的寒暄或解释），字段结构如下：\n"
@@ -113,9 +113,9 @@ def _build_analysis_prompts(
     )
 
     if preset.output_kind != "storyboard_script":
-        schema_note = "提示：当前预设并非分镜脚本表，`storyboard` 数组可留空 `[]`（除非你认为列出 3~5 个关键时间节点有助于理解）。"
+        schema_note = "Note: The current preset is not a storyboard script table; the `storyboard` array may be left empty `[]` (unless you think listing 3–5 key time points helps understanding)."
     else:
-        schema_note = "提示：当前预设为「分镜逐字脚本表」，请务必完整填充 `storyboard` 数组（包含时间段、画面要点、台词、剪辑建议）。"
+        schema_note = "Note: The current preset is ’shot-by-shot verbatim script table’; be sure to fully populate the `storyboard` array (including time ranges, visual key points, dialogue, and editing suggestions)."
 
     system_msg = (
         "你是专业的多平台短视频与图文内容拆解、口播精校及矩阵二创策略专家。\n"
@@ -152,7 +152,7 @@ def _build_analysis_prompts(
 
     if comments:
         cmt_lines = [
-            f"- [{c.get('likes', 0)}赞] {_escape_boundary(str(c.get('user') or '用户'))}：{_escape_boundary(str(c.get('text') or ''))}"
+            f"- [{c.get('likes', 0)}赞] {_escape_boundary(str(c.get('user') or 'User'))}：{_escape_boundary(str(c.get('text') or ''))}"
             for c in comments[:15]
         ]
         context_parts.append("【本地已抓高赞评论 Top 15】\n" + "\n".join(cmt_lines))
@@ -192,7 +192,7 @@ def _normalize_structured_dict(obj: dict[str, Any], preset_kind: str) -> tuple[s
                 t = str(sec.get("title") or "").strip()
                 c = str(sec.get("content") or "").strip()
                 if t or c:
-                    sections.append({"title": t or "要点", "content": c})
+                    sections.append({"title": t or "Key points", "content": c})
 
     storyboard: list[dict[str, str]] = []
     if isinstance(obj.get("storyboard"), list):
@@ -241,7 +241,7 @@ def _parse_llm_analysis_text(raw: str, preset_kind: str) -> tuple[str, dict[str,
     cleaned = _THINK_BLOCK.sub("", str(raw or ""))
     cleaned = _THINK_UNCLOSED.sub("", cleaned).strip()
     if not cleaned:
-        raise TranscriptAnalyzeError("AI 解析模型返回了空内容，请检查模型最大输出 Token 或切换模型")
+        raise TranscriptAnalyzeError("AI parsing model returned empty content. Check the model's max output tokens or switch models")
 
     candidates: list[str] = []
     m_fence = _CODE_FENCE.search(cleaned)
@@ -279,11 +279,11 @@ def _parse_llm_analysis_text(raw: str, preset_kind: str) -> tuple[str, dict[str,
 
 def _extract_provider_json(provider: str, payload: Any) -> tuple[str, dict[str, int]]:
     if not isinstance(payload, dict):
-        raise TranscriptAnalyzeError("模型返回结构无效（非 JSON 对象）")
+        raise TranscriptAnalyzeError("Model returned an invalid structure (not a JSON object)")
     if payload.get("error") or payload.get("type") == "error":
         err = payload.get("error")
         detail = err.get("message") if isinstance(err, dict) else str(err or "")
-        raise TranscriptAnalyzeError(f"上游模型返回错误：{str(detail)[:160] or '请检查模型权限或额度'}")
+        raise TranscriptAnalyzeError(f"Upstream model returned an error: {str(detail)[:160] or 'Please check the model’s permissions or quota'}")
 
     usage_obj = payload.get("usage") if isinstance(payload.get("usage"), dict) else {}
     in_tok = int(usage_obj.get("prompt_tokens") or usage_obj.get("input_tokens") or 0)
@@ -293,14 +293,14 @@ def _extract_provider_json(provider: str, payload: Any) -> tuple[str, dict[str, 
     if provider == "anthropic":
         blocks = payload.get("content")
         if not isinstance(blocks, list):
-            raise TranscriptAnalyzeError("Anthropic 响应缺少 content 数组，请核对渠道协议")
+            raise TranscriptAnalyzeError("Anthropic response is missing the content array; check the channel protocol")
         text = "".join(str(b.get("text") or "") for b in blocks if isinstance(b, dict) and b.get("type") == "text")
         return text, usage
 
     if provider == "openai_responses":
         output = payload.get("output")
         if not isinstance(output, list):
-            raise TranscriptAnalyzeError("OpenAI Responses 响应缺少 output 数组，请核对渠道协议")
+            raise TranscriptAnalyzeError("OpenAI Responses response is missing output array; please verify channel protocol")
         parts: list[str] = []
         for item in output:
             if isinstance(item, dict) and item.get("type") == "message":
@@ -313,7 +313,7 @@ def _extract_provider_json(provider: str, payload: Any) -> tuple[str, dict[str, 
 
     choices = payload.get("choices")
     if not isinstance(choices, list) or not choices:
-        raise TranscriptAnalyzeError("Chat Completions 响应缺少 choices 数组，请核对接口地址与协议")
+        raise TranscriptAnalyzeError("Chat Completions response is missing the choices array; check the endpoint URL and protocol")
     choice = choices[0] if isinstance(choices[0], dict) else {}
     msg = choice.get("message") if isinstance(choice.get("message"), dict) else {}
     content = msg.get("content")
@@ -321,7 +321,7 @@ def _extract_provider_json(provider: str, payload: Any) -> tuple[str, dict[str, 
         content = "\n".join(str(b.get("text") or "") for b in content if isinstance(b, dict) and b.get("type") == "text")
     text = str(content or "")
     if not text.strip() and (msg.get("reasoning_content") or msg.get("reasoning")):
-        raise TranscriptAnalyzeError("模型仅输出了思考过程而未产出正文，请在设置中调大「最大输出 Token」")
+        raise TranscriptAnalyzeError("The model output only its reasoning without producing final text; increase \"Max Output Tokens\" in settings")
     return text, usage
 
 
@@ -441,30 +441,30 @@ async def analyze_transcript(
             sys_p = detect_system_proxy_url()
             p_txt = f"（检测到系统代理 {sys_p}）" if sys_p else ""
             raise TranscriptAnalyzeError(
-                f"AI 拆解直连超时{p_txt}：本机开启了代理/Fake-IP 接管，请将「网络访问方式」切换为「跟随本机系统代理」后保存重试"
+                f"AI breakdown direct connection timed out {p_txt}：Proxy/Fake-IP takeover is enabled locally; set 'Network access mode' to 'Follow local system proxy' and save, then retry"
             ) from exc
-        raise TranscriptAnalyzeError("AI 解析模型请求超时，请检查网络与代理设置") from exc
+        raise TranscriptAnalyzeError("AI parsing model request timed out. Check network and proxy settings") from exc
     except httpx.HTTPError as exc:
         if proxy_mode == "direct" and (detect_system_proxy_url() or is_fake_ip_target(url)):
             raise TranscriptAnalyzeError(
-                "连接 AI 解析服务失败：检测到本机开启了系统代理，请将「网络访问方式」切换为「跟随本机系统代理」后保存重试"
+                "Failed to connect to the AI parsing service: a system proxy is detected on this machine. Please switch “Network Access Mode” to “Follow Local System Proxy”, save, and retry"
             ) from exc
-        raise TranscriptAnalyzeError(f"无法连接 AI 解析服务：{exc.__class__.__name__}") from exc
+        raise TranscriptAnalyzeError(f"Unable to connect to AI parsing service: {exc.__class__.__name__}") from exc
 
     if resp.status_code != 200:
         if resp.status_code == 401:
-            raise TranscriptAnalyzeError("AI 解析鉴权失败（HTTP 401），请检查所选渠道的 API Key")
+            raise TranscriptAnalyzeError("AI parsing authentication failed (HTTP 401). Check the API Key of the selected channel")
         if resp.status_code == 403:
-            raise TranscriptAnalyzeError("AI 解析请求被拒绝（HTTP 403），请检查模型权限或渠道访问策略")
+            raise TranscriptAnalyzeError("AI parsing request rejected (HTTP 403). Check model permissions or channel access policy")
         if resp.status_code == 429:
-            raise TranscriptAnalyzeError("AI 解析触发限流或额度耗尽（HTTP 429）")
+            raise TranscriptAnalyzeError("AI parsing hit rate limit or quota exhausted (HTTP 429)")
         if resp.status_code in {404, 405}:
-            raise TranscriptAnalyzeError(f"AI 推理解析路径不存在（HTTP {resp.status_code}），请检查 /v1 前缀与协议")
-        raise TranscriptAnalyzeError(f"AI 解析服务返回 HTTP {resp.status_code}")
+            raise TranscriptAnalyzeError(f"AI inference parsing path not found (HTTP {resp.status_code}), please check the /v1 prefix and protocol")
+        raise TranscriptAnalyzeError(f"AI parsing service returned HTTP {resp.status_code}")
 
     ctype = (resp.headers.get("content-type") or "").lower()
     if "text/html" in ctype:
-        raise TranscriptAnalyzeError("AI 解析接口返回了 HTML 网页，请检查渠道地址与 /v1 路径模式")
+        raise TranscriptAnalyzeError("AI parsing API returned an HTML page. Check the channel URL and /v1 path pattern")
 
     if "text/event-stream" in ctype:
         try:
@@ -480,7 +480,7 @@ async def analyze_transcript(
         try:
             payload = resp.json()
         except ValueError as exc:
-            raise TranscriptAnalyzeError("AI 解析返回了无效 JSON，请核对渠道地址与协议") from exc
+            raise TranscriptAnalyzeError("AI parsing returned invalid JSON. Verify the channel URL and protocol") from exc
 
     elapsed_ms = int((time.monotonic() - t0) * 1000)
     raw_text, usage = _extract_provider_json(provider, payload)
@@ -505,18 +505,18 @@ async def test_llm_connection(llm_route: dict[str, Any] | None) -> dict[str, Any
     if not llm_route:
         return {
             "ok": False,
-            "error": "尚未配置可用的 AI 拆解渠道或模型，请先选择一个包含对话模型的共享渠道",
+            "error": "No usable AI breakdown channel or model configured. First select a shared channel that includes a chat model",
         }
     probe_route = dict(llm_route)
     probe_route["max_output_tokens"] = 256
     probe_route["timeout"] = min(25.0, float(llm_route.get("timeout") or 25.0))
     res = await analyze_transcript(
         platform="douyin",
-        author_name="连通性测试",
-        title="这是一条用于检测文案精校拆解接口连通性的短测试文本。",
+        author_name="Connectivity test",
+        title="This is a short test text used to check the connectivity of the copy refinement & breakdown API.",
         media_type="video",
         duration_seconds=5.0,
-        raw_transcript="今天给大家分享一个超实用的效率小技巧，三步就能搞定。",
+        raw_transcript="Today I’m sharing a super practical productivity tip that you can do in just three steps.",
         segments=[],
         visual_ocr_text="",
         comments=[],
@@ -528,5 +528,5 @@ async def test_llm_connection(llm_route: dict[str, Any] | None) -> dict[str, Any
         "model": res.get("model") or "",
         "provider": res.get("provider") or "",
         "elapsed_ms": elapsed_ms,
-        "detail": f"AI 拆解连通正常（{llm_route.get('source_label') or '渠道'} · {res.get('model')}，耗时 {elapsed_ms}ms）",
+        "detail": f"AI breakdown connection is normal ({llm_route.get('source_label') or 'Channel'} · {res.get('model')}, elapsed {elapsed_ms}ms）",
     }

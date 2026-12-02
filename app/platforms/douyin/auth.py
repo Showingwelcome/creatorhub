@@ -17,7 +17,7 @@ def parse_self_profile_response(payload, *, http_status: int = 200) -> tuple[dic
     code = payload.get("status_code")
     message = str(payload.get("status_msg") or payload.get("message") or "").strip()
     if any(marker in message.lower() for marker in (
-            "未登录", "请先登录", "登录态已失效", "登录已失效",
+            "Not logged in", "Please log in first", "Login state has expired", "Login has expired",
             "not login", "not logged in", "login required", "login expired", "session expired")):
         return None, "logged_out"
     if str(code) != "0":

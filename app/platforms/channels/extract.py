@@ -67,9 +67,9 @@ def _to_int(v: Any) -> int:
         if not s:
             return 0
         try:
-            if s.endswith("亿"):
+            if s.endswith("100M"):
                 return int(float(s[:-1]) * 100_000_000)
-            if s.endswith("万"):
+            if s.endswith("10K"):
                 return int(float(s[:-1]) * 10_000)
             if s.lower().endswith("w"):
                 return int(float(s[:-1]) * 10_000)
@@ -137,9 +137,9 @@ def _select_channels_video_spec(
 
     candidates.sort(key=lambda x: (x[0], x[1]), reverse=True)
     q = (quality or "highest").strip().lower().rstrip("p")
-    if q in ("highest", "best", "原画", ""):
+    if q in ("highest", "best", "Original quality", ""):
         chosen = candidates[0]
-    elif q in ("lowest", "worst", "省流"):
+    elif q in ("lowest", "worst", "Save data"):
         chosen = candidates[-1]
     elif q.isdigit():
         target = int(q)
@@ -372,7 +372,7 @@ def parse_channels_feed(item: dict, quality: str = "highest") -> Optional[Aweme]
             str(((od.get("h264VideoInfo") or {}) if isinstance(od.get("h264VideoInfo"), dict) else {}).get("videoUrl") or ""),
             str(_first(item, "video_url", "url", default=_first(od, "videoUrl", default="")) or ""),
         ]
-        if (quality or "").strip().lower() in ("lowest", "worst", "省流"):
+        if (quality or "").strip().lower() in ("lowest", "worst", "Save data"):
             preview_candidates = list(reversed(preview_candidates))
         chosen_preview = next((u.strip() for u in preview_candidates if u.strip().startswith("http")), "")
         if chosen_preview:

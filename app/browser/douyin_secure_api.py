@@ -206,12 +206,12 @@ async def douyin_secure_search_api(
                 marker = message.casefold()
                 if code not in (None, 0, "0"):
                     if str(code) in {"8", "2483"} or any(
-                        word in marker for word in ("未登录", "登录后", "login")
+                        word in marker for word in ("Not logged in", "After login", "login")
                     ):
                         return list(found.values()), "logged_out"
                     if any(
                         word in marker
-                        for word in ("verify", "captcha", "risk", "验证", "风控")
+                        for word in ("verify", "captcha", "risk", "Verify", "Risk control")
                     ):
                         return list(found.values()), "verification_required"
                     return list(found.values()), f"api_rejected:status_code={code}"

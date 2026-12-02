@@ -45,9 +45,9 @@ class ChannelsProtocolPatch(BaseModel):
         if value is None:
             return None
         if not isinstance(value, str):
-            raise ValueError("配置项必须是文本")
+            raise ValueError("Config item must be text")
         if any(ch in value for ch in ("\x00", "\r", "\n")):
-            raise ValueError("配置项不能包含换行或空字符")
+            raise ValueError("Config item cannot contain newlines or null characters")
         return value.strip()
 
 
@@ -109,11 +109,11 @@ def validate_channels_endpoint_file(value: str, *, require_valid_if_exists: bool
         return ""
     path = Path(raw).expanduser()
     if path.exists() and path.is_dir():
-        raise ValueError("请填写具体口令文件路径，而不是目录路径")
+        raise ValueError("Please enter the specific passphrase file path, not a directory path")
     if require_valid_if_exists and path.is_file():
         info = inspect_endpoint_file(path)
         if not info.get("valid"):
-            raise ValueError(str(info.get("error") or "口令文件格式无效"))
+            raise ValueError(str(info.get("error") or "Passphrase file format is invalid"))
     return raw
 
 
@@ -177,7 +177,7 @@ def save_channels_settings(cfg: Config, payload: dict[str, Any] | ChannelsProtoc
             else str(getattr(cfg.engine, "channels_cdp_endpoint", "") or "")
         ).strip()
         if not raw_ep:
-            raise ValueError("直连模式下请填写本机回环 CDP 端点地址（如 http://127.0.0.1:9222）")
+            raise ValueError("In direct mode, please enter a local loopback CDP endpoint address (e.g., http://127.0.0.1:9222)")
         updates["channels_proxy_enabled"] = False
         updates["channels_cdp_endpoint"] = validate_channels_endpoint(raw_ep)
         if patch.channels_cdp_endpoint_file is None:
@@ -189,7 +189,7 @@ def save_channels_settings(cfg: Config, payload: dict[str, Any] | ChannelsProtoc
             else str(getattr(cfg.engine, "channels_cdp_endpoint_file", "") or "")
         ).strip()
         if not raw_file:
-            raise ValueError("口令文件模式下请填写 WMPF 控制口令文件路径")
+            raise ValueError("In passphrase file mode, please enter the WMPF control passphrase file path")
         updates["channels_proxy_enabled"] = False
         updates["channels_cdp_endpoint_file"] = validate_channels_endpoint_file(raw_file)
         if patch.channels_cdp_endpoint is None:

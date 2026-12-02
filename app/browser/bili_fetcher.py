@@ -64,7 +64,7 @@ async def fetch_bili_self_profile(
         if not isinstance(result, dict):
             return {}, "browser_eval_failed"
         if result.get("error") == "logged_out":
-            return {}, "logged_out:登录态失效，请重新登录"
+            return {}, "logged_out:Session expired, please log in again"
         if result.get("error"):
             return {}, str(result["error"])
         return parse_bili_self_user(result.get("nav") or {}, result.get("stat") or {}), ""
@@ -201,7 +201,7 @@ async def fetch_bili_search(
     """打开 `search.bilibili.com/video` 拦截搜索结果视频列表。"""
     kw = str(keyword or "").strip()
     if not kw:
-        return [], "搜索关键词不能为空"
+        return [], "Search keyword cannot be empty"
     collected: Dict[str, dict] = {}
     page = await mgr.new_page(identity, block_media=True)
 
@@ -337,7 +337,7 @@ async def post_bili_comment(
     body = str(text or "").strip()
     wid = str(work_id or "").strip()
     if not wid or not body:
-        return False, "缺少作品 ID 或评论正文"
+        return False, "Missing post ID or comment text"
     url = (
         f"https://www.bilibili.com/video/{wid}"
         if wid.upper().startswith("BV1")
@@ -370,7 +370,7 @@ async def post_bili_comment(
         await page.goto(url, wait_until="domcontentloaded", timeout=35000)
         await human_wait(page, 2500)
         if "passport.bilibili.com" in page.url or "/login" in page.url:
-            return False, "logged_out:B 站账号未登录"
+            return False, "logged_out:Bilibili account not logged in"
 
         await human_scroll(page, distance=560)
         await human_wait(page, 1400)
@@ -388,7 +388,7 @@ async def post_bili_comment(
                 editor = loc
                 break
         if editor is None:
-            return False, "未找到 B 站评论输入框（可能稿件关闭评论或账号未登录）"
+            return False, "Bilibili comment input not found (comments may be disabled or account not logged in)"
 
         await DEFAULT_HUMAN_ENGINE.type_text(editor, body, page=page, timeout=4000)
         await human_wait(page, 400)
@@ -404,7 +404,7 @@ async def post_bili_comment(
                 send_btn = loc
                 break
         if send_btn is None:
-            return False, "未找到 B 站评论「发布」按钮"
+            return False, "Bilibili comment \"Post\" button not found"
 
         await notify_submit(on_submit)
         submitted["clicked"] = True
@@ -416,7 +416,7 @@ async def post_bili_comment(
                     return True, ""
                 return False, f"write_uncertain:评论接口返回({reply_resp['message']})"
             await human_wait(page, 500)
-        return False, "write_uncertain:已点击评论发布但未收到 /x/v2/reply/add 确认"
+        return False, "write_uncertain:Clicked to post the comment but received no /x/v2/reply/add confirmation"
     except asyncio.CancelledError:
         raise
     except Exception as exc:

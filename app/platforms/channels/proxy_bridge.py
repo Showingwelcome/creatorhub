@@ -577,7 +577,7 @@ class ChannelsProxyManager:
         async with self._lock:
             port = int(proxy_port)
             if port != 0 and not (1024 <= port <= 65535):
-                raise ValueError("代理端口必须在 1024-65535 之间（或测试用 0）")
+                raise ValueError("Proxy port must be between 1024-65535 (or 0 for testing)")
 
             ca_status = self.ca.trust_status()
             if enable_system_proxy_flag and not ca_status.get("trusted"):
@@ -648,7 +648,7 @@ class ChannelsProxyManager:
                 )
                 ws_sockets = getattr(self._ws_server, "sockets", None) or []
                 if not ws_sockets:
-                    raise RuntimeError("内部 WebSocket Hub 未能绑定端口")
+                    raise RuntimeError("Internal WebSocket Hub failed to bind port")
                 self._ws_hub_port = int(ws_sockets[0].getsockname()[1])
 
                 try:
@@ -670,7 +670,7 @@ class ChannelsProxyManager:
                         raise
                 proxy_sockets = self._proxy_server.sockets or []
                 if not proxy_sockets:
-                    raise RuntimeError("本地 HTTPS 代理服务器未能绑定端口")
+                    raise RuntimeError("Local HTTPS proxy server failed to bind the port")
                 self._bound_port = int(proxy_sockets[0].getsockname()[1])
                 self._started_at = time.time()
 
@@ -690,7 +690,7 @@ class ChannelsProxyManager:
                         backend=self._proxy_backend,
                     )
                     if not sys_res.get("ok"):
-                        self._last_error = str(sys_res.get("error") or "系统代理启用失败")
+                        self._last_error = str(sys_res.get("error") or "Failed to enable system proxy")
                         await self._stop_unlocked()
                         raise ChannelsProtocolTransportError(self._last_error)
                     self._system_proxy_managed = True
@@ -732,7 +732,7 @@ class ChannelsProxyManager:
 
         for req_id, fut in list(self._pending.items()):
             if not fut.done():
-                fut.set_exception(ChannelsProtocolTransportError("本地视频号代理已停止"))
+                fut.set_exception(ChannelsProtocolTransportError("Local Channels proxy has stopped"))
             self._pending.pop(req_id, None)
 
         for page in list(self._pages.values()):
@@ -812,7 +812,7 @@ class ChannelsProxyManager:
         if method not in ALLOWED_BRIDGE_METHODS:
             raise ChannelsProtocolTransportError(f"不支持的视频号代理 RPC 方法: {method}")
         if not self.running:
-            raise ChannelsProtocolTransportError("本地视频号代理尚未启动，请先在设置中启动代理")
+            raise ChannelsProtocolTransportError("Local Channels proxy is not started yet; please start the proxy in Settings first")
         page = self._select_page()
         if page is None:
             raise ChannelsProtocolTransportError(
@@ -855,7 +855,7 @@ class ChannelsProxyManager:
 
     def _waiting_page_hint(self, *, ca_trusted: bool) -> str:
         if not ca_trusted:
-            return "请先安装并信任本地 CA 根证书，然后重启桌面微信并点开桥接链接"
+            return "Please install and trust the local CA root certificate first, then restart desktop WeChat and open the bridge link"
         if self._liteapp_detected:
             return (
                 f"已检测到微信 4.2+ LiteApp 视频号流量！新版微信侧边栏视频号不再加载网页，"
@@ -877,7 +877,7 @@ class ChannelsProxyManager:
                 "ok": False,
                 "ready": False,
                 "transport": "channels-local-proxy",
-                "error": "内置视频号代理尚未启动，请先点击「启动代理并应用」",
+                "error": "The built-in Channels proxy has not started yet. Click \"Start Proxy and Apply\" first",
             }
         page = self._select_page()
         if page is None:
@@ -913,9 +913,9 @@ class ChannelsProxyManager:
                 page.has_weixin_js_bridge = bool(res.get("hasWeixinJSBridge"))
             page.last_seen = time.time()
             not_ready_hint = (
-                "当前页面缺少微信 WeixinJSBridge（请勿在外部浏览器打开，需在电脑微信内点击桥接链接）"
+                "The current page lacks WeChat WeixinJSBridge (do not open in an external browser; click the bridge link inside desktop WeChat)"
                 if not page.ready and not page.has_weixin_js_bridge
-                else (res.get("reason") or "页面尚未加载视频号运行时模块")
+                else (res.get("reason") or "Page has not loaded the Channels runtime module yet")
             )
             return {
                 "ok": bool(res.get("ready")),
@@ -988,14 +988,14 @@ class ChannelsProxyManager:
                             result = msg.get("result")
                             if not isinstance(result, dict):
                                 fut.set_exception(
-                                    ChannelsProtocolTransportError("视频号页面代理返回了非对象结果")
+                                    ChannelsProtocolTransportError("The Channels page proxy returned a non-object result")
                                 )
                             else:
                                 fut.set_result(result)
                         else:
                             fut.set_exception(
                                 ChannelsProtocolTransportError(
-                                    str(msg.get("error") or "视频号页面执行协议请求失败")
+                                    str(msg.get("error") or "Failed to execute protocol request on the Channels page")
                                 )
                             )
         except ConnectionClosed:

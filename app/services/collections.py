@@ -12,9 +12,11 @@ from sqlalchemy import func
 from sqlmodel import select
 
 from app import runtime as app_runtime
+from app.display_errors import display_error
 from app.models import KeywordCollectionComment, KeywordCollectionContent, KeywordCollectionJob
 from app.platforms.channels import resolve_channels_creator
 from app.platforms.rednote import build_rednote_note_url
+from app.progress_labels import progress_label
 from app.risk import RiskController
 from app.services import metadata as metadata_service
 from app.services import thumb_cache
@@ -49,50 +51,50 @@ def _validated_collection_input(body: KeywordCollectionIn) \
     """校验创建/编辑共用的关键词采集配置并返回规范化值。"""
     platform = body.platform.strip().lower()
     if platform not in {"douyin", "xhs", "rednote", "kuaishou", "shipinhao", "tiktok", "bilibili", "instagram", "twitter", "facebook", "youtube"}:
-        raise HTTPException(400, "关键词采集仅支持抖音、小红书、海外小红书、快手、视频号、TikTok、哔哩哔哩、Instagram、Twitter、Facebook 或 YouTube")
+        raise HTTPException(400, "Keyword collection only supports Douyin, Xiaohongshu, Overseas Xiaohongshu, Kuaishou, WeChat Channels, TikTok, Bilibili, Instagram, Twitter, Facebook, or YouTube")
     source_type = body.source_type.strip().lower() or "keyword"
     if source_type != "keyword":
         raise HTTPException(
             400,
-            "关键词采集仅支持关键词搜索来源；追踪创作者主页请使用「主页作品监控」，查看自有作品请前往「数据与私信」",
+            "Keyword collection only supports keyword search sources; to track a creator's profile, use \"Profile Post Monitoring\"; to view your own posts, go to \"Data & DMs\"",
         )
     keywords = _collection_keywords(body.keywords)
     if not keywords:
-        raise HTTPException(400, "请至少填写一个关键词")
+        raise HTTPException(400, "Please enter at least one keyword")
     if len(keywords) > 20:
-        raise HTTPException(400, "单个任务最多包含 20 个关键词")
+        raise HTTPException(400, "A task can contain up to 20 keywords")
     if any(len(value) > 80 for value in keywords):
-        raise HTTPException(400, "单个关键词不能超过 80 个字符")
+        raise HTTPException(400, "A keyword cannot exceed 80 characters")
     if not 1 <= body.max_contents_per_keyword <= 100:
-        raise HTTPException(400, "每个关键词作品数须为 1~100")
+        raise HTTPException(400, "Posts per keyword must be 1–100")
     if not 1 <= body.max_pages_per_keyword <= 40:
-        raise HTTPException(400, "每个关键词采集深度须为 1~40 页")
+        raise HTTPException(400, "Scrape depth per keyword must be 1–40 pages")
     if not 1 <= body.stagnant_pages <= 8:
-        raise HTTPException(400, "连续无新结果停止阈值须为 1~8 页")
+        raise HTTPException(400, "The stop threshold for consecutive pages with no new results must be 1–8 pages")
     search_sort = body.search_sort.strip().lower()
     if search_sort not in {"general", "latest", "most_liked"}:
-        raise HTTPException(400, "搜索排序须为综合、最新发布或最多点赞")
+        raise HTTPException(400, "Search sort must be Comprehensive, Latest, or Most Liked")
     publish_time = body.publish_time.strip().lower()
     if publish_time not in {"all", "day", "week", "half_year"}:
-        raise HTTPException(400, "发布时间筛选值无效")
+        raise HTTPException(400, "Invalid publish time filter value")
     content_type = body.content_type.strip().lower()
     if content_type not in {"all", "video", "images"}:
-        raise HTTPException(400, "内容类型筛选值无效")
+        raise HTTPException(400, "Invalid content type filter value")
     if not 0 <= body.min_likes <= 2_000_000_000:
-        raise HTTPException(400, "最低点赞数须为非负整数")
+        raise HTTPException(400, "Minimum likes must be a non-negative integer")
     if not 0 <= body.min_comments <= 2_000_000_000:
-        raise HTTPException(400, "最低评论数须为非负整数")
+        raise HTTPException(400, "Minimum comments must be a non-negative integer")
     if not 0 <= body.max_comments_per_content <= 200:
-        raise HTTPException(400, "每个作品评论数须为 0~200")
+        raise HTTPException(400, "Comments per post must be 0–200")
     quality = body.video_quality.strip() or "highest"
     if quality not in metadata_service.QUALITY_CHOICES:
-        raise HTTPException(400, f"画质取值无效: {quality}")
+        raise HTTPException(400, f"Invalid video quality value: {quality}")
     download_dir = body.download_dir.strip()
     if download_dir:
         try:
             Path(download_dir).expanduser().mkdir(parents=True, exist_ok=True)
         except Exception as exc:
-            raise HTTPException(400, f"下载目录不可用: {exc}")
+            raise HTTPException(400, f"Download directory unavailable: {exc}")
     options = {
         "source_type": "keyword",
         "source_ref": "",
@@ -118,8 +120,8 @@ async def _resolve_channels_creator_target(raw_input: str):
         raise HTTPException(
             400,
             res.error or (
-                "无法解析视频号创作者标识，请粘贴创作者主页链接、"
-                "作品分享链接(weixin.qq.com/sph/...)、finderUsername(v2_...@finder) 或视频号 sph 标识"
+                "Could not parse WeChat Channels creator identifier. "
+                "Paste a creator profile link, a post share link (weixin.qq.com/sph/...), a finderUsername (v2_...@finder), or a WeChat Channels sph identifier"
             ),
         )
     return res
@@ -151,21 +153,21 @@ def _collection_error_for_display(value: str) -> str:
         if "targetclosederror" in lowered or "has been closed" in lowered:
             keyword = line.split(":", 1)[0].strip()
             prefix = f"{keyword}：" if keyword else ""
-            line = f"{prefix}采集窗口已关闭，请点击“续跑”并保持窗口开启"
+            line = f"{prefix} Collection window has been closed. Click \"Resume\" and keep the window open"
         elif "verification_required" in lowered:
             first_part = line.split(":", 1)[0].strip() if ":" in line else ""
             keyword = (
                 ""
                 if not first_part
-                or "接口" in first_part
+                or "API" in first_part
                 or "verification_required" in first_part.lower()
                 else first_part
             )
             prefix = f"{keyword}：" if keyword else ""
-            line = f"{prefix}触发平台安全验证/搜索风控，请点「打开验证页」完成后点「解除风控继续」（建议适当降低深度页）"
+            line = f"{prefix} Platform security verification/search risk control triggered. Please click \"Open Verification Page\", and after completing it click \"Lift Risk Control to Continue\" (it is recommended to reduce page depth appropriately)"
         elif len(line) > 220:
             line = line[:219].rstrip() + "…"
-        output.append(line)
+        output.append(display_error(line))
     return "\n".join(output[-8:])
 
 
@@ -216,7 +218,7 @@ def _collection_job_dict(job: KeywordCollectionJob) -> dict:
         "video_quality": job.video_quality,
         "download_dir": job.download_dir,
         "status": job.status, "current_keyword": job.current_keyword,
-        "current_step": job.current_step,
+        "current_step": progress_label(job.current_step),
         "processed_keyword_count": processed_keywords,
         "total_keyword_count": total_keywords,
         "current_item_index": current_item_index,
@@ -231,7 +233,7 @@ def _collection_job_dict(job: KeywordCollectionJob) -> dict:
             job.status == "pending"
             and (
                 job.blocked_signal == "manual_review_required"
-                or "风控中心" in str(job.current_step or "")
+                or "Risk Control Center" in str(job.current_step or "")
                 or (
                     job.blocked_reason
                     and RiskController._needs_manual_review(
@@ -384,7 +386,7 @@ def _collection_content_dict(row: KeywordCollectionContent) -> dict:
         "collected_comment_count": row.collected_comment_count,
         "download_status": row.download_status, "local_path": row.local_path,
         "xsec_token": row.xsec_token, "xsec_source": row.xsec_source,
-        "error": row.error, "url": url,
+        "error": display_error(row.error), "url": url,
         "local_exists": bool(local_files),
         "media_count": len(local_files) or len(remote_medias),
         "file_size": file_size,
@@ -417,12 +419,12 @@ def _collection_comment_query(session, job_id: int, *, content_id: int | None = 
     """Build the shared comment query used by the modal and Excel export."""
     job = session.get(KeywordCollectionJob, job_id)
     if not job:
-        raise HTTPException(404, "采集任务不存在")
+        raise HTTPException(404, "Collection task does not exist")
     conditions = [KeywordCollectionComment.job_id == job_id]
     if content_id is not None:
         content = session.get(KeywordCollectionContent, content_id)
         if not content or content.job_id != job_id:
-            raise HTTPException(404, "采集作品不存在")
+            raise HTTPException(404, "Collected work does not exist")
         conditions.append(KeywordCollectionComment.content_id == content_id)
     text_query = (q or "").strip()[:200]
     region_query = (ip_label or "").strip()[:64]

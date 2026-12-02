@@ -89,7 +89,7 @@ async def channels_protocol_status(probe: bool = False):
             result["probe"] = {
                 "ok": False,
                 "ready": False,
-                "error": "尚未配置本地微信通道，请在「设置 → 视频号微信通道」启用代理或配置 CDP 端点",
+                "error": "Local WeChat connection not configured. Enable the proxy or configure a CDP endpoint in \"Settings → WeChat Channels Connection\"",
             }
         else:
             result["probe"] = await client.probe()
@@ -122,7 +122,7 @@ async def put_channels_protocol_config(body: Any = Body(...)):
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     except Exception:
-        raise HTTPException(503, "视频号通道配置尚未保存，请稍后重试") from None
+        raise HTTPException(503, "Channels tunnel configuration has not been saved yet. Please try again later") from None
     if app_runtime.channels_proxy.running and not saved.get("proxy_enabled"):
         await app_runtime.channels_proxy.stop()
     return _channels_status_payload()
@@ -150,7 +150,7 @@ async def probe_channels_protocol(body: ChannelsProbeIn = Body(default_factory=C
                 "ok": False,
                 "ready": False,
                 "configured": False,
-                "error": "当前选择未连接本机微信通道，仅可使用创作者助手管理本账号",
+                "error": "The current selection is not connected to the local WeChat channel; you can only manage this account with Creator Assistant",
             }
         if mode == "proxy":
             use_proxy = True
@@ -161,7 +161,7 @@ async def probe_channels_protocol(body: ChannelsProbeIn = Body(default_factory=C
                     "ok": False,
                     "ready": False,
                     "configured": False,
-                    "error": "请先填写本机回环 CDP 端点地址（如 http://127.0.0.1:9222）",
+                    "error": "Please fill in the local loopback CDP endpoint address first (e.g., http://127.0.0.1:9222)",
                 }
         elif mode == "endpoint_file":
             endpoint_file = validate_channels_endpoint_file(body.cdp_endpoint_file or "")
@@ -170,7 +170,7 @@ async def probe_channels_protocol(body: ChannelsProbeIn = Body(default_factory=C
                     "ok": False,
                     "ready": False,
                     "configured": False,
-                    "error": "请先填写 WMPF 控制口令文件路径",
+                    "error": "Please fill in the WMPF control token file path first",
                 }
         else:
             if body.cdp_endpoint is None and body.cdp_endpoint_file is None:
@@ -191,7 +191,7 @@ async def probe_channels_protocol(body: ChannelsProbeIn = Body(default_factory=C
             "ok": False,
             "ready": False,
             "configured": False,
-            "error": "尚未配置本地微信通道（可启用内置微信代理或填写 CDP 端点）",
+            "error": "Local WeChat connection not configured (you can enable the built-in WeChat proxy or fill in a CDP endpoint)",
         }
 
     timeout = max(15.0, float(getattr(app_runtime.cfg.engine, "request_timeout_seconds", 30.0) or 30.0))
@@ -252,7 +252,7 @@ async def start_channels_protocol_bridge(
     except RuntimeError as exc:
         raise HTTPException(409, str(exc)) from exc
     except OSError as exc:
-        raise HTTPException(409, f"无法监听本机回环端口（可能已被占用）: {exc}") from exc
+        raise HTTPException(409, f"Cannot listen on local loopback port (may already be in use): {exc}") from exc
 
     if body.apply_to_config:
         if app_runtime.channels_proxy.running:
@@ -301,7 +301,7 @@ async def start_channels_protocol_proxy(
             if not cert_res.get("ok"):
                 raise HTTPException(
                     409,
-                    str(cert_res.get("error") or "尚未完成本地根证书信任授权，请在系统弹窗中点击「是」后重试"),
+                    str(cert_res.get("error") or "Local root certificate trust not yet authorized. Click \"Yes\" in the system prompt and try again"),
                 )
             cert_installed_now = True
 

@@ -33,19 +33,19 @@ class ChannelsDecryptError(ValueError):
 def validate_decode_key(decode_key: str | int) -> str:
     """校验并返回规范化的无符号 64 位十进制字符串密钥。"""
     if isinstance(decode_key, (bool, float)) or decode_key is None:
-        raise ChannelsDecryptError("decode_key 必须是精确十进制字符串或整数，不能为 float/bool")
+        raise ChannelsDecryptError("decode_key must be an exact decimal string or integer, not float/bool")
     if isinstance(decode_key, int):
         if not 0 <= decode_key <= _UINT64_MAX:
-            raise ChannelsDecryptError("decode_key 超出 uint64 范围 (0..2^64-1)")
+            raise ChannelsDecryptError("decode_key exceeds uint64 range (0..2^64-1)")
         return str(decode_key)
     if not isinstance(decode_key, str):
-        raise ChannelsDecryptError("decode_key 类型无效")
+        raise ChannelsDecryptError("decode_key has an invalid type")
     text = decode_key.strip()
     if not text or not text.isdecimal():
-        raise ChannelsDecryptError("decode_key 必须是非空十进制数字字符串")
+        raise ChannelsDecryptError("decode_key must be a non-empty decimal digit string")
     value = int(text)
     if not 0 <= value <= _UINT64_MAX:
-        raise ChannelsDecryptError("decode_key 超出 uint64 范围 (0..2^64-1)")
+        raise ChannelsDecryptError("decode_key exceeds uint64 range (0..2^64-1)")
     return str(value)
 
 
@@ -82,7 +82,7 @@ def _mix64(
 def wx_isaac64_keystream(decode_key: str | int, length: int = KEYSTREAM_SIZE) -> bytes:
     """生成与微信官方 `WxIsaac64` WASM + 128KiB 整体逆序逐位一致的密钥流。"""
     if isinstance(length, bool) or not isinstance(length, int) or length < 0:
-        raise ChannelsDecryptError("密钥流长度必须是非负整数")
+        raise ChannelsDecryptError("Keystream length must be a non-negative integer")
     key_int = int(validate_decode_key(decode_key))
     if length == 0:
         return b""
@@ -162,7 +162,7 @@ def decrypt_channels_prefix(
 ) -> bytes:
     """对位于文件偏移 `offset` 的数据分片执行有界 XOR 解密；超出 `enc_limit` 的字节保持原样。"""
     if offset < 0:
-        raise ChannelsDecryptError("offset 不能为负数")
+        raise ChannelsDecryptError("offset cannot be negative")
     raw = bytes(data)
     if not raw or offset >= enc_limit:
         return raw
@@ -203,15 +203,15 @@ def validate_mp4_bytes(data: bytes) -> dict[str, Any]:
     """核验内存 MP4 数据的顶层 `ftyp`/`moov`/`mdat` 与 `moov/trak` 结构。"""
     top = parse_mp4_boxes(data)
     if not top or top[0]["type"] != "ftyp" or not (16 <= top[0]["size"] <= 1024):
-        raise ChannelsDecryptError("缺少有效 MP4 ftyp 文件头(decode_key 可能不匹配)")
+        raise ChannelsDecryptError("Missing valid MP4 ftyp file header (decode_key may not match)")
     moov = next((x for x in top if x["type"] == "moov"), None)
     if not moov or not any(x["type"] == "mdat" for x in top):
-        raise ChannelsDecryptError("缺少 MP4 moov 或 mdat box")
+        raise ChannelsDecryptError("Missing MP4 moov or mdat box")
     children = parse_mp4_boxes(
         data, moov["offset"] + moov["header"], moov["offset"] + moov["size"]
     )
     if not any(x["type"] == "trak" for x in children):
-        raise ChannelsDecryptError("MP4 moov 中未发现任何媒体轨道(trak)")
+        raise ChannelsDecryptError("No media track (trak) found in MP4 moov")
     return {
         "valid": True,
         "top_level": top,
@@ -225,7 +225,7 @@ def validate_mp4_file(path: Path | str) -> dict[str, Any]:
     fpath = Path(path)
     total_size = fpath.stat().st_size
     if total_size < 32:
-        raise ChannelsDecryptError("媒体文件过小，不是有效 MP4")
+        raise ChannelsDecryptError("Media file is too small to be a valid MP4")
 
     top: list[dict[str, Any]] = []
     moov_payload = b""
@@ -260,21 +260,21 @@ def validate_mp4_file(path: Path | str) -> dict[str, Any]:
             if box_type == "moov":
                 body_len = size - header
                 if body_len > 128 * 1024 * 1024:
-                    raise ChannelsDecryptError("MP4 moov 元数据异常过大")
+                    raise ChannelsDecryptError("MP4 moov metadata is abnormally large")
                 f.seek(pos + header)
                 moov_payload = f.read(body_len)
             pos += size
 
     if not top or top[0]["type"] != "ftyp" or not (16 <= top[0]["size"] <= 1024):
-        raise ChannelsDecryptError("缺少有效 MP4 ftyp 文件头(decode_key 可能不匹配)")
+        raise ChannelsDecryptError("Missing valid MP4 ftyp file header (decode_key may not match)")
     moov = next((x for x in top if x["type"] == "moov"), None)
     if not moov or not any(x["type"] == "mdat" for x in top):
-        raise ChannelsDecryptError("缺少 MP4 moov 或 mdat box")
+        raise ChannelsDecryptError("Missing MP4 moov or mdat box")
     children = parse_mp4_boxes(moov_payload, 0, len(moov_payload))
     for child in children:
         child["offset"] += moov["offset"] + moov["header"]
     if not any(x["type"] == "trak" for x in children):
-        raise ChannelsDecryptError("MP4 moov 中未发现任何媒体轨道(trak)")
+        raise ChannelsDecryptError("No media track (trak) found in MP4 moov")
     return {
         "valid": True,
         "top_level": top,
@@ -313,7 +313,7 @@ def _verify_media_with_ffmpeg(
     ffmpeg_bin = ffmpeg_path or shutil.which("ffmpeg") or ""
     ffprobe_bin = ffprobe_path or shutil.which("ffprobe") or ""
     if not ffmpeg_bin or not ffprobe_bin:
-        raise ChannelsDecryptError("未找到 ffmpeg/ffprobe，无法执行全片音视频解码核验")
+        raise ChannelsDecryptError("ffmpeg/ffprobe not found; cannot perform full audio/video decoding verification")
 
     probe = subprocess.run(
         [ffprobe_bin, "-v", "error", "-show_format", "-show_streams", "-of", "json", str(media_path)],
@@ -331,7 +331,7 @@ def _verify_media_with_ffmpeg(
         s.get("codec_type") == "video" and int(s.get("width") or 0) > 0 and int(s.get("height") or 0) > 0
         for s in streams
     ):
-        raise ChannelsDecryptError("ffprobe 未检测到有效视频流")
+        raise ChannelsDecryptError("ffprobe detected no valid video stream")
 
     full = subprocess.run(
         [
@@ -384,7 +384,7 @@ def decrypt_channels_video_file(
     src = Path(input_path).resolve()
     dst = Path(output_path).resolve()
     if src == dst:
-        raise ChannelsDecryptError("输入与输出路径不能相同")
+        raise ChannelsDecryptError("Input and output paths cannot be the same")
     if not src.is_file():
         raise FileNotFoundError(str(src))
     if dst.exists() and not overwrite:

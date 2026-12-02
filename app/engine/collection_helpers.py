@@ -70,7 +70,7 @@ def _content_error_after_download(value: str, error: str) -> str:
     """Replace stale downloader errors while preserving unrelated detail errors."""
     parts = [
         part.strip() for part in str(value or "").split(";")
-        if part.strip() and not part.strip().startswith("下载失败(")
+        if part.strip() and not part.strip().startswith("Download failed (")
     ]
     if error:
         parts.append(str(error).strip())
@@ -145,10 +145,10 @@ _XHS_TIME_SECONDS = {
 def _xhs_count(value) -> int:
     text = str(value or "").strip().replace("+", "")
     try:
-        if "万" in text:
-            return int(float(text.replace("万", "")) * 10_000)
-        if "亿" in text:
-            return int(float(text.replace("亿", "")) * 100_000_000)
+        if "10K" in text:
+            return int(float(text.replace("10K", "")) * 10_000)
+        if "100M" in text:
+            return int(float(text.replace("100M", "")) * 100_000_000)
         return int(float(text))
     except (TypeError, ValueError):
         return 0

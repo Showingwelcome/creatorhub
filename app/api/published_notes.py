@@ -80,19 +80,19 @@ async def list_published_notes(account_id: int, platform: str | None = None):
     优先用「读取登录态」打开自己的 www 主页(token 对预览/评论有效);
     没有读取态时回退创作平台「笔记管理」(能显示,但视频预览/评论可能不可用)。"""
     if app_runtime.browser is None:
-        raise HTTPException(503, "浏览器未就绪")
+        raise HTTPException(503, "Browser not ready")
     with get_session() as s:
         acc = s.get(DouyinAccount, account_id)
         if not acc or acc.platform not in ("xhs", "rednote"):
-            raise HTTPException(400, "请选择一个已登录的小红书或海外小红书账号")
+            raise HTTPException(400, "Please select a logged-in Xiaohongshu or overseas Xiaohongshu account")
         if platform and platform in ("xhs", "rednote") and acc.platform != platform:
-            raise HTTPException(400, "所选账号与当前平台不匹配")
+            raise HTTPException(400, "The selected account does not match the current platform")
         acc_platform = acc.platform
         read_state = acc.storage_state or ""
         creator_state = acc.creator_storage_state or ""
         proxy = acc.proxy or ""
         if not (read_state or creator_state):
-            raise HTTPException(400, "该账号未登录,请先在账号页扫码登录")
+            raise HTTPException(400, "This account isn't logged in; please scan the QR code to log in on the Accounts page first")
     from app.browser import fetch_xhs_notes, fetch_creator_published
     from app.platforms.xhs import parse_note_brief
 
@@ -150,7 +150,7 @@ async def list_published_notes(account_id: int, platform: str | None = None):
                         cover = imgs[0] if imgs else (vi.get("cover") if isinstance(vi, dict) else "")
                         out.append({
                             "note_id": str(_first_val(n, "id", "noteId", "note_id")),
-                            "title": _first_val(n, "display_title", "title", "desc", default="(无标题)"),
+                            "title": _first_val(n, "display_title", "title", "desc", default="(Untitled)"),
                             "type": _first_val(n, "type", "noteType", default="normal"),
                             "cover": cover or "",
                             "images": imgs,
@@ -187,7 +187,7 @@ async def list_published_notes(account_id: int, platform: str | None = None):
                         interact = card.get("interact_info") or {}
                         out.append({
                             "note_id": b["note_id"],
-                            "title": b.get("title") or "(无标题)",
+                            "title": b.get("title") or "(Untitled)",
                             "type": b.get("type") or "normal",
                             "cover": b.get("cover") or "",
                             "images": [],
@@ -206,7 +206,7 @@ async def list_published_notes(account_id: int, platform: str | None = None):
                     cover = imgs[0] if imgs else (vi.get("cover") if isinstance(vi, dict) else "")
                     out.append({
                         "note_id": str(_first_val(n, "id", "noteId", "note_id")),
-                        "title": _first_val(n, "display_title", "title", "desc", default="(无标题)"),
+                        "title": _first_val(n, "display_title", "title", "desc", default="(Untitled)"),
                         "type": _first_val(n, "type", "noteType", default="normal"),
                         "cover": cover or "", "images": imgs,
                         "like": _first_val(n, "likes", "likeCount", default=0),
@@ -263,7 +263,7 @@ async def list_published_notes(account_id: int, platform: str | None = None):
                     interact = card.get("interact_info") or {}
                     out.append({
                         "note_id": b["note_id"],
-                        "title": b.get("title") or "(无标题)",
+                        "title": b.get("title") or "(Untitled)",
                         "type": b.get("type") or "normal",
                         "cover": b.get("cover") or "",
                         "images": [],
@@ -292,7 +292,7 @@ async def list_published_notes(account_id: int, platform: str | None = None):
                 out.append({
                     "note_id": str(_first_val(n, "id", "noteId", "note_id")),
                     "title": _first_val(
-                        n, "display_title", "title", "desc", default="(无标题)"),
+                        n, "display_title", "title", "desc", default="(Untitled)"),
                     "type": _first_val(n, "type", "noteType", default="normal"),
                     "cover": cover or "", "images": imgs,
                     "like": _first_val(n, "likes", "likeCount", default=0),
@@ -311,15 +311,15 @@ async def list_published_notes(account_id: int, platform: str | None = None):
         account_id, OperationKind.READ_LIGHT, f"published:{account_id}",
         _fetch_published_notes,
         empty_result={"notes": [], "total": 0, "good_tokens": False},
-        unexpected_detail="读取已发布作品失败")
+        unexpected_detail="Failed to read published works")
     if isinstance(outcome, dict):
         return outcome
     error_category = payload.pop("_error_category", "")
     if error_category == RiskCategory.AUTH.value or "logged_out" in (outcome or ""):
-        raise HTTPException(400, "登录态已失效,请对该账号点「重新登录」")
+        raise HTTPException(400, "Login state has expired. Click \"Re-login\" for this account")
     if error_category in {
             RiskCategory.RISK.value, RiskCategory.NETWORK.value}:
-        raise HTTPException(400, f"读取已发布作品失败:{outcome}")
+        raise HTTPException(400, f"Failed to read published works: {outcome}")
     return payload
 
 
@@ -331,7 +331,7 @@ async def publish_note_media(account_id: int, note_id: str,
     with get_session() as s:
         acc = s.get(DouyinAccount, account_id)
         if not acc or acc.platform not in ("xhs", "rednote"):
-            raise HTTPException(400, "账号无效")
+            raise HTTPException(400, "Invalid account")
         acc_platform = acc.platform
         state = acc.storage_state or acc.creator_storage_state or ""
         proxy = acc.proxy or ""
@@ -343,11 +343,11 @@ async def publish_note_media(account_id: int, note_id: str,
     )
     rmode = str(getattr(app_runtime.cfg.engine, "rednote_read_mode", "hybrid") or "hybrid").lower()
     if acc_platform == "xhs" and not has_a1(cookie):
-        raise HTTPException(400, "登录态缺少 a1")
+        raise HTTPException(400, "Login state missing a1")
     if acc_platform == "rednote" and rmode == "api" and not rednote_has_a1(cookie):
-        raise HTTPException(400, "海外小红书登录态缺少 a1")
+        raise HTTPException(400, "Overseas RedNote login state is missing a1")
 
-    no_media = "拿不到该笔记的媒体(xsec_token 对 feed 接口无效)"
+    no_media = "Cannot get media for this note (xsec_token is invalid for the feed API)"
 
     async def _fetch_note_media():
         if acc_platform == "rednote":
@@ -427,13 +427,13 @@ async def publish_note_media(account_id: int, note_id: str,
         f"note-media:{account_id}:{note_id}", _fetch_note_media,
         empty_result={
             "media_type": "", "desc": "", "cover_url": "", "medias": []},
-        unexpected_detail="取笔记失败")
+        unexpected_detail="Failed to fetch note")
     if isinstance(outcome, dict):
         return outcome
     if outcome == no_media:
         raise HTTPException(400, no_media)
     if outcome:
-        raise HTTPException(400, f"取笔记失败:{outcome}")
+        raise HTTPException(400, f"Failed to fetch note: {outcome}")
     return payload
 
 
@@ -445,7 +445,7 @@ async def publish_note_comments(account_id: int, note_id: str,
     with get_session() as s:
         acc = s.get(DouyinAccount, account_id)
         if not acc or acc.platform not in ("xhs", "rednote"):
-            raise HTTPException(400, "账号无效")
+            raise HTTPException(400, "Invalid account")
         acc_platform = acc.platform
         state = acc.storage_state or acc.creator_storage_state or ""
         proxy = acc.proxy or ""
@@ -457,9 +457,9 @@ async def publish_note_comments(account_id: int, note_id: str,
     )
     rmode = str(getattr(app_runtime.cfg.engine, "rednote_read_mode", "hybrid") or "hybrid").lower()
     if acc_platform == "xhs" and not has_a1(cookie):
-        raise HTTPException(400, "登录态缺少 a1")
+        raise HTTPException(400, "Login state missing a1")
     if acc_platform == "rednote" and rmode == "api" and not rednote_has_a1(cookie):
-        raise HTTPException(400, "海外小红书登录态缺少 a1")
+        raise HTTPException(400, "Overseas RedNote login state is missing a1")
 
     async def _fetch_note_comments():
         if acc_platform == "rednote":
@@ -512,7 +512,7 @@ async def publish_note_comments(account_id: int, note_id: str,
                 ]
                 parsed.sort(key=lambda c: c.get("create_time") or 0, reverse=True)
                 return {"comments": parsed, "total": len(parsed), "has_more": False}, ""
-            return None, "浏览器读取不可用"
+            return None, "Browser reading unavailable"
         if account_profiles_service._xhs_browser_reads_enabled() and identity is not None:
             raw, read_error = await fetch_xhs_comments(
                 app_runtime.browser, identity, note_id, set(),
@@ -589,9 +589,9 @@ async def publish_note_comments(account_id: int, note_id: str,
         account_id, OperationKind.READ_HEAVY,
         f"note-comments:{account_id}:{note_id}", _fetch_note_comments,
         empty_result={"comments": [], "total": 0, "has_more": False},
-        unexpected_detail="取评论失败")
+        unexpected_detail="Failed to fetch comments")
     if isinstance(outcome, dict):
         return outcome
     if outcome:
-        raise HTTPException(400, f"取评论失败:{outcome}")
+        raise HTTPException(400, f"Failed to fetch comments: {outcome}")
     return payload

@@ -428,8 +428,8 @@ async def fetch_channels_self_profile(
     if not result and not error:
         error = "no_profile_data"
     if not result:
-        _log.warning("视频号本人资料未获取: err=%s final_url=%s login_btn=%s", error, final_url, has_login_btn)
-        _log.debug("视频号本人资料 api_seen(%d)=%s", len(api_seen), api_seen[:40])
+        _log.warning("Channels own profile not fetched: err=%s final_url=%s login_btn=%s", error, final_url, has_login_btn)
+        _log.debug("Channels own profile api_seen(%d)=%s", len(api_seen), api_seen[:40])
     return result, error
 
 
@@ -689,19 +689,19 @@ async def fetch_channels_works(
 
         if not collected:
             if any("/login" in u or "login.html" in u for u in final_urls):
-                error = "logged_out:登录态失效,请重新登录"
+                error = "logged_out:Session expired, please log in again"
             elif (
                 post_response_count
                 and post_totals
                 and all(str(n) in ("0", "0.0") for n in post_totals)
             ):
-                error = "当前账号没有已发布的视频或图文作品"
+                error = "The current account has no published videos or image-and-text posts"
             elif post_response_count:
-                error = "作品接口已响应但未解析到作品数据(见 channels_works 日志)"
+                error = "Work API responded but no work data was parsed (see channels_works logs)"
             elif navigation_errors:
-                error = "打开作品页失败: " + "; ".join(navigation_errors)
+                error = "Failed to open post page:" + "; ".join(navigation_errors)
             else:
-                error = "未拦截到作品数据(请确认登录态有效；跨账号公开采集请启用微信原生 CDP 协议)"
+                error = "No post data intercepted (please confirm your login state is valid; for cross-account public collection, enable the WeChat native CDP protocol)"
     finally:
         try:
             await page.close()
@@ -710,12 +710,12 @@ async def fetch_channels_works(
 
     if not collected:
         _log.warning(
-            "视频号作品未拦截到数据: post_responses=%s post_errors=%s",
+            "No data intercepted for Channels posts: post_responses=%s post_errors=%s",
             post_response_count, post_errors,
         )
-        _log.debug("视频号作品 api_seen(%d)=%s", len(api_seen), api_seen[:40])
+        _log.debug("Channels posts api_seen(%d)=%s", len(api_seen), api_seen[:40])
     elif sample:
-        _log.debug("视频号作品抓取完成: collected=%d totals=%s", len(collected), post_totals)
+        _log.debug("Channels posts scraping complete: collected=%d totals=%s", len(collected), post_totals)
 
     new_items = [it for oid, it in collected.items() if oid not in known_ids]
     return new_items, None, error
@@ -780,7 +780,7 @@ async def fetch_channels_comments(
             await page.goto(nav_url, wait_until="domcontentloaded", timeout=30000)
             await human_wait(page, settle_ms)
             if "/login" in page.url or "login.html" in page.url:
-                error = "logged_out:视频号登录态已失效,请重新登录"
+                error = "logged_out:Channels login session expired, please log in again"
                 break
             if not collected:
                 await _click_in_frames(page, _OPEN_COMMENT_DRAWER_SEL, timeout=2500)
@@ -807,8 +807,8 @@ async def fetch_channels_comments(
             pass
 
     if not collected and not error and comment_resp_seen == 0:
-        error = "未拦截到评论响应(若需采集公开作品评论及全量二级回复，请连接桌面微信 Finder CDP 协议通道)"
-        _log.debug("视频号评论未命中 object_id=%s api_seen(%d)=%s", object_id, len(api_seen), api_seen[:40])
+        error = "No comment response intercepted (to collect comments and full second-level replies on public posts, connect to the desktop WeChat Finder CDP protocol channel)"
+        _log.debug("Channels comment no match object_id=%s api_seen(%d)=%s", object_id, len(api_seen), api_seen[:40])
     new = [c for cid, c in collected.items() if cid not in known_cids]
     return new, error
 
@@ -840,7 +840,7 @@ async def post_channels_comment(
     """在视频号创作者助手评论管理页跨 wujie iframe 回复本账号作品评论。"""
     content = (content or "").strip()
     if not content:
-        return False, "空文案"
+        return False, "Empty caption"
     ctx = None
     if headed:
         ctx = await mgr.open_headed(identity)
@@ -855,7 +855,7 @@ async def post_channels_comment(
         )
         await human_wait(page, settle_ms)
         if "/login" in page.url or "login.html" in page.url:
-            return False, "logged_out:视频号未登录,无法回复评论"
+            return False, "logged_out:Channels not logged in, cannot reply to comments"
 
         if reply_to_text:
             snippet = reply_to_text.strip()[:24]
@@ -873,7 +873,7 @@ async def post_channels_comment(
 
         editor, _ = await _find_in_frames(page, _COMMENT_INPUT)
         if editor is None:
-            return False, "未找到评论回复框(评论管理页选择器需校准)"
+            return False, "Comment reply box not found (the selector on the comment management page needs calibration)"
         await DEFAULT_HUMAN_ENGINE.type_text(editor, content, page=page, timeout=timeout_ms)
         await human_wait(page, 500)
 
@@ -891,7 +891,7 @@ async def post_channels_comment(
             if sent:
                 break
         if not sent:
-            return False, "未找到发送按钮(选择器需校准)"
+            return False, "Send button not found (selector needs calibration)"
         await human_wait(page, 1500)
         return True, ""
     except Exception as e:

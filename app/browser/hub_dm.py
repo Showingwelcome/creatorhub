@@ -275,7 +275,7 @@ async def _fetch_im_user_info(page, sec_ids: list) -> Dict[str, dict]:
               return out;
             }""", ids)
     except Exception as e:
-        _log.debug("dm-userinfo 页内批量拉取失败: %r", e)
+        _log.debug("dm-userinfo in-page batch fetch failed: %r", e)
         return {}
     prof: Dict[str, dict] = {}
     for u in (data or []):
@@ -287,7 +287,7 @@ async def _fetch_im_user_info(page, sec_ids: list) -> Dict[str, dict]:
         nick = str(u.get("nickname") or u.get("alias_nickname") or "")
         avatar = _avatar_of(u)
         prof[sec] = {"nickname": nick, "avatar": avatar, "sec_uid": sec}
-    _log.debug("dm-userinfo 批量补全资料 %d/%d", len(prof), len(ids))
+    _log.debug("dm-userinfo batch completing profiles %d/%d", len(prof), len(ids))
     return prof
 
 
@@ -297,9 +297,9 @@ async def fetch_dm_conversations(mgr: BrowserManager, identity, platform: str,
                                  ) -> Tuple[List[dict], str]:
     """打开私信页,拦截会话列表 XHR,启发式抽会话。无公开接口,首版用于标定。"""
     if platform == "rednote":
-        return [], "unavailable:海外小红书暂未开放私信协议通道"
+        return [], "unavailable:Overseas Xiaohongshu does not yet provide a direct messaging protocol channel"
     if platform == "youtube":
-        return [], "unavailable:YouTube 平台暂不提供站内私信功能"
+        return [], "unavailable:YouTube does not currently offer on-platform direct messaging"
     if platform == "twitter":
         from app.platforms.twitter import TwitterClient
         from app.browser.twitter_fetcher import fetch_twitter_dm_conversations
@@ -324,7 +324,7 @@ async def fetch_dm_conversations(mgr: BrowserManager, identity, platform: str,
         from app.platforms.instagram import InstagramClient
         cookie_s = await _ig_cookie_str(mgr, identity)
         if not cookie_s:
-            return [], "logged_out:缺少 Instagram 登录 Cookie"
+            return [], "logged_out:Missing Instagram login cookies"
         client = InstagramClient(
             cookie_s,
             getattr(identity, "ua", "") or getattr(identity, "user_agent", ""),
@@ -338,7 +338,7 @@ async def fetch_dm_conversations(mgr: BrowserManager, identity, platform: str,
         from app.platforms.bilibili import BilibiliClient
         cookie_s = await _bili_cookie_str(mgr, identity)
         if not cookie_s:
-            return [], "logged_out:缺少 B 站登录 Cookie"
+            return [], "logged_out:Missing Bilibili login Cookie"
         client = BilibiliClient(
             cookie_s,
             getattr(identity, "ua", "") or getattr(identity, "user_agent", ""),
@@ -423,7 +423,7 @@ async def fetch_dm_conversations(mgr: BrowserManager, identity, platform: str,
                 b = await resp.body()      # body() 内部已等 body 下完,无需 finished()
             except Exception as e:
                 b = b""
-                _log.debug("dm-init body 读取失败: %r", e)
+                _log.debug("Failed to read dm-init body: %r", e)
             # 一次同步会收到多份(增量包),只在换成更大的那份时打日志
             if len(b) > len(dm_init_raw[0]):
                 dm_init_raw[0] = b
@@ -511,7 +511,7 @@ async def fetch_dm_conversations(mgr: BrowserManager, identity, platform: str,
     try:
         await page.goto(url, wait_until="domcontentloaded", timeout=30000)
         if "passport" in page.url or "/login" in page.url:
-            return [], "logged_out:登录态失效,请重新登录"
+            return [], "logged_out:Session expired, please log in again"
         # 上一轮实测:页面没 hydrate 完就点(只有 6 个 XHR、frontier WS 都没连),
         # handler 还没绑上,clickable=True 只是 CSS cursor 的假象。先等网络静默。
         try:
@@ -705,24 +705,24 @@ async def fetch_dm_conversations(mgr: BrowserManager, identity, platform: str,
                 await human_wait(page, 500)
                 if dm_init_raw[0]:
                     break
-            _log.debug("dm-init 等待 body 落地: len=%d", len(dm_init_raw[0]))
+            _log.debug("dm-init waiting for body to arrive: len=%d", len(dm_init_raw[0]))
         # 标定用:把会话大包落盘,protobuf 字段号可以离线试,不用每次都跑浏览器
         _dump = os.environ.get("CREATORHUB_DM_DUMP")
         if _dump and dm_init_raw[0]:
             try:
                 with open(_dump, "wb") as f:
                     f.write(dm_init_raw[0])
-                _log.debug("dm-init 已落盘 %s (%d bytes)", _dump, len(dm_init_raw[0]))
+                _log.debug("dm-init saved to %s (%d bytes)", _dump, len(dm_init_raw[0]))
             except Exception as e:
-                _log.warning("dm-init 落盘失败: %r", e)
+                _log.warning("Failed to save dm-init to disk: %r", e)
         _request_dump = os.environ.get("CREATORHUB_DM_REQUEST_DUMP")
         if _request_dump and dm_init_request_raw[0]:
             try:
                 with open(_request_dump, "wb") as f:
                     f.write(dm_init_request_raw[0])
-                _log.debug("dm-init request 已落盘 %s (%d bytes)", _request_dump, len(dm_init_request_raw[0]))
+                _log.debug("dm-init request saved to %s (%d bytes)", _request_dump, len(dm_init_request_raw[0]))
             except Exception as e:
-                _log.warning("dm-init request 落盘失败: %r", e)
+                _log.warning("Failed to save dm-init request to disk: %r", e)
         # 抖音:会话在 get_message_by_init 的 protobuf 大包里。解会话 → 页面内批量
         # POST im/user/info(按 sec_uid,抖音自己签名)补昵称/头像 → 水合。
         if platform == "douyin" and dm_init_raw[0]:
@@ -764,7 +764,7 @@ async def fetch_dm_conversations(mgr: BrowserManager, identity, platform: str,
                     len(collected), _named, _with_sec, _by_uid, _by_sec,
                 )
             except Exception as e:
-                _log.warning("抖音私信 protobuf 解析失败: %r", e)
+                _log.warning("Douyin DM protobuf parsing failed: %r", e)
 
         final_url = page.url
     except Exception as e:
@@ -783,7 +783,7 @@ async def fetch_dm_conversations(mgr: BrowserManager, identity, platform: str,
                 pass
     if not collected:
         _log.warning(
-            "私信会话列表为空: platform=%s im_visible=%s hit_urls=%s final_url=%s",
+            "DM conversation list is empty: platform=%s im_visible=%s hit_urls=%s final_url=%s",
             platform, im_visible, hit_urls[:8], final_url,
         )
     _log.debug(
@@ -796,7 +796,7 @@ async def fetch_dm_conversations(mgr: BrowserManager, identity, platform: str,
             error = ("小红书网页端未开放私信(entry visible=false),仅手机 App 可用;"
                      "无法在网页端同步或收发。")
         else:
-            error = error or "未拦截到会话(私信接口未知,需标定/或登录态失效)"
+            error = error or "No conversation intercepted (DM API unknown and needs calibration, or login state has expired)"
     return list(collected.values()), ("" if collected else error)
 
 
@@ -809,9 +809,9 @@ async def fetch_dm_history(mgr: BrowserManager, identity, platform: str,
     该接口纯 cookie 鉴权、无 a_bogus/签名,用账号常驻 context 的 request 直接 POST。
     返回 (parse_messages 结果, error)。debug=True 时额外打印原始响应 b64(标定用)。"""
     if platform == "rednote":
-        return {}, "unavailable:海外小红书暂未开放私信协议通道"
+        return {}, "unavailable:Overseas Xiaohongshu does not yet provide a direct messaging protocol channel"
     if platform == "youtube":
-        return {}, "unavailable:YouTube 平台暂不提供站内私信功能"
+        return {}, "unavailable:YouTube does not currently offer on-platform direct messaging"
     if platform == "twitter":
         from app.platforms.twitter import TwitterClient
         from app.browser.twitter_fetcher import fetch_twitter_dm_history
@@ -844,7 +844,7 @@ async def fetch_dm_history(mgr: BrowserManager, identity, platform: str,
         from app.platforms.instagram import InstagramClient
         cookie_s = await _ig_cookie_str(mgr, identity)
         if not cookie_s:
-            return {}, "logged_out:缺少 Instagram 登录 Cookie"
+            return {}, "logged_out:Missing Instagram login cookies"
         client = InstagramClient(
             cookie_s,
             getattr(identity, "ua", "") or getattr(identity, "user_agent", ""),
@@ -863,7 +863,7 @@ async def fetch_dm_history(mgr: BrowserManager, identity, platform: str,
         from app.platforms.bilibili import BilibiliClient
         cookie_s = await _bili_cookie_str(mgr, identity)
         if not cookie_s:
-            return {}, "logged_out:缺少 B 站登录 Cookie"
+            return {}, "logged_out:Missing Bilibili login Cookie"
         client = BilibiliClient(
             cookie_s,
             getattr(identity, "ua", "") or getattr(identity, "user_agent", ""),
@@ -885,9 +885,9 @@ async def fetch_dm_history(mgr: BrowserManager, identity, platform: str,
     import base64 as _b64
     from app.browser.douyin_im_pb import build_history_request, parse_messages, GET_BY_CONV_URL
     if platform != "douyin":
-        return {}, "仅抖音已支持"
+        return {}, "Only Douyin is supported"
     if not conv_id or not conv_short_id:
-        return {}, "缺 conv_id / conv_short_id"
+        return {}, "Missing conv_id / conv_short_id"
     try:
         ctx = await mgr.context_for(identity)      # 常驻无头 context(带 cookie)
         req = build_history_request(conv_id, int(conv_type or 1),

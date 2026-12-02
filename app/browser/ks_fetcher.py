@@ -321,9 +321,9 @@ async def fetch_ks_search(mgr: BrowserManager, identity: Identity, keyword: str,
         final_url = page.url
         if not collected:
             if "passport" in final_url or "/login" in final_url:
-                error = "logged_out:登录态失效,请重新登录"
+                error = "logged_out:Session expired, please log in again"
             else:
-                error = "未拦截到快手搜索结果(关键词可能无结果或页面接口已调整)"
+                error = "No Kuaishou search results intercepted (keyword may return no results or the page API has changed)"
     except Exception as exc:
         error = f"打开快手搜索页失败: {exc!r}"
     finally:
@@ -333,8 +333,8 @@ async def fetch_ks_search(mgr: BrowserManager, identity: Identity, keyword: str,
             pass
 
     if not collected:
-        _log.warning("快手搜索未拦截到结果: final_url=%s api_seen=%d", final_url, len(api_seen))
-        _log.debug("快手搜索 api_seen=%s", api_seen[:40])
+        _log.warning("No results intercepted in Kuaishou search: final_url=%s api_seen=%d", final_url, len(api_seen))
+        _log.debug("Kuaishou search api_seen=%s", api_seen[:40])
     return [feed for photo_id, feed in collected.items()
             if photo_id not in known_ids], error
 
@@ -507,9 +507,9 @@ async def fetch_ks_videos(mgr: BrowserManager, identity: Identity, user_id: str,
         final_url = page.url
         if not collected:
             if "passport" in final_url or "/login" in final_url:
-                error = "logged_out:登录态失效,请重新登录"
+                error = "logged_out:Session expired, please log in again"
             else:
-                error = "未拦截到作品数据(可能未登录/被风控/该用户无公开作品)"
+                error = "No post data intercepted (may not be logged in / blocked by risk control / user has no public posts)"
     except Exception as e:
         error = f"打开主页失败: {e!r}"
     finally:
@@ -519,10 +519,10 @@ async def fetch_ks_videos(mgr: BrowserManager, identity: Identity, user_id: str,
             pass
 
     if not collected:
-        _log.warning("快手主页未拦截到作品: final_url=%s api_seen=%d", final_url, len(api_seen))
-        _log.debug("快手主页 api_seen=%s", api_seen[:40])
+        _log.warning("No posts intercepted on Kuaishou profile: final_url=%s api_seen=%d", final_url, len(api_seen))
+        _log.debug("Kuaishou profile api_seen=%s", api_seen[:40])
     if feed_sample:
-        _log.debug("快手 REST feed 样本长度=%d", len(feed_sample[0]))
+        _log.debug("Kuaishou REST feed sample length=%d", len(feed_sample[0]))
 
     new_items = [feed for pid, feed in collected.items() if pid not in known_ids]
     return new_items, author, error
@@ -613,11 +613,11 @@ async def fetch_ks_comments(mgr: BrowserManager, identity: Identity, photo_id: s
 
     if not collected and not error:
         if "passport" in final_url or "/login" in final_url:
-            error = "logged_out:登录态失效,请重新登录"
+            error = "logged_out:Session expired, please log in again"
         else:
-            _log.warning("快手详情页未拦截到评论: photo_id=%r final_url=%s", photo_id, final_url)
-            _log.debug("快手评论诊断: api_seen=%s gql_shape=%s", api_seen, gql_shape)
-            sample = gql_sample[0][:600] if gql_sample else "无"
+            _log.warning("No comments intercepted on Kuaishou detail page: photo_id=%r final_url=%s", photo_id, final_url)
+            _log.debug("Kuaishou comment diagnostics: api_seen=%s gql_shape=%s", api_seen, gql_shape)
+            sample = gql_sample[0][:600] if gql_sample else "None"
             error = f"未拦截到评论; 评论响应样本={sample}"
     new = [c for cid, c in collected.items() if cid not in known_cids]
     return new, error
@@ -779,13 +779,13 @@ _KS_LOGIN_BUTTON_SELECTORS = (
     '[class*="login-btn"]',
 )
 _KS_LOGIN_PROMPT_TEXTS = frozenset({
-    "登录",
-    "立即登录",
-    "登录/注册",
-    "登录注册",
-    "请登录",
-    "去登录",
-    "扫码登录",
+    "Log in",
+    "Log in now",
+    "Log in / Sign up",
+    "Log in / Sign up",
+    "Please log in",
+    "Go to Login",
+    "QR code login",
 })
 
 
@@ -1037,7 +1037,7 @@ async def fetch_ks_self_profile(mgr: BrowserManager, identity: Identity,
         elif not error:
             error = "no_profile_data"
         _log.warning(
-            "快手本人资料未获取: err=%s login_btn=%s web_auth=%s hit_urls=%s",
+            "Kuaishou own profile not fetched: err=%s login_btn=%s web_auth=%s hit_urls=%s",
             error, has_login_btn, has_web_auth if cookies_checked else None, hit_urls[:6],
         )
     return result, error
@@ -1070,7 +1070,7 @@ async def post_ks_comment(mgr: BrowserManager, identity: Identity, photo_id: str
     返回 (ok, error)。⚠️ 选择器随快手改版可能失效,集中在 _COMMENT_INPUT/_COMMENT_SUBMIT。"""
     content = (content or "").strip()
     if not content:
-        return False, "空文案"
+        return False, "Empty caption"
     ctx = None
     if headed:
         ctx = await mgr.open_headed(identity)
@@ -1113,7 +1113,7 @@ async def post_ks_comment(mgr: BrowserManager, identity: Identity, photo_id: str
                         wait_until="domcontentloaded", timeout=30000)
         await human_wait(page, settle_ms)
         if "passport" in page.url or "/login" in page.url:
-            return False, "logged_out:账号未登录,无法发评论"
+            return False, "logged_out:Account not logged in, cannot post comments"
 
         try:
             await human_scroll(page, distance=520, settle=False)
@@ -1132,7 +1132,7 @@ async def post_ks_comment(mgr: BrowserManager, identity: Identity, photo_id: str
             except Exception:
                 continue
         if editor is None:
-            return False, "未找到评论输入框(评论区可能未加载/被关闭/页面改版)"
+            return False, "Comment input box not found (the comment section may not have loaded, may be closed, or the page may have changed)"
 
         await DEFAULT_HUMAN_ENGINE.type_text(editor, content, page=page, timeout=timeout_ms)
         await human_wait(page, 500)
@@ -1154,7 +1154,7 @@ async def post_ks_comment(mgr: BrowserManager, identity: Identity, photo_id: str
             except Exception:
                 pass
         if not sent:
-            return False, "未找到发送按钮且回车提交失败"
+            return False, "Send button not found and Enter submission failed"
 
         for _ in range(27):       # 等提交接口回包,最多 ~8s
             if pub["seen"]:
@@ -1164,9 +1164,9 @@ async def post_ks_comment(mgr: BrowserManager, identity: Identity, photo_id: str
         if pub["seen"]:
             if pub["ok"]:
                 return True, ""
-            return False, (f"快手拒绝评论({pub['msg'] or '未知原因'})—— 多为验证码/频控/风控,"
+            return False, (f"快手拒绝评论({pub['msg'] or 'Unknown reason'})—— 多为验证码/频控/风控,"
                            f"请降低频率或换号稍后再试")
-        return False, "未捕获到快手提交接口响应,无法确认是否成功(请人工核对该作品评论区)"
+        return False, "No response captured from the Kuaishou submit API; unable to confirm success (please manually check the post’s comment section)"
     except Exception as e:
         return False, f"发评论异常: {e!r}"
     finally:

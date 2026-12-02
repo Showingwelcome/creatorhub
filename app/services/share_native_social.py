@@ -45,7 +45,7 @@ async def _run_social_share_read(
         )
         if isinstance(outcome, dict):
             raise ShareDownloadError(
-                f"{platform.title()} 账号正在风控冷却: {outcome.get('reason') or '稍后重试'}"
+                f"{platform.title()} 账号正在风控冷却: {outcome.get('reason') or 'Try again later'}"
             )
         return payload or empty_result, str(outcome or "")
     payload, err = await operation()
@@ -92,7 +92,7 @@ async def _instagram_native_share(
                 acc_tz = acc.timezone_id or "America/New_York"
 
     if not state_text:
-        raise ShareDownloadFallback("未找到已登录的 Instagram 账号，回退通用下载器")
+        raise ShareDownloadFallback("No logged-in Instagram account found; falling back to the generic downloader")
 
     async def _fetch():
         icli = InstagramClient(
@@ -118,7 +118,7 @@ async def _instagram_native_share(
     if aweme is None or not aweme.medias:
         if str(err or "").startswith(("logged_out:", "verification_required:")):
             raise ShareDownloadError(f"Instagram 账号登录态异常: {err}")
-        raise ShareDownloadFallback(err or "Instagram 媒体详情为空")
+        raise ShareDownloadFallback(err or "Instagram media details are empty")
 
     # 仅音频提取交给通用提取器 (yt-dlp + ffmpeg)
     if quality == "audio" and aweme.media_type == "video":
@@ -209,7 +209,7 @@ async def _instagram_native_share(
             "role": share_downloads_service._share_file_role(path),
         })
     if not any(item["role"] == "media" for item in files):
-        raise ShareDownloadError("Instagram 作品解析成功，但本地未生成媒体文件")
+        raise ShareDownloadError("Instagram post parsed successfully, but no media files were generated locally")
     return {
         "ok": True,
         "job_id": f"instagram_{aweme.aweme_id}",
@@ -287,7 +287,7 @@ async def _twitter_native_share(
     if aweme is None or not aweme.medias:
         if str(err or "").startswith(("logged_out:", "verification_required:")):
             raise ShareDownloadError(f"X (Twitter) 账号登录态异常: {err}")
-        raise ShareDownloadFallback(err or "Twitter 推文未提取到媒体直链，回退通用下载器")
+        raise ShareDownloadFallback(err or "No direct media link was extracted from the tweet; falling back to generic downloader")
 
     if quality == "audio" and aweme.media_type == "video":
         return None
@@ -373,7 +373,7 @@ async def _twitter_native_share(
             "role": share_downloads_service._share_file_role(path),
         })
     if not any(item["role"] == "media" for item in files):
-        raise ShareDownloadError("Twitter 推文解析成功，但本地未生成媒体文件")
+        raise ShareDownloadError("Tweet parsed successfully, but no local media file was generated")
     return {
         "ok": True,
         "job_id": f"twitter_{aweme.aweme_id}",
@@ -450,7 +450,7 @@ async def _facebook_native_share(
     if aweme is None or not aweme.medias:
         if str(err or "").startswith(("logged_out:", "verification_required:")):
             raise ShareDownloadError(f"Facebook 账号登录态异常: {err}")
-        raise ShareDownloadFallback(err or "Facebook 未提取到媒体直链，回退通用下载器")
+        raise ShareDownloadFallback(err or "No direct media link extracted from Facebook; falling back to the generic downloader")
 
     if quality == "audio" and aweme.media_type == "video":
         return None
@@ -536,7 +536,7 @@ async def _facebook_native_share(
             "role": share_downloads_service._share_file_role(path),
         })
     if not any(item["role"] == "media" for item in files):
-        raise ShareDownloadError("Facebook 作品解析成功，但本地未生成媒体文件")
+        raise ShareDownloadError("Facebook post parsed successfully, but no media file was generated locally")
     return {
         "ok": True,
         "job_id": f"facebook_{aweme.aweme_id}",
@@ -608,7 +608,7 @@ async def _youtube_native_share(
     if aweme is None:
         if str(err or "").startswith(("logged_out:", "verification_required:")):
             raise ShareDownloadError(f"YouTube 账号登录态异常: {err}")
-        raise ShareDownloadFallback(err or "YouTube 原生元数据解析为空，回退通用提取器")
+        raise ShareDownloadFallback(err or "YouTube native metadata parsing returned empty; falling back to generic extractor")
 
     metadata = share_native_service._native_aweme_metadata(aweme, aweme.source_url or source_url)
     metadata["uploader"] = aweme.author_name or aweme.author_unique_id
@@ -664,7 +664,7 @@ async def _xhs_native_share(
             proxy=dl_proxy,
         )
         if ref is None:
-            return None, "没有从链接识别到小红书笔记 ID"
+            return None, "No Xiaohongshu note ID found in the link"
         card, read_error = await fetch_xhs_note_detail(
             app_runtime.browser,
             identity,
@@ -688,7 +688,7 @@ async def _xhs_native_share(
     )
     if isinstance(outcome, dict):
         raise ShareDownloadError(
-            f"小红书账号读取正在冷却: {outcome.get('reason') or '稍后重试'}")
+            f"小红书账号读取正在冷却: {outcome.get('reason') or 'Try again later'}")
     if outcome:
         raise ShareDownloadError(f"小红书笔记读取失败: {outcome}")
 
@@ -697,13 +697,13 @@ async def _xhs_native_share(
     card = payload.get("card") or {}
     aweme = parse_xhs_note_detail(card, {"note_id": note_id})
     if not aweme or not aweme.medias:
-        raise ShareDownloadError("小红书笔记已打开，但没有取得可下载的图片或视频")
+        raise ShareDownloadError("The Xiaohongshu note was opened, but no downloadable images or videos were obtained")
 
     # 不把账号 Cookie 回退给 yt-dlp 直连页面；这样才不会在同一登录态下
     # 突然切换 TLS/HTTP2 指纹。
     if quality == "audio" and aweme.media_type == "video":
         raise ShareDownloadError(
-            "小红书账号浏览器模式暂不执行音频提取，请选择视频画质下载"
+            "Audio extraction is not yet performed in browser mode for Xiaohongshu accounts; please download in video quality"
         )
 
     actual_ua = account_profiles_service._direct_request_ua(identity)
@@ -724,7 +724,7 @@ async def _xhs_native_share(
     ok, _local_path, error = await downloader.download_aweme(
         aweme, base_dir=str(output_root), proxy=dl_proxy)
     if not ok:
-        raise ShareDownloadError(error or "小红书媒体下载失败")
+        raise ShareDownloadError(error or "Xiaohongshu media download failed")
 
     target_dir = output_root / safe_title(aweme.author_name or "unknown")
     title = safe_title(aweme.desc) or aweme.aweme_id
@@ -774,7 +774,7 @@ async def _xhs_native_share(
             "role": share_downloads_service._share_file_role(path),
         })
     if not any(item["role"] == "media" for item in files):
-        raise ShareDownloadError("小红书笔记解析成功，但本地没有生成媒体文件")
+        raise ShareDownloadError("The Xiaohongshu note was parsed successfully, but no media files were generated locally")
     return {
         "ok": True,
         "job_id": f"xhs_{aweme.aweme_id}",
@@ -821,7 +821,7 @@ async def _rednote_native_share(
     async def _read_note():
         ref = await resolve_rednote_note(source_url, actual_ua, proxy=acc_proxy or "")
         if ref is None:
-            return None, "没有从链接识别到海外小红书笔记 ID"
+            return None, "No international Xiaohongshu note ID found in the link"
         if rmode in {"api", "hybrid"} and rn_cookie and rednote_has_a1(rn_cookie):
             rcli = RednoteApiClient(
                 rn_cookie, actual_ua,
@@ -841,7 +841,7 @@ async def _rednote_native_share(
                 if rmode == "api":
                     return None, str(exc)
         if app_runtime.browser is None or identity is None:
-            return None, "浏览器读取不可用"
+            return None, "Browser reading unavailable"
         card, read_error = await fetch_rednote_note_detail(
             app_runtime.browser,
             identity,
@@ -865,7 +865,7 @@ async def _rednote_native_share(
     )
     if isinstance(outcome, dict):
         raise ShareDownloadError(
-            f"海外小红书账号读取正在冷却: {outcome.get('reason') or '稍后重试'}")
+            f"海外小红书账号读取正在冷却: {outcome.get('reason') or 'Try again later'}")
     if outcome:
         raise ShareDownloadError(f"海外小红书笔记读取失败: {outcome}")
 
@@ -873,9 +873,9 @@ async def _rednote_native_share(
     card = payload.get("card") or {}
     aweme = parse_rednote_detail(card, {"note_id": note_id})
     if not aweme or not aweme.medias:
-        raise ShareDownloadError("海外小红书笔记已打开，但没有取得可下载的图片或视频")
+        raise ShareDownloadError("Overseas Xiaohongshu note opened, but no downloadable images or videos were captured")
     if quality == "audio" and aweme.media_type == "video":
-        raise ShareDownloadError("海外小红书模式暂不执行音频提取，请选择视频画质下载")
+        raise ShareDownloadError("Overseas RedNote mode does not perform audio extraction yet; please choose video quality download")
 
     metadata = share_native_service._native_aweme_metadata(
         aweme, str(payload.get("final_url") or source_url))
@@ -896,7 +896,7 @@ async def _rednote_native_share(
         referer="https://www.rednote.com/",
     )
     if not ok:
-        raise ShareDownloadError(error or "海外小红书媒体下载失败")
+        raise ShareDownloadError(error or "Overseas RedNote media download failed")
 
     target_dir = output_root / safe_title(aweme.author_name or "unknown")
     title = safe_title(aweme.desc) or aweme.aweme_id
@@ -946,7 +946,7 @@ async def _rednote_native_share(
             "role": share_downloads_service._share_file_role(path),
         })
     if not any(item["role"] == "media" for item in files):
-        raise ShareDownloadError("海外小红书笔记解析成功，但本地没有生成媒体文件")
+        raise ShareDownloadError("Overseas Xiaohongshu note parsed successfully, but no media files were generated locally")
     return {
         "ok": True,
         "job_id": f"rednote_{aweme.aweme_id}",

@@ -303,9 +303,9 @@ def parse_members_count(members_text: str) -> int:
             mult, t = 1_000_000.0, t[:-1]
         elif low.endswith("b"):
             mult, t = 1_000_000_000.0, t[:-1]
-        elif t.endswith("万"):
+        elif t.endswith("10K"):
             mult, t = 10_000.0, t[:-1]
-        elif t.endswith("亿"):
+        elif t.endswith("100M"):
             mult, t = 100_000_000.0, t[:-1]
         cleaned = t.replace(",", "")
         # 若形如 12.345 且无小数倍增符，按千分位处理
@@ -324,13 +324,13 @@ def validate_final_comment_text(text: str) -> str:
     """校验评论最终文案，拒绝未展开的 `{a|b}` 变体或 JSON 数组。"""
     val = str(text or "").strip()
     if not val:
-        return "评论文本不能为空"
+        return "Comment text cannot be empty"
     if _SPINTAX_RE.search(val):
-        return "评论文本包含未展开的 {a|b} 变体，请传入最终文本"
+        return "Comment text contains unexpanded {a|b} variants; pass the final text"
     if val.startswith("[") and val.endswith("]"):
         try:
             if isinstance(json.loads(val), list):
-                return "评论文本不能是 JSON 数组，请传入单条最终文案"
+                return "Comment text cannot be a JSON array; pass a single final copy"
         except Exception:
             pass
     return ""

@@ -69,14 +69,14 @@ def normalize_capabilities(raw: Any) -> dict[str, bool]:
 def validate_loopback_url(url: str, *, schemes: tuple[str, ...]) -> str:
     raw = (url or "").strip()
     if not raw:
-        raise ChannelsProtocolTransportError("未配置本地微信 Finder CDP 端点")
+        raise ChannelsProtocolTransportError("Local WeChat Finder CDP endpoint not configured")
     parsed = urlsplit(raw)
     scheme = (parsed.scheme or "").lower()
     host = (parsed.hostname or "").lower()
     if scheme not in schemes or host not in _LOOPBACK_HOSTS:
-        raise ChannelsProtocolTransportError("CDP 端点必须是本机回环地址 (127.0.0.1 / localhost / ::1)")
+        raise ChannelsProtocolTransportError("CDP endpoint must be a local loopback address (127.0.0.1 / localhost / ::1)")
     if parsed.username or parsed.password:
-        raise ChannelsProtocolTransportError("CDP 端点不允许携带 URL 用户名或密码")
+        raise ChannelsProtocolTransportError("CDP endpoint must not include URL username or password")
     return raw
 
 
@@ -96,7 +96,7 @@ def is_finder_page_target(target: dict[str, Any]) -> bool:
 
 def choose_finder_target(targets: list[dict[str, Any]], target_id: str = "") -> dict[str, Any]:
     if not isinstance(targets, list):
-        raise ChannelsProtocolTransportError("CDP 目标列表格式无效")
+        raise ChannelsProtocolTransportError("Invalid CDP target list format")
     normalized = [
         {**t, "id": str(t.get("id") or t.get("targetId") or "")}
         for t in targets
@@ -116,7 +116,7 @@ def choose_finder_target(targets: list[dict[str, Any]], target_id: str = "") -> 
         chosen = non_home[0] if non_home else normalized[0]
     if not chosen:
         raise ChannelsProtocolTransportError(
-            "未发现已打开的微信视频号原生页面(/web/pages/*)；请先在桌面微信中打开视频号页面"
+            "No open WeChat Channels native page (/web/pages/*) detected; please open a Channels page in desktop WeChat first"
         )
     return chosen
 
@@ -152,11 +152,11 @@ class _AsyncCdpSession:
                 ) from exc
             if status_code == 409 or "HTTP 409" in detail:
                 raise ChannelsProtocolTransportError(
-                    "本地微信 WMPF 调试通道已被另一会话占用（HTTP 409），请稍后重试或重启桥接"
+                    "Local WeChat WMPF debug channel is occupied by another session (HTTP 409). Please retry later or restart the bridge"
                 ) from exc
             if status_code == 403 or "HTTP 403" in detail:
                 raise ChannelsProtocolTransportError(
-                    "本地微信 WMPF 控制令牌校验失败（HTTP 403），请重新启动桥接并保存配置"
+                    "Local WeChat WMPF control token verification failed (HTTP 403). Please restart the bridge and save the configuration"
                 ) from exc
             raise ChannelsProtocolTransportError(
                 f"无法连接本地微信 CDP WebSocket: {detail}"
@@ -248,9 +248,9 @@ class _AsyncCdpSession:
             )
         result_obj = res.get("result") if isinstance(res.get("result"), dict) else {}
         if result_obj.get("subtype") == "error":
-            raise ChannelsProtocolTransportError("微信页面返回错误对象")
+            raise ChannelsProtocolTransportError("The WeChat page returned an error object")
         if "value" not in result_obj:
-            raise ChannelsProtocolTransportError("微信页面返回值不可 JSON 序列化")
+            raise ChannelsProtocolTransportError("The WeChat page return value is not JSON-serializable")
         return result_obj["value"]
 
     async def close(self) -> None:
@@ -324,7 +324,7 @@ class ChannelsProtocolClient:
 
             mgr = get_active_proxy_manager()
         if mgr is None:
-            raise ChannelsProtocolTransportError("内置视频号代理管理器尚未初始化")
+            raise ChannelsProtocolTransportError("The built-in Channels proxy manager has not been initialized")
         return mgr
 
     def _resolve_ws_or_http(self) -> tuple[str, str]:
@@ -339,7 +339,7 @@ class ChannelsProtocolClient:
                 or desc.get("bind_host") != "127.0.0.1"
                 or desc.get("local_debug_control_secret_not_account_token") is not True
             ):
-                raise ChannelsProtocolTransportError("端点描述文件未通过本机回环与非凭据校验")
+                raise ChannelsProtocolTransportError("Endpoint descriptor file failed the local loopback and non-credential checks")
             ws_url = validate_loopback_url(
                 str(desc.get("browserWebSocketUrl") or ""), schemes=("ws", "wss")
             )
@@ -347,7 +347,7 @@ class ChannelsProtocolClient:
 
         if not self.endpoint:
             raise ChannelsProtocolTransportError(
-                "尚未配置视频号原生 CDP 端点(channels_cdp_endpoint)"
+                "WeChat Channels native CDP endpoint not configured (channels_cdp_endpoint)"
             )
         scheme = (urlsplit(self.endpoint).scheme or "").lower()
         if scheme in ("ws", "wss"):
@@ -363,7 +363,7 @@ class ChannelsProtocolClient:
             res = await mgr.probe(timeout=min(10.0, self.timeout))
             if not res.get("ready"):
                 raise ChannelsProtocolTransportError(
-                    str(res.get("error") or "内置视频号代理尚未就绪")
+                    str(res.get("error") or "The built-in Channels proxy is not ready yet")
                 )
             self.ready_info = {
                 "ready": True,
@@ -391,7 +391,7 @@ class ChannelsProtocolClient:
                 )
                 sid = str(attached.get("sessionId") or "")
                 if not sid:
-                    raise ChannelsProtocolTransportError("附加微信 Finder 页面未返回有效 sessionId")
+                    raise ChannelsProtocolTransportError("Attached WeChat Finder page did not return a valid sessionId")
                 session.session_id = sid
             else:
                 list_url = http_endpoint.rstrip("/") + "/json/list"
@@ -425,7 +425,7 @@ class ChannelsProtocolClient:
                 or not env.get("wechatUA")
             ):
                 raise ChannelsProtocolTransportError(
-                    "目标页面不是微信原生视频号环境(缺少 WeixinJSBridge 或微信 UA；普通 Chrome 无法替代桌面微信)"
+                    "Target page is not a native WeChat Channels environment (missing WeixinJSBridge or WeChat UA; regular Chrome cannot replace desktop WeChat)"
                 )
 
             bootstrap_source = _BOOTSTRAP_JS_PATH.read_text("utf-8")
@@ -547,7 +547,7 @@ class ChannelsProtocolClient:
             oid = ""
 
         if not oid and not eid:
-            return {}, "缺少视频号作品 objectId 或 exportId"
+            return {}, "Missing Channels post objectId or exportId"
 
         try:
             req_payload: dict[str, Any] = {}
@@ -565,7 +565,7 @@ class ChannelsProtocolClient:
                 return {}, f"视频号详情接口返回错误(errCode={err_code}, Ret={base_ret})"
             obj = data.get("object") if isinstance(data.get("object"), dict) else {}
             if not obj:
-                return {}, "视频号详情响应缺少 object 数据"
+                return {}, "Channels detail response is missing object data"
             if data.get("commentCount") not in (None, "") and not obj.get("commentCount"):
                 obj = {**obj, "commentCount": data.get("commentCount")}
             if isinstance(data.get("countInfo"), dict) and not isinstance(obj.get("countInfo"), dict):
@@ -587,7 +587,7 @@ class ChannelsProtocolClient:
         """分页读取任意视频号创作者(`v2_...@finder`)的主页作品列表与作者资料。"""
         clean_user = normalize_finder_username(username) or (username or "").strip()
         if not clean_user:
-            return [], None, "缺少创作者 finderUsername"
+            return [], None, "Missing creator finderUsername"
         if not clean_user.endswith("@finder") and clean_user.startswith("v2_"):
             clean_user += "@finder"
 
@@ -733,7 +733,7 @@ class ChannelsProtocolClient:
         """通过微信原生 `finderSearch` 搜索关键词作品(直出不足或全为0互动短片时自动从匹配创作者主页补齐)。"""
         clean_kw = (keyword or "").strip()
         if not clean_kw:
-            return [], "搜索关键词不能为空"
+            return [], "Search keyword cannot be empty"
 
         found: dict[str, dict[str, Any]] = {}
         matched_contacts: list[str] = []
@@ -901,9 +901,9 @@ class ChannelsProtocolClient:
                 oid = str(detail_obj.get("id") or detail_obj.get("objectId") or oid)
                 nid = str(detail_obj.get("objectNonceId") or nid)
             elif not oid.isdecimal():
-                return [], {}, detail_err or "无法将视频号目标解析为十进制 objectId"
+                return [], {}, detail_err or "Cannot resolve the Channels target to a decimal objectId"
             elif not nid:
-                return [], {}, detail_err or "视频号评论协议缺少 objectNonceId"
+                return [], {}, detail_err or "Channels comment protocol missing objectNonceId"
 
         try:
             target = Target(object_id=server_id(oid), object_nonce_id=nid, entrance_id="1019")

@@ -38,7 +38,7 @@ class NoteTargetScanMixin:
                 if acc:
                     if self._proxy_bad(acc):
                         return self._mark_target_skip(
-                            target_id, "账号代理标记为不可用(proxy bad),已跳过以免暴露真实 IP")
+                            target_id, "Account proxy marked unavailable (proxy bad), skipped to avoid exposing the real IP")
                     state = acc.storage_state or ""
                     proxy = acc.proxy or ""
                     identity = (
@@ -74,7 +74,7 @@ class NoteTargetScanMixin:
         # 小红书签名直连需要登录态里的 a1 / web_session 等 Cookie
         cookie_str = cookie_str_from_state(state)
         if not state or not has_a1(cookie_str):
-            msg = "小红书监控需要绑定一个已登录的小红书账号(登录态缺少 a1,请重新扫码登录)"
+            msg = "Xiaohongshu monitoring requires a logged-in Xiaohongshu account (login state is missing a1; please scan the QR code to log in again)"
             with get_session() as s:
                 t = s.get(MonitorTarget, target_id)
                 if t:
@@ -256,7 +256,7 @@ class NoteTargetScanMixin:
                 detail_failures += 1
                 consecutive_detail_failures += 1
                 first_detail_error = first_detail_error or XhsApiError(
-                    derr or "笔记详情未取到媒体直链", signal="note_detail_unavailable")
+                    derr or "No direct media link found in note details", signal="note_detail_unavailable")
                 # 详情抓取失败也建一条 failed 记录,保留 xsec_token 便于重试
                 aw = Aweme(aweme_id=brief["note_id"], desc=brief.get("title", ""),
                            create_time=int(brief.get("create_time") or 0), author_name="",
@@ -293,7 +293,7 @@ class NoteTargetScanMixin:
                 xsec_source=note_source,
                 download_status=("pending" if should_download
                                  else ("skipped" if aw.medias else "failed")),
-                error="" if aw.medias else (derr or "未取到媒体直链"),
+                error="" if aw.medias else (derr or "Failed to get direct media link"),
             )
             new_records.append((rec, aw, should_download))
             if consecutive_detail_failures >= 3:
@@ -309,7 +309,7 @@ class NoteTargetScanMixin:
 
         _scan_fn = log.warning if error else (log.info if new_records else log.debug)
         _scan_fn(
-            "小红书主页监控扫描(target=%s): 候选=%d 新增=%d 详情=%d 过滤=%d%s",
+            "Xiaohongshu profile monitor scan (target=%s): candidates=%d new=%d details=%d filtered=%d%s",
             target_id,
             len(briefs_raw),
             len(new_records),
@@ -383,7 +383,7 @@ class NoteTargetScanMixin:
                 if acc:
                     if self._proxy_bad(acc):
                         return self._mark_target_skip(
-                            target_id, "账号代理标记为不可用(proxy bad),已跳过以免暴露真实 IP")
+                            target_id, "Account proxy marked unavailable (proxy bad), skipped to avoid exposing the real IP")
                     state = acc.storage_state or acc.creator_storage_state or ""
                     proxy = acc.proxy or ""
                     if callable(getattr(self.browser, "identity_for", None)):
@@ -415,7 +415,7 @@ class NoteTargetScanMixin:
         rmode = self._rednote_read_mode()
         cookie_str = rednote_cookie_str_from_state(state)
         if not state:
-            msg = "海外小红书监控需要绑定一个已登录的海外小红书账号"
+            msg = "Overseas Xiaohongshu monitoring requires binding a logged-in overseas Xiaohongshu account"
             with get_session() as s:
                 t = s.get(MonitorTarget, target_id)
                 if t:
@@ -426,7 +426,7 @@ class NoteTargetScanMixin:
 
         client = self._rednote_client(identity, state, proxy) if rmode in {"api", "hybrid"} else None
         if rmode == "api" and client is None:
-            msg = "海外小红书直连模式需要登录态包含 a1 Cookie，请重新扫码登录或切换浏览器读取"
+            msg = "Overseas Xiaohongshu direct mode requires the login state to include the a1 Cookie. Please scan the QR code to log in again or switch to browser reading"
             with get_session() as s:
                 t = s.get(MonitorTarget, target_id)
                 if t:
@@ -611,7 +611,7 @@ class NoteTargetScanMixin:
                 detail_failures += 1
                 consecutive_detail_failures += 1
                 first_detail_error = first_detail_error or RednoteApiError(
-                    derr or "海外小红书笔记详情未取到媒体直链", signal="note_detail_unavailable")
+                    derr or "No direct media links found in the overseas Xiaohongshu note details", signal="note_detail_unavailable")
                 aw = Aweme(aweme_id=brief["note_id"], desc=brief.get("title", ""),
                            create_time=int(brief.get("create_time") or 0), author_name="",
                            media_type="video" if brief.get("type") == "video" else "images")
@@ -647,7 +647,7 @@ class NoteTargetScanMixin:
                 xsec_source=note_source,
                 download_status=("pending" if should_download
                                  else ("skipped" if aw.medias else "failed")),
-                error="" if aw.medias else (derr or "未取到媒体直链"),
+                error="" if aw.medias else (derr or "Failed to get direct media link"),
             )
             new_records.append((rec, aw, should_download))
             if consecutive_detail_failures >= 3:

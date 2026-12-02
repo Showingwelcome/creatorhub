@@ -321,7 +321,7 @@ def search_pairs(
         "search_source": "normal_search",
     }
     if not values["keyword"]:
-        raise ValueError("TikTok 搜索关键词不能为空")
+        raise ValueError("TikTok search keyword cannot be empty")
     return list(values.items())
 
 
@@ -720,7 +720,7 @@ class TikTokNativeClient:
         except Exception as exc:
             result.category = "network_failure"
             result.error = f"TikTok 离线接口网络失败: {exc}"
-            _log.warning("TikTok 离线接口网络异常 path=%s err=%s", path, exc)
+            _log.warning("TikTok offline API network error path=%s err=%s", path, exc)
             return result, None
         self._sync_response_cookies(url, response)
         raw = bytes(response.content or b"")
@@ -730,33 +730,33 @@ class TikTokNativeClient:
         location = str((response.headers or {}).get("location") or "").lower()
         if result.http_status in {301, 302, 303, 307, 308} and "login" in location:
             result.category = "auth_failure"
-            result.error = "TikTok 离线接口登录态失效"
+            result.error = "TikTok offline API login session expired"
             return result, None
         if result.http_status == 401:
             result.category = "auth_failure"
-            result.error = "TikTok 离线接口鉴权失败: HTTP 401"
+            result.error = "TikTok offline API authentication failed: HTTP 401"
             return result, None
         if result.http_status == 403:
             result.category = "waf_blocked"
-            result.error = "TikTok 离线接口被风控拦截: HTTP 403"
-            _log.warning("TikTok 离线接口返回 HTTP 403 path=%s body_len=%d", path, len(raw))
+            result.error = "TikTok offline API blocked by risk control: HTTP 403"
+            _log.warning("TikTok offline API returned HTTP 403 path=%s body_len=%d", path, len(raw))
             return result, None
         if result.http_status == 429:
             result.category = "rate_limited"
-            result.error = "TikTok 离线接口触发限流: HTTP 429"
-            _log.warning("TikTok 离线接口返回 HTTP 429 path=%s", path)
+            result.error = "TikTok offline API rate limited: HTTP 429"
+            _log.warning("TikTok offline API returned HTTP 429 path=%s", path)
             return result, None
         if result.http_status != 200:
             result.category = "http_failure"
             result.error = f"TikTok 离线接口失败: HTTP {result.http_status}"
-            _log.warning("TikTok 离线接口非 200 path=%s status=%d", path, result.http_status)
+            _log.warning("TikTok offline API non-200 path=%s status=%d", path, result.http_status)
             return result, None
         if not raw:
             result.category = "signature_rejection" if result.tt_orcas_res else "empty_invalid"
-            result.error = ("TikTok 离线签名/环境被拒绝" if result.tt_orcas_res
-                            else "TikTok 离线接口返回空响应")
+            result.error = ("TikTok offline signature/environment rejected" if result.tt_orcas_res
+                            else "TikTok offline API returned empty response")
             _log.warning(
-                "TikTok 离线接口空响应 path=%s tt_orcas_res=%s",
+                "TikTok offline API empty response path=%s tt_orcas_res=%s",
                 path, result.tt_orcas_res or "-",
             )
             return result, None
@@ -766,10 +766,10 @@ class TikTokNativeClient:
             text = raw[:2000].decode("utf-8", "ignore").lower()
             if any(word in text for word in ("captcha", "verify to continue", "security verification")):
                 result.category = "verification_required"
-                result.error = "TikTok 离线接口要求安全验证"
+                result.error = "TikTok offline API requires security verification"
             else:
                 result.category = "invalid_json"
-                result.error = "TikTok 离线接口返回非 JSON 数据"
+                result.error = "TikTok offline API returned non-JSON data"
             return result, None
         status_code = payload.get("status_code", payload.get("statusCode")) if isinstance(payload, dict) else None
         if status_code not in (None, 0, "0"):
@@ -794,7 +794,7 @@ class TikTokNativeClient:
                     allow_redirects=True,
                 )
             except Exception as exc:
-                _log.warning("TikTok 离线首页请求异常 err=%s", exc)
+                _log.warning("TikTok offline homepage request error err=%s", exc)
                 return None, TikTokNativeResult(
                     category="network_failure",
                     error=f"TikTok 离线首页请求失败: {exc}",
@@ -808,31 +808,31 @@ class TikTokNativeClient:
             if "/login" in low_url or "login?" in low_url or status == 401:
                 return None, TikTokNativeResult(
                     category="auth_failure",
-                    error="TikTok 离线首页登录态失效",
+                    error="TikTok offline homepage login session expired",
                     http_status=status,
                     body_length=len(html_text),
                     endpoint="/",
                 )
             if status == 403:
-                _log.warning("TikTok 离线首页返回 HTTP 403 body_len=%d", len(html_text))
+                _log.warning("TikTok offline homepage returned HTTP 403 body_len=%d", len(html_text))
                 return None, TikTokNativeResult(
                     category="waf_blocked",
-                    error="TikTok 离线首页被风控拦截: HTTP 403",
+                    error="TikTok offline homepage blocked by risk control: HTTP 403",
                     http_status=status,
                     body_length=len(html_text),
                     endpoint="/",
                 )
             if status == 429:
-                _log.warning("TikTok 离线首页返回 HTTP 429")
+                _log.warning("TikTok offline homepage returned HTTP 429")
                 return None, TikTokNativeResult(
                     category="rate_limited",
-                    error="TikTok 离线首页触发限流: HTTP 429",
+                    error="TikTok offline homepage rate limited: HTTP 429",
                     http_status=status,
                     body_length=len(html_text),
                     endpoint="/",
                 )
             if status != 200:
-                _log.warning("TikTok 离线首页返回 HTTP %d", status)
+                _log.warning("TikTok offline homepage returned HTTP %d", status)
                 return None, TikTokNativeResult(
                     category="http_failure",
                     error=f"TikTok 离线首页请求失败: HTTP {status}",
@@ -844,7 +844,7 @@ class TikTokNativeClient:
             if any(tok in low_head for tok in ("verify to continue", "security verification", "tt-captcha")):
                 return None, TikTokNativeResult(
                     category="verification_required",
-                    error="TikTok 离线首页要求安全验证",
+                    error="TikTok offline homepage requires security verification",
                     http_status=200,
                     body_length=len(html_text),
                     endpoint="/",
@@ -869,7 +869,7 @@ class TikTokNativeClient:
             if not profile:
                 return None, TikTokNativeResult(
                     category="empty_invalid",
-                    error="TikTok 离线首页未解析到登录账号资料",
+                    error="TikTok offline homepage failed to parse logged-in account profile",
                     http_status=200,
                     body_length=len(html_text),
                     endpoint="/",
@@ -901,7 +901,7 @@ class TikTokNativeClient:
                                 profile["total_favorited"] = int(detail.get("total_favorited") or 0)
                                 profile["has_stats"] = True
                 except Exception as exc:
-                    _log.debug("TikTok 离线个人页粉丝数据补齐失败 uid=%s err=%s", clean_uid, exc)
+                    _log.debug("TikTok offline profile follower data backfill failed uid=%s err=%s", clean_uid, exc)
             return profile, TikTokNativeResult(
                 category="success",
                 http_status=200,
@@ -945,7 +945,7 @@ class TikTokNativeClient:
         if not clean_uid and not known_sec_uid:
             return TikTokNativeResult(
                 category="empty_invalid",
-                error="missing_uid:TikTok 缺少创作者 unique_id",
+                error="missing_uid:TikTok creator unique_id is missing",
                 endpoint=USER_POST_LIST_PATH,
             )
         known = set(known_ids or ())
@@ -967,7 +967,7 @@ class TikTokNativeClient:
                         allow_redirects=True,
                     )
                 except Exception as exc:
-                    _log.warning("TikTok 离线主页请求异常 uid=%s err=%s", clean_uid, exc)
+                    _log.warning("TikTok offline profile request error uid=%s err=%s", clean_uid, exc)
                     return TikTokNativeResult(
                         category="network_failure",
                         error=f"TikTok 离线主页请求失败: {exc}",
@@ -981,31 +981,31 @@ class TikTokNativeClient:
                 if "/login" in final_url.lower() or status == 401:
                     return TikTokNativeResult(
                         category="auth_failure",
-                        error="TikTok 离线主页登录态失效",
+                        error="TikTok offline profile login state expired",
                         http_status=status,
                         body_length=html_len,
                         endpoint=USER_POST_LIST_PATH,
                     )
                 if status == 403:
-                    _log.warning("TikTok 离线主页返回 HTTP 403 uid=%s body_len=%d", clean_uid, html_len)
+                    _log.warning("TikTok offline profile returned HTTP 403 uid=%s body_len=%d", clean_uid, html_len)
                     return TikTokNativeResult(
                         category="waf_blocked",
-                        error="TikTok 离线主页被风控拦截: HTTP 403",
+                        error="TikTok offline profile blocked by risk control: HTTP 403",
                         http_status=status,
                         body_length=html_len,
                         endpoint=USER_POST_LIST_PATH,
                     )
                 if status == 429:
-                    _log.warning("TikTok 离线主页返回 HTTP 429 uid=%s", clean_uid)
+                    _log.warning("TikTok offline profile returned HTTP 429 uid=%s", clean_uid)
                     return TikTokNativeResult(
                         category="rate_limited",
-                        error="TikTok 离线主页触发限流: HTTP 429",
+                        error="TikTok offline profile rate-limited: HTTP 429",
                         http_status=status,
                         body_length=html_len,
                         endpoint=USER_POST_LIST_PATH,
                     )
                 if status != 200:
-                    _log.warning("TikTok 离线主页返回 HTTP %d uid=%s", status, clean_uid)
+                    _log.warning("TikTok offline profile returned HTTP %d uid=%s", status, clean_uid)
                     return TikTokNativeResult(
                         category="http_failure",
                         error=f"TikTok 离线主页请求失败: HTTP {status}",
@@ -1017,7 +1017,7 @@ class TikTokNativeClient:
                 if any(tok in low_head for tok in ("verify to continue", "security verification", "tt-captcha")):
                     return TikTokNativeResult(
                         category="verification_required",
-                        error="TikTok 离线主页要求安全验证",
+                        error="TikTok offline profile requires security verification",
                         http_status=200,
                         body_length=html_len,
                         endpoint=USER_POST_LIST_PATH,
@@ -1055,7 +1055,7 @@ class TikTokNativeClient:
                     )
                 return TikTokNativeResult(
                     category="empty_invalid",
-                    error="TikTok 离线主页未解析到创作者 secUid",
+                    error="TikTok offline profile: creator secUid not parsed",
                     http_status=200,
                     body_length=html_len,
                     endpoint=USER_POST_LIST_PATH,

@@ -110,18 +110,18 @@ async def close_open_browser_for_account(
 
 def _login_scope_label(platform: str, creator: bool) -> str:
     label = {
-        "xhs": "小红书",
-        "rednote": "海外小红书",
-        "kuaishou": "快手",
-        "shipinhao": "视频号",
+        "xhs": "Xiaohongshu",
+        "rednote": "Overseas Xiaohongshu",
+        "kuaishou": "Kuaishou",
+        "shipinhao": "Channels",
         "tiktok": "TikTok",
-        "bilibili": "哔哩哔哩",
+        "bilibili": "Bilibili",
         "instagram": "Instagram",
         "twitter": "Twitter",
         "facebook": "Facebook",
         "youtube": "YouTube",
-        "douyin": "抖音",
-    }.get(platform, platform or "平台")
+        "douyin": "Douyin",
+    }.get(platform, platform or "Platform")
     return f"{label}创作者" if creator else label
 
 
@@ -134,9 +134,9 @@ async def _reuse_or_reject_interactive_login(
         account_text = "、".join(str(value) for value in open_account_ids[:4])
         raise HTTPException(
             409,
-            "已有账号浏览器窗口打开"
-            f"（账号 {account_text}），扫码登录会被可见窗口队列阻塞。"
-            "请先关闭已打开的指纹浏览器窗口，再点击添加账号。",
+            "An account browser window is already "
+            f"open (account {account_text}), QR-code login will be blocked by the visible window "
+            "queue. Please close any open fingerprint browser windows first, then click Add Account.",
         )
 
     active = _active_login_task()
@@ -153,14 +153,14 @@ async def _reuse_or_reject_interactive_login(
             str(state.get("platform") or ""), bool(state.get("creator")))
         raise HTTPException(
             409,
-            f"已有{active_label}扫码登录窗口正在等待操作。"
-            "请先在该窗口完成登录或将其关闭，再启动新的登录。",
+            f"Already has {active_label} The QR code login window is awaiting action. "
+            "Please complete login in that window or close it before starting a new login.",
         )
 
     # A repeated click usually means the existing Chromium window is behind the
     # dashboard. Raise it instead of creating a second task that waits forever.
     snapshot = capture_window_snapshot(CHROMIUM_WINDOW_CLASSES)
-    title_hint = _login_scope_label(platform, creator).replace("创作者", "")
+    title_hint = _login_scope_label(platform, creator).replace("Creator", "")
     await asyncio.to_thread(
         bring_window_to_front, snapshot, CHROMIUM_WINDOW_CLASSES,
         title_hint, 1.0,
@@ -169,7 +169,7 @@ async def _reuse_or_reject_interactive_login(
         "task_id": task_id,
         "status": state.get("status", "waiting"),
         "reused": True,
-        "hint": "已有扫码登录窗口，已尝试将它切换到前台",
+        "hint": "QR login window already exists; tried to bring it to the front",
     }
 
 
@@ -346,7 +346,7 @@ class _OpenBrowserLease:
                             account.creator_storage_state = state_json
                     account.last_keepalive_at = now_utc
                     account.last_cookie_refresh_at = now_utc
-                    account.keepalive_note = "已从账号浏览器窗口同步最新登录态"
+                    account.keepalive_note = "Synced the latest login state from the account's browser window"
                     session.add(account)
                     session.commit()
                 self._last_cookie_digest = live_digest
@@ -404,7 +404,7 @@ def _wake_open_browser_blocked_tasks(account_id: int, *, nudge: bool = True) -> 
                     row.blocked_operation = ""
                     row.blocked_at = None
                     row.next_allowed_at = None
-                    if row.error and "手动浏览器" in row.error:
+                    if row.error and "Manual browser" in row.error:
                         row.error = ""
                     session.add(row)
                     changed = True
@@ -473,7 +473,7 @@ def _persist_douyin_read_session(identity, profile: dict, state: dict, recipe: d
         account.storage_state = json.dumps(merged_state, ensure_ascii=False)
         account.last_keepalive_at = now_utc
         account.last_cookie_refresh_at = now_utc
-        account.keepalive_note = "抖音浏览器被动同步最新登录态"
+        account.keepalive_note = "Douyin browser passively synced latest login state"
         if account.identity_mode == "native":
             account.ua = ua
         session.add(account)
@@ -501,6 +501,6 @@ def _persist_douyin_api_cookies(account_id: int, original_state: str, state: dic
             account.storage_state = json.dumps(state, ensure_ascii=False)
             account.last_keepalive_at = now_utc
             account.last_cookie_refresh_at = now_utc
-            account.keepalive_note = "抖音 API 响应 Cookie 已同步"
+            account.keepalive_note = "Douyin API response cookies synced"
             session.add(account)
             session.commit()

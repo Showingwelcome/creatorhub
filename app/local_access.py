@@ -71,12 +71,12 @@ class LocalAccessMiddleware:
         except ValueError:
             valid_local = False
         if not valid_local:
-            error = ("远程访问已启用，但请求头异常；本地部署请通过 127.0.0.1 或 localhost 访问"
+            error = ("Remote access is enabled but the request headers are abnormal; for local deployment, access via 127.0.0.1 or localhost"
                      if self.allow_remote
-                     else "当前工作台仅供本机使用，请通过 127.0.0.1 或 localhost 访问")
+                     else "The workbench is for local use only; please access it via 127.0.0.1 or localhost")
         elif api and (request.headers.get("sec-fetch-site", "") in {"cross-site", "same-site"}
                       or ("origin" in request.headers and not _same_origin(request, request.headers["origin"]))):
-            error = "请从 CreatorHub 同源页面发起请求"
+            error = "Please initiate the request from a same-origin CreatorHub page"
         if error:
             await JSONResponse({"detail": error}, status_code=403,
                                headers={"Cache-Control": "no-store"})(scope, receive, send)

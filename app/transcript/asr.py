@@ -41,7 +41,7 @@ class TranscriptAsrError(RuntimeError):
 def build_asr_transcription_url(base_url: str, api_path_mode: str = "auto") -> str:
     base = (base_url or "").strip().rstrip("/")
     if not base:
-        raise TranscriptAsrError("请先在「设置 → 文案提取」中配置语音转写接口地址")
+        raise TranscriptAsrError("Please configure the speech transcription API endpoint in \"Settings → Copy Extraction\" first")
     if base.endswith("/audio/transcriptions"):
         return base
     if api_path_mode == "auto" and not urlsplit(base).path:
@@ -66,7 +66,7 @@ def _http_client_kwargs(
     return kwargs
 
 
-def _format_timeout_hint(proxy_mode: str, target_url: str, label: str = "语音转写接口") -> str:
+def _format_timeout_hint(proxy_mode: str, target_url: str, label: str = "Speech-to-text endpoint") -> str:
     if (proxy_mode or "direct") == "direct":
         sys_p = detect_system_proxy_url()
         if sys_p or is_fake_ip_target(target_url):
@@ -79,20 +79,20 @@ def _asr_http_error(status: int, secrets: tuple[str, ...], detail_hint: str = ""
     clean_hint = redact(detail_hint[:160], secrets).strip() if detail_hint else ""
     suffix = f"（{clean_hint}）" if clean_hint else ""
     if status == 401:
-        return TranscriptAsrError(f"语音转写鉴权失败（HTTP 401），请检查 ASR API Key 是否有效{suffix}")
+        return TranscriptAsrError(f"Speech transcription authentication failed (HTTP 401), please check whether the ASR API Key is valid {suffix}")
     if status == 402:
-        return TranscriptAsrError(f"语音转写账户额度不足（HTTP 402）{suffix}")
+        return TranscriptAsrError(f"Insufficient speech transcription account quota (HTTP 402){suffix}")
     if status == 403:
-        return TranscriptAsrError(f"语音转写请求被拒绝（HTTP 403），请检查模型权限或服务商策略{suffix}")
+        return TranscriptAsrError(f"Speech transcription request rejected (HTTP 403), please check model permissions or provider policy {suffix}")
     if status in {404, 405}:
         return TranscriptAsrError(
-            f"语音转写端点不存在（HTTP {status}），请检查接口地址是否支持 /v1/audio/transcriptions{suffix}"
+            f"Speech transcription endpoint does not exist (HTTP {status}), please check whether the endpoint supports /v1/audio/transcriptions {suffix}"
         )
     if status == 413:
-        return TranscriptAsrError("单分片音频体积超出上游限制（HTTP 413）")
+        return TranscriptAsrError("Single audio segment exceeds the upstream size limit (HTTP 413)")
     if status == 429:
-        return TranscriptAsrError(f"语音转写触发限流或额度受限（HTTP 429），请稍后重试{suffix}")
-    return TranscriptAsrError(f"语音转写服务返回 HTTP {status}{suffix}")
+        return TranscriptAsrError(f"Speech transcription rate limit or quota limit triggered (HTTP 429), please try again later {suffix}")
+    return TranscriptAsrError(f"Speech-to-text service returned HTTP {status}{suffix}")
 
 
 def _parse_asr_payload(
@@ -105,7 +105,7 @@ def _parse_asr_payload(
     """解析 verbose_json / json / 纯文本响应，并叠加分片时间偏移量。"""
     ctype = (content_type or "").lower()
     if "text/html" in ctype:
-        raise TranscriptAsrError("语音转写接口返回了 HTML 网页，请检查接口基础地址与 /v1 路径")
+        raise TranscriptAsrError("The speech-to-text endpoint returned an HTML page; please check the endpoint base URL and the /v1 path")
 
     text_body = raw_bytes.decode("utf-8", errors="replace").strip()
     data: Any = None
@@ -119,7 +119,7 @@ def _parse_asr_payload(
         if data.get("error"):
             err = data["error"]
             msg = err.get("message") if isinstance(err, dict) else str(err)
-            raise TranscriptAsrError(f"语音转写上游返回错误：{str(msg or '')[:160]}")
+            raise TranscriptAsrError(f"Speech-to-text upstream returned an error: {str(msg or '')[:160]}")
         full_text = str(data.get("text") or "").strip()
         lang = str(data.get("language") or "").strip()
         raw_segs = data.get("segments")
@@ -171,13 +171,13 @@ async def _transcribe_single_chunk(
     cancel_event: threading.Event | None = None,
 ) -> tuple[str, list[dict[str, Any]], str, str]:
     if cancel_event and cancel_event.is_set():
-        raise TranscriptAsrError("任务已取消")
+        raise TranscriptAsrError("Task canceled")
 
     api_key = str(asr_cfg.get("api_key") or "").strip()
     secrets = (api_key,) if api_key else ()
     model = str(asr_cfg.get("model") or "").strip()
     if not model:
-        raise TranscriptAsrError("请填写语音转写模型名称（如 FunAudioLLM/SenseVoiceSmall 或 whisper-1）")
+        raise TranscriptAsrError("Please enter the speech-to-text model name (e.g., FunAudioLLM/SenseVoiceSmall or whisper-1)")
 
     headers: dict[str, str] = {}
     if api_key:
@@ -204,11 +204,11 @@ async def _transcribe_single_chunk(
                 files={"file": (chunk.path.name, audio_bytes, mime)},
             )
         except httpx.TimeoutException as exc:
-            raise TranscriptAsrError(_format_timeout_hint(str(asr_cfg.get("proxy_mode") or "direct"), url, "语音转写接口")) from exc
+            raise TranscriptAsrError(_format_timeout_hint(str(asr_cfg.get("proxy_mode") or "direct"), url, "Speech-to-text endpoint")) from exc
         except httpx.HTTPError as exc:
             if str(asr_cfg.get("proxy_mode") or "direct") == "direct" and (detect_system_proxy_url() or is_fake_ip_target(url)):
-                raise TranscriptAsrError(_format_timeout_hint("direct", url, "语音转写接口")) from exc
-            raise TranscriptAsrError(f"无法连接语音转写服务：{exc.__class__.__name__}") from exc
+                raise TranscriptAsrError(_format_timeout_hint("direct", url, "Speech-to-text endpoint")) from exc
+            raise TranscriptAsrError(f"Unable to connect to speech transcription service: {exc.__class__.__name__}") from exc
 
         if resp.status_code == 200:
             text, segs, lang = _parse_asr_payload(
@@ -237,7 +237,7 @@ async def _transcribe_single_chunk(
 
         raise _asr_http_error(resp.status_code, secrets, err_msg)
 
-    raise last_err or TranscriptAsrError("语音转写调用失败")
+    raise last_err or TranscriptAsrError("Speech transcription call failed")
 
 
 async def transcribe_audio_chunks(
@@ -275,7 +275,7 @@ async def transcribe_audio_chunks(
             nonlocal done_count
             async with sem:
                 if cancel_event and cancel_event.is_set():
-                    raise TranscriptAsrError("任务已取消")
+                    raise TranscriptAsrError("Task canceled")
                 fmts = list(negotiated_fmt)
                 txt, segs, lang, used_fmt = await _transcribe_single_chunk(
                     client,
@@ -321,11 +321,11 @@ async def transcribe_audio_chunks(
 
 def _extract_multimodal_response_text(provider: str, payload: Any) -> tuple[str, dict[str, int]]:
     if not isinstance(payload, dict):
-        raise TranscriptAsrError("多模态模型返回结构无效（非 JSON 对象）")
+        raise TranscriptAsrError("Multimodal model returned an invalid structure (not a JSON object)")
     if payload.get("error") or payload.get("type") == "error":
         err = payload.get("error")
         msg = err.get("message") if isinstance(err, dict) else str(err or "")
-        raise TranscriptAsrError(f"多模态模型返回错误：{str(msg)[:160]}")
+        raise TranscriptAsrError(f"Multimodal model returned an error: {str(msg)[:160]}")
 
     usage_raw = payload.get("usage") if isinstance(payload.get("usage"), dict) else {}
     in_tok = int(usage_raw.get("prompt_tokens") or usage_raw.get("input_tokens") or 0)
@@ -335,14 +335,14 @@ def _extract_multimodal_response_text(provider: str, payload: Any) -> tuple[str,
     if provider == "anthropic":
         blocks = payload.get("content")
         if not isinstance(blocks, list):
-            raise TranscriptAsrError("Anthropic 视觉响应缺少 content 数组")
+            raise TranscriptAsrError("Anthropic vision response is missing the content array")
         text = "".join(str(b.get("text") or "") for b in blocks if isinstance(b, dict) and b.get("type") == "text")
         return text.strip(), usage
 
     if provider == "openai_responses":
         output = payload.get("output")
         if not isinstance(output, list):
-            raise TranscriptAsrError("Responses 视觉响应缺少 output 数组")
+            raise TranscriptAsrError("Responses vision response missing output array")
         parts: list[str] = []
         for item in output:
             if isinstance(item, dict) and item.get("type") == "message":
@@ -353,7 +353,7 @@ def _extract_multimodal_response_text(provider: str, payload: Any) -> tuple[str,
 
     choices = payload.get("choices")
     if not isinstance(choices, list) or not choices:
-        raise TranscriptAsrError("多模态响应缺少 choices 数组")
+        raise TranscriptAsrError("Multimodal response is missing the choices array")
     msg = choices[0].get("message") if isinstance(choices[0], dict) else {}
     content = msg.get("content") if isinstance(msg, dict) else ""
     if isinstance(content, list):
@@ -427,11 +427,11 @@ async def _post_multimodal_llm(
                 if changed:
                     resp = await client.post(url, headers=headers, json=retry_body)
     except httpx.TimeoutException as exc:
-        raise TranscriptAsrError(_format_timeout_hint(p_mode, url, "多模态视觉模型")) from exc
+        raise TranscriptAsrError(_format_timeout_hint(p_mode, url, "Multimodal vision model")) from exc
     except httpx.HTTPError as exc:
         if p_mode == "direct" and (detect_system_proxy_url() or is_fake_ip_target(url)):
-            raise TranscriptAsrError(_format_timeout_hint("direct", url, "多模态视觉模型")) from exc
-        raise TranscriptAsrError(f"连接多模态模型失败：{exc.__class__.__name__}") from exc
+            raise TranscriptAsrError(_format_timeout_hint("direct", url, "Multimodal vision model")) from exc
+        raise TranscriptAsrError(f"Failed to connect to the multimodal model: {exc.__class__.__name__}") from exc
 
     if resp.status_code != 200:
         raise TranscriptAsrError(
@@ -453,7 +453,7 @@ async def _post_multimodal_llm(
         try:
             payload = resp.json()
         except ValueError as exc:
-            raise TranscriptAsrError("多模态模型返回了非 JSON 响应，请检查接口地址与协议") from exc
+            raise TranscriptAsrError("Multimodal model returned a non-JSON response. Please check the API endpoint and protocol") from exc
 
     text, usage = _extract_multimodal_response_text(provider, payload)
     text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL | re.IGNORECASE).strip()
@@ -476,8 +476,8 @@ async def extract_visual_text_vlm(
         return "", {"input_tokens": 0, "output_tokens": 0}
 
     provider = str(route.get("provider") or "openai_compatible")
-    pf_label = PLATFORM_LABELS.get(platform, platform or "社媒")
-    kind_desc = "多图图文笔记" if media_type == "images" else "视频抽取的关键帧画面"
+    pf_label = PLATFORM_LABELS.get(platform, platform or "Social media")
+    kind_desc = "Multi-image image-text note" if media_type == "images" else "Keyframes extracted from the video"
 
     system_prompt = (
         "你是专业的社交媒体图文与视频画面文字提取助手。"
@@ -530,10 +530,10 @@ async def transcribe_audio_multimodal(
     if not chunks:
         return {"text": "", "segments": [], "language": "", "usage": {}}
     if str(route.get("provider") or "openai_compatible") != "openai_compatible":
-        raise TranscriptAsrError("多模态音频直出模式需使用 OpenAI Chat Completions 兼容协议渠道（如 Gemini / Qwen-Omni）")
+        raise TranscriptAsrError("Multimodal audio direct output mode requires a channel compatible with the OpenAI Chat Completions protocol (e.g., Gemini / Qwen-Omni)")
 
     system_prompt = (
-        "你是高精度语音逐字转写助手。请将输入音频逐字转写为准确原文，添加正常标点，不要总结、不要删减、不要添加解释。"
+        "You are a high-accuracy verbatim speech transcription assistant. Transcribe the input audio word-for-word into accurate text with normal punctuation; do not summarize, omit, or add explanations."
     )
     merged_texts: list[str] = []
     segments: list[dict[str, Any]] = []
@@ -543,7 +543,7 @@ async def transcribe_audio_multimodal(
 
     for idx, ch in enumerate(chunks):
         if cancel_event and cancel_event.is_set():
-            raise TranscriptAsrError("任务已取消")
+            raise TranscriptAsrError("Task canceled")
         audio_bytes = await asyncio.to_thread(ch.path.read_bytes)
         b64_audio = base64.b64encode(audio_bytes).decode("ascii")
         user_blocks = [
@@ -564,7 +564,7 @@ async def transcribe_audio_multimodal(
         )
         total_in += usage.get("input_tokens", 0)
         total_out += usage.get("output_tokens", 0)
-        clean_txt = "" if txt.strip() == "[无人声]" else txt.strip()
+        clean_txt = "" if txt.strip() == "[No voice]" else txt.strip()
         if clean_txt:
             merged_texts.append(clean_txt)
             segments.extend(
@@ -605,9 +605,9 @@ async def test_asr_connection(asr_cfg: dict[str, Any]) -> dict[str, Any]:
     """用内存合成的 0.6 秒轻量静音 WAV 实测 `/audio/transcriptions` 连通性、鉴权与模型名。"""
     mode = str(asr_cfg.get("mode") or "openai_whisper")
     if mode == "subtitle_only":
-        return {"ok": True, "elapsed_ms": 0, "detail": "当前为「仅原生字幕/画面文字」模式，无需连接外部 ASR 服务"}
+        return {"ok": True, "elapsed_ms": 0, "detail": "Currently in 'native subtitles/on-screen text only' mode; no external ASR service needed"}
     if mode == "multimodal_audio":
-        return {"ok": True, "elapsed_ms": 0, "detail": "当前为「多模态音频直出」模式，将复用下方 AI 解析渠道处理小体积音频"}
+        return {"ok": True, "elapsed_ms": 0, "detail": "Currently in 'multimodal audio direct' mode; small audio files will be processed via the AI parsing channel below"}
 
     url = build_asr_transcription_url(
         str(asr_cfg.get("base_url") or ""),
@@ -615,7 +615,7 @@ async def test_asr_connection(asr_cfg: dict[str, Any]) -> dict[str, Any]:
     )
     model = str(asr_cfg.get("model") or "").strip()
     if not model:
-        raise TranscriptAsrError("请先填写 ASR 语音模型名称")
+        raise TranscriptAsrError("Please fill in the ASR speech model name first")
 
     api_key = str(asr_cfg.get("api_key") or "").strip()
     secrets = (api_key,) if api_key else ()
@@ -645,11 +645,11 @@ async def test_asr_connection(asr_cfg: dict[str, Any]) -> dict[str, Any]:
                     files={"file": ("probe.wav", wav_bytes, "audio/wav")},
                 )
             except httpx.TimeoutException as exc:
-                raise TranscriptAsrError(_format_timeout_hint(p_mode, url, "语音转写接口")) from exc
+                raise TranscriptAsrError(_format_timeout_hint(p_mode, url, "Speech-to-text endpoint")) from exc
             except httpx.HTTPError as exc:
                 if p_mode == "direct" and (detect_system_proxy_url() or is_fake_ip_target(url)):
-                    raise TranscriptAsrError(_format_timeout_hint(p_mode, url, "语音转写接口")) from exc
-                raise TranscriptAsrError(f"无法连接语音转写服务：{exc.__class__.__name__}") from exc
+                    raise TranscriptAsrError(_format_timeout_hint(p_mode, url, "Speech-to-text endpoint")) from exc
+                raise TranscriptAsrError(f"Unable to connect to speech transcription service: {exc.__class__.__name__}") from exc
 
             if resp.status_code == 200:
                 elapsed_ms = int((time.monotonic() - t0) * 1000)
@@ -660,7 +660,7 @@ async def test_asr_connection(asr_cfg: dict[str, Any]) -> dict[str, Any]:
                     "model": model,
                     "host": host,
                     "response_format": fmt,
-                    "detail": f"ASR 接口连通正常（{host} · {model} · 格式 {fmt} · {elapsed_ms}ms）",
+                    "detail": f"ASR API connectivity OK ({host} · {model} · Format {fmt} · {elapsed_ms}ms）",
                 }
             if resp.status_code in {400, 422} and fmt != "text":
                 last_err = _asr_http_error(resp.status_code, secrets)
@@ -675,4 +675,4 @@ async def test_asr_connection(asr_cfg: dict[str, Any]) -> dict[str, Any]:
                 err_hint = ""
             raise _asr_http_error(resp.status_code, secrets, err_hint)
 
-    raise last_err or TranscriptAsrError("语音转写接口测试未通过")
+    raise last_err or TranscriptAsrError("Speech-to-text endpoint test failed")

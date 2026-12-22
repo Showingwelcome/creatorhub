@@ -43,6 +43,13 @@ COMPOSE_TEXTBOX_SELECTORS = (
     'div[role="dialog"] [contenteditable="true"][role="textbox"]',
     'div[aria-hidden="false"] [contenteditable="true"][role="textbox"]',
     '[contenteditable="true"][role="textbox"]',
+    # 2026-12: X composer can render as a plain <textarea> instead of the
+    # contenteditable DraftEditor. aria-label matches EN/FR/PL variants.
+    'div[role="dialog"] textarea[aria-label]',
+    'textarea[aria-label*="What"]',
+    'textarea[aria-label*="Quoi"]',
+    'textarea[aria-label*="Co słychać"]',
+    'textarea[placeholder]',
 )
 
 COMPOSE_FILE_INPUT_SELECTORS = (
@@ -63,6 +70,12 @@ COMPOSE_ATTACHMENT_PREVIEW_SELECTORS = (
 COMPOSE_SUBMIT_BUTTON_SELECTORS = (
     'button[data-testid="tweetButton"]:not([disabled]):not([aria-disabled="true"])',
     'button[data-testid="tweetButtonInline"]:not([disabled]):not([aria-disabled="true"])',
+    # 2026-12: dialog submit button has no data-testid anymore; match by text.
+    'div[role="dialog"] button:not([disabled]):not([aria-disabled="true"]):has-text("Post")',
+    'div[role="dialog"] button:not([disabled]):not([aria-disabled="true"]):has-text("Publier")',
+    'div[role="dialog"] button:not([disabled]):not([aria-disabled="true"]):has-text("Opublikuj")',
+    'div[role="dialog"] button:not([disabled]):not([aria-disabled="true"]):has-text("Gönder")',
+    'div[role="dialog"] button:not([disabled]):not([aria-disabled="true"]):has-text("Wyślij")',
 )
 
 COMPOSE_SUBMIT_ANY_SELECTORS = (

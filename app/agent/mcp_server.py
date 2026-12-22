@@ -33,20 +33,25 @@ def validate_base(value: str) -> str:
         local = ip_address(host).is_loopback
     except ValueError:
         local = host == "localhost"
-    if (not local or parsed.scheme not in {"http", "https"} or parsed.username or parsed.password
+    remote_ok = os.environ.get("CREATORHUB_ALLOW_REMOTE_MCP", "").strip() in {"1", "true", "yes"}
+    if (not (local or remote_ok) or parsed.scheme not in {"http", "https"} or parsed.username or parsed.password
             or parsed.query or parsed.fragment or parsed.path not in {"", "/"}):
-        raise ValueError("CREATORHUB_URL must be a local loopback address without path or credentials")
+        raise ValueError("CREATORHUB_URL must be a local address without path or credentials")
     parsed.port  # Validate malformed ports before creating a client.
     return value
 
 
 async def local_request(base: str, method: str, path: str, arguments=None):
+    headers = {}
+    cookie = os.environ.get("CREATORHUB_COOKIE", "").strip()
+    if cookie:
+        headers["Cookie"] = cookie
     try:
         async with httpx.AsyncClient(base_url=validate_base(base), timeout=20,
-                                     follow_redirects=False, trust_env=False) as client:
+                                     follow_redirects=False, trust_env=False, headers=headers) as client:
             response = await client.request(method, path, json=arguments)
         if response.status_code != 200:
-            raise ValueError(f"CreatorHub 返回 HTTP {response.status_code}；检查本地服务、MCP 开关和工具参数")
+            raise ValueError(f"CreatorHub returned HTTP {response.status_code}; check the local service, the MCP switch, and tool arguments")
         return response.json()
     except httpx.HTTPError as exc:
         raise ValueError("Failed to connect to local CreatorHub. Please start the workbench service first") from exc

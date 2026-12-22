@@ -1,12 +1,12 @@
 // Shared helpers, platform metadata, and API client for CreatorHub Matrix React Islands.
 export const PLATFORMS = [
-  { id: "douyin", name: "抖音", short: "抖音", color: "#fe2c55", hasCreatorLogin: true, hasCookie: true, titleCap: 30 },
-  { id: "xhs", name: "小红书", short: "小红书", color: "#ff2442", hasCreatorLogin: true, hasCookie: true, titleCap: 20 },
-  { id: "rednote", name: "海外小红书", short: "Rednote", color: "#e11d48", hasCreatorLogin: true, hasCookie: true, titleCap: 40 },
-  { id: "kuaishou", name: "快手", short: "快手", color: "#ff7902", hasCreatorLogin: true, hasCookie: true, titleCap: 20 },
-  { id: "shipinhao", name: "视频号", short: "视频号", color: "#07c160", hasCreatorLogin: false, hasCookie: false, titleCap: 16 },
+  { id: "douyin", name: "Douyin · 抖音", short: "Douyin", color: "#fe2c55", hasCreatorLogin: true, hasCookie: true, titleCap: 30 },
+  { id: "xhs", name: "Xiaohongshu · 小红书", short: "XHS", color: "#ff2442", hasCreatorLogin: true, hasCookie: true, titleCap: 20 },
+  { id: "rednote", name: "Rednote · 海外小红书", short: "Rednote", color: "#e11d48", hasCreatorLogin: true, hasCookie: true, titleCap: 40 },
+  { id: "kuaishou", name: "Kuaishou · 快手", short: "Kuaishou", color: "#ff7902", hasCreatorLogin: true, hasCookie: true, titleCap: 20 },
+  { id: "shipinhao", name: "Channels · 视频号", short: "Channels", color: "#07c160", hasCreatorLogin: false, hasCookie: false, titleCap: 16 },
   { id: "tiktok", name: "TikTok", short: "TikTok", color: "#00b8b2", hasCreatorLogin: false, hasCookie: false, titleCap: 80 },
-  { id: "bilibili", name: "哔哩哔哩", short: "B站", color: "#00aeec", hasCreatorLogin: false, hasCookie: true, titleCap: 80 },
+  { id: "bilibili", name: "Bilibili · 哔哩哔哩", short: "Bilibili", color: "#00aeec", hasCreatorLogin: false, hasCookie: true, titleCap: 80 },
   { id: "instagram", name: "Instagram", short: "IG", color: "#e1306c", hasCreatorLogin: false, hasCookie: true, titleCap: 2200 },
   { id: "twitter", name: "Twitter", short: "X", color: "#1d9bf0", hasCreatorLogin: false, hasCookie: true, titleCap: 280 },
   { id: "facebook", name: "Facebook", short: "FB", color: "#1877f2", hasCreatorLogin: false, hasCookie: true, titleCap: 5000 },
@@ -16,9 +16,9 @@ export const PLATFORMS = [
 export const PF_MAP = Object.fromEntries(PLATFORMS.map(p => [p.id, p]));
 
 export const ROLE_META = {
-  publish: { label: "创作主号", icon: "film", hint: "核心发布与私信运营账号，避免用于高频爬虫", tone: "publish" },
-  crawler: { label: "采集小号", icon: "target", hint: "专用于监控轮询、关键词与评论抓取的工具号", tone: "crawler" },
-  hybrid: { label: "综合通用", icon: "refresh", hint: "可同时用于内容发布与日常采集监控", tone: "hybrid" },
+  publish: { label: "Publish", icon: "film", hint: "Primary account for posting and DMs. Keep it off high-frequency crawls.", tone: "publish" },
+  crawler: { label: "Crawler", icon: "target", hint: "Tool account for monitoring, keyword polls, and comment collection.", tone: "crawler" },
+  hybrid: { label: "Hybrid", icon: "refresh", hint: "Used for both posting and routine monitoring.", tone: "hybrid" },
 };
 
 export const GROUP_COLOR_META = {

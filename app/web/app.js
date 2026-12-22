@@ -6176,8 +6176,8 @@ async function openAccountBrowser(id, url = "") {
       } else if (result.login_state === "unconfirmed") {
         toast("Browser is open; the page hasn't returned a login verification result yet, so the account won't be marked as a login failure because of this." + checkHint, "info", 7000);
       } else {
-        const scope = result.login_scope === "creator" ? "Creator platform" : "Main site reading";
-        toast("This account has been popped out" + scope + "Browser window; please close it when done (closing the window saves the login state). While the window is open, background sync for this account will be paused." + checkHint, "ok", 7000);
+        const scope = result.login_scope === "creator" ? "creator platform" : "main site reading";
+        toast("This account has been popped out in a browser window (" + scope + "). Please close it when done — closing the window saves the login state. While the window is open, background sync for this account will be paused." + checkHint, "ok", 7000);
       }
       window.dispatchEvent(new Event("creatorhub:matrix:refresh"));
     } catch (e) { toast("Failed to open:" + e.message, "err"); }

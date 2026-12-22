@@ -24,6 +24,7 @@ from patchright.async_api import BrowserContext, async_playwright
 
 from ..windowing import (CHROMIUM_WINDOW_CLASSES, bring_window_to_front,
                          capture_window_snapshot)
+from .headed_display import ensure_headed_display, launch_env_override
 from .backends import (
     ACCOUNT_BROWSER_BACKENDS,
     DEFAULT_BACKEND,
@@ -1208,9 +1209,19 @@ class BrowserManager:
                 self._release_profile_lock(identity.key)
                 raise
             headless = fingerprint_plan.headless
+        # Linux with no DISPLAY: attach Xvfb, or launch headless. Never start
+        # headed Chrome bare — Patchright then raises the XServer error.
+        display_env = None
+        if not headless:
+            if ensure_headed_display():
+                display_env = launch_env_override()
+            else:
+                headless = True
         kwargs: Dict[str, Any] = dict(
             user_data_dir=str(pdir), headless=headless,
         )
+        if display_env is not None:
+            kwargs["env"] = display_env
         # Patchright 默认会添加 --no-sandbox。Windows 的 Chrome 可以正常
         # 使用沙箱，新旧账号都显式开启，避免安全警告和不必要的启动差异。
         if os.name == "nt":

@@ -1,12 +1,14 @@
-"""Lightweight boundaries for a single-user, local-only workbench. No login."""
+"""Lightweight boundaries for a single-user workbench. Optional shared password."""
 from __future__ import annotations
 
+import hashlib
+import hmac
 import os
 from ipaddress import ip_address
 from urllib.parse import urlsplit
 
 from fastapi import Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 
 def loopback(host: str) -> bool:
@@ -28,16 +30,36 @@ def local_request(request: Request) -> bool:
                 and loopback(request.url.hostname or ""))
 
 
+def panel_password() -> str:
+    return os.environ.get("CREATORHUB_PASSWORD", "").strip()
+
+
+def session_token(password: str) -> str:
+    return hmac.new(password.encode(), b"creatorhub-session", hashlib.sha256).hexdigest()
+
+
+def session_ok(request: Request) -> bool:
+    password = panel_password()
+    if not password:
+        return True
+    cookie = request.cookies.get("creatorhub_session", "")
+    expected = session_token(password)
+    return len(cookie) == len(expected) and hmac.compare_digest(cookie, expected)
+
+
 def _same_origin(request: Request, value: str) -> bool:
     try:
         origin, target = urlsplit(value), urlsplit(str(request.url))
         def identity(url):
             return (url.scheme, (url.hostname or "").lower(),
                     url.port or (443 if url.scheme == "https" else 80))
+        same_host = (origin.hostname or "").lower() == (target.hostname or "").lower()
         return (not origin.username and not origin.password
                 and origin.scheme in {"http", "https"}
                 and origin.path in {"", "/"} and not origin.query and not origin.fragment
-                and identity(origin) == identity(target))
+                and same_host
+                and (identity(origin) == identity(target)
+                     or (origin.scheme == "https" and target.scheme == "http")))
     except ValueError:
         return False
 
@@ -80,6 +102,13 @@ class LocalAccessMiddleware:
         if error:
             await JSONResponse({"detail": error}, status_code=403,
                                headers={"Cache-Control": "no-store"})(scope, receive, send)
+            return
+        if panel_password() and path not in {"/health", "/login"} and not session_ok(request):
+            if api:
+                await JSONResponse({"detail": "Login required"}, status_code=401,
+                                   headers={"Cache-Control": "no-store"})(scope, receive, send)
+            else:
+                await RedirectResponse("/login", status_code=303)(scope, receive, send)
             return
 
         async def secure_send(message):

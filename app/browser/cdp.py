@@ -916,6 +916,13 @@ class XhsCdpBackend:
             await asyncio.to_thread(process.wait, 2)
 
     def _launch_with_identity_env(self, args: list[str], identity: Identity):
+        from .headed_display import ensure_headed_display
+        if not ensure_headed_display():
+            if not any(
+                item == "--headless" or str(item).startswith("--headless=")
+                for item in args
+            ):
+                args = [*args, "--headless=new"]
         if self.process_factory is not self._spawn_process:
             return self.process_factory(args)
         env = dict(os.environ)

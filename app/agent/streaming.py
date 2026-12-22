@@ -130,7 +130,7 @@ class NativeStream:
         delta = choice.get("delta")
         if not isinstance(delta, dict):
             raise StreamError("Upstream did not return streaming deltas; check whether the gateway has disabled streaming output")
-        if self.finish_reason and any(value for value in delta.values()):
+        if self.finish_reason and any(value for key, value in delta.items() if key != "role"):
             raise StreamError("Model continued output after the finish state; tools were not executed")
         self.started = True
         if delta.get("content") is not None:
